@@ -8,6 +8,8 @@ game `candle_walk`. Put your own GitHub name and game name in their place, every
 
 A test follows this page to the letter, so what it says works.
 
+Have a small Python game already? [Bring it](bring-your-game.md) instead.
+
 This is the quick route: a command writes a game that already works, and you change it. To see how every file works, build one by
 hand afterwards in [put your first game up](first-game.md).
 

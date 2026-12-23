@@ -1,6 +1,6 @@
 schema = "cge-task/1"
 id = "playglutamate/neapholm/hold_the_island"
-version = "1.0.0"
+version = "1.1.0"
 title = "Keep an island above a rising sea for 24 nights"
 kind = "session"
 capabilities = ["planning_with_given_rules"]
