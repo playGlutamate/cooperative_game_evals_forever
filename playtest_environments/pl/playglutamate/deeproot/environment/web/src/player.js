@@ -49,8 +49,8 @@ class Player {
     const { film } = this, { status, steps } = film.json.result ?? {};
     drawLogo($("logo"));
     $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.milestones.length} of 9 milestones` }[status] ?? status}`;
-    const note = $("film")?.dataset.note;
-    if (note) $("facts").textContent += `. ${note}`;
+    const note = $("film")?.dataset.note || film.json.by || "It is not stated who played";
+    if (!film.synthetic) $("facts").textContent += `. ${note}`;
     $("badge").hidden = !film.synthetic;
     $("badge").textContent = "Synthetic film: scripted to build this player. No bot played it.";
     $("opening-note").textContent = this.calm ? "Reduced motion is on: still cameras, no particles." : "";
@@ -131,6 +131,8 @@ class Player {
     const tall = clamp(1 - box.width / box.height) * smooth(18, 60, len3(sub3(view.eye, view.target)));
     if (!this.manual && view.free) view = { ...view, eye: add3(view.target, sub3(view.eye, view.target), 1 + tall * 0.95) };
     view = this.rig.settle(view, dt);
+    // The island and the tree are framed as a whole; every other shot is about the keeper.
+    if (!this.manual && !["opening", "wide", "bloom"].includes(view.shot.kind)) view = keepInFrame(view, add3(player.pos, [0, 0.9, 0]), box.width / box.height);
     renderer.draw(view, {
       shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],

@@ -311,3 +311,20 @@ class Rig {
     return { ...view, eye: add3(view.target, d, this.pull) };
   }
 }
+
+// Tall screens get a wider lens, so that the keeper does not fill the phone.
+const lensFor = (fov, aspect) => (aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * mix(1, 1.45, clamp((1 - aspect) * 1.8))) : fov);
+
+// Turns the camera toward `subject`, just as far as it takes to have it well inside this shape of screen.
+function keepInFrame(view, subject, aspect) {
+  const lens = M.perspective(lensFor(view.fov, aspect), aspect, 0.08, 700);
+  const turned = (k) => ({ ...view, target: mix3(view.target, subject, k) });
+  const inside = ({ eye, target }) => {
+    const [x, y, z] = M.point(M.mul(lens, M.look(eye, target)), subject);
+    return Math.abs(x) < 0.68 && Math.abs(y) < 0.62 && z < 1;
+  };
+  if (inside(view)) return view;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (inside(turned(k))) hi = k; else lo = k; }
+  return turned(hi);
+}

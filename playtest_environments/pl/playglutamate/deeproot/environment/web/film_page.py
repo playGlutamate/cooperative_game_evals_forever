@@ -8,6 +8,7 @@ import gzip
 import html
 import json
 import re
+import sys
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
@@ -36,7 +37,8 @@ def _assemble(data: str, policy: str) -> str:
 def build_page(film: bytes, note: str = "") -> str:
     """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
 
-    `note` is shown under the title: say who played.
+    `note` is shown under the title: say who played. Without it the film's own `by` is shown, and a film that has
+    neither says so on the page.
     """
     raw = gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film
     schema = json.loads(raw).get("schema")
@@ -60,7 +62,11 @@ def main() -> None:
     parser.add_argument("page", type=Path, help="the HTML file to write")
     parser.add_argument("--note", default="", help="one line under the title, such as who played")
     args = parser.parse_args()
-    args.page.write_text(build_page(args.film.read_bytes(), args.note), encoding="utf-8")
+    film = args.film.read_bytes()
+    args.page.write_text(build_page(film, args.note), encoding="utf-8")
+    raw = json.loads(gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film)
+    if not (args.note or raw.get("by") or raw.get("synthetic")):
+        print("warning: the page says that nobody knows who played. Name them with --note.", file=sys.stderr)
     print(f"wrote {args.page} ({args.page.stat().st_size / 1e6:.1f} MB)")
 
 

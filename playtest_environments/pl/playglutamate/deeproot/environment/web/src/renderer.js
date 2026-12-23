@@ -298,8 +298,7 @@ class Renderer {
   draw({ eye, target, fov, roll = 0 }, scene) {
     const { gl, world, targets: t } = this;
     const aspect = t.width / t.height, up = [Math.sin(roll), Math.cos(roll), 0];
-    // Tall screens get a wider lens, so that the player does not fill the phone.
-    const lens = aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * mix(1, 1.45, clamp((1 - aspect) * 1.8))) : fov;
+    const lens = lensFor(fov, aspect);
     const view = M.mul(M.perspective(lens, aspect, 0.08, 700), M.look(eye, target, up)), inverse = M.invert(view);
     this.lens = { eye, inverse };
     const light = this.light(scene.day, scene.underground);
