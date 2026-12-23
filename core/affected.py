@@ -18,8 +18,13 @@ from core.seal import sources
 from core.tasks import Task
 
 # No container and no part of `check` reads these. `quick` tests them in every pull request.
-HARMLESS_FOLDERS = ("benchmarks/", "design/", "docs/", "taxonomy/", "tests/", ".devcontainer/")
-HARMLESS_FILES = ("LICENSE", "CITATION.cff", ".gitignore")
+HARMLESS_FOLDERS = (
+    "benchmarks/", "design/", "docs/", "taxonomy/", "tests/", ".devcontainer/", ".github/ISSUE_TEMPLATE/",
+)  # fmt: skip
+HARMLESS_FILES = (
+    "LICENSE", "CITATION.cff", ".gitignore", ".github/pull_request_template.md",
+    ".github/workflows/devcontainer.yml",
+)  # fmt: skip
 # Parts of this program that show things and never take part in a check. A test makes sure of that.
 SHOWING = (
     "cards",
@@ -63,12 +68,16 @@ def _touches(source: str, file: str) -> bool:
     return all(fnmatchcase(part, wanted) for part, wanted in zip(parts, pattern, strict=False))
 
 
-def _reaches_every_task(file: str) -> bool:
+def is_harmless(file: str) -> bool:
+    is_page = "/" not in file and file.endswith(".md")
+    return is_page or file in HARMLESS_FILES or file.startswith(HARMLESS_FOLDERS)
+
+
+def reaches_every_task(file: str) -> bool:
     if file.startswith("playtest_environments/"):
         return False  # Only Dockerfiles bring these into a container.
-    is_page = "/" not in file and file.endswith(".md")
     is_shown = any(file == f"core/{name}.py" or file.startswith(f"core/{name}/") for name in SHOWING)
-    return not (is_page or is_shown or file in HARMLESS_FILES or file.startswith(HARMLESS_FOLDERS))
+    return not (is_shown or is_harmless(file))
 
 
 def affected(changed: Iterable[str], among: Sequence[Task]) -> tuple[list[Task], str]:
@@ -76,7 +85,7 @@ def affected(changed: Iterable[str], among: Sequence[Task]) -> tuple[list[Task],
     files = list(changed)
     if not files:
         return list(among), "every task, because no change was found"
-    if wide := [file for file in files if _reaches_every_task(file)]:
+    if wide := [file for file in files if reaches_every_task(file)]:
         return list(among), f"every task, because of {wide[0]}"
     chosen: list[Task] = []
     root = tasks.ENVIRONMENTS.parent
