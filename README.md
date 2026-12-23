@@ -124,6 +124,18 @@ Only the built ROM is here, not its source.
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
+## Wickerwood: a deck-builder in plain text
+
+A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a
+season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
+([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
+run on its tasks yet.
+
+| Task | What the agent must do |
+|---|---|
+| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
+| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
+
 ## Reading these results
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
@@ -148,7 +160,7 @@ server with `--model openai:<name>`, including one on your own machine. It uses 
 OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
 Codex and other agents can take part through MCP with `core.cli join`, in a results table of their own.
 
-To add your game, start with `uv run python -m core.cli new <your github name>/<your game>` and see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
+To add your game, follow [your first task](docs/first-task.md), eight small steps from an idea to a working task. Then see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).
 
 ## License

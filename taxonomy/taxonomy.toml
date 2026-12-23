@@ -13,6 +13,10 @@ description = "Extend a working game with a new mechanic that plays correctly al
 title = "Multi-view 3D spatial reasoning"
 description = "Combine several partial views of a 3D scene into one correct model of the space."
 
+[capabilities.visual_localisation]
+title = "Visual localisation"
+description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
+
 [capabilities.multi_agent_coordination]
 title = "Multi-agent coordination and swarms"
 description = "Separate agents reach a shared goal that none of them could reach alone."
@@ -44,3 +48,11 @@ description = "Find faults in a program from how it behaves over thousands of st
 [capabilities.simulation_from_written_rules]
 title = "Simulation from written rules"
 description = "Follow a written description of a system step by step and say what it does, without running it."
+
+[capabilities.long_horizon_strategy]
+title = "Long-horizon strategy"
+description = "Make many linked choices under chance, where what is gathered early decides what is possible late."
+
+[capabilities.exact_planning]
+title = "Exact planning"
+description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."

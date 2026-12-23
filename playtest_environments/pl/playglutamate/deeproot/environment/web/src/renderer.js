@@ -2,6 +2,7 @@
 // WebGL2, no libraries. One frame: shadows, blocks and bodies, sky, clouds, water, then glow and film tones.
 
 const GL_STATE = { chunkBytes: 12 };
+const DETAIL = 38;
 
 class Renderer {
   constructor(canvas, world) {
@@ -148,8 +149,8 @@ class Renderer {
     const { gl, world } = this;
     for (const chunk of world.dirty) {
       if (most-- <= 0) break;
-      const { solid, water } = world.mesh(chunk), old = this.chunks[chunk];
-      this.chunks[chunk] = { solid: this.#upload(old?.solid, solid), water: this.#upload(old?.water, water) };
+      const { solid, water, sheets, parts } = world.mesh(chunk), old = this.chunks[chunk];
+      this.chunks[chunk] = { solid: this.#upload(old?.solid, solid), water: this.#upload(old?.water, water), sheets: this.#upload(old?.sheets, sheets), parts };
       world.dirty.delete(chunk);
     }
     if (world.stale) {
@@ -253,13 +254,31 @@ class Renderer {
     return out.every((n) => n < 8);
   }
 
-  #chunksOf(part, seen) {
-    const { gl } = this;
-    this.chunks.forEach((chunk, i) => {
-      if (!chunk[part].count || (seen && !seen[i])) return;
+  // Nearest first when `eye` is given, so that what is hidden costs little.
+  #chunksOf(part, seen, eye) {
+    const { gl } = this, far = (i) => Math.hypot((i % this.world.across + 0.5) * CHUNK - eye[0], (Math.floor(i / this.world.across) + 0.5) * CHUNK - eye[2]);
+    const order = this.chunks.map((_, i) => i).filter((i) => this.chunks[i][part].count && (!seen || seen[i]));
+    if (eye) order.sort((a, b) => far(a) - far(b));
+    order.forEach((i) => {
+      const chunk = this.chunks[i];
       gl.bindVertexArray(chunk[part].vao);
       gl.drawElements(gl.TRIANGLES, chunk[part].count * 6, gl.UNSIGNED_INT, 0);
     });
+  }
+
+  // Leaves and plants. Past `DETAIL` blocks a chunk keeps one sheet for each block of leaves, and no blades of grass.
+  #sheetsOf(eye, wave, seen) {
+    const { gl } = this, half = CHUNK / 2;
+    gl.disable(gl.CULL_FACE);
+    this.chunks.forEach(({ sheets, parts: [always, near, late] }, i) => {
+      if (seen && !seen[i]) return;
+      const x = (i % this.world.across) * CHUNK + half, z = Math.floor(i / this.world.across) * CHUNK + half;
+      const close = eye && Math.hypot(eye[0] - x, eye[1] - this.world.film.heart[1], eye[2] - z) < DETAIL;
+      gl.bindVertexArray(sheets.vao);
+      if (always + near) gl.drawElements(gl.TRIANGLES, (always + (close ? near : 0)) * 6, gl.UNSIGNED_INT, 0);
+      if (late && eye && wave >= 0) gl.drawElements(gl.TRIANGLES, late * 6, gl.UNSIGNED_INT, (always + near) * 24);
+    });
+    gl.enable(gl.CULL_FACE);
   }
 
   #boxesOf(mesh, count) {
@@ -279,9 +298,9 @@ class Renderer {
   draw({ eye, target, fov, roll = 0 }, scene) {
     const { gl, world, targets: t } = this;
     const aspect = t.width / t.height, up = [Math.sin(roll), Math.cos(roll), 0];
-    // Tall screens get a wider lens, so that the player does not fill the phone.
-    const lens = aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * mix(1, 1.45, clamp((1 - aspect) * 1.8))) : fov;
+    const lens = lensFor(fov, aspect);
     const view = M.mul(M.perspective(lens, aspect, 0.08, 700), M.look(eye, target, up)), inverse = M.invert(view);
+    this.lens = { eye, inverse };
     const light = this.light(scene.day, scene.underground);
     // Slow machines redraw shadows only now and then, and always after a cut.
     const cast = !(++this.shadowAge < this.quality.shadowEvery) || scene.shot !== this.lastShot;
@@ -302,7 +321,7 @@ class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.scene.frame); gl.viewport(0, 0, t.width, t.height);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const seen = this.chunks.map((_, i) => this.#inView(i, view));
-    this.#use("terrain", shared); this.#chunksOf("solid", seen);
+    this.#use("terrain", shared); this.#chunksOf("solid", seen, eye); this.#sheetsOf(eye, scene.wave, seen);
     this.#use("boxes", shared); this.#boxesOf(this.actorMesh, this.actors.count); this.#boxesOf(this.dustMesh, this.dust.count);
     this.#use("sky", shared); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -337,7 +356,7 @@ class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.frame); gl.viewport(0, 0, this.shadow.size, this.shadow.size);
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     // Textures being written must not stay bound for reading.
-    this.#use("terrainShadow", shared); this.#chunksOf("solid");
+    this.#use("terrainShadow", shared); this.#chunksOf("solid"); this.#sheetsOf(null, -1);
     this.#use("boxes", { ...shared, uToShadow: true, uShadow: this.#blankShadow() }); this.#boxesOf(this.actorMesh, this.actors.count);
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }

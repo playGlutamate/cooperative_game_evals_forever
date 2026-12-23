@@ -126,7 +126,7 @@ class Director {
       this.#place(shot, last);
       last = shot.turn;
     }
-    this.shots = shots;
+    this.shots = shots.flatMap((shot) => this.#halve(shot));
   }
 
   #buried(f) {
@@ -147,12 +147,16 @@ class Director {
       const [x, y, z] = p.map(Math.floor), [X, Y, Z] = this.film.size;
       return x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && this.world.shape[blocks[this.film.index(x, y, z)]] === "cube";
     };
-    const samples = shot.kind === "opening" ? [0.55, 0.7, 0.85, 1] : [0.05, 0.35, 0.65, 0.95], home = shot.kind === "opening" ? 2.5 : 0;
+    const samples = shot.kind === "opening" ? [0.55, 0.7, 0.85, 1] : shot.kind === "duel" ? [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95] : [0.05, 0.35, 0.65, 0.95], home = shot.kind === "opening" ? 2.5 : 0;
+    const kept = {};
     let best = -Infinity;
-    for (let i = 0; i < 16; i++) {
+    const places = shot.kind === "duel" ? [[0, 1], [2, 1], [0, 0.65], [2, 0.65], [4, 0.8]] : [[0, 1]];
+    for (let n = 0; n < places.length * 16; n++) {
+      const i = n % 16, [rise, near] = places[(n - i) / 16];
+      Object.assign(shot, { rise, near });
       const turn = home + (i * Math.PI) / 8;
       let score = -Math.max(0, 0.8 - Math.abs(Math.atan2(Math.sin(turn - last), Math.cos(turn - last)))) * 0.5 + hash2(i, Math.floor(shot.from * 10)) * 0.12;
-      let sight = 0;
+      let sight = 0, view = 0;
       for (const u of samples) {
         const { eye, target } = this.#aim({ ...shot, turn }, u), bodies = this.#bodies(shot, u), d = sub3(eye, target), steps = Math.ceil(len3(d) / 0.35), across = unit3(cross3(d, [0, 1, 0]));
         let clear = steps;
@@ -161,15 +165,17 @@ class Director {
           if (solid(q) || (s > 3 && (solid(add3(q, across, 0.6)) || solid(add3(q, across, -0.6)))) || (s > steps * 0.45 && bodies.some((b) => len3(sub3(b, q)) < 1.8))) { clear = s; break; }
         }
         sight += clear / steps / samples.length;
+        if (shot.kind === "duel") view += this.#both({ ...shot, turn }, u, solid) / samples.length;
       }
-      score += sight * 5;
+      score += sight * 5 + view * 14 - rise * 0.15;
       // Milestones are worth a look at the keeper's face.
       const yaw = (this.film.playerAt(this.timeline.frame((shot.from + shot.to) / 2)).yaw * Math.PI) / 180;
       if (shot.kind === "hero" || shot.kind === "cave") score += Math.cos(turn - yaw - 0.5) * 0.9;
       const foe = shot.kind === "duel" && this.#boss(shot);
       if (foe) score += Math.cos(turn - (foe.yaw * Math.PI) / 180 - 0.5) * 1.5;
-      if (score > best) { best = score; shot.turn = turn; shot.sight = sight; }
+      if (score > best) { best = score; Object.assign(kept, { turn, sight, view, rise, near }); }
     }
+    Object.assign(shot, kept);
     if (shot.kind === "bloom") this.#climb(shot, this.film.blocksAt(this.film.count - 1));
     // No room for a camera: open the island and look in from the side.
     if ((shot.kind === "cave" && shot.sight < 0.93) || (shot.kind === "hero" && shot.sight < 0.7)) this.#slice(shot);
@@ -199,6 +205,26 @@ class Director {
 
   #bodies(shot, u) {
     return this.film.mobsAt(this.timeline.frame(mix(shot.from, shot.to, u))).map((m) => add3(m.pos, [0, 0.7, 0]));
+  }
+
+  // The worm circles, so one side rarely stays good. A fight shot that loses the keeper is cut in two.
+  #halve(shot) {
+    if (shot.kind !== "duel" || shot.view > 0.93 || shot.to - shot.from < 2) return [shot];
+    const middle = (shot.from + shot.to) / 2, a = { ...shot, to: middle }, b = { ...shot, from: middle };
+    this.#place(a, shot.turn); this.#place(b, a.turn);
+    return (a.view + b.view) / 2 > shot.view + 0.03 ? [a, b].flatMap((s) => this.#halve(s)) : [shot];
+  }
+
+  // 1 if the camera sees the keeper past rock and past the worm's body, and the worm's head too; less if not.
+  #both(shot, u, solid) {
+    const f = this.timeline.frame(mix(shot.from, shot.to, u)), { eye } = this.#aim(shot, u), mobs = this.film.mobsAt(f);
+    const chest = add3(this.film.playerAt(f).pos, [0, 1.2, 0]), worm = mobs.filter((m) => m.kind.startsWith("gnaw")).map((m) => add3(m.pos, [0, 0.6, 0]));
+    const open = (goal, bodies) => {
+      const d = sub3(goal, eye), far = len3(d);
+      for (let s = 0.2; s < far - 0.35; s += 0.2) { const q = add3(eye, d, s / far); if (solid(q) || bodies.some((b) => Math.max(...sub3(b, q).map(Math.abs)) < 0.68)) return 0; }
+      return 1;
+    };
+    return open(chest, worm) * 0.4 + open(add3(chest, [0, -0.6, 0]), worm) * 0.4 + (worm.length ? open(worm[0], []) * 0.2 : 0.2);
   }
 
   #boss(shot) {
@@ -245,7 +271,7 @@ class Director {
         // Between the two, but never far from the keeper: the worm may still be on its way.
         const gap = boss ? sub3(add3(boss.pos, [0, 1.4, 0]), chest) : [0, 0, 0], c = add3(chest, gap, 0.5 * Math.min(1, 7 / Math.max(1, len3(gap))));
         c[1] = Math.max(c[1], chest[1]);
-        return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e), mix(4.6, 3.4, e)), target: c, fov: 0.95 };
+        return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e) * (shot.near ?? 1), mix(4.6, 3.4, e) + (shot.rise ?? 0)), target: c, fov: 0.95 };
       }
       case "cave": return { eye: around(p, shot.turn + (u - 0.5) * 0.4, 4.6, 2.2), target: chest, fov: 1.0 };
       case "shoulder": return { eye: around(p, head + Math.PI + 0.35, 3.8, 2.5), target: add3(p, [Math.sin(head) * 1.5, 1.1, Math.cos(head) * 1.5]), fov: 1.05 };
@@ -277,11 +303,28 @@ class Rig {
     while (lift < 4 && this.world.blocksView(add3(view.target, [0, lift, 0]))) lift++;
     if (lift) view = { ...view, target: add3(view.target, [0, lift, 0]), eye: add3(view.eye, [0, lift, 0]) };
     const d = sub3(view.eye, view.target), far = len3(d), sideways = unit3(cross3(d, [0, 1, 0]));
-    let reach = this.world.reach(view.target, view.eye);
-    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s)) + 0.25);
+    let reach = this.world.reach(view.target, view.eye, view.throughLeaves);
+    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s), view.throughLeaves) + 0.25);
     const want = clamp((reach - 0.35) / far, 0.22, 1);
     this.pull = view.shot !== this.shot ? want : want < this.pull ? mix(this.pull, want, 1 - Math.exp(-dt * 14)) : mix(this.pull, want, 1 - Math.exp(-dt * 1.6));
     this.shot = view.shot;
     return { ...view, eye: add3(view.target, d, this.pull) };
   }
+}
+
+// Tall screens get a wider lens, so that the keeper does not fill the phone.
+const lensFor = (fov, aspect) => (aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * mix(1, 1.45, clamp((1 - aspect) * 1.8))) : fov);
+
+// Turns the camera toward `subject`, just as far as it takes to have it well inside this shape of screen.
+function keepInFrame(view, subject, aspect) {
+  const lens = M.perspective(lensFor(view.fov, aspect), aspect, 0.08, 700);
+  const turned = (k) => ({ ...view, target: mix3(view.target, subject, k) });
+  const inside = ({ eye, target }) => {
+    const [x, y, z] = M.point(M.mul(lens, M.look(eye, target)), subject);
+    return Math.abs(x) < 0.68 && Math.abs(y) < 0.62 && z < 1;
+  };
+  if (inside(view)) return view;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (inside(turned(k))) hi = k; else lo = k; }
+  return turned(hi);
 }

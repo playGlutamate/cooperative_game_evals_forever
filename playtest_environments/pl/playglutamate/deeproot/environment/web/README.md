@@ -34,6 +34,27 @@ If the system asks for reduced motion, cameras stand still, particles and wind a
 Options in the address: `?play` starts at once, `?at=42` opens at a second, `?every` shows every step, `?sharp` keeps
 full resolution on a slow machine, `?bare` hides the controls.
 
+## Live
+
+```bash
+uv run python live.py --seed 3                                  # play it yourself
+uv run python live.py --seed 3 --bot ../../reference_bot/bot.py   # watch a bot
+```
+
+Then open <http://127.0.0.1:8000>. Time stands still until you act: every action is one step. Press H for the keys;
+a phone-sized or touch screen gets buttons. **Film** shows the run so far with the director's cuts, and `/film.json`
+is the film itself. A reload goes on with the same game.
+
+A bot is a Python file with a class `Bot` whose `act(observation)` returns `{"name": ..., "args": {...}}`. It runs as
+ordinary code on your machine, so only open bots you trust. The server listens on this machine only.
+
+| Request | Answer |
+|---|---|
+| `GET /api/state` | The whole film so far, the rules the page needs, and the news |
+| `POST /api/step` with `{"name": "move", "args": {"dir": "east"}}` | The new frame, and the news |
+| `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
+| `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
+
 ## What is decoration
 
 The rocky underside, the faint light around the keeper underground, clouds, blades of grass, the flowers that open after the bloom, the scarf and all particles are
@@ -45,7 +66,9 @@ added by the player. They are not in the film and mean nothing in the game.
   Some seeds leave the script no path and stop with an error; 3, 5 and 7 work.
 - `film_page.py`: packs a film and the player into one file.
 - `src/film.js` reads films, `world.js` holds blocks, light and meshes, `shaders.js` and `renderer.js` draw,
-  `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` runs the page.
+  `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `live.js` live
+  games, and `start.js` picks one.
+- `live.py`: the server for live games.
 - `src/art.js`: every texture, drawn by code. A block name it does not know gets a look derived from the name.
 
 No libraries and no image files. Code and the art it draws are Apache-2.0.

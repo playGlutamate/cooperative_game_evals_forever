@@ -27,17 +27,25 @@ def games() -> dict[str, Path]:
     return {p.parent.parent.name: p for p in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/play.py"))}
 
 
-def _by_hand(script: Path) -> bool:
-    """`controls` in environment.toml names the keyboard or mouse once a game has a page for people."""
+def _controls(script: Path) -> set[str]:
     settings = tomllib.loads((script.parent / "environment.toml").read_text(encoding="utf-8"))
-    return bool({"keyboard", "mouse"} & set(settings.get("controls", ())))
+    return set(settings.get("controls", ()))
+
+
+def _has_page(script: Path) -> bool:
+    return bool({"keyboard", "mouse"} & _controls(script))
+
+
+def _by_hand(script: Path) -> bool:
+    """`controls` names the keyboard or mouse if a game has a page, and the terminal if it is played there."""
+    return _has_page(script) or "terminal" in _controls(script)
 
 
 def find_game(name: str) -> Path:
     found = games()
     if name in found and not _by_hand(found[name]):
         readme = (found[name].parent / "README.md").relative_to(tasks.ENVIRONMENTS.parent).as_posix()
-        raise UsageError(f"{name} has no page to play it on yet. See {readme} for what it can do.")
+        raise UsageError(f"{name} cannot be played by hand yet. See {readme} for what it can do.")
     found = {n: p for n, p in found.items() if _by_hand(p)}
     if name not in found:
         raise UsageError(f"there is no game called {name!r}. {suggest(name, list(found))}")
@@ -72,6 +80,8 @@ def cmd_play(args: argparse.Namespace) -> bool:
     script = find_game(args.game)
     if args.moves is not None:
         options = ["--moves", args.moves]
+    elif not _has_page(script):
+        options = []
     else:
         port = args.port or free_port()
         options = ["--port", str(port)]

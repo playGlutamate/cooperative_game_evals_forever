@@ -63,6 +63,34 @@ button[aria-pressed="false"] { border-color: var(--gold); color: var(--gold); }
 #problem { color: #ff9d9d; }
 body.idle footer, body.idle #brand { opacity: 0; }
 #brand { transition: opacity .5s; }
+/* Live games. */
+body.live #track, body.live #play, body.live .gap, body.live #director, body.live #length, body.live #speed { display: none; }
+#tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; justify-content: flex-end; }
+body.live #bag li { cursor: pointer; pointer-events: auto; }
+#bag li.chosen { outline: 2px solid var(--leaf); }
+#goal, #say, #craft, #help, #end, #pad { position: fixed; z-index: 2; }
+#goal { top: 92px; left: 20px; margin: 0; max-width: 34ch; font-size: 13px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+#goal strong { display: block; color: var(--gold); }
+#say { left: 50%; bottom: 150px; translate: -50%; margin: 0; padding: 6px 14px; border-radius: 6px; background: #0d0b1acc; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#say.on { opacity: 1; }
+#craft, #help, #end { background: #0d0b1ae6; border: 1px solid #fff3; border-radius: 10px; padding: 14px; }
+#craft h2, #help h2, #end h2 { margin: 0 0 10px; font-size: 17px; }
+#craft { top: 76px; right: 20px; width: 290px; max-height: calc(100dvh - 240px); overflow-y: auto; }
+#craft button { display: grid; grid-template-columns: 32px 1fr; column-gap: 10px; align-items: center; width: 100%; margin: 0 0 5px; padding: 5px 8px; text-align: left; }
+#craft button:disabled { opacity: .5; cursor: default; }
+#craft button canvas { grid-row: span 2; width: 32px; height: 32px; image-rendering: pixelated; }
+#craft button strong::first-letter { text-transform: uppercase; }
+#craft button small { font-weight: 400; }
+#help { top: 50%; left: 50%; translate: -50% -50%; width: min(440px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow-y: auto; z-index: 3; }
+#help dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 0 0 14px; }
+#help dt { font-weight: 600; } #help dd { margin: 0; }
+#end { top: 38%; left: 50%; translate: -50% -50%; width: min(400px, calc(100vw - 28px)); text-align: center; z-index: 3; }
+#end h2 { font-size: 28px; } #end div { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#pad { display: none; right: 14px; bottom: 210px; grid-template: ". w ." 52px "a s d" 52px / 52px 52px 52px; gap: 4px; }
+#pad .w { grid-area: w; } #pad .a { grid-area: a; } #pad .s { grid-area: s; } #pad .d { grid-area: d; }
+#pad button { padding: 0; font-size: 18px; touch-action: none; user-select: none; }
+.touch { display: none; }
+@media (pointer: coarse) { #pad { display: grid; } .touch { display: block; } }
 @media (max-width: 640px) {
   header { left: 14px; right: 70px; } #clock { right: 14px; }
   #logo { height: 26px; }
@@ -70,5 +98,8 @@ body.idle footer, body.idle #brand { opacity: 0; }
   #bag li { width: 32px; height: 32px; } #bag li:nth-child(n + 11) { display: none; }
   button { padding: 5px 10px; min-height: 40px; }
   #card { bottom: 31%; }
+  #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { right: 14px; left: 14px; width: auto; max-height: 45dvh; }
+  body.live #controls { flex-wrap: wrap; } body.live #tools button { padding: 5px 9px; }
+  #say { bottom: 230px; width: max-content; max-width: 86vw; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

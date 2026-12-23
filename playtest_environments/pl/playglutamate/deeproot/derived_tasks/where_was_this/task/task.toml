@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/where_was_this"
+version = "1.0.0"
+title = "Find where twelve photos of a block world were taken"
+kind = "workspace"
+capabilities = ["visual_localisation"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/answer.json"]
+image_tool = true
+
+[verifier]
+timeout_sec = 60
