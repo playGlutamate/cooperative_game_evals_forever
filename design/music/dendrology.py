@@ -8,7 +8,7 @@ LEAVES, bells coming down, is Gold Leaves, the big hit. It falls whenever the pi
 groove never stops while an agent plays: only the game's own second gets silence.
 """
 
-from drums import shaker, snare, thump, wood
+from drums import hat, shaker, snare, thump, wood
 from song import (
     BAR,
     BEAT,
@@ -69,30 +69,46 @@ def play(tr: Tracks, bar: float, *, sparkle: float = 0.6) -> None:
     tune(tr, bar, THEME, sparkle=sparkle)
 
 
-def turn(tr: Tracks, bar: float) -> None:
-    """Half a bar that asks for a result."""
-    groove(tr, bar, steps=8, busy=True)
-    comp(tr, bar, C9, [(0, 3), (3, 2), (6, 2)], 1.15)
-    tr.put("pad", pad((*C9, 67, 70), BAR / 2, tone=1600), bar, 0, 0.9)
-    walk(tr, bar, [(0, 36, 3), (3, 43, 1), (4, 40, 2), (6, 28, 2)])
-    tune(tr, bar, TURN, gain=1.1, sparkle=0.9)
-    fill(tr, bar, [6, 7], 0.35)
+def tag(tr: Tracks, bar: float, *, push: int = 0) -> None:
+    """A result: half a bar, one warm F chord, and the tune climbs home.
 
-
-def tag(tr: Tracks, bar: float) -> None:
-    """A result: half a bar, one warm F chord, and the tune climbs home."""
+    `push` is how many sixteenths before `bar` the chord and the tune come in, to land with the picture. The
+    drums stay where they are.
+    """
+    early = bar - push / 16
     groove(tr, bar, steps=8, power=0.95, busy=True)
-    comp(tr, bar, F69, [(0, 5), (6, 2)], 1.1)
-    walk(tr, bar, [(0, 29, 3), (3, 41, 1), (6, 36, 2)])
-    tune(tr, bar, TAG, sparkle=1)
+    if push:
+        tr.kick(early, [0], 0.9)
+        tr.put("hats", hat(), early, 0, 0.5)
+        tr.put("snare", snare(0.14, seed=22), early, 0, 0.35)
+    comp(tr, early, F69, [(0, 5 + push)], 1.1)
+    comp(tr, bar, F69, [(6, 2)], 0.85)
+    walk(tr, early, [(0, 29, 3 + push)])
+    walk(tr, bar, [(3, 41, 1), (6, 36, 2)])
+    (_, first, length), *rest = TAG
+    tune(tr, early, [(0, first, length + push)], sparkle=1)
+    tune(tr, bar, rest, sparkle=1)
 
 
-def leaves(tr: Tracks, bar: float, start: float, end: float, *, pan: float = 0) -> None:
-    """Gold Leaves from step `start`, gathering speed towards the hit on `end`, where the last bell rings."""
-    for i, pitch in enumerate((*LEAVES, *LEAVES[1:])):
-        step = round(start + (end - start) * (i / 10) ** 0.8)
-        bell = chime(pitch - 12 * (i > 5), 0.8).mean(axis=1)
-        tr.put("bell", stereo(bell, pan + (0.25 if i % 2 else -0.25)), bar, step, 0.36 + 0.02 * i)
+def result(tr: Tracks, bar: float, *, push: int = 0) -> None:
+    """Half a bar that asks, then half a bar of TAG that answers, `push` sixteenths early."""
+    last = 8 - push
+    # The swung last sixteenth would trail a chord that comes in on it, so `tag` plays that one straight.
+    groove(tr, bar, steps=8 - push % 2, busy=True)
+    comp(tr, bar, C9, [(0, 3), (3, 2), *([(6, 2)] if last > 6 else [])], 1.15)
+    tr.put("pad", pad((*C9, 67, 70), last * STEP, tone=1600), bar, 0, 0.9)
+    walk(tr, bar, [(0, 36, 3), (3, 43, 1), (4, 40, 2), *([(6, 28, last - 6)] if last > 6 else [])])
+    tune(tr, bar, [(at, p, min(n, last - at)) for at, p, n in TURN if at < last], gain=1.1, sparkle=0.9)
+    fill(tr, bar, [last - 2, last - 1], 0.35)
+    tag(tr, bar + 0.5, push=push)
+
+
+def leaves(tr: Tracks, start: float, end: float) -> None:
+    """Gold Leaves between two film times in seconds, gathering speed. The last bell is the hit."""
+    for i, pitch in enumerate(LEAVES):
+        time = start + (end - start) * (i / 5) ** 0.8
+        bell = chime(pitch, 0.9).mean(axis=1)
+        tr.put("bell", stereo(bell, 0.3 if i % 2 else -0.3), time / BAR, 0, 0.42 + 0.03 * i)
 
 
 def ticks(tr: Tracks, bar: float, steps: range, gain: float = 0.35) -> None:
@@ -127,9 +143,8 @@ def blind(tr: Tracks, bar: float) -> None:
     """Heard from the next room at first, because the agent cannot see. ROOT holds through the leaves."""
     tr.put("low", thump(ROOTS[F69]), bar, 0, 0.5)
     play(tr, bar)
-    leaves(tr, bar + 1, 4, 12)
-    turn(tr, bar + 2)
-    tag(tr, bar + 2.5)
+    leaves(tr, 10.059, 10.547)
+    result(tr, bar + 2)
 
 
 def eyes(tr: Tracks, bar: float) -> None:
@@ -145,9 +160,8 @@ def eyes(tr: Tracks, bar: float) -> None:
             tr.put("arp", stereo(sound, 0.6 if step % 2 else -0.6), bar + i, step, 0.32 - 0.08 * i)
     tune(tr, bar, [(8, 81, 3), (11, 79, 1), (12, 77, 4)], sparkle=0.5)
     tune(tr, bar + 1, [(0, 74, 3), (4, 77, 3), (10, 76, 2), (12, 79, 4)], gain=0.9, sparkle=0.5)
-    leaves(tr, bar + 1, 2, 10)
-    turn(tr, bar + 2)
-    tag(tr, bar + 2.5)
+    leaves(tr, 14.931, 15.469)
+    result(tr, bar + 2)
 
 
 def sound(tr: Tracks, bar: float) -> None:
@@ -189,8 +203,7 @@ def build(tr: Tracks, bar: float, chord: tuple[int, ...], figure: tuple[int, ...
         tr.put("arp", mallet(pitch, STEP * 1.4), bar, step, 0.3 + 0.025 * step)
         tr.put("chip", chip(pitch, STEP, 0.25), bar, step, 0.02 * step)
     groove(tr, bar, busy=True, power=0.95)
-    turn(tr, bar + 1)
-    tag(tr, bar + 1.5)
+    result(tr, bar + 1, push=2)
 
 
 def screen(tr: Tracks, bar: float) -> None:
@@ -209,18 +222,15 @@ def duel(tr: Tracks, bar: float) -> None:
     half(tr, bar + 0.5, Bbmaj9, gain=1.1)
     ticks(tr, bar, range(0, 16, 2), 0.45)
     tune(tr, bar, [(0, 74, 2), (4, 77, 2), (8, 74, 2), (12, 79, 3)], gain=0.9, sparkle=0.4)
-    turn(tr, bar + 1)
-    tag(tr, bar + 1.5)
+    # Cards up.
+    groove(tr, bar + 1, steps=8, busy=True)
+    half(tr, bar + 1, Gm11, gain=1.1)
+    tune(tr, bar + 1, [(2, 77, 1), (3, 79, 3), (6, 77, 2)], sparkle=0.6)
+    result(tr, bar + 1.5, push=1)
     # They swap trees, and the clock starts again.
-    swap = bar + 2
-    groove(tr, swap, busy=True)
-    half(tr, swap, Dm11)
-    ticks(tr, swap, range(0, 8, 2), 0.45)
-    tune(tr, swap, [(0, 74, 2), (2, 77, 1), (3, 79, 3), (6, 77, 2)], sparkle=0.6)
-    comp(tr, swap + 0.5, C9, [(0, 3), (3, 2), (6, 2)])
-    walk(tr, swap + 0.5, [(0, 36, 3), (3, 43, 1), (4, 40, 2), (6, 28, 2)])
-    leaves(tr, swap, 6, 16)
-    tag(tr, bar + 3)
+    ticks(tr, bar + 2, range(4, 12, 2), 0.45)
+    leaves(tr, 35.942, 36.445)
+    result(tr, bar + 2.5, push=1)
 
 
 def change(tr: Tracks, bar: float) -> None:
@@ -245,8 +255,7 @@ def change(tr: Tracks, bar: float) -> None:
     comp(tr, again + 0.5, Bbmaj9, [(0, 3), (3, 2), (6, 2)])
     walk(tr, again, [(0, 38, 3), (3, 45, 1), (6, 36, 2), (8, 34, 3), (11, 41, 1), (13, 38, 1), (14, 34, 2)])
     tune(tr, again, THEME[:8], sparkle=1)
-    turn(tr, bar + 2)
-    tag(tr, bar + 2.5)
+    result(tr, bar + 2, push=1)
 
 
 def outro(tr: Tracks, bar: float) -> None:
