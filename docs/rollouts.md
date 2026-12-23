@@ -80,7 +80,8 @@ It prints only what is wrong, then one line with the count. `--all` shows every 
 ### When you change a game that has rollouts
 
 The hash of `task/` does not cover the files that a task copies from the game's `environment/`. `<game>/seal.json` does: posting a
-rollout notes which files the task copied, for this version of the game. If one of them changes later, `validate` and the tests
+rollout notes which files the task copied, for this version of the game. Files that it copies from another game's `environment/`
+count too, for the game that the task belongs to. If one of them changes later, `validate` and the tests
 fail and say so. Then either undo the change, or raise `version` in `environment.toml` and run:
 
 ```bash
