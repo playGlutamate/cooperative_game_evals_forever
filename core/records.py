@@ -81,11 +81,10 @@ class Board:
         return not self.beats(self.mark, value)
 
     def entries(self) -> list[Entry]:
-        """The best first."""
-        found = []
-        for file in (self.folder / "records").glob(f"*{self.suffix}"):
-            value, _, author = file.name.removesuffix(self.suffix).partition("_")
-            found.append(Entry(float(value), author, file))
+        """The best first. A file with another name is no entry: a test refuses it, and nothing here stops."""
+        form = re.compile(rf"(\d+(?:\.\d+)?)_({NAME.pattern}){re.escape(self.suffix)}")
+        named = ((form.fullmatch(file.name), file) for file in (self.folder / "records").iterdir())
+        found = [Entry(float(name[1]), name[2], file) for name, file in named if name]
         return sorted(found, key=lambda e: (-e.value if self.more_is_better else e.value, e.author))
 
     def leader(self) -> str:
@@ -165,6 +164,8 @@ def _judge(board: Board, file: Path) -> tuple[float, str]:
     print(f"{board.said(value)}. To beat: {board.leader()}.")
     if not problem and not board.passes(value):
         problem = f"it takes {board.limit}"
+    if not problem and any(e.value == value for e in entries):
+        problem = "somebody has exactly that already, and a tie does not enter"
     if not problem and (not entries or board.beats(value, entries[0].value)):
         print("That is a new record!")
     elif not problem:
@@ -179,13 +180,8 @@ def _enter(board: Board, file: Path, author: str) -> None:
     value, problem = _judge(board, file)
     if problem:
         raise UsageError(f"this cannot enter yet: {problem}")
-    data = file.read_bytes()
-    if same := next((e for e in board.entries() if e.file.read_bytes() == data), None):
-        raise UsageError(f"this very file is on the board already, by {same.author}")
     target = board.folder / "records" / f"{board.written(value)}_{author}{board.suffix}"
-    if target.exists():
-        raise UsageError(f"{target.name} is on the board already. A tie does not replace it")
-    target.write_bytes(data)
+    target.write_bytes(file.read_bytes())
     path = target.relative_to(tasks.ENVIRONMENTS.parent)
     print(
         f"\nWrote {path.as_posix()}\n\n"
@@ -199,9 +195,8 @@ def _enter(board: Board, file: Path, author: str) -> None:
 def cmd_record(args: argparse.Namespace) -> bool:
     if args.task is None:
         for board in boards().values():
-            print(
-                f"{board.name}: {board.title.lower()}\n  You make {board.make}.\n  To beat: {board.leader()}.\n"
-            )
+            print(f"{board.name}: {board.title.lower()}")
+            print(f"  You make {board.make}.\n  To beat: {board.leader()}.\n")
         print(f"Start with one: {CLI} <name>\nHow it works, also for your coding agent: docs/records.md")
         return True
     board = find(args.task)

@@ -81,8 +81,9 @@ def test_an_entry_need_not_be_the_best(board, tmp_path, capsys):
         ("9", "me", "at least 10 grams"),
         ("99 wet", "me", "it is wet"),
         ("bad", "me", "it is bad"),
-        ("50\n", "me", "on the board already, by somebody"),
-        ("50", "somebody", "A tie does not replace it"),
+        ("50\n", "me", "a tie does not enter"),
+        ("50 ", "a-copy", "a tie does not enter"),
+        ("50.2", "somebody", "a tie does not enter"),
         ("99", "../me", "not a GitHub name"),
         ("99", "", "not a GitHub name"),
     ],
@@ -92,6 +93,13 @@ def test_what_cannot_enter(board, tmp_path, text, name, why):
     with pytest.raises(UsageError, match=re.escape(why)):
         run("big_pebble", "mine", "--enter", name)
     assert len(board.entries()) == 1
+
+
+def test_a_file_with_a_wrong_name_stops_nothing(board, capsys):
+    for name in ("notes.txt", "x_me.txt", "0099_me.json", "0099_a_b.txt", "0099_.txt"):
+        (board.folder / "records" / name).write_text("99")
+    assert run()
+    assert "To beat: 50 grams" in capsys.readouterr().out
 
 
 def test_a_new_board_has_no_leader(board, tmp_path, capsys):
@@ -124,6 +132,10 @@ def test_every_real_entry_is_named_as_the_command_names_it(name):
     assert board.entries()
     assert (board.folder / board.measure).is_file()
     assert not board.look or (board.folder / board.look).is_file()
+    assert {entry.file for entry in board.entries()} == set((board.folder / "records").iterdir()), (
+        "a wrong name"
+    )
+    assert len({entry.value for entry in board.entries()}) == len(board.entries()), "a tie does not enter"
     for entry in board.entries():
         assert entry.file.name == f"{board.written(entry.value)}_{entry.author}{board.suffix}"
         assert records.NAME.fullmatch(entry.author)
