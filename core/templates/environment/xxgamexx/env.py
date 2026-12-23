@@ -61,7 +61,8 @@ class XxClassxX(GameEnvironment):
         return tuple(DIRECTIONS)
 
     def render_png(self) -> bytes:
-        # Imported here, because the containers have nothing to draw with.
+        # Imported here, because the containers have nothing to draw with. core/brush.py explains it:
+        # box, circle, oval, polygon, text and glow. Glow first, and then draw what shines on top.
         from core.brush import Board
 
         board = Board(WIDTH, HEIGHT, "#16233f")

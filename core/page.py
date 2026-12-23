@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import argparse
 import html
+import importlib
+import inspect
 import json
 import os
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Lock
 
+from core.first_look import last_change
 from interfaces import Action, GameEnvironment, Status
 from interfaces.serialization import JsonObject
 
@@ -110,7 +114,8 @@ addEventListener("keydown", event => {
   event.preventDefault();
   // A held key must not pile up moves that go on after it is let go.
   if (event.repeat && waiting) return;
-  queue(() => { if (actions.includes(name)) send("/api/step", {name}); });
+  if (actions.length) send("/api/step", {name});
+  else queue(() => { if (actions.includes(name)) send("/api/step", {name}); });
 });
 </script></body></html>
 """
@@ -123,11 +128,41 @@ class PageServer(ThreadingHTTPServer):
     def __init__(self, game: GameEnvironment, title: str, port: int) -> None:
         super().__init__((HOST, port), _Handler)
         self.game = game
+        self.notice = ""
+        module = type(game).__module__
+        # The folder that the game's package lies in: `my_game.env` is in my_game/env.py.
+        self.folder = Path(inspect.getfile(type(game))).resolve().parents[module.count(".")]
+        self.seen = last_change(self.folder)
         self.lock = Lock()
         self.moves: list[str] = []
         self.page = PAGE.replace("TITLE", html.escape(title)).encode()
         # A page on another site could otherwise reach this server through a name of its own.
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
+
+    def refresh(self) -> None:
+        """Load the game again if its files have changed. If the new code is broken, the old game goes on."""
+        now = last_change(self.folder)
+        if now == self.seen:
+            return
+        self.seen, kind = now, type(self.game)
+        mine = {
+            name: module for name, module in sys.modules.items()
+            if name != "__main__" and (file := getattr(module, "__file__", None))
+            and Path(file).resolve().is_relative_to(self.folder)
+        }  # fmt: skip
+        for name in mine:
+            del sys.modules[name]
+        try:
+            importlib.invalidate_caches()
+            game: GameEnvironment = getattr(importlib.import_module(kind.__module__), kind.__name__)()
+            game.reset()
+        except Exception as error:  # noqa: BLE001 - whatever a game that is still being written may raise
+            traceback.print_exc()
+            sys.modules.update(mine)
+            self.notice = f"Your last change does not load yet: {type(error).__name__}: {error}"
+            return
+        self.game, self.notice = game, ""
+        self.moves.clear()
 
     def handle_error(self, request: object, client_address: object) -> None:
         """A browser drops a picture it no longer needs. That is not worth a traceback."""
@@ -144,6 +179,8 @@ class _Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") not in self.server.hosts:
             self._send(403, "text/plain", b"only this machine may play")
         elif path == "/":
+            with self.server.lock:
+                self.server.refresh()
             self._send(200, "text/html; charset=utf-8", self.server.page)
         elif path == "/api/state":
             self._send_state("")
@@ -175,6 +212,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/reset":
                 with self.server.lock:
+                    self.server.refresh()
                     self.server.game.reset()
                     self.server.moves.clear()
             elif self.path == "/api/step":
@@ -199,7 +237,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "state": game.state(),
                 "status": game.status().value,
                 "actions": list(game.action_names()),
-                "message": message,
+                "message": " ".join(filter(None, (message, self.server.notice))),
                 "moves": self.server.moves,
             }
         self._send(200, "application/json", json.dumps(reply).encode())

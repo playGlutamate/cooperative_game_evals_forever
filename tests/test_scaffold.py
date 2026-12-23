@@ -109,6 +109,33 @@ def test_nothing_is_ever_overwritten(empty):
     assert (folder / "README.md").read_text(encoding="utf-8") == "mine"
 
 
+def test_a_change_to_the_game_shows_without_a_restart(empty):
+    folder, _ = scaffold.create("someone/changing_pond")
+    environment = folder.parent.parent / "environment"
+    code = environment / "changing_pond" / "env.py"
+    server = page.PageServer(load_environment(environment), "Pond", 0)
+    try:
+        works, clock = code.read_text(encoding="utf-8"), code.stat().st_mtime
+
+        def save(text):
+            nonlocal clock
+            clock += 5
+            code.write_text(text, encoding="utf-8")
+            os.utime(code, (clock, clock))
+            server.refresh()
+            return server.game
+
+        first = server.game
+        server.refresh()
+        assert server.game is first, "nothing changed"
+        second = save(works.replace("START = (3, 2)", "START = (0, 0)"))
+        assert second.state()["player"] == [0, 0] and not server.notice
+        assert save("def broken(") is second and "SyntaxError" in server.notice
+        assert save(works).state()["player"] == [3, 2] and not server.notice
+    finally:
+        server.server_close()
+
+
 def test_the_page_plays_the_game_and_refuses_strangers(empty):
     folder, _ = scaffold.create("someone/stone_page")
     game = load_environment(folder.parent.parent / "environment")

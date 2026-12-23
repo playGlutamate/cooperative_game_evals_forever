@@ -21,8 +21,12 @@ TIME_LIMIT = 10
 
 def first_look(environment: Path) -> bytes | None:
     """A PNG, or None if the game cannot draw itself. Drawn again whenever a file of the game changes."""
+    return _draw(environment, last_change(environment))
+
+
+def last_change(environment: Path) -> int:
     files = (f for f in environment.rglob("*") if f.is_file() and "__pycache__" not in f.parts)
-    return _draw(environment, max((f.stat().st_mtime_ns for f in files), default=0))
+    return max((f.stat().st_mtime_ns for f in files), default=0)
 
 
 @lru_cache(maxsize=64)

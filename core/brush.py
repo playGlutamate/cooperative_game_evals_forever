@@ -8,6 +8,7 @@
 
 Every position is the middle of a tile and every size is in tiles, so 3.5 lies between columns 3 and 4.
 A colour is anything Pillow knows. With two more digits, as in `#00000060`, it is see-through.
+`text` knows plain English letters, digits and signs only. Everything else becomes a crossed box.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class Board:
         right, bottom = self._at(x + width / 2, y + height / 2)
         self._draw.rounded_rectangle((left, top, right - 1, bottom - 1), rounded * self._tile, colour)
 
-    def shape(self, corners: Iterable[tuple[float, float]], colour: str) -> None:
+    def polygon(self, corners: Iterable[tuple[float, float]], colour: str) -> None:
         self._draw.polygon([self._at(x, y) for x, y in corners], colour)
 
     def text(self, x: float, y: float, words: str, size: float, colour: str) -> None:
