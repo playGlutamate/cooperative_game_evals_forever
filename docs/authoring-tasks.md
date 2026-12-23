@@ -2,6 +2,19 @@
 
 New here? [Put your first game up](first-game.md) builds a whole game and task step by step. This page is the reference.
 
+## Pick a shape
+
+![Four shapes: one agent plays a game, a team shares one board, two agents play against each other, or an agent with a shell hands in a file](media/task_shapes.svg)
+
+| Shape | `task.toml` | One to read first |
+|---|---|---|
+| Solo | `kind = "session"` | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test) |
+| Team | `kind = "session"`, `players` above 1 | [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) |
+| Opponents | the same, with `competitive = true` | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) |
+| Workshop | `kind = "workspace"` | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) |
+
+## The files
+
 A task lives at `playtest_environments/<shard>/<user>/<environment>/derived_tasks/<task>/`:
 
 ```
@@ -94,6 +107,19 @@ the hash of the original file so that nobody is graded against another version.
 
 "No emulator" can only mean that none is provided. Agents may write their own, and Docker Desktop runs programs for
 other processors in every container through `qemu`, even when the image does not contain it.
+
+## Make it hard to fake
+
+An agent that is stuck will try whatever works. Before you publish, try to win your own task without playing it.
+
+| The shortcut | What closes it | Where to see it |
+|---|---|---|
+| Claim a win | The grader replays the actions and ignores what anyone says | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/task/verifier/verify_play.py) |
+| Find the answer lying around | The reference is in `verifier/` only, and the workspace image gets only what the agent may see | [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) |
+| Read a hidden rule in a message | A test searches everything the agent sees for words that give it away | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/tests/test_task.py) |
+| Hand in code that attacks the grader | It runs as another user, in a folder without the reference or the verdict | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic/task/verifier/jail.py) |
+| Learn what the opponent chose | Both players get the same answer, whoever chose first | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head/task/session/duel_session.py) |
+| Win by luck | Let random moves play it a few hundred times. If they often win, make the level harder or the budget smaller | |
 
 ## Before you open a pull request
 
