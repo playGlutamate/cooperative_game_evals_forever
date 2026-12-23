@@ -23,6 +23,7 @@ from core import (
     rollouts,
     scaffold,
     seal,
+    site,
     tasks,
 )
 from core.affected import affected, changed_files
@@ -185,6 +186,7 @@ def main() -> int:
     doctor.add_commands(commands)
     play.add_commands(commands)
     gallery.add_commands(commands)
+    site.add_commands(commands)
 
     listing.add_commands(commands)
 

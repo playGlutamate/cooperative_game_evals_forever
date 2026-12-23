@@ -420,6 +420,29 @@ function drawReach(ctx, T, { at, loudness, source }, clock) {
   ctx.setLineDash([]);
 }
 
+/** A step that cannot be taken: the course knocks against the rock, in red. `age` runs from 0 to 1. */
+function drawRefusal(ctx, T, { from, to, age }) {
+  const knock = 0.5 + 0.12 * Math.sin(age * Math.PI * 5) * (1 - age);
+  const end = [0, 1].map((n) => (from[n] + (to[n] - from[n]) * knock + 0.5) * T);
+  ctx.save();
+  ctx.globalAlpha = 1 - age ** 3;
+  ctx.strokeStyle = INK.glow;
+  ctx.lineWidth = T * 0.12;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo((from[0] + 0.5) * T, (from[1] + 0.5) * T);
+  ctx.lineTo(...end);
+  ctx.stroke();
+  const size = T * 0.17;
+  ctx.beginPath();
+  ctx.moveTo(end[0] - size, end[1] - size);
+  ctx.lineTo(end[0] + size, end[1] + size);
+  ctx.moveTo(end[0] + size, end[1] - size);
+  ctx.lineTo(end[0] - size, end[1] + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Which of the rocks fell after the chart was drawn. */
 function rubbleOf(grid, chart) {
   return grid.map((row, y) => [...row].map((c, x) => (c === "#" && chart[y][x] !== "#" ? "#" : ".")).join(""));
@@ -432,9 +455,9 @@ function rubbleOf(grid, chart) {
  * animate pass `clock` in seconds, and `t` from 0 to 1 while the last round plays out: the submarine moves,
  * the sounds spread, the beast answers. `crew` hides what the crew cannot know:
  * `{ rocks: [rows], fallen: [rows], beast: { at: [x, y], age } | null }`. `reach` lists sounds not made yet, as
- * `{ at, loudness, source }`, to show who would hear them.
+ * `{ at, loudness, source }`, to show who would hear them. `refused` is a step into rock, as `{ from, to, age }`.
  */
-export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], reach = [], hud = true } = {}) {
+export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], reach = [], refused = null, hud = true } = {}) {
   const T = tile;
   const [columns, rows] = [state.grid[0].length, state.grid.length];
   const [width, height] = [columns * T, rows * T];
@@ -572,6 +595,7 @@ export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = f
     ctx.fillStyle = STATION_COLOURS.helm;
     ctx.fill();
   }
+  if (refused) drawRefusal(ctx, T, refused);
   const tilt = moved && t < 0.42 ? clamp(along(state.sub_path, part(t, 0, 0.42))[3], -1, 1) * 0.35 : 0;
   drawSub(ctx, T, sx, sy, facing, tilt, state, clock);
 
