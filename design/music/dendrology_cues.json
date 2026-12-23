@@ -28,7 +28,7 @@
   {"time": 16.875, "sound": "passed", "gain": 0.8, "pitch": -3, "pan": 0.2, "duck": 0.25},
   {"time": 17.8125, "sound": "impact", "gain": 0.8, "pitch": -3},
   {"time": 18.613, "sound": "whoosh", "gain": 0.55},
-  {"time": 19.062, "sound": "typing", "gain": 0.91, "length": 1.37},
+  {"time": 18.813, "sound": "typing", "gain": 0.91, "length": 1.6},
   {"time": 21.3281, "sound": "first_second", "gain": 1.2},
   {"time": 22.328, "sound": "pling", "gain": 0.6},
   {"time": 22.5, "sound": "passed", "gain": 0.8, "pitch": -3, "duck": 0.25},
