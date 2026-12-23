@@ -28,6 +28,8 @@ from film_page import POLICY, assemble, pack  # noqa: E402
 from live import HOST, LocalHandler, LocalServer  # noqa: E402
 
 SCHEMA = "deeproot-training/1"
+AGAIN = "uv run python -m core.cli train deeproot"
+RUNS = WEB.parents[5] / "runs"  # where `core.cli train` writes, unless it is told another folder
 
 
 class Training:
@@ -52,7 +54,14 @@ class Training:
         lines = [json.loads(line) for line in whole[after:].splitlines()]
         if after == 0 and lines and lines[0].get("schema") != SCHEMA:
             raise ValueError(f"{path} is not {SCHEMA}")
-        return {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
+        news = {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
+        return news | {"command": self.command()}
+
+    def command(self) -> str:
+        """What trains the bot of this folder further, without the number of rounds."""
+        if self.folder.parent == RUNS and self.folder.name.startswith("deeproot-training"):
+            return AGAIN
+        return f'{AGAIN} --out "{self.folder}"'
 
     def film(self, number: int) -> bytes | None:
         """The film of a round, gzipped."""

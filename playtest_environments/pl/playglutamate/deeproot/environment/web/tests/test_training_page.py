@@ -161,3 +161,31 @@ def test_the_last_test_counts_only_until_somebody_trains_further(planned, lines,
     script += "for (const line of told) s.take(line); console.log(Boolean(s.test));"
     done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == str(over).lower()
+
+
+def test_the_command_names_the_folder_only_if_it_must(tmp_path):
+    usual = training_page.Training(training_page.RUNS / "deeproot-training")
+    assert usual.news()["command"] == "uv run python -m core.cli train deeproot"
+    assert training_page.RUNS.parent.joinpath("AGENTS.md").is_file()
+    other = training_page.Training(tmp_path / "my bots")
+    assert other.news()["command"].endswith(f' --out "{other.folder}"')
+
+
+def test_a_page_to_share_does_not_tell_where_it_was_made(folder):
+    write(folder, START, a_round(0))
+    assert str(folder) not in training_page.page_of(folder)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 40)])
+def test_the_page_tells_what_the_bot_cannot_do_yet(done, rounds):
+    source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
+    source = source[source.index("const ENOUGH") : source.index("class Films")]
+    check = {"games": 24, "reached": [24, 13, 12, 0]}
+    story = json.dumps({"last": {"round": done, "check": check}, "test": {"games": 200}})
+    script = f"const NINE = ['a', 'b', 'c', 'd'], titleOf = (name) => [name]; {source};"
+    script += f"console.log(JSON.stringify(progress({story})))"
+    told = json.loads(
+        subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+    )
+    assert (told["can"], told["not"], told["rounds"]) == (["a", "b"], ["c", "d"], rounds)
