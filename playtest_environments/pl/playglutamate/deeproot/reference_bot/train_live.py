@@ -442,6 +442,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0, help="another number gives another training")
     parser.add_argument("--out", type=Path, help="the folder to write to, default runs/deeproot-training")
     args = parser.parse_args()
+    # A shell script starts background programs with Ctrl+C switched off.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     if args.rounds is not None and args.rounds < 1:
         parser.error("--rounds must be at least 1")
     folder = args.out or (FOLDER.with_name(f"{FOLDER.name}-quick") if args.quick else FOLDER)
