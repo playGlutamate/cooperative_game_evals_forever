@@ -245,7 +245,7 @@ def test_a_leak_in_a_name_that_is_no_text_can_be_printed(repo, tmp_path):
     folder = tmp_path / "handed in"
     folder.mkdir()
     try:
-        (folder / os.fsdecode(b"bad\xff.txt")).write_text(ADDRESS, "utf-8")
+        (folder / "bad\udcff.txt").write_text(ADDRESS, "utf-8")
     except OSError:
         pytest.skip("this system takes only names that are text")
     assert pack(folder, repo.rollout / SUBMISSION)
