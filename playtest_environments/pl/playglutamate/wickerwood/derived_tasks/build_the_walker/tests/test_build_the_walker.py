@@ -68,7 +68,11 @@ def walk(verify, monkeypatch):
     return run
 
 
-@pytest.mark.parametrize("answer", [None, 0, -1, 99, 1.0, True, "1", [1], {"number": 1}, 10**400])
+NONSENSE = [None, 0, -1, 99, 1.0, True, "1", [1], {"number": 1}, 10**400]
+HOSTILE = [float("nan"), float("inf"), "\ud800", [[[]]], {}, ""]
+
+
+@pytest.mark.parametrize("answer", NONSENSE + HOSTILE)
 def test_nonsense_becomes_the_last_option(walk, answer):
     walked = walk(lambda seen: answer)
     honest = walk(lambda seen: len(seen["options"]))
@@ -86,9 +90,9 @@ def test_a_stopped_bot_keeps_its_floors_but_does_not_win(verify, walk):
 
     walked = walk(act)
     assert (walked.problem, len(walked.picks)) == ("enough", 3)
-    verdict = verify.summarise([walked] * 30)
+    verdict = verify.summarise([walked] * 60)
     assert not verdict.passed
-    assert "30 walks were cut short, the first because enough" in verdict.summary
+    assert "60 walks were cut short, the first because enough" in verdict.summary
     assert verify.replay(5, walked).outcome == "playing"
 
 
@@ -98,16 +102,16 @@ def test_the_pass_mark(verify):
     mark = verify.WINS_NEEDED
 
     def verdict(wins):
-        return verify.summarise([verify.Walked(won)] * wins + [verify.Walked(lost)] * (30 - wins))
+        return verify.summarise([verify.Walked(won)] * wins + [verify.Walked(lost)] * (60 - wins))
 
     assert not verdict(mark - 1).passed
     assert verdict(mark).passed
-    assert verdict(30).reward == 1.0
+    assert verdict(60).reward == 1.0
     assert verdict(0).reward == 0.0
 
 
-def test_the_woods_are_thirty_different_ones_that_cannot_be_guessed(verify):
-    assert len(set(verify.SEEDS)) == 30
+def test_the_woods_are_sixty_different_ones_that_cannot_be_guessed(verify):
+    assert len(set(verify.SEEDS)) == 60
     assert all(2**62 < seed < 2**63 for seed in verify.SEEDS)
 
 

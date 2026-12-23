@@ -15,7 +15,7 @@ from pathlib import Path
 
 from core.containers import Session, Workspace, build, verify
 from core.errors import InfraError
-from core.harness import AgentRun, load
+from core.harness import AgentRun, load, plain
 from core.models import harness_label
 from core.tasks import REPO, Task, find_task
 from interfaces import (
@@ -49,6 +49,7 @@ VIEW_IMAGE = ToolSpec(
     "Look at a PNG file in your container.",
     {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
 )
+MAX_COMMAND_BYTES = 120_000
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -87,10 +88,18 @@ class TurnTaker:
 def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> ToolResult:
     if tool == "bash":
         limit = max(1, min(int(arguments.get("timeout_sec") or 120), 600))
-        code, output = workspace.bash(str(arguments["command"]), limit)
+        command = str(arguments["command"])
+        # The system takes neither as one argument, and says so with an exception.
+        if "\0" in command or len(command.encode()) > MAX_COMMAND_BYTES:
+            return text_result(
+                f"Nothing was done: a command has at most {MAX_COMMAND_BYTES // 1000} kB and no zero bytes. "
+                "Write long files in several parts.",
+                is_error=True,
+            )
+        code, output = workspace.bash(command, limit)
         return text_result(f"{output}\n[exit code {code}]".strip())
     try:
-        data = workspace.read(str(arguments["path"]))
+        data = workspace.read(str(arguments["path"]).replace("\0", ""))
     except FileNotFoundError:
         return text_result("No such file.", is_error=True)
     if not data.startswith(PNG_MAGIC):
@@ -276,7 +285,7 @@ def record_rollout(
         status=result.attempt.status,
         verdict=result.verdict,
         agents=result.attempt.usage,
-        final_messages=result.attempt.final_messages,
+        final_messages=tuple(plain(m) for m in result.attempt.final_messages),
         has_replay=replay.is_file(),
         players=tuple(lineup),
         harness=harness_label(lineup),
@@ -286,7 +295,7 @@ def record_rollout(
     write_record(record, folder)
     for player, transcript in enumerate(result.attempt.transcripts):
         name = "transcript.jsonl" if task.players == 1 else f"transcript_player_{player + 1}.jsonl"
-        (folder / name).write_text("".join(canonical_json(e) + "\n" for e in transcript), "utf-8")
+        (folder / name).write_text("".join(canonical_json(plain(e)) + "\n" for e in transcript), "utf-8")
     if replay.is_file():
         (folder / "replay.json").write_bytes(replay.read_bytes())
         frames = output / "verdict" / "frames"

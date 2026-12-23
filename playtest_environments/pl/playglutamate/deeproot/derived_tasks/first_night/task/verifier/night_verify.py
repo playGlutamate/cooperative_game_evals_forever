@@ -39,7 +39,7 @@ def play(steps: object) -> tuple[Game, Replay]:
         actions.append({"name": name, "args": args})
         if number % every == 0 or number == len(steps):
             states.append(ReplayStep(Action(name, 0, args), game.to_json(), game.message))
-    outcome = Status.WON if all(goal in game.milestones for goal in GOALS) else Status.LOST
+    outcome = Status.WON if all(goal in game.latched for goal in GOALS) else Status.LOST
     # These are some of the states. `run` has every action, so that a film can be made of all of it.
     meta: JsonObject = {"resimulate": False, "run": {"seed": SEED, "actions": actions}}
     return game, Replay(ENVIRONMENT_ID, ENVIRONMENT_VERSION, start, tuple(states), outcome, meta)
@@ -50,7 +50,7 @@ def grade(path: Path) -> tuple[Verdict, Replay | None]:
         game, replay = play(json.loads(path.read_bytes())["steps"])
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
         return Verdict(passed=False, reward=0.0, summary=f"there is no valid record: {error}"), None
-    reached = [goal for goal in GOALS if goal in game.milestones]
+    reached = [goal for goal in GOALS if goal in game.latched]
     alive = game.status == "playing"
     if not alive:
         end = f"died at step {game.step_count}"

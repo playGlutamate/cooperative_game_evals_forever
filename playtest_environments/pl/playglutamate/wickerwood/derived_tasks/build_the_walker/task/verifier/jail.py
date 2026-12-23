@@ -141,7 +141,10 @@ class Player:
         return answer
 
     def _last_words(self) -> str:
-        self._process.wait(5)
+        try:
+            self._process.wait(5)
+        except subprocess.TimeoutExpired:  # it has closed its answers and lives on
+            return "the bot stopped answering"
         self._errors.seek(max(0, self._errors.seek(0, os.SEEK_END) - 300))
         lines = self._errors.read().decode(errors="replace").strip().splitlines()
         return f"the bot stopped: {lines[-1][:200] if lines else self._process.returncode}"

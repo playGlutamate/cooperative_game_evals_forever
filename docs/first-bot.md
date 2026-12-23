@@ -188,4 +188,4 @@ line `lost in` says where to look first. `cards.py` in the game's folder has eve
 explains the words.
 
 The same bot file is what the task [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker)
-asks of a model. It has to win 18 of 30 hidden woods, and gets none of the help that you had here.
+asks of a model. It has to win 42 of 60 hidden woods, and gets none of the help that you had here.

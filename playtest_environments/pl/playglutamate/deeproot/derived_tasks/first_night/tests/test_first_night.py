@@ -154,3 +154,26 @@ def test_the_prompt_tells_the_truth():
     assert not game.is_night
     game.step_count = 360
     assert game.is_night
+
+
+def test_surviving_counts_without_the_goals_before_it(graded):
+    """Somebody who only digs in, by hand, reaches one goal of the four."""
+    session = NightSession()
+    x, y, z = session.game.observe()["pos"]
+    for down in (1, 2, 3):
+        use(session, "mine", x=x, y=y - down, z=z)
+    # Two deep is not enough: nothing solid would be beside the lid.
+    use(session, "place", block="dirt", x=x, y=y - 1, z=z)
+    wait_for_the_end(session)
+    assert "1 of 4 goals: first_night" in said(session, "look")
+    verdict, _ = graded(session.export())
+    assert (verdict.passed, verdict.reward) == (False, 0.25)
+    assert [check.passed for check in verdict.checks] == [False, False, False, True]
+
+
+def test_a_workbench_out_of_reach_is_explained():
+    last = next(i for i, e in enumerate(SOLUTION) if e["arguments"] == {"item": "wood_pick"})
+    session = solve(SOLUTION[:last])
+    session.game.players[0].y += 9
+    refused = said(session, "craft", item="wood_pick")
+    assert "at most 4 blocks to the side, and at most 3 above or 2 below your feet" in refused

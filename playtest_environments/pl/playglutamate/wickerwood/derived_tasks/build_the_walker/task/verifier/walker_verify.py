@@ -87,7 +87,8 @@ def summarise(walked: list[Walked]) -> Verdict:
         summary += f"; {len(problems)} walks were cut short, the first because {problems[0]}"
     return Verdict(
         passed=wins >= WINS_NEEDED,
-        reward=round(sum(floors) / (count * FLOORS), 4),
+        # Floors alone would say little about good bots, which clear most of them even when they lose.
+        reward=round(sum(floors) / (count * FLOORS) / 2 + wins / count / 2, 4),
         summary=summary,
         checks=tuple(
             Check(
