@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -124,7 +125,10 @@ def test_a_level_goes_into_the_slot_and_nowhere_else():
 @pytest.fixture
 def cartridge_folder(tmp_path, monkeypatch):
     """The emulator beside the verifier, as in its image."""
-    library = next((EMULATOR / "emulator" / "build").glob("libgba_host.*"))
+    library = next((EMULATOR / "emulator" / "build").glob("libgba_host.*"), None)
+    if library is None and not os.environ.get("CI"):
+        pytest.skip("build the emulator first")
+    assert library is not None, "CI has to build the emulator before the tests"
     monkeypatch.setenv("GBA_HOST_LIBRARY", str(library))
     (tmp_path / "press.py").write_bytes((VERIFIER / "press.py").read_bytes())
     (tmp_path / "gba.py").write_bytes((EMULATOR / "dendrology_battle" / "emulator.py").read_bytes())

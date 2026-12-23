@@ -1,5 +1,5 @@
 "use strict";
-// Reads a film (docs/swarm/BRIEF.md holds the format) and answers "what is true at frame f?".
+// Reads a film (../README.md holds the format) and answers "what is true at frame f?".
 
 const SNAPSHOT_EVERY = 256;
 const REACH = 40; // frames to look ahead for the block that a "mine" is working on
@@ -78,6 +78,9 @@ class Film {
       if (name === "boss_down") this.fight[1] = f;
     }
   }
+
+  // A film can begin in the middle of a game, after some milestones.
+  get reached() { return Math.max(this.milestones.length, this.json.result?.milestones?.length ?? 0); }
 
   // The film counts yaw clockwise from north (-z). Here every body is modelled looking along +z.
   static #turnBodies({ player, mobs = [] }) { for (const body of [player, ...mobs]) body.yaw = (540 - (body.yaw ?? 0)) % 360; }

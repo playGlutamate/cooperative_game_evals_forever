@@ -70,11 +70,27 @@ It prints only what is wrong, then one line with the count. `--all` shows every 
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
+- have met the same game: see the next section;
 - have a replay that gives the same states when its actions are played again;
 - claim no more than that replay shows. An attempt that passed has the outcome `won`. In a match `won` means that
   player 1 won and `lost` that player 1 did not, while a match that a player gave up may still be `playing`;
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
   This is a pattern search, so read a transcript yourself before you post it.
+
+### When you change a game that has rollouts
+
+The hash of `task/` does not cover the files that a task copies from the game's `environment/`. `<game>/seal.json` does: posting a
+rollout notes which files the task copied, for this version of the game. If one of them changes later, `validate` and the tests
+fail and say so. Then either undo the change, or raise `version` in `environment.toml` and run:
+
+```bash
+uv run python -m core.cli seal <game>
+```
+
+Rollouts made with the old version stop counting only for tasks whose copied files have changed. A game without posted rollouts
+needs no seal. The files that tasks copy from `interfaces/` and `core/` are not covered.
+Write plain paths in a task's `COPY` lines: a test refuses variables, brackets, here-documents and bind mounts, because a file that
+is copied in such a way could change unseen.
 
 Playback starts from the replay's own `initial_state`, so other levels work. These rules apply to verifiers that
 write replays:
@@ -95,7 +111,7 @@ uv run python -m core.cli catalog --model haiku --task basic_play_test --json
 ```
 
 `--json` prints environments, tasks and full rollout records with their paths. Rollouts of an older version of a
-task have `"current": false` and do not count in the table.
+task, or made with other files of its game, have `"current": false` and do not count in the table.
 
 The same from Python:
 

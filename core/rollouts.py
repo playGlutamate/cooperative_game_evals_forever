@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import get_args
 
-from core import tasks
+from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
@@ -42,6 +42,8 @@ CATALOG_SCHEMA = "cge-catalog/1"
 RESULTS = ("Wins", "Losses", "Draws", "Not finished")
 ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
 RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
+# How the detail of a check starts when this machine cannot run the game. It says nothing about the rollout.
+NOT_PLAYED = "NOT PLAYED BACK"
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -136,7 +138,7 @@ class EnvironmentEntry:
 
 @dataclass(frozen=True, slots=True)
 class PostedRollout:
-    """`current` is false when the task has changed since the attempt."""
+    """`current` is false when the task, or the version of its game, has changed since the attempt."""
 
     record: RolloutRecord
     path: Path
@@ -299,7 +301,8 @@ def load_catalog() -> Catalog:
                 record = load_record(folder)
             except BAD_DATA as error:
                 raise ValueError(f"{_relative(folder)}: {error!r}; run `validate`") from error
-            rollouts.append(PostedRollout(record, folder, record.task_hash == task_hash))
+            current = record.task_hash == task_hash and seal.is_current(task, record.environment_version)
+            rollouts.append(PostedRollout(record, folder, current))
     files = sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
     return Catalog(tuple(_load_environment_entry(f) for f in files), found, tuple(rollouts))
 
@@ -366,7 +369,7 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
     try:
         problem = resimulate(load_environment(directory), replay)
     except UnavailableError as error:
-        problem = str(error)
+        return [*checks, Check(name, passed=False, detail=f"{NOT_PLAYED}: {error}")]
     except BAD_DATA as error:
         problem = f"playback stopped with {error!r}"
     return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
@@ -404,6 +407,14 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
+    now = task.environment_version()
+    checks.append(
+        Check(
+            "environment is current",
+            seal.is_current(task, record.environment_version),
+            f"played in v{record.environment_version}, now v{now}",
+        )
+    )
     # Records from before seats could differ have no lineup.
     if record.players or task.competitive:
         named = len(record.players) == task.players and record.model == task.matchup(
@@ -428,6 +439,9 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
 
 def validate() -> Iterator[tuple[str, list[Check]]]:
     """Checks for every posted rollout, one folder at a time."""
+    for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
+        if problem := seal.problem(file.parent):
+            yield _relative(file.parent), [Check("the game is as sealed", passed=False, detail=problem)]
     for root in sorted(tasks.ENVIRONMENTS.glob("*/*/*/derived_tasks/*/rollouts")):
         folders = rollout_folders(root.parent)
         strays = [
@@ -454,9 +468,15 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
 
 
 def cmd_validate(args: argparse.Namespace) -> bool:
+    """Fails also when a game could not run, because a check that did not happen must not look like one."""
     total = failed = 0
+    not_played: Counter[str] = Counter()
     for name, checks in validate():
         total += 1
+        waiting = [c for c in checks if c.detail.startswith(NOT_PLAYED)]
+        if waiting and not args.all:
+            not_played[Path(name).parts[3]] += 1
+            checks = [c for c in checks if c not in waiting]
         failed += not all(c.passed for c in checks)
         shown = checks if args.all else [c for c in checks if not c.passed]
         if shown:
@@ -464,7 +484,11 @@ def cmd_validate(args: argparse.Namespace) -> bool:
         for item in shown:
             print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
     print(f"{total} checked, {failed} failed")
-    return failed == 0
+    for game, count in not_played.items():
+        print(f"{count} replays of {game} were not played back: this machine cannot run that game yet.")
+    if not_played:
+        print("`uv run python -m core.cli doctor` says what to set up. Every other check was made.")
+    return failed == 0 and not not_played
 
 
 def cmd_catalog(args: argparse.Namespace) -> bool:
