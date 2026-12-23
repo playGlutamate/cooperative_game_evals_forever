@@ -1,0 +1,110 @@
+"""A game must not change unseen under tasks that have rollouts."""
+
+import json
+
+import pytest
+
+from core import seal
+from core.errors import UsageError
+from core.rollouts import load_catalog, validate
+from core.tasks import ENVIRONMENTS, all_tasks
+from tests.conftest import make_record, write_json
+
+
+def test_no_game_has_changed_under_its_posted_rollouts():
+    files = sorted(ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
+    problems = {file.parent.parent.name: seal.problem(file.parent) for file in files}
+    assert not any(problems.values()), problems
+
+
+def test_every_dockerfile_is_understood():
+    """Tasks whose Dockerfile names the environment must have copied files, or a change would go unseen."""
+    for task in all_tasks():
+        marker = task.environment_dir.relative_to(ENVIRONMENTS.parent).as_posix()
+        named = any(marker in f.read_text("utf-8") for f in task.directory.rglob("Dockerfile"))
+        assert bool(seal.copied_files(task.path, task.environment_dir)) == named, task.id
+
+
+@pytest.fixture
+def game(repo):
+    """The small game of these tests, with one posted rollout and a file that the task does not copy."""
+    environment, task = repo.environment, repo.task
+    (task.directory / "verifier").mkdir(exist_ok=True)
+    home = environment.relative_to(environment.parents[4]).as_posix()
+    (task.directory / "verifier" / "Dockerfile").write_text(
+        f"FROM x AS y\nCOPY --from=y /a /b\nCOPY --chown=me \\\n  {home}/counter {home}/lev*.txt /app/\n",
+        "utf-8",
+    )
+    (environment / "counter").mkdir(exist_ok=True)
+    (environment / "counter" / "rules.py").write_text("ONE = 1\n", "utf-8")
+    (environment / "level.txt").write_text("a", "utf-8")
+    (environment / "notes.md").write_text("a", "utf-8")
+    # The fixture's rollout was made before the task had a verifier.
+    write_json(repo.rollout / "rollout.json", make_record(task))
+    return repo
+
+
+def raise_version(environment, new):
+    file = environment / "environment.toml"
+    text = file.read_text("utf-8")
+    file.write_text(text.replace(f'version = "{seal.version(environment)}"', f'version = "{new}"'), "utf-8")
+
+
+def test_only_the_files_that_a_task_copies_count(game):
+    environment = game.environment
+    assert "is not sealed" in seal.problem(environment)
+    assert seal.seal(environment)
+    assert not seal.seal(environment)
+    (environment / "notes.md").write_text("b", "utf-8")
+    (environment / "counter" / "__pycache__").mkdir()
+    (environment / "counter" / "__pycache__" / "rules.pyc").write_bytes(b"x")
+    assert seal.problem(environment) is None
+    (environment / "level.txt").write_text("b", "utf-8")
+    assert "the change, or raise" in seal.problem(environment)
+    (environment / "level.txt").write_text("a", "utf-8")
+    assert seal.problem(environment) is None
+    (environment / "counter" / "new.py").write_text("", "utf-8")
+    assert "the change, or raise" in seal.problem(environment)
+
+
+def test_a_change_needs_a_new_version_and_ends_the_old_rollouts(game):
+    environment, task = game.environment, game.task
+    old = seal.version(environment)
+    seal.seal(environment)
+    (environment / "counter" / "rules.py").write_text("ONE = 2\n", "utf-8")
+    with pytest.raises(UsageError, match="raise `version`"):
+        seal.seal(environment)
+    raise_version(environment, "9.0.0")
+    assert "is not sealed" in seal.problem(environment)
+    assert seal.seal(environment)
+    assert seal.problem(environment) is None
+    assert not seal.is_current(task, old)
+    assert seal.is_current(task, "9.0.0")
+    assert set(json.loads((environment.parent / seal.SEAL).read_text("utf-8"))) == {old, "9.0.0"}
+
+
+def test_a_new_version_with_the_same_files_keeps_the_rollouts(game):
+    old = seal.version(game.environment)
+    seal.seal(game.environment)
+    raise_version(game.environment, "9.0.0")
+    (game.environment / "notes.md").write_text("b", "utf-8")
+    seal.seal(game.environment)
+    assert seal.is_current(game.task, old)
+    assert not seal.is_current(game.task, "0.0.7")  # never sealed, so nobody knows
+
+
+def failed(checks):
+    return {check.name for _, found in checks for check in found if not check.passed}
+
+
+def test_validate_and_the_catalog_say_so(game):
+    environment = game.environment
+    assert failed(validate()) == {"the game is as sealed"}
+    seal.seal(environment)
+    assert failed(validate()) == set()
+    (environment / "level.txt").write_text("b", "utf-8")
+    assert failed(validate()) == {"the game is as sealed"}
+    raise_version(environment, "9.0.0")
+    seal.seal(environment)
+    assert failed(validate()) == {"environment is current"}
+    assert [r.current for r in load_catalog().rollouts] == [False]

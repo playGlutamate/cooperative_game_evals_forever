@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import get_args
 
-from core import tasks
+from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
@@ -135,7 +135,7 @@ class EnvironmentEntry:
 
 @dataclass(frozen=True, slots=True)
 class PostedRollout:
-    """`current` is false when the task has changed since the attempt."""
+    """`current` is false when the task, or the version of its game, has changed since the attempt."""
 
     record: RolloutRecord
     path: Path
@@ -298,7 +298,8 @@ def load_catalog() -> Catalog:
                 record = load_record(folder)
             except BAD_DATA as error:
                 raise ValueError(f"{_relative(folder)}: {error!r}; run `validate`") from error
-            rollouts.append(PostedRollout(record, folder, record.task_hash == task_hash))
+            current = record.task_hash == task_hash and seal.is_current(task, record.environment_version)
+            rollouts.append(PostedRollout(record, folder, current))
     files = sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
     return Catalog(tuple(_load_environment_entry(f) for f in files), found, tuple(rollouts))
 
@@ -388,6 +389,14 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
+    now = task.environment_version()
+    checks.append(
+        Check(
+            "environment is current",
+            seal.is_current(task, record.environment_version),
+            f"played in v{record.environment_version}, now v{now}",
+        )
+    )
     # Records from before seats could differ have no lineup.
     if record.players or task.competitive:
         named = len(record.players) == task.players and record.model == task.matchup(
@@ -410,6 +419,9 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
 
 def validate() -> Iterator[tuple[str, list[Check]]]:
     """Checks for every posted rollout, one folder at a time."""
+    for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
+        if problem := seal.problem(file.parent):
+            yield _relative(file.parent), [Check("the game is as sealed", passed=False, detail=problem)]
     for root in sorted(tasks.ENVIRONMENTS.glob("*/*/*/derived_tasks/*/rollouts")):
         folders = rollout_folders(root.parent)
         strays = [

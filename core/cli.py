@@ -19,6 +19,7 @@ from core import (
     replay,
     rollouts,
     scaffold,
+    seal,
     tasks,
 )
 from core.errors import InfraError, UsageError, suggest
@@ -192,6 +193,7 @@ def main() -> int:
 
     replay.add_commands(commands)
     rollouts.add_commands(commands)
+    seal.add_commands(commands)
 
     args = parser.parse_args()
     if "run" not in args:

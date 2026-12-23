@@ -99,7 +99,7 @@ def test_bad_actions_are_refused(action):
 
 def run_cli(*args, **options):
     command = [sys.executable, ROOT / "play.py", *args]
-    return subprocess.run(command, capture_output=True, encoding="utf-8", timeout=20, **options)
+    return subprocess.run(command, capture_output=True, text=True, timeout=20, **options)
 
 
 def test_command_line(tmp_path):
