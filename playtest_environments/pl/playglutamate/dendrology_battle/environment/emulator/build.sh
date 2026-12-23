@@ -7,6 +7,23 @@ output=${1:-$here/build}
 commit=26b7884bc25a5933960f3cdcd98bac1ae14d42e2 # mGBA 0.10.5
 source=https://github.com/mgba-emu/mgba.git
 
+missing=
+need() { # <what to install> <how> <any one of these commands>...
+	what=$1 how=$2
+	shift 2
+	for name; do
+		if command -v "$name" >/dev/null 2>&1; then return; fi
+	done
+	echo "build.sh needs $what. $how" >&2
+	missing=yes
+}
+system="On macOS: xcode-select --install. On Debian or Ubuntu: sudo apt install"
+need git "$system git" git
+need CMake "Run: uv tool install cmake" cmake
+need "a C compiler" "$system build-essential" "${CC:-cc}" gcc clang
+need "a C++ compiler" "$system build-essential" "${CXX:-c++}" g++ clang++
+if [ -n "$missing" ]; then exit 1; fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
