@@ -195,7 +195,8 @@ def main(game: GameEnvironment, title: str, argv: list[str] | None = None) -> No
     if args.moves is not None:
         names = read_moves(args.moves, game.action_names())
         if unknown := sorted(set(names) - set(game.action_names())):
-            parser.error(f"unknown action {unknown[0]!r}: use {', '.join(game.action_names())}")
+            known = ", ".join(game.action_names())
+            parser.error(f"unknown action {unknown[0]!r}. Put commas between moves. The actions are: {known}")
         for name in names:
             game.step(Action(name))
         print(json.dumps({"state": game.state(), "status": game.status().value}))

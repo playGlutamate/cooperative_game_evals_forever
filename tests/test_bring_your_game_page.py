@@ -71,16 +71,42 @@ def test_the_page_has_no_step_that_the_test_overlooks():
     assert (kinds.count("edited"), kinds.count("written"), kinds.count("commands")) == (3, 4, 3)
 
 
+def failing_probe(root):
+    """In a process of its own, so that the broken game is not imported for the other tests."""
+    command = [sys.executable, "-m", "core.cli", "probe", "marble_tray"]
+    done = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8")
+    assert done.returncode == 1
+    return done.stdout
+
+
 def test_plain_chance_is_named_by_the_probe(empty):  # noqa: F811
     follow(empty)
     game = find_task("win_marble_tray").environment_dir
     rules = game / "marble_tray" / "tray.py"
     text = rules.read_text(encoding="utf-8")
     rules.write_text(text.replace('random.Random(f"{self.seed}/{self.tilts}")', "random"), encoding="utf-8")
-    command = [sys.executable, "-m", "core.cli", "probe", "marble_tray"]
-    done = subprocess.run(command, cwd=empty, capture_output=True, encoding="utf-8")
-    assert done.returncode == 1
-    assert "'bump'" in done.stdout and "Take all chance from the seed" in done.stdout
+    said = failing_probe(empty)
+    assert "'bump'" in said and "Take all chance from the seed" in said
+    assert "Everything that the game remembers" not in said, "one cause, one piece of advice"
+
+
+def test_the_probe_finds_a_small_thing_that_was_not_saved(empty):  # noqa: F811
+    follow(empty)
+    directory = find_task("win_marble_tray").environment_dir
+    adapter = directory / "marble_tray" / "env.py"
+    text = adapter.read_text(encoding="utf-8")
+    # The same tilt twice in a row counts double. It is remembered, and not saved.
+    text = text.replace(
+        "            self._tray.tilt(WAYS[action.name])\n",
+        "            self._tray.tilt(WAYS[action.name])\n"
+        "            self._tray.tilts += 5 * (getattr(self, '_last', '') == action.name == 'up')\n"
+        "            self._last = action.name\n",
+    )
+    text = text.replace("self._tray = Tray(seed)", "self._tray, self._last = Tray(seed), ''")
+    adapter.write_text(text, encoding="utf-8")
+    said = failing_probe(empty)
+    assert "ok   same actions give the same states" in said
+    assert "Saved after" in said and "'tilts'" in said
 
 
 def test_the_browser_shows_the_moves_and_does_without_a_picture(empty):  # noqa: F811

@@ -9,7 +9,8 @@ and game name in their place.
 - **The rules stand alone**, in a class or in functions, apart from `print`, `input`, pygame or whatever else shows them. If they
   are mixed, separate them first. That is most of the work.
 - **It goes turn by turn.** Nothing happens until somebody moves. A game that runs by itself needs a move that lets some time pass.
-- **A move is one of a short list of names.** So a guess such as 427 becomes one move per digit, and a click one move per square.
+- **A move is one of a short list of names.** So a guess such as 427 becomes one move per digit. If a player clicks a cell, give
+  each cell a name, such as `a1` to `c3`. The generated page and task do not know moves that carry values.
 - **The rules use only Python's standard library**, because the containers have nothing else. If you need numpy, for example, add
   `RUN pip install numpy==<version>` below the first line of both `task/session/Dockerfile` and `task/verifier/Dockerfile`. Otherwise
   everything works until `check`, which then says `No module named 'numpy'`.
@@ -175,7 +176,7 @@ uv run python -m core.cli probe marble_tray
 ```
 
 You should see two lines that start with `ok`. If not, the line says which field went wrong and after how many actions. With the old
-`random.choice`, it says that `'bump'` differs.
+`random.choice`, it says that `'bump'` differs. `probe` tries many saves, but cannot promise to find every mistake.
 
 ## 4. Replace what still talks about stones
 
@@ -274,11 +275,13 @@ If you cannot win, perhaps nobody can. Ours could not be won at first, and we ha
 ## 7. Prove that it works
 
 ```bash
+uv run ruff format playtest_environments/ad/ada
+uv run ruff check playtest_environments/ad/ada
 uv run pytest playtest_environments/ad/ada/marble_tray
 uv run python -m core.cli check win_marble_tray
 ```
 
-`check` needs Docker. You should see two lines that start with `ok`: the solution passes, and an empty attempt fails.
+`ruff` tidies your files and finds common mistakes. `check` needs Docker. You should see two lines that start with `ok`: the solution passes, and an empty attempt fails.
 
 Two files still describe the stones: `environment/README.md`, and `description` in `environment/environment.toml`. Write there what your
 game is, and in the README who made its art and under which license.
