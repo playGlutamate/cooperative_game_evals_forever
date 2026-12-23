@@ -10,9 +10,9 @@ const IRIS = beat(3.6);
 const PUNCH = beat(4);
 const PUSH = beat(5);
 const DROP = PUSH + 0.13;
-const CLOSE = DROP + 1;
+const CLOSE = DROP + 0.95;
 const RISE = CLOSE + 0.13;
-const VERDICT = beat(8.2);
+const VERDICT = beat(8);
 // When each of the six fall drawings gives way to the next. The sheep hangs in the air before it notices.
 const FALL = [0.26, 0.44, 0.6, 0.74, 0.87, 1];
 const TILE = 216;
