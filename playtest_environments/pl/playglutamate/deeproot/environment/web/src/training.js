@@ -242,10 +242,12 @@ class Page {
       hit.addEventListener("click", pick); hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       svg.append(hit);
     }
-    const at = x(last.round), end = at > wide - 90, falls = rounds.length > 1 && value(rounds.at(-2)) > value(last) && y(value(last)) < high - bottom - 34;
+    const at = x(last.round), end = at > wide - 90, under = y(value(last)) + 28;
+    // Below the point after a fall, if no earlier point is in the way there.
+    const falls = rounds.length > 1 && value(rounds.at(-2)) > value(last) && under < high - bottom - 6 && !rounds.some((r) => r !== last && x(r.round) > at - 96 && y(value(r)) > under - 24 && y(value(r)) < under + 8);
     // Beside the point, or above the top line if it would sit on it.
     const beside = y(value(last)) - 11, above = beside < top + 20 ? top - 8 : beside;
-    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(value(last)) + 28 : above, "text-anchor": end ? "end" : "start" }, way ? `${value(last).toFixed(1)} of 9` : `${last.check.wins} of ${games}`));
+    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? under : above, "text-anchor": end ? "end" : "start" }, way ? `${value(last).toFixed(1)} of 9` : `${last.check.wins} of ${games}`));
     const focus = [...box.querySelectorAll(".hit")].indexOf(document.activeElement);
     box.replaceChildren(svg);
     if (focus >= 0) box.querySelectorAll(".hit")[focus]?.focus();
