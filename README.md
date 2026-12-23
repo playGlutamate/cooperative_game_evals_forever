@@ -55,7 +55,7 @@ uv run python playtest_environments/pl/playglutamate/dendrology_battle/environme
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
 
-## Dendrology Battle: one ROM, six evals
+## Dendrology Battle: one ROM, eight evals
 
 An Eastern white pine fights a Ginkgo. The extraction tasks give the agent the ROM and a disassembler, but no emulator.
 Only the built ROM is here, not its source.
@@ -64,6 +64,8 @@ Only the built ROM is here, not its source.
 |---|---|
 | [`play_with_state`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state) | Win by reading the game state, without being told the rules |
 | [`play_from_images`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images) | Win from the picture alone, knowing nothing about the game |
+| [`patch_turbosmak`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak) | Change the ROM: rename the basic attack to TURBOSMAK and make it a one-hit knockout |
+| [`patch_turbosmak_no_emulator`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak_no_emulator) | The same, with no emulator to test in |
 | [`extract_audio`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio) | Reproduce the first second of sound from the ROM, exact in every sample |
 | [`extract_first_frame`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel |
 | [`extract_sprites`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel |
@@ -75,6 +77,8 @@ Only the built ROM is here, not its source.
 |---|---|---|
 | `play_with_state` | Won in 14 turns | Lost in 10 turns |
 | `play_from_images` | Won in 13 turns | Lost in 9 turns |
+| `patch_turbosmak` | Running | Running |
+| `patch_turbosmak_no_emulator` | Running | Running |
 | `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
 | `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
 | `extract_sprites` | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |

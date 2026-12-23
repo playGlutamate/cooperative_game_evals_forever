@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/dendrology_battle/patch_turbosmak"
+version = "1.0.0"
+title = "Patch a Game Boy Advance ROM: a new move that always knocks out"
+kind = "workspace"
+capabilities = ["binary_reverse_engineering"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/patched.gba"]
+image_tool = true
+
+[verifier]
+timeout_sec = 400
