@@ -15,7 +15,7 @@ different ways. The evals are open source, and you can add yours today.
 | 2 | 23.438-27.188 | `screen` | **4: Redraw the screen without an emulator.** The first picture arrives line by line. 38,400 pixels, all exact |
 | 2 | 27.188-30.938 | `sprites` | **5: Extract game sprites without an emulator.** The ROM's own bytes turn into four sprites. 4 of 4 exact |
 | 3.5 | 30.938-37.500 | `duel` | **6: Head-to-head battles.** Both choose in secret. The last turn of match 1, they swap trees, the last turn of match 2. Opus 5.6 wins both |
-| 3 | 37.500-43.125 | `change` | **7: Patch the ROM directly with a new move.** Scrape becomes TURBOSMAK, and the patched game plays on as before: the menu, the message, the win. 10 of 10 checks |
+| 3 | 37.500-43.125 | `change` | **7: Patch the ROM directly with a new move.** Scrape becomes TURBOSMAK, and the patched game plays on as before: the menu, the message, the win. Both models passed 10 of 10 checks |
 | 2.5 | 43.125-47.813 | `outro` | What agents give back: a line on what was fun and a line on what was confusing, from their playtest notes. Then the end card with the logo, "Author an eval today" and the address |
 
 ## Taste
@@ -62,10 +62,11 @@ faster than the console plays it. Do not invent quotes or results.
   and the film says so. For the sprites neither needed one.
 - `head_to_head`: Opus 5.6 won as the pine in 8 turns and as the Ginkgo in 9. **The players never saw this screen, or
   each other's choice.** The film says so in small print.
-- `patch_turbosmak`: Opus 5.6 passed 10 of 10 checks. The code is from its transcript and the pictures are the ones that
-  the grader kept, because the patched ROM is not in the repository. Haiku 5.5's result was not in when this was cut.
-- `patch_turbosmak_no_emulator` is the eighth eval and the same challenge with less to work with. It had no result when
-  this was cut, so the film says "7+" and shows seven.
+- `patch_turbosmak`: Opus 5.6 passed 10 of 10 checks. Haiku 5.5 did too. The film shows Opus 5.6's: the code
+  is from its transcript and the pictures are the ones that the grader kept, because the patched ROM is not in the
+  repository.
+- `patch_turbosmak_no_emulator` is the eighth eval and the same challenge with less to work with. Haiku 5.5
+  passed it with an emulator of its own; Opus 5.6 had no result when this was cut. The film says "7+" and shows seven.
 - One attempt per model per task, one match each way round. The versus shots say so in small print.
 
 Quotes may be shortened with "..." but not reworded.

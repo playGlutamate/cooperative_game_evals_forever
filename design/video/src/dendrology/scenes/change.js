@@ -35,10 +35,12 @@ export default {
     const command = calls.map((call) => call.arguments?.command ?? "").find((text) => text.includes("cat > build.py")) ?? "";
     const wrote = command.split("\n").map((line) => line.replace(/^(1:)?\s+/, "").split("; struct")[0]);
     for (const line of PATCH) if (!wrote.includes(line)) throw new Error(`not in the recorded patch: ${line}`);
-    const { verdict } = await (await fetch(`${TASKS}/${TASK}/${ID}/rollout.json`)).json();
-    const passed = verdict.checks.filter((one) => one.passed).map((one) => one.name);
     const shown = CHECKS.flatMap(([, names]) => names);
-    if (verdict.checks.length !== 10 || shown.length !== 10 || !shown.every((name) => passed.includes(name))) throw new Error("the grader's checks differ");
+    for (const rollout of [`${TASK}/${ID}`, `${TASK}/${ID}`.replaceAll("opus-5-6", "haiku-5-5")]) {
+      const { verdict } = await (await fetch(`${TASKS}/${rollout}/rollout.json`)).json();
+      const passed = verdict.checks.filter((one) => one.passed).map((one) => one.name);
+      if (verdict.checks.length !== 10 || shown.length !== 10 || !shown.every((name) => passed.includes(name))) throw new Error(`the grader's checks differ: ${rollout}`);
+    }
 
     // The menu of the original game. Then the patched one: its ROM is not in the repository, so these are the pictures
     // that the grader kept of a battle on it.
@@ -64,8 +66,8 @@ export default {
     });
     fade(ctx, 1 - ramp(t, PLAY - 0.2, PLAY), (all) => this.patch(all, t));
     this.checks(ctx, t);
-    stamp(ctx, t - PASSED, { x: VIEW.x + VIEW.width / 2, y: 978, passed: true, note: "Passed 10 of 10 checks" });
-    say(ctx, t - IN, ["Opus 5.6"], { x: 1824, y: 88, size: 34, align: "right", color: COLOR.quiet });
+    stamp(ctx, t - PASSED, { x: VIEW.x + VIEW.width / 2, y: 978, passed: true, note: "Both models passed 10 of 10 checks" });
+    say(ctx, t - IN, ["Shown: Opus 5.6"], { x: 1824, y: 88, size: 34, align: "right", color: COLOR.quiet });
     chapter(ctx, t, 7, "Patch the ROM directly with a new move");
   },
 
