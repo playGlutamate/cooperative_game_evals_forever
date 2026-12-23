@@ -30,6 +30,10 @@ type Json = dict[str, Any]
 
 def module(folder: Path, name: str) -> Any:
     sys.path.insert(0, str(folder))
+    # Two tasks have a module called `bot`. The one from this folder is meant.
+    known = getattr(sys.modules.get(name), "__file__", None)
+    if known and "." not in name and not Path(known).is_relative_to(folder):
+        del sys.modules[name]
     return importlib.import_module(name)
 
 
@@ -168,7 +172,7 @@ def draw_the_world(folder: Path) -> Image.Image:
 
 def wood_page(game: Any) -> str:
     film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
-            "picks": [], "result": "playing"}  # fmt: skip
+            "picks": [], "result": game.phase if game.phase in ("won", "lost") else "playing"}  # fmt: skip
     page: str = module(WOOD / "environment" / "web", "walk_page").build_page(json.dumps(film).encode())
     return page
 
@@ -188,6 +192,28 @@ def best_line(folder: Path) -> Image.Image:
     return Image.open(shoot(wood_page(game), folder / "fight.png", size=(1240, 775)))
 
 
+def build_the_walker(folder: Path) -> Image.Image:
+    """Four moments of a wood that the trained solution wins. It is seed 1, not one of the hidden ones."""
+    task = WOOD / "derived_tasks" / "build_the_walker" / "task"
+    observe = module(task / "shared", "watching").observe
+    bot = module(task / "solution" / "bot", "bot").Bot()
+    game = module(WOOD / "environment", "wickerwood.engine").Game(1)
+    moments: dict[str, Any] = {}
+    while game.phase not in ("won", "lost"):
+        boss = game.phase == "fight" and game.floor == 20
+        name = "boss" if boss else game.phase
+        # The first map and boss, but a later market or reward, where there is more to see.
+        if name not in moments or name in ("market", "reward"):
+            moments[name] = game.copy()
+        game.pick(game.options()[bot.act(observe(game)) - 1])
+    if game.phase != "won":
+        raise RuntimeError("the solution lost this wood")
+    moments["won"] = game
+    size = (1160, 725)
+    chosen = ("map", "reward", "boss", "won")
+    return grid([shoot(wood_page(moments[n]), folder / f"{n}.png", size=size) for n in chosen], 2)
+
+
 def two_walkers(folder: Path) -> Image.Image:
     """The reference solution in the page that shows both players."""
     task = WOOD / "derived_tasks" / "two_walkers"
@@ -203,7 +229,7 @@ def two_walkers(folder: Path) -> Image.Image:
 
 
 TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
-         through_the_wood, best_line, two_walkers]  # fmt: skip
+         through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
 
 
 def deeproot(folder: Path) -> Image.Image:
