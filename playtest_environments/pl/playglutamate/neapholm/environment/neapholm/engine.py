@@ -9,7 +9,7 @@ from enum import StrEnum
 
 RADIUS = 4
 NIGHTS = 24
-GOAL = 15
+GOAL = 25
 TOP = 6
 
 FELL_TIMBER = 3

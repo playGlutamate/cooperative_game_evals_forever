@@ -76,7 +76,7 @@ def test_the_known_good_plan_of_the_other_task_counts(verify):
     )
     plan = [order for call in calls for order in call["arguments"]["orders"]]
     kept = verify.carry_out(6, printed(verify, plan))
-    assert (kept.people, kept.nights, kept.skipped) == (24, 24, 0)
+    assert (kept.people, kept.nights, kept.skipped) == (42, 24, 0)
 
 
 @pytest.mark.parametrize("output", [b"", b"[]\n", b'["win"]\n', json.dumps(["comb"] * 1200).encode() + b"\n"])
@@ -124,11 +124,11 @@ def test_the_hidden_islands_stay_hidden():
 
 
 def test_a_pass_never_comes_with_a_lost_game(verify):
-    """The replay shows the best island, which has at least the average."""
-    assert verify.PEOPLE_NEEDED >= verify.GOAL
-
     def kept(people):
         return verify.Kept(people, 24, 0, 0, "", ())
 
-    assert not verify.summarise([kept(14)] * 12).passed
-    assert verify.summarise([kept(15)] * 12).passed
+    goal = verify.GOAL
+    lost = verify.summarise([kept(goal - 1)] * 12)
+    assert not lost.passed and not lost.checks[-1].passed
+    assert verify.summarise([kept(goal), *[kept(goal - 1)] * 11]).passed
+    assert not verify.summarise([kept(40), *[kept(0)] * 11]).passed

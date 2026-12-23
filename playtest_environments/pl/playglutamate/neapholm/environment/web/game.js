@@ -307,10 +307,10 @@ function finish() {
   const [title, text] = [$("end").querySelector("h2"), $("end").querySelector("p")];
   const mark = view.marks.filter(([needed]) => needed <= state.hands).at(-1);
   const further = view.marks.find(([needed]) => needed > state.hands);
-  title.textContent = won ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
+  title.textContent = mark ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
   text.textContent = `${state.hands} people woke up on the last morning. You needed ${goal}. ` +
     `${state.ships} ships came home by your light.` +
-    (won && further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
+    (further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
   $("end").returnValue = "";
   $("end").showModal();
 }

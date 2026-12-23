@@ -260,8 +260,9 @@ def test_the_page_always_has_a_next_goal():
     far = ((1, ""),) * 8 + ((3, ""),)
     grown = {"beds": True, "nights": far, "hands": 1, "food": 90}
     assert goal(**grown).startswith("food for the next settler")
-    assert goal(hands=15, food=90) == "keep all 15 fed and dry until night 9. With 18 it is a village."
-    assert goal(hands=30, food=900) == "keep all 30 fed and dry until night 9."
+    held = "keep all 25 fed and dry until night 9. With 32 it is an island they will sing about."
+    assert goal(hands=25, food=900) == held
+    assert goal(hands=40, food=900) == "keep all 40 fed and dry until night 9."
 
 
 def with_masters(**changes):
@@ -375,3 +376,11 @@ def test_the_page_can_rest_and_take_it_back(url):
     quiet = ask(url, "/api/rest", {})
     assert quiet["changed"] and quiet["view"]["state"]["night"] > 1
     assert ask(url, "/api/undo", {})["state"] == start["state"]
+
+
+def test_the_page_points_out_to_sea_when_the_land_is_full():
+    island = flat(height=1, nights=((1, ""),) * 3 + ((2, ""),) * 9, food=60, timber=9, stages=3)
+    put(island, "E5", height=3)
+    assert next_goal(island).startswith("more land. Raise dykes further out, even in the shallows")
+    put(island, "D5", height=3)
+    assert next_goal(island).startswith("a bed for the next settler")

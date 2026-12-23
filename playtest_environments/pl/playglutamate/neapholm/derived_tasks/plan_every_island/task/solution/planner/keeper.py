@@ -179,7 +179,7 @@ def score(game: Game) -> tuple[int, int, int]:
 
 
 def random_style(start: Island, rng: random.Random) -> Style:
-    patch = choose_patch(start, rng, rng.randrange(5, 18))
+    patch = choose_patch(start, rng, rng.randrange(8, 32))
     sites = [at for at in patch if at != (0, 0)] or [(1, 0)]
     site = start.tower() or max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
     return vary(Style(patch | {site}, site), rng)
@@ -189,9 +189,9 @@ def vary(style: Style, rng: random.Random) -> Style:
     return replace(
         style,
         lamp_after=rng.randrange(1, 5),
-        stages=rng.choice((3, 3, 6, 6, 9, 12)),
+        stages=rng.choice((3, 6, 6, 9, 9, 12)),
         look_ahead=rng.randrange(1, 7),
         spare_food=rng.choice((0.5, 0.7, 0.85, 1.0, 1.2)),
-        people=rng.randrange(5, 40),
+        people=rng.randrange(10, 60),
         crafts=tuple(rng.sample(list(Craft), len(Craft))),
     )

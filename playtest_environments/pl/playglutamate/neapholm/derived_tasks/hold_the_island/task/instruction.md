@@ -1,4 +1,4 @@
-You look after Neapholm, a small island in a sea that rises. Three people live there now. Have at least 15 on the
+You look after Neapholm, a small island in a sea that rises. Three people live there now. Have at least 25 on the
 morning after the 24th night.
 
 Nothing is hidden and nothing is random. You know every tide and gale from the first day.

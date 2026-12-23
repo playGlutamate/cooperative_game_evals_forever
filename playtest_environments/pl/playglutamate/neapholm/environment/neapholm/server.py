@@ -53,10 +53,11 @@ DARK = 0.82
 SOON, IN_TIME, FOOD_DAYS = 3, 6, 5
 # What an island is called with so many people, for those who want more than to win.
 MARKS = {
+    10: "a hamlet",
+    15: "a village",
+    20: "a small town",
     GOAL: "an island that held",
-    18: "a village",
-    21: "a small town",
-    24: "an island they will sing about",
+    32: "an island they will sing about",
 }
 RISING, STANDING, FALLING = 20, 10, 14
 
@@ -129,12 +130,25 @@ def next_goal(island: Island) -> str:
         further = next(((mark, name) for mark, name in MARKS.items() if mark > island.hands), None)
         more = f" With {further[0]} it is {further[1]}." if further else ""
         return f"keep all {island.hands} fed and dry until night {len(island.nights)}.{more}"
+    if island.beds <= island.hands or income <= island.hands:
+        if not _has_safe_grass(island):
+            return "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
         return f"food for the next settler. {field}"
     return (
         warning if ahead_of_time else f"room for {GOAL - island.hands} more people: beds, fields and dykes."
+    )
+
+
+def _has_safe_grass(island: Island) -> bool:
+    """Is there a tile left to build on that will stay dry for some nights?"""
+    highest = max(night.tide for night in island.nights[island.night : island.night + IN_TIME])
+    wet = flood(island.tiles, highest)
+    return any(
+        tile.ground in (Ground.GRASS, Ground.WOOD) and tile.built is Built.NOTHING and at not in wet
+        for at, tile in island.tiles.items()
     )
 
 

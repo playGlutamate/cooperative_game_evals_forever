@@ -24,7 +24,7 @@ from .engine import (
 )
 
 ENVIRONMENT_ID = "playglutamate/neapholm"
-ENVIRONMENT_VERSION = "1.1.0"
+ENVIRONMENT_VERSION = "1.2.0"
 COUNTS = ("night", "hands", "idle", "food", "timber", "stone", "stages", "ships", "met")
 CRAFTS = ("masters", "offer", "known")
 
