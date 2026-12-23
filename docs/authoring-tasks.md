@@ -1,5 +1,7 @@
 # Authoring a task
 
+New here? [Put your first game up](first-game.md) builds a whole game and task step by step. This page is the reference.
+
 A task lives at `playtest_environments/<shard>/<user>/<environment>/derived_tasks/<task>/`:
 
 ```

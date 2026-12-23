@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/cruel_level"
+version = "1.0.0"
+title = "Design the cruellest level"
+kind = "workspace"
+capabilities = ["open_ended_level_design"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/level.txt"]
+
+[verifier]
+timeout_sec = 120
