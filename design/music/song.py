@@ -1,60 +1,59 @@
 """The theme: F minor, 128 BPM, 16 bars. One function per scene of the trailer.
 
-The hook is a neighbour-note figure that leans, returns and drops a sixth (Ab G Ab, down to C). Its second bar
-ends on G, the leading note of Ab major, so the last hit of the film on Ab is where the tune has wanted to go
-all along.
+Late-night two-step: electric piano, a round bass that keeps moving, dusty swung drums, and a muted mallet for
+the hook, which leans, returns and drops a sixth (Ab G Ab, down to C).
+
+Four scenes last two and a half bars, and the odd half bar is never filler. In the first it is the question. In the
+tests it is TAG, the hook turned upside down so that it climbs home to Ab: the sound of PASSED.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
-from drums import blip, boom, clap, crash, hat, kick, riser, snare, tom
+from drums import hat, kick, shaker, snare, thump, wood
 from scipy import ndimage
-from synth import (
-    SR,
-    Audio,
-    add,
-    adsr,
-    clock,
-    decay,
-    highpass,
-    hz,
-    lowpass,
-    ping_pong,
-    pulse,
-    reverb,
-    samples,
-    saw,
-    stereo,
-    supersaw,
-    sweep,
-)
+from synth import SR, Audio, add, clock, highpass, lowpass, ping_pong, reverb, samples, stereo, sweep, tape
+from voices import bass, chime, chip, keys, mallet, pad, vinyl
 
 BEAT = 60 / 128
 STEP = BEAT / 4
 BAR = 4 * BEAT
 BARS = 16
 LENGTH = samples(BARS * BAR)
+SWING = 0.17
+"""How late every second sixteenth falls, as a fraction of a sixteenth. Beats and eighths stay on the grid."""
 
-Note = tuple[int, int, int]
+Note = tuple[float, int, float]
 """(step in sixteenths, midi pitch, length in sixteenths)"""
 
 THEME: list[Note] = [
     *[(0, 80, 2), (2, 79, 1), (3, 80, 3), (6, 72, 2), (8, 77, 3), (11, 75, 1), (12, 77, 4)],
     *[(16, 75, 2), (18, 73, 1), (19, 75, 3), (22, 68, 2), (24, 70, 2), (26, 72, 2), (28, 79, 4)],
 ]
+TAG: list[Note] = [(0, 75, 2), (2, 73, 1), (3, 75, 3), (6, 80, 2)]
+BASSLINE: list[Note] = [
+    *[(0, 29, 3), (3, 41, 1), (6, 36, 2), (8, 37, 3), (11, 41, 1), (13, 44, 1), (14, 34, 2)],
+    *[(16, 32, 3), (19, 44, 1), (22, 39, 1), (23, 37, 1), (24, 39, 3), (27, 43, 1), (29, 39, 1), (30, 28, 2)],
+]
+"""Under THEME and LOOP. It walks into every change, and the last E leans back into F."""
 CHORDS = {
-    "Fm": (53, 56, 60, 65),
-    "Db": (53, 56, 61, 65),
-    "Ab": (51, 56, 60, 63),
-    "Eb": (51, 55, 58, 63),
-    "Bbm": (53, 58, 61, 65),
-    "Csus": (55, 60, 65, 67),
-    "C": (55, 60, 64, 67),
+    "Fm11": (51, 56, 58, 60),
+    "Dbmaj9": (53, 56, 60, 63),
+    "Ab69": (53, 58, 60, 63),
+    "Eb9": (55, 58, 61, 65),
+    "Bbm9": (49, 53, 56, 60),
+    "C7alt": (52, 58, 63, 68),
 }
-ROOTS = {"Fm": 29, "Db": 37, "Ab": 32, "Eb": 39, "Bbm": 34, "Csus": 36, "C": 36}
-LOOP = ("Fm", "Db", "Ab", "Eb")
+ROOTS = {"Fm11": 29, "Dbmaj9": 37, "Ab69": 32, "Eb9": 39, "Bbm9": 34, "C7alt": 36}
+LOOP = ("Fm11", "Dbmaj9", "Ab69", "Eb9")
 """Half a bar each, under THEME."""
+
+
+def swung(step: float) -> float:
+    pair, inside = divmod(step, 2)
+    late = 1 + SWING
+    return 2 * pair + (inside * late if inside <= 1 else late + (inside - 1) * (2 - late))
 
 
 @dataclass
@@ -64,298 +63,255 @@ class Tracks:
     buses: dict[str, Audio] = field(default_factory=dict)
     kicks: list[float] = field(default_factory=list)
 
-    def bus(self, name: str) -> Audio:
-        return self.buses.setdefault(name, np.zeros((LENGTH, 2)))
-
     def put(self, name: str, sound: Audio, bar: float, step: float = 0, gain: float = 1.0) -> None:
-        add(self.bus(name), sound, bar * BAR + step * STEP, gain)
+        bus = self.buses.setdefault(name, np.zeros((LENGTH, 2)))
+        add(bus, sound, bar * BAR + swung(step) * STEP, gain)
 
-    def kick(self, bar: int, steps: list[int], gain: float = 1.0) -> None:
+    def kick(self, bar: float, steps: list[float], gain: float = 1.0) -> None:
         for step in steps:
             self.put("kick", kick(), bar, step, gain)
-            self.kicks.append(bar * BAR + step * STEP)
+            self.kicks.append(bar * BAR + swung(step) * STEP)
 
 
-def stab(chord: str, steps: float, *, cutoff: float = 6500, octave: int = 0, cents: float = 16) -> Audio:
-    seconds = steps * STEP
-    voices = [supersaw(hz(n + octave), seconds, cents=cents, seed=n) for n in CHORDS[chord]]
-    env = adsr(seconds, 0.003, 0.25, 0.65, min(0.04, seconds / 3))
-    curve = cutoff * (0.45 + 0.55 * np.exp(-clock(seconds) / 0.16))
-    return sweep(np.sum(voices, axis=0), curve, steps=5) * env[:, None] * 0.5
+def comp(tr: Tracks, bar: float, chord: str, hits: list[tuple[float, float]], gain: float = 1.0) -> None:
+    """Electric piano. Each hit is (step, length); the notes are rolled by a few milliseconds, like a hand."""
+    for n, (step, length) in enumerate(hits):
+        for i, pitch in enumerate(CHORDS[chord]):
+            sound = keys(pitch, length * STEP - 0.004 * i, touch=0.75 if n == 0 else 0.5)
+            silent = np.zeros((samples(0.004 * i), 2))
+            tr.put("keys", np.concatenate([silent, sound]), bar, step, gain * (0.5 if n == 0 else 0.38))
 
 
-def pad(chord: str, steps: float, start: float, end: float, *, attack: float = 0.12) -> Audio:
-    seconds = steps * STEP
-    pitches = [n + octave for n in CHORDS[chord] for octave in (0, 12)]
-    voices = [supersaw(hz(n), seconds, cents=22, seed=100 + n) for n in pitches]
-    curve = start * (end / start) ** (clock(seconds) / seconds)
-    return sweep(np.sum(voices, axis=0), curve) * adsr(seconds, attack, 1, 1, 0.09)[:, None] * 0.3
+def tune(tr: Tracks, bar: float, notes: list[Note], *, gain: float = 1.0, sparkle: float = 0.0) -> None:
+    for step, pitch, length in notes:
+        tr.put("mallet", mallet(pitch, (length + 1.5) * STEP), bar, step, 0.6 * gain)
+        if sparkle:
+            tr.put("chip", chip(pitch + 12, length * STEP), bar, step, 0.3 * sparkle)
 
 
-def lead(midi: int, steps: float, *, cutoff: float = 9000) -> Audio:
-    seconds = steps * STEP * 0.96
-    body = supersaw(hz(midi), seconds, cents=13, seed=midi) + 0.5 * supersaw(hz(midi - 12), seconds, cents=8)
-    chip = stereo(pulse(hz(midi), seconds, 0.25))
-    env = adsr(seconds, 0.002, 0.2, 0.75, min(0.03, seconds / 3))
-    return (lowpass(body, cutoff) + 0.35 * chip) * env[:, None]
+def walk(tr: Tracks, bar: float, notes: list[Note], gain: float = 1.0) -> None:
+    before = notes[0][1]
+    for step, pitch, length in notes:
+        slide = np.clip(before - pitch, -5, 5) if length == 1 else 0
+        tr.put("bass", bass(pitch, length * STEP * 0.95, slide=float(slide)), bar, step, 0.7 * gain)
+        before = pitch
 
 
-def bell(midi: float, seconds: float) -> Audio:
-    t = clock(seconds)
-    ring = np.sin(2 * np.pi * hz(midi) * t + 1.6 * np.exp(-t / 0.12) * np.sin(2 * np.pi * hz(midi) * 3 * t))
-    return stereo(ring * decay(seconds, seconds / 3, 0.002))
+def groove(tr: Tracks, bar: float, *, steps: int = 16, power: float = 1.0, busy: bool = False) -> None:
+    """Two-step: the kick skips the third beat, the snare never does, and ghosts fill the gaps."""
+    pattern: list[float] = [0, 7, 10] if busy else [0, 10]
+    tr.kick(bar, [step for step in pattern if step < steps], power)
+    for step in range(steps):
+        if step % 8 == 4:
+            tr.put("snare", snare(), bar, step, 0.8 * power)
+        if busy and step in (7, 9, 15):
+            tr.put("snare", snare(0.1, seed=9), bar, step, 0.16 * power)
+        tr.put("hats", hat(), bar, step, (0.3, 0.2, 0.5, 0.26)[step % 4] * power)
+        if step % 4 == 2:
+            tr.put("hats", hat(0.14, 0.045), bar, step, 0.34 * power)
+        if busy:
+            tr.put("hats", shaker(), bar, step, (0.2, 0.34)[step % 2] * power)
 
 
-def bass(midi: int, steps: float, *, cutoff: float = 1400) -> Audio:
-    """The gritty mid layer. The sine underneath lives on its own bus."""
-    seconds = steps * STEP * 0.94
-    freq = hz(midi + 12)
-    t = clock(seconds)
-    raw = saw(t * freq, freq / SR) + saw(t * freq * 1.004 + 0.3, freq / SR)
-    curve = cutoff * (0.25 + 0.75 * np.exp(-t / 0.09))
-    body = sweep(raw[:, None], curve, resonance=0.6, steps=5)[:, 0]
-    return stereo(highpass(np.tanh(1.6 * body), 90) * adsr(seconds, 0.002, 0.2, 0.7, 0.012))
+def fill(tr: Tracks, bar: float, steps: list[float], gain: float = 0.5) -> None:
+    """A few loose snare hits instead of a roll."""
+    for i, step in enumerate(steps):
+        tr.put("snare", snare(0.14, seed=20 + i), bar, step, gain * (0.6 + 0.4 * (i + 1) / len(steps)))
 
 
-def sub(midi: int, steps: float) -> Audio:
-    seconds = steps * STEP
-    tone = np.sin(2 * np.pi * hz(midi) * clock(seconds))
-    return stereo(np.tanh(1.3 * tone) * adsr(seconds, 0.004, 1, 1, 0.012))
+def tag(tr: Tracks, bar: float) -> None:
+    """Passed: half a bar, one warm chord, and the tune climbs home."""
+    groove(tr, bar, steps=8, power=0.95, busy=True)
+    comp(tr, bar, "Ab69", [(0, 5), (6, 2)], 1.1)
+    walk(tr, bar, [(0, 32, 3), (3, 44, 1), (6, 39, 2)])
+    tune(tr, bar, TAG, sparkle=1)
 
 
-def groove(tr: Tracks, bar: int, *, power: float = 1.0) -> None:
-    tr.kick(bar, [0, 4, 8, 12], power)
-    for step in (4, 12):
-        tr.put("snare", clap(), bar, step, 0.55 * power)
-        tr.put("snare", snare(), bar, step, 0.6 * power)
-    for step in range(16):
-        tr.put("hats", hat(), bar, step, (0.32, 0.16, 0.24, 0.18)[step % 4] * power)
-    for step in (2, 6, 10, 14):
-        tr.put("hats", hat(0.16, 0.06), bar, step, 0.42 * power)
-
-
-def harmony(tr: Tracks, bar: int, chords: tuple[str, ...], *, cutoff: float, power: float = 1.0) -> None:
-    """Half a bar per chord: off-beat bass, a held sub and syncopated stabs."""
-    for i, chord in enumerate(chords):
-        root = ROOTS[chord]
-        tr.put("sub", sub(root, 8), bar, i * 8, 0.8 * power)
-        for step in range(8):
-            octave = 12 if step in (3, 7) else 0
-            tr.put("bass", bass(root + octave, 1), bar, i * 8 + step, 0.6 * power)
-        for step, length in ((0, 3), (3, 3), (6, 2)):
-            tr.put("chords", stab(chord, length, cutoff=cutoff), bar, i * 8 + step, 0.55 * power)
-
-
-def roll(tr: Tracks, bar: int, hits: list[float], start: float, end: float) -> None:
-    for i, step in enumerate(hits):
-        level = start + (end - start) * (i / (len(hits) - 1)) ** 1.5
-        tr.put("snare", snare(0.16, seed=20 + i % 4), bar, step, level)
-
-
-def hook(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(), bar, 0, 0.8)
-    tr.put("fx", crash(), bar, 0, 0.5)
-    tr.kick(bar, [0, 4, 8, 12])
-    tr.kick(bar + 1, [0, 4, 8, 10, 12, 13, 14])
-    harmony(tr, bar, ("Fm", "Fm"), cutoff=5000, power=0.95)
-    harmony(tr, bar + 1, ("Db", "Eb"), cutoff=7500, power=0.95)
-    for step in (4, 12):
-        tr.put("snare", snare(), bar, step, 0.65)
-    for step, pitch, length in [*THEME[:4], *[(s + 8, p, n) for s, p, n in THEME[:3]]]:
-        tr.put("lead", lead(pitch, length, cutoff=6000), bar, step, 0.34)
-        tr.put("chip", blip(pitch + 12, length * STEP), bar, step, 0.3)
-    roll(tr, bar + 1, [4, 6, 8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5], 0.25, 0.5)
-    tr.put("snare", snare(), bar + 1, 4, 0.65)
-    for step, pitch, length in THEME[4:7]:
-        tr.put("lead", lead(pitch, length, cutoff=6000), bar + 1, step - 8, 0.34)
-    for i, pitch in enumerate((65, 68, 72, 77, 80, 84, 89, 92)):
-        tr.put("chip", blip(pitch, STEP * 2), bar + 1, i * 2, 0.4)
-    tr.put("fx", riser(BAR * 1.5 - STEP), bar, 8, 0.3)
-
-
-def play(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(), bar, 0, 0.6)
-    tr.put("fx", crash(), bar, 0, 0.5)
+def hook(tr: Tracks, bar: float) -> None:
     for i in range(2):
-        groove(tr, bar + i, power=0.95)
-        harmony(tr, bar + i, LOOP[i * 2 : i * 2 + 2], cutoff=6500, power=0.9)
-    for step, pitch, length in THEME:
-        tr.put("lead", lead(pitch, length), bar, step, 0.42)
-        tr.put("chip", blip(pitch + 12, length * STEP, 0.125), bar, step, 0.16)
+        groove(tr, bar + i, power=0.9, busy=i == 1)
+    for i, chord in enumerate(("Fm11", "Fm11", "Dbmaj9", "Eb9")):
+        comp(tr, bar + i / 2, chord, [(0, 3), (3, 2), (6, 2)])
+    walk(tr, bar, [(0, 29, 5), (6, 29, 2), (8, 29, 3), (11, 41, 1), (14, 34, 2)], 0.85)
+    walk(tr, bar + 1, [(0, 37, 5), (6, 41, 2), (8, 39, 5), (13, 43, 1), (14, 39, 1)], 0.85)
+    tune(tr, bar, [*THEME[:4], *[(s + 8, p, n) for s, p, n in THEME[:3]]])
+    tune(tr, bar + 1, [(s - 8, p, n) for s, p, n in THEME[4:7]])
+    for i, pitch in enumerate((67, 70, 75, 79)):
+        tr.put("chip", chip(pitch, STEP * 1.5), bar + 1, 8 + i * 2, 0.3)
+    # Everything stops for the question. Two dry chords, and the second is left hanging.
+    for beat, chord in enumerate(("Fm11", "C7alt")):
+        comp(tr, bar + 2, chord, [(beat * 4, 2.6)], 1.2)
+        tr.put("bass", bass(ROOTS[chord], 2 * STEP), bar + 2, beat * 4, 0.6)
+        tr.put("wood", wood(620), bar + 2, beat * 4, 0.5)
 
 
-def multiview(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(midi=ROOTS["Db"]), bar, 0, 0.6)
-    tr.put("fx", crash(3), bar, 0, 0.45)
-    for i, chord in enumerate(("Db", "Eb")):
-        tr.put("pad", pad(chord, 16, 1400 * 1.8**i, 3500 * 1.8**i), bar + i, 0, 0.75)
-        tr.put("sub", sub(ROOTS[chord], 15), bar + i, 0, 0.55)
-        tr.kick(bar + i, [0, 10], 0.75)
-        tr.put("snare", clap(), bar + i, 8, 0.5)
-        tr.put("snare", snare(), bar + i, 8, 0.35)
-        shape = [CHORDS[chord][n] + 24 for n in (0, 2, 1, 3, 2, 1, 3, 2)]
+LOSES, THINKS, RAMPS = 16, 20, 28
+"""Sixteenths into `play` at which the player loses, thinks again, and starts the winning run."""
+
+
+def play(tr: Tracks, bar: float) -> None:
+    tr.put("low", thump(), bar, 0, 0.7)
+    groove(tr, bar, busy=True)
+    for i, chord in enumerate(LOOP[:2]):
+        comp(tr, bar + i / 2, chord, [(0, 3), (3, 2), (6, 2)])
+    walk(tr, bar, BASSLINE[:7])
+    tune(tr, bar, THEME[:7], sparkle=1)
+
+    think = RAMPS - THINKS
+    comp(tr, bar, "Bbm9", [(THINKS, think)], 1.1)
+    tr.put("bass", bass(34, (think - 1) * STEP), bar, THINKS, 0.5)
+    tune(
+        tr,
+        bar,
+        [(THINKS + s, p, n) for s, p, n in ((2, 77, 1), (3, 75, 1), (4, 77, 2), (6, 73, 2))],
+        gain=0.8,
+    )
+    for step in range(0, think, 2):
+        tr.put("wood", wood(1000 if step % 4 else 760), bar, THINKS + step, 0.35)
+    comp(tr, bar, "Eb9", [(RAMPS, 1), (RAMPS + 1, 1), (RAMPS + 2, 1), (RAMPS + 3, 1)])
+    walk(tr, bar, [(RAMPS, 39, 2), (RAMPS + 2, 43, 1), (RAMPS + 3, 31, 1)])
+    tr.kick(bar, [RAMPS, RAMPS + 2], 0.9)
+    fill(tr, bar, [RAMPS + 1, RAMPS + 2, RAMPS + 3], 0.55)
+    tag(tr, bar + 2)
+
+
+def multiview(tr: Tracks, bar: float) -> None:
+    tr.put("low", thump(ROOTS["Dbmaj9"]), bar, 0, 0.6)
+    for i, chord in enumerate(("Dbmaj9", "Eb9")):
+        notes = CHORDS[chord]
+        tr.put("pad", pad((*notes, *(n + 12 for n in notes[1:])), BAR, tone=900 + 700 * i), bar + i, 0, 1.0)
+        comp(tr, bar + i, chord, [(0, 7), (10, 5)], 0.9)
         for step in range(16):
-            accent = 0.08 * (step % 4 == 0)
-            tr.put("arp", blip(shape[step % 8], STEP * 1.5, 0.125), bar + i, step, 0.2 + accent)
-            tr.put("hats", hat(), bar + i, step, 0.1 + 0.1 * (step % 4 == 2))
-    # The hook at half speed, floating over a lydian chord and then stepping down.
-    for step, pitch, length in ((0, 80, 4), (4, 79, 2), (6, 80, 6), (12, 72, 4)):
-        tr.put("bell", bell(pitch, length * STEP * 2.4), bar, step, 0.5)
-    for step, pitch, length in ((0, 79, 4), (4, 77, 2), (6, 79, 6), (12, 70, 4)):
-        tr.put("bell", bell(pitch, length * STEP * 2.4), bar + 1, step, 0.5)
-
-    last = bar + 2
-    for i, chord in enumerate(("Bbm", "Bbm", "Csus", "C")):
-        tr.put("pad", pad(chord, 4, 3000 * 1.3**i, 3900 * 1.3**i, attack=0.01), last, i * 4, 0.75)
-        tr.put("sub", sub(ROOTS[chord], 4 if i < 3 else 3), last, i * 4, 0.6)
-        for step in range(4 if i < 3 else 3):
-            pitch = CHORDS[chord][(0, 2, 1, 3)[step]] + 24
-            tr.put("arp", blip(pitch, STEP * 1.5, 0.25), last, i * 4 + step, 0.28)
-    for i, pitch in enumerate((77, 82, 79, 84)):
-        tr.put("lead", lead(pitch, 4 if i < 3 else 3, cutoff=5000), last, i * 4, 0.22 + 0.04 * i)
-    tr.kick(last, [0, 4, 8, 10, 12, 13, 14], 0.8)
-    roll(tr, last, [0, 2, 4, 6, 8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5], 0.2, 0.7)
-    tr.put("fx", riser(BAR - STEP), last, 0, 0.45)
+            pitch = notes[(0, 2, 1, 3, 2, 1, 3, 2)[step % 8]] + 12
+            tr.put("arp", mallet(pitch, STEP * 1.6), bar + i, step, 0.2 + 0.06 * (step % 4 == 0))
+            tr.put("hats", hat(), bar + i, step, (0.14, 0.1, 0.3, 0.14)[step % 4])
+        # Half time, so the lift feels weightless while the hats keep running.
+        tr.put("snare", snare(), bar + i, 8, 0.65)
+    walk(tr, bar, [(0, 37, 6), (7, 44, 1), (10, 41, 3), (14, 37, 2)], 0.85)
+    walk(tr, bar + 1, [(0, 39, 6), (7, 46, 1), (10, 43, 3), (14, 31, 2)], 0.9)
+    # The hook at half speed.
+    for i, notes in enumerate((((0, 80), (4, 79), (6, 80), (12, 72)), ((0, 79), (4, 77), (6, 79), (12, 70)))):
+        for step, pitch in notes:
+            tr.put("bell", chime(pitch, 1.4), bar + i, step, 0.42)
+    tr.kick(bar, [0, 10], 0.85)
+    tr.kick(bar + 1, [0, 7, 10], 0.9)
+    fill(tr, bar + 1, [12, 14, 15], 0.4)
+    tag(tr, bar + 2)
 
 
-OSTINATO = (77, 72, 73, 72, 77, 72, 68, 72)
-"""C against Db: the semitone that makes the countdown itch."""
-
-
-def multiplayer(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(), bar, 0, 0.9)
-    tr.put("fx", crash(), bar, 0, 0.4)
-    for i in range(4):
+def multiplayer(tr: Tracks, bar: float) -> None:
+    tr.put("low", thump(), bar, 0, 0.7)
+    # Four players, four places in the stereo field, one shared figure. C against Db is the itch in it.
+    figure = (68, 72, 73, 72, 65, 72, 68, 73)
+    for i, (chord, steps) in enumerate((("Fm11", 16), ("Bbm9", 16), ("Eb9", 8))):
         now = bar + i
-        thin = i == 3
-        heat = (0.7, 0.85, 1.0, 0.7)[i]
-        root = (29, 29, 39, 32)[i]
-        for step in range(16):
-            # Four players, four places in the stereo field, joining one beat at a time.
+        thin = i == 2
+        for step in range(steps):
             if i or step // 4 >= step % 4:
-                pan = (-0.7, 0.7, -0.3, 0.3)[step % 4]
-                tone = blip(OSTINATO[step % 8] - 12 * (step % 4 == 0), STEP * 1.2, (0.5, 0.25)[step % 2])
-                tr.put("arp", stereo(tone, pan), now, step, 0.3 * heat)
-        for step in range(0, 16, 2):
-            level = (0.75 if step in (0, 6, 12) else 0.45) * (0.5 if thin else 1)
-            tr.put("bass", bass(root, 1.6, cutoff=700 + 900 * i), now, step, level)
-        tr.put("sub", sub(root, 14), now, 0, 0.45 if thin else 0.7)
-    for i, chord in enumerate(("Fm", "Db", "Eb")):
-        tr.put("pad", pad(chord, 16, 900 * 1.7**i, 1600 * 1.7**i, attack=0.05), bar + i, 0, 0.6 + 0.1 * i)
-    tr.put("pad", pad("Ab", 16, 900, 3500, attack=0.05), bar + 3, 0, 0.4)
-
-    tr.kick(bar, [0, 6, 10])
-    tr.kick(bar + 1, [0, 6, 8, 10, 14])
-    tr.kick(bar + 2, [0, 4, 8, 12])
-    tr.kick(bar + 3, [0], 0.9)
-    for i in range(3):
-        tr.put("snare", snare(), bar + i, 8, 0.8)
-        tr.put("snare", clap(), bar + i, 8, 0.6)
-        for step, pitch in ((3, 41), (11, 36), (13, 41), (14, 44), (15, 36)):
-            tr.put("toms", tom(pitch), bar + i, step, 0.4 + 0.1 * i)
-        for step in range(0, 16, 2 if i < 2 else 1):
-            tr.put("hats", hat(), bar + i, step, 0.18 + 0.06 * i)
-    roll(tr, bar + 2, [12, 13, 14, 14.5, 15, 15.5], 0.35, 0.7)
-    tr.put("fx", riser(BAR), bar + 2, 0, 0.3)
+                sound = mallet(figure[step % 8], STEP * 1.5).mean(axis=1)
+                pan = (-0.65, 0.65, -0.3, 0.3)[step % 4]
+                tr.put("arp", stereo(sound, pan), now, step, 0.16 if thin else 0.3 + 0.05 * i)
+        if thin:
+            tr.put("pad", pad(CHORDS[chord], steps * STEP, tone=700), now, 0, 0.8)
+            continue
+        groove(tr, now, busy=i == 1, power=0.95)
+        comp(tr, now, chord, [(0, 2), (3, 2), (10, 3)], 0.85)
+        for step in (2, 6, 11, 14):
+            tr.put("wood", wood(700 if step % 4 == 2 else 930), now, step, 0.3)
+    walk(tr, bar, [(0, 29, 2), (3, 29, 1), (6, 32, 2), (8, 29, 2), (11, 41, 1), (13, 39, 1), (14, 36, 2)])
+    walk(tr, bar + 1, [(0, 34, 2), (3, 34, 1), (6, 37, 2), (8, 34, 2), (11, 46, 1), (13, 41, 1), (14, 37, 2)])
+    fill(tr, bar + 1, [13, 14, 15], 0.4)
+    tag(tr, bar + 2.5)
 
 
-def holes(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(midi=ROOTS["Db"]), bar, 0, 0.7)
-    tr.put("fx", crash(), bar, 0, 0.35)
-    tr.put("pad", pad("Db", 16, 2600, 700, attack=0.03), bar, 0, 0.6)
-    tr.put("sub", sub(ROOTS["Db"], 6), bar, 0, 0.5)
-    for step, pitch, length in THEME[:4]:
-        tr.put("bell", bell(pitch, length * STEP * 3), bar, step, 0.55)
+def holes(tr: Tracks, bar: float) -> None:
+    tr.put("low", thump(ROOTS["Dbmaj9"]), bar, 0, 0.6)
+    tr.put("pad", pad(CHORDS["Dbmaj9"], BAR, tone=1000), bar, 0, 0.8)
+    comp(tr, bar, "Dbmaj9", [(0, 7), (10, 5)])
+    walk(tr, bar, [(0, 37, 6), (10, 44, 1), (11, 41, 2), (14, 36, 2)], 0.85)
+    tune(tr, bar, [(s * 2, p, n * 2) for s, p, n in THEME[:4]], gain=0.8)
+    for step in range(16):
+        tr.put("hats", shaker(), bar, step, (0.24, 0.4)[step % 2])
+        if step % 8 == 4:
+            tr.put("wood", wood(520), bar, step, 0.6)
 
     up = bar + 1
-    for step in range(15):
-        chord = "Eb" if step >= 8 else "Db"
-        level = 0.25 + 0.4 * step / 14
-        tr.put("chords", stab(chord, 1, cutoff=900 * 1.17**step), up, step, level)
-    for i, pitch in enumerate((68, 70, 72, 75, 77, 79, 80)):
-        tr.put("chip", blip(pitch, STEP * 2), up, i * 2, 0.25 + 0.05 * i)
-    tr.kick(up, [0, 4, 8, 10, 12, 13, 14], 0.85)
-    roll(tr, up, [0, 2, 4, 6, 8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5], 0.25, 0.85)
-    tr.put("fx", riser(BAR - STEP), up, 0, 0.6)
+    groove(tr, up, busy=True, power=0.9)
+    comp(tr, up, "Bbm9", [(0, 3), (3, 2), (6, 2)])
+    comp(tr, up + 0.5, "Eb9", [(0, 3), (3, 2), (6, 2)])
+    walk(tr, up, [(0, 34, 3), (3, 46, 1), (6, 37, 2), (8, 39, 3), (11, 43, 1), (14, 31, 2)])
+    tag(tr, bar + 2)
+    fill(tr, bar + 2, [5, 6], 0.5)
 
 
-def finale(tr: Tracks, bar: int) -> None:
-    tr.put("fx", boom(), bar, 0, 1.0)
+def finale(tr: Tracks, bar: float) -> None:
+    tr.put("low", thump(), bar, 0, 1.0)
     for i in range(2):
-        tr.put("fx", crash(), bar + i, 0, 0.6)
-        groove(tr, bar + i, power=1.1)
-        harmony(tr, bar + i, LOOP[i * 2 : i * 2 + 2], cutoff=9000, power=1.1)
-        for half, chord in enumerate(LOOP[i * 2 : i * 2 + 2]):
-            tr.put("pad", pad(chord, 8, 6000, 9000, attack=0.004), bar + i, half * 8, 0.5)
+        groove(tr, bar + i, busy=True, power=1.1)
+        for half in range(2):
+            chord = LOOP[i * 2 + half]
+            now = bar + i + half / 2
+            comp(tr, now, chord, [(0, 3), (3, 2), (6, 2)], 1.15)
+            notes = CHORDS[chord]
+            tr.put(
+                "pad", pad((*notes, *(n + 12 for n in notes)), BAR / 2, tone=1700, attack=0.02), now, 0, 1.0
+            )
             for step in range(8):
-                pitch = CHORDS[chord][(0, 2, 3, 1)[step % 4]] + 24
-                tr.put("arp", blip(pitch, STEP, 0.125), bar + i, half * 8 + step, 0.2)
-    for step, pitch, length in THEME:
-        tr.put("lead", lead(pitch, length, cutoff=12_000), bar, step, 0.55)
-        tr.put("lead", lead(pitch + 12, length, cutoff=12_000), bar, step, 0.16)
-        tr.put("chip", blip(pitch + 12, length * STEP, 0.25), bar, step, 0.22)
-    tr.kick(bar + 1, [14])
-    for step, pitch in ((12, 48), (13, 44), (14, 41), (15, 36)):
-        tr.put("toms", tom(pitch), bar + 1, step, 0.8)
-    roll(tr, bar + 1, [12, 13, 14, 14.5, 15, 15.5], 0.4, 0.8)
+                pitch = notes[(0, 2, 3, 1)[step % 4]] + 24
+                tr.put("chip", chip(pitch, STEP, 0.25), now, step, 0.13 + 0.05 * (step % 3 == 0))
+    walk(tr, bar, BASSLINE, 1.1)
+    tune(tr, bar, THEME, gain=1.15, sparkle=1.2)
+    for step, pitch, _ in THEME:
+        tr.put("bell", chime(pitch - 12, 0.7), bar, step, 0.25)
+    # An answer in the gaps of the tune.
+    tune(tr, bar, [(7, 75, 1), (14, 72, 1), (15, 75, 1), (23, 72, 1), (30, 75, 1), (31, 77, 1)], gain=0.5)
+    fill(tr, bar + 1, [13, 14, 15], 0.55)
 
-    end = bar + 2
-    tr.kick(end, [0], 1.2)
-    tr.put("fx", boom(1.75, ROOTS["Ab"]), end, 0, 1.0)
-    tr.put("fx", crash(1.75), end, 0, 0.8)
-    tr.put("snare", snare(), end, 0, 0.9)
-    seconds = 1.7
-    ring = np.exp(-clock(seconds) / 0.55)[:, None]
-    tr.put("final", stab("Ab", seconds / STEP, cutoff=11_000) * ring, end, 0, 1.2)
-    tr.put("final", lead(80, seconds / STEP / 0.96)[: samples(seconds)] * ring, end, 0, 0.55)
-    tr.put("final", sub(32, seconds / STEP) * ring, end, 0, 0.8)
+    end, ring = bar + 2, 1.7 / STEP
+    tr.kick(end, [0], 1.1)
+    tr.put("low", thump(ROOTS["Ab69"], 1.4), end, 0, 0.9)
+    tr.put("snare", snare(), end, 0, 0.5)
+    comp(tr, end, "Ab69", [(0, ring)], 1.4)
+    tr.put("bass", bass(ROOTS["Ab69"], 1.6), end, 0, 0.7)
+    tr.put("mallet", mallet(80, 1.6), end, 0, 0.8)
+    for i, pitch in enumerate((72, 75, 80, 84)):
+        tr.put("bell", chime(pitch, 1.6), end, i, 0.3)
 
 
-SCENES = {
-    "hook": (hook, 2),
-    "play": (play, 2),
-    "multiview": (multiview, 3),
-    "multiplayer": (multiplayer, 4),
-    "holes": (holes, 2),
+SCENES: dict[str, tuple[Callable[[Tracks, float], None], float]] = {
+    "hook": (hook, 2.5),
+    "play": (play, 2.5),
+    "multiview": (multiview, 2.5),
+    "multiplayer": (multiplayer, 3),
+    "holes": (holes, 2.5),
     "finale": (finale, 3),
 }
 
-LEVELS = {
-    "kick": 0.72,
-    "snare": 0.7,
-    "toms": 0.6,
-    "hats": 0.75,
-    "sub": 0.19,
-    "bass": 0.42,
-    "chords": 0.75,
-    "pad": 0.62,
-    "lead": 0.95,
-    "chip": 0.7,
-    "arp": 0.75,
-    "bell": 0.4,
-    "fx": 0.48,
-    "final": 0.75,
+LEVELS = {"kick": 0.8, "snare": 0.62, "hats": 0.5, "low": 0.45, "wood": 0.45, "bass": 0.42}
+LEVELS |= {"keys": 0.5, "pad": 0.5, "mallet": 0.62, "arp": 0.5, "bell": 0.4, "chip": 0.4}
+DUCK = {"low": 0.2, "bass": 0.45, "keys": 0.4, "pad": 0.5, "arp": 0.25, "bell": 0.2, "mallet": 0.12}
+ROOM = {
+    "snare": 0.14,
+    "wood": 0.3,
+    "keys": 0.16,
+    "pad": 0.25,
+    "mallet": 0.2,
+    "arp": 0.3,
+    "bell": 0.5,
+    "chip": 0.25,
 }
-DUCK = {
-    "sub": 0.85,
-    "bass": 0.7,
-    "chords": 0.65,
-    "pad": 0.6,
-    "lead": 0.25,
-    "arp": 0.35,
-    "chip": 0.2,
-    "bell": 0.2,
-}
-ROOM = {"snare": 0.22, "toms": 0.3, "chords": 0.18, "pad": 0.3, "lead": 0.24, "chip": 0.15, "arp": 0.25}
-ROOM |= {"bell": 0.5, "fx": 0.2, "final": 0.5}
-ECHO = {"lead": 0.35, "chip": 0.35, "arp": 0.45, "bell": 0.5}
-RIDE_DB = (1, 0.5, 1.2, 1.2, 0, 0, -1, 1, 1, 0.5, 0, 0, -1.5, 1, 1, 0.5)
-"""One fader move per bar, so that every build stays under the drop it leads to."""
-BREATHS = (2, 13)
-"""Bars that a drop lands on. The sixteenth before each is silent, tails included."""
+ECHO = {"mallet": 0.3, "arp": 0.4, "bell": 0.4, "chip": 0.5, "wood": 0.2}
+DRUMS = {"kick", "snare", "hats"}
+VINYL = 0.05
+RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 4.5: 0.5, 5: 0, 7.5: 0, 10.5: -0.5, 13: 1.5, 15: 1}
+"""Fader moves, from the bar given. The lifts at bars 2.5 and 13 come from the arrangement first."""
+MUFFLE = ((0, 1.5, 2600, 9000), (3.75, 4.5, 1500, 6000), (10.5, 11.5, 2600, 7000))
+"""(from bar, to bar, from Hz, to Hz): the whole band heard through a door that opens."""
+SILENCES = ((2.5 - 1 / 16, 2.5), (2.5 + LOSES / 16, 2.5 + THINKS / 16), (13 - 1 / 16, 13))
+"""Bars between which the band is off, tails included. Only the vinyl keeps turning."""
 
 
-def sidechain(kicks: list[float], release: float = 0.24) -> Audio:
+def sidechain(kicks: list[float], release: float = 0.2) -> Audio:
     """1 where the kick hits, easing to 0. Multiply by a depth to duck."""
     curve = np.zeros(LENGTH)
     shape = np.clip(1 - clock(release) / release, 0, 1) ** 1.6
@@ -363,37 +319,49 @@ def sidechain(kicks: list[float], release: float = 0.24) -> Audio:
         at = samples(time)
         end = min(LENGTH, at + len(shape))
         curve[at:end] = np.maximum(curve[at:end], shape[: end - at])
-    return np.asarray(np.convolve(curve, np.hanning(97) / np.hanning(97).sum(), mode="same"))
+    return np.asarray(ndimage.uniform_filter1d(curve, samples(0.004)))
 
 
-def render(scenes: list[tuple[str, int]]) -> Audio:
+def render(scenes: list[tuple[str, float]]) -> Audio:
     """`scenes` is (id, bars) in film order."""
     if scenes != [(name, bars) for name, (_, bars) in SCENES.items()]:
         raise ValueError(f"The timeline changed to {scenes}. Rearrange SCENES in song.py to match.")
-    tracks, bar = Tracks(), 0
+    tracks, start = Tracks(), 0.0
     for compose, bars in SCENES.values():
-        compose(tracks, bar)
-        bar += bars
+        compose(tracks, start)
+        start += bars
 
     pump = sidechain(tracks.kicks)[:, None]
-    dry, room, echo = (np.zeros((LENGTH, 2)) for _ in range(3))
+    drums, band, room, echo = (np.zeros((LENGTH, 2)) for _ in range(4))
     for name, audio in tracks.buses.items():
         audio = audio * LEVELS[name] * (1 - DUCK.get(name, 0) * pump)
-        if name in {"chords", "pad", "arp", "lead", "chip"}:
-            audio = highpass(audio, 180)
-        dry += audio
+        if name in DRUMS:
+            drums += audio
+        elif name in {"bass", "low"}:
+            band += audio
+        else:
+            band += highpass(audio, 150, 1)
         room += ROOM.get(name, 0) * audio
         echo += ECHO.get(name, 0) * audio
-    mix = dry + (reverb(room, 1.9) + 0.8 * ping_pong(echo, 3 * STEP)) * (1 - 0.5 * pump)
+    # Drums through a warm, slightly overloaded sampler; everything else to tape.
+    drums = lowpass(np.tanh(1.3 * drums) / 1.3, 10_000)
+    band = tape(
+        np.tanh(0.9 * (band + (reverb(room, 1.4) + 0.7 * ping_pong(echo, 3 * STEP)) * (1 - 0.3 * pump))) / 0.9
+    )
+    mix = drums + band
+    cutoff = np.full(LENGTH, np.log(18_000))
+    for begin, end, low, high in MUFFLE:
+        part = slice(samples(begin * BAR), samples(end * BAR))
+        cutoff[part] = np.linspace(np.log(low), np.log(high), part.stop - part.start)
+    mix = sweep(mix, np.exp(ndimage.uniform_filter1d(cutoff, samples(0.01))), steps=12)
 
-    gate = np.ones(LENGTH)
-    for drop in BREATHS:
-        gate[samples(drop * BAR - STEP) : samples(drop * BAR)] = 0
-    # Fade out before each breath and snap back on the drop.
-    ramp = samples(0.006)
-    for drop in BREATHS:
-        at = samples(drop * BAR - STEP)
-        gate[at - ramp : at] = np.linspace(1, 0, ramp)
-    ride = np.repeat(10 ** (np.array(RIDE_DB) / 20), samples(BAR))
-    ride = ndimage.uniform_filter1d(ride, samples(0.01))
-    return mix * (gate * ride)[:, None]
+    gain = np.ones(LENGTH)
+    for bar, level in RIDE_DB.items():
+        gain[samples(bar * BAR) :] = 10 ** (level / 20)
+    gain = ndimage.uniform_filter1d(gain, samples(0.01))
+    ramp = samples(0.012)
+    for off, on in SILENCES:
+        at = samples(off * BAR)
+        gain[at - ramp : at] *= np.linspace(1, 0, ramp)
+        gain[at : samples(on * BAR)] = 0
+    return mix * gain[:, None] + VINYL * vinyl(LENGTH / SR)
