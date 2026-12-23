@@ -108,14 +108,14 @@ def runners() -> list[Sprite]:
     def player(index: int) -> Sprite:
         return Sprite(f"carrot{index + 1}", _poses(_tinted(carrot, TINTS[index]), 64), 0.95, 2)
 
-    def tree(name: str, *, faces_left: bool = False) -> Sprite:
+    def tree(name: str) -> Sprite:
         art = Image.open(TREE_ART / f"{name}_front.png").convert("RGBA")
-        return Sprite(name, art, 1.2, faces_left=faces_left)
+        return Sprite(name, art, 1.2, faces_left=True)
 
     # Keep the number odd: with an even one, two runners always meet at the crossing.
     return [
         flock(3), Sprite("submarine", _submarine(), 1.2), tree("white_pine"), Sprite("comet", _comet(), 1.15),
-        flock(2), Sprite("walker", _walker(), 1.4), player(0), tree("ginkgo", faces_left=True), flock(1),
+        flock(2), Sprite("walker", _walker(), 1.4), player(0), tree("ginkgo"), flock(1),
         Sprite("lighthouse", _lighthouse(), 1.35), Sprite("keeper", _keeper(), 1.15),
     ]  # fmt: skip
 
@@ -171,10 +171,10 @@ def _comet() -> Image.Image:
     glow = Image.new("RGBA", (512, 512))
     pen = ImageDraw.Draw(glow)
     for i in range(60):
-        x, radius = 40 + i * 5, 4 + i * 1.1
-        pen.ellipse((x - radius, 330 - radius, x + radius, 330 + radius), fill=(90, 190, 230, 60 + 3 * i))
+        x, radius = 24 + i * 5, 10 + i * 1.1
+        pen.ellipse((x - radius, 330 - radius, x + radius, 330 + radius), fill=(120, 220, 250, 130 + 2 * i))
     pen.ellipse((230, 220, 450, 440), fill=(70, 110, 200, 170))
-    glow = glow.filter(ImageFilter.GaussianBlur(14))
+    glow = glow.filter(ImageFilter.GaussianBlur(9))
     pen = ImageDraw.Draw(glow)
     for radius, colour in ((78, (70, 110, 200)), (60, (170, 215, 255)), (42, (255, 255, 255))):
         pen.ellipse((340 - radius, 330 - radius, 340 + radius, 330 + radius), fill=colour)
