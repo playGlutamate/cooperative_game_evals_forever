@@ -13,17 +13,16 @@ from core.doctor import Need
 from core.rollouts import load_catalog
 from core.tasks import REPO, UsageError
 
-BUSY_PORT = 45871
+BUSY = "a busy port"  # `busy` picks the number, as tests that run side by side cannot share one
 
 
 @pytest.fixture
 def busy():
     """Something else is using this port."""
     with play.socket.socket() as taken:
-        taken.setsockopt(play.socket.SOL_SOCKET, play.socket.SO_REUSEADDR, 1)
-        taken.bind((play.HOST, BUSY_PORT))
+        taken.bind((play.HOST, 0))
         taken.listen()
-        yield
+        yield str(taken.getsockname()[1])
 
 
 @pytest.mark.parametrize("words", [["replay", "--gif"], ["replay", "--html"], ["chart", "--model", "a"]])
@@ -154,7 +153,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "counter"], "Its tasks are: count_together, count_up"),
         (["probe", "countre"], "Did you mean counter"),
         (["replay", "missing.json"], "no folder or file"),
-        (["replay", "count_up", "--no-open", "--port", str(BUSY_PORT)], "Try another with --port"),
+        (["replay", "count_up", "--no-open", "--port", BUSY], "Try another with --port"),
         (["regrade", "nope"], "not a saved run"),
         (["catalog", "--task", "count_upp"], "Did you mean count_up"),
         (["catalog", "--capability", "multi_agent"], "Did you mean multi_agent_coordination"),
@@ -162,7 +161,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
     ],
 )
 def test_a_wrong_name_is_one_line_with_a_suggestion(repo, busy, monkeypatch, capsys, words, message):
-    assert command(monkeypatch, *words) == 1
+    assert command(monkeypatch, *(busy if word == BUSY else word for word in words)) == 1
     err = capsys.readouterr().err
     assert err.startswith("error: ") and message in err and "Traceback" not in err
 
