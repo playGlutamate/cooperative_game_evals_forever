@@ -38,7 +38,7 @@ You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or ac
 ```bash
 git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
 cd cooperative_game_evals_forever
-uv sync --all-extras
+uv sync
 uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
 
@@ -135,7 +135,7 @@ uv run python -m core.cli replay play_visual --model haiku              # watch 
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
 ```
 
-Making your own needs Docker and a model: a logged-in [Claude Code](https://code.claude.com), or any OpenAI-compatible
+Making your own needs Docker, `uv sync --all-extras` once (it adds the 160 MB Claude runner), and a model: a logged-in [Claude Code](https://code.claude.com), or any OpenAI-compatible
 server with `--model openai:<name>`, including one on your own machine. It uses your plan, credits or server. The
 OpenAI-compatible path has only been tested against a stand-in so far: see [choosing a model](docs/models.md). Codex and
 other agents can take part through MCP with `core.cli join`, in a results table of their own.

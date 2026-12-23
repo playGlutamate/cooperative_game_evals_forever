@@ -13,7 +13,7 @@ You need [uv](https://docs.astral.sh/uv/), and Docker for step 7. No model is ru
 read along and change things:
 
 ```bash
-uv sync --all-extras
+uv sync
 uv run python docs/first-game/follow.py ada
 ```
 
@@ -647,6 +647,7 @@ open the pull request:
 ```bash
 uv run ruff format .
 uv run ruff check .
+uv sync --all-extras    # mypy also reads the code that runs models
 uv run mypy
 uv run pytest -n auto
 uv run python -m core.cli check <your task>
