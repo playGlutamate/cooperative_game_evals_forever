@@ -47,3 +47,9 @@ class Wickerwood(GameEnvironment):
 
     def action_names(self) -> tuple[str, ...]:
         return (PICK,)
+
+    def render_png(self) -> bytes:
+        # Imported here, so that containers can play without Pillow.
+        from wickerwood.render import render_png
+
+        return render_png(self.describe())

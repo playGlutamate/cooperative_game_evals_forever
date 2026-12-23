@@ -40,3 +40,11 @@ description = "Separate agents play against each other, each reading and outgues
 [capabilities.simulation_from_written_rules]
 title = "Simulation from written rules"
 description = "Follow a written description of a system step by step and say what it does, without running it."
+
+[capabilities.long_horizon_strategy]
+title = "Long-horizon strategy"
+description = "Make many linked choices under chance, where what is gathered early decides what is possible late."
+
+[capabilities.exact_planning]
+title = "Exact planning"
+description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."

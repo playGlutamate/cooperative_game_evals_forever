@@ -128,7 +128,13 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 
 A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a
 season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
-([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). **Its tasks are still being built.**
+([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
+run on its tasks yet.
+
+| Task | What the agent must do |
+|---|---|
+| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
+| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
 
 ## Reading these results
 
