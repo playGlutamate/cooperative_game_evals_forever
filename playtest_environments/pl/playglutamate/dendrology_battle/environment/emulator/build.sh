@@ -20,8 +20,15 @@ need() { # <what to install> <how> <any one of these commands>...
 system="On macOS: xcode-select --install. On Debian or Ubuntu: sudo apt install"
 need git "$system git" git
 need CMake "Run: uv tool install cmake" cmake
-need "a C compiler" "$system build-essential" "${CC:-cc}" gcc clang
-need "a C++ compiler" "$system build-essential" "${CXX:-c++}" g++ clang++
+need make "$system build-essential" make gmake ninja
+c=${CC:-cc} cxx=${CXX:-c++}
+need "a C compiler" "$system build-essential" "${c%% *}" gcc clang
+need "a C++ compiler" "$system build-essential" "${cxx%% *}" g++ clang++
+# A new Mac has these commands, but until its developer tools are installed they only offer to install them.
+if [ "$(uname)" = Darwin ] && [ "$(command -v cc)" = /usr/bin/cc ] && ! xcode-select -p >/dev/null 2>&1; then
+	echo "build.sh needs Apple's developer tools. Run: xcode-select --install" >&2
+	missing=yes
+fi
 if [ -n "$missing" ]; then exit 1; fi
 
 work=$(mktemp -d)
