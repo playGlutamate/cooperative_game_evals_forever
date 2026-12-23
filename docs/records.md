@@ -1,6 +1,6 @@
 # Beat a record
 
-Three of our tasks have an exact score and no known best answer. Search programs hold the records so far. You can enter
+Four of our tasks have an exact score and no known best answer. Search programs hold the records so far. You can enter
 with one small file, made by hand, by a program of your own, or by your coding agent. You need
 [uv](https://docs.astral.sh/uv/), and no Docker, key or account for a model.
 
@@ -8,6 +8,7 @@ with one small file, made by hand, by a program of your own, or by your coding a
 |---|---|---|
 | [`draw_a_heart`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/README.md) | Planets whose gravity makes a comet draw a heart | Get closer to a perfect heart |
 | [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/README.md) | A sheep puzzle of at most 8 by 8 tiles | Make its shortest win longer |
+| [`outwit_the_keeper`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/outwit_the_keeper/README.md) | An island in a rising sea, and the plan that saves it | Leave our best player further behind |
 | [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/README.md) | The buttons for every frame of a Game Boy Advance battle | Win in fewer frames |
 
 `speedrun` needs the emulator, which has to be built once. The command below says how. The others need nothing more. A C++

@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from core.models import VERSUS
-from core.replay import display_names, open_replay, render_states, saved_frames, seat_labels
+from core.replay import display_names, open_replay, saved_frames, seat_labels, shown_states
 from interfaces import Replay, RolloutRecord
 
 SIZE = (1200, 630)  # what link previews show without cutting
@@ -164,7 +164,7 @@ def default_card(folder: Path) -> bytes:
     replay, record = open_replay(folder)
     if record is None:
         raise ValueError(f"{folder} has no rollout.json")
-    pictures = list(render_states(replay, saved_frames(folder)))
+    pictures = list(shown_states(replay, saved_frames(folder)))
     return draw_card(replay, record, pictures[pick_step(pictures)])
 
 
@@ -174,7 +174,7 @@ def cmd_card(args: argparse.Namespace) -> bool:
     replay, record = open_replay(args.path)
     if record is None:
         sys.exit(f"{args.path} has no rollout.json, so there is no result to put on a card")
-    pictures = list(render_states(replay, saved_frames(args.path)))
+    pictures = list(shown_states(replay, saved_frames(args.path)))
     step = pick_step(pictures) if args.step is None else args.step
     if not 0 <= step < len(pictures):
         sys.exit(f"--step must be from 0 to {len(pictures) - 1}, got {step}")

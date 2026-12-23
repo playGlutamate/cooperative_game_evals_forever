@@ -1,0 +1,126 @@
+/* A dive with three mates: the player's own instrument, and beside it what the others say. */
+[data-station="sonar"] { --colour: var(--sonar); }
+[data-station="chart"] { --colour: var(--chart); }
+[data-station="engine"] { --colour: var(--engine); }
+[data-station="helm"] { --colour: var(--helm); }
+
+#aboard { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+#post h2 { font-size: 1.1rem; }
+#aboard .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+
+#pick { max-width: 44rem; margin: 8vh auto 0; }
+#pick > h2 { color: var(--text); font-size: 1.6rem; letter-spacing: 0; text-transform: none; }
+#pick > p { color: var(--quiet); }
+#pick h3 { margin: 1.2rem 0 0; }
+#caves, #posts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 0.6rem 0 1rem; }
+#caves button, #posts button { display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem 1rem; border-left: 4px solid var(--colour); text-align: left; }
+#caves [aria-pressed="true"] { background: #1b4a5e; border-color: #ffc93d; color: inherit; }
+#caves { --colour: #ffc93d; }
+#caves b, #posts b { color: var(--colour); font-size: 1.15rem; }
+#posts small { color: #ffc93d; }
+#pick details { margin-bottom: 1rem; color: var(--quiet); }
+#pick summary { cursor: pointer; }
+
+#bridge { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; }
+#top { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.5rem; }
+#top p { flex: 1; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+#hush[aria-pressed="true"] { background: var(--quiet); border-color: var(--quiet); }
+#felt { grid-column: 1 / -1; min-height: 1.5em; margin: 0; font-size: 1.1rem; font-weight: 600; text-align: center; }
+#post { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 0.8rem; border: 1px solid var(--edge); border-top: 4px solid var(--colour); border-radius: 0.6rem; background: var(--panel); }
+#post h2 { margin: 0; }
+#post canvas { width: min(100%, 24rem, 46dvh); }
+#post[data-station="chart"] canvas { width: 100%; cursor: crosshair; }
+#hint { min-height: 1.5em; margin: 0; text-align: center; }
+#own { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; }
+#own span { min-width: 5rem; color: var(--quiet); text-align: right; }
+#own i { flex-basis: 100%; }
+#run { width: 100%; min-height: 3rem; margin-top: auto; background: #ffc93d; border-color: #ffc93d; color: #1d1303; font-weight: 700; }
+#run kbd { color: inherit; }
+#gauges { display: grid; gap: 0.8rem; width: 100%; padding: 1.5rem 0; }
+#gauges div { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 2rem; align-items: center; gap: 0.6rem; }
+#gauges meter { width: 100%; height: 1.4rem; }
+
+#mates { display: flex; flex-direction: column; gap: 0.6rem; }
+#mates article { flex: 1; min-height: 8.5rem; }
+#mates h3 { margin: 0; color: var(--colour); font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; }
+#mates article p { flex: 1; margin: 0.3rem 0 0.5rem; font-size: 1.05rem; }
+#mates .speaking { background: #123343; }
+
+#mates .urgent { background: #5a3208; border-color: var(--engine); }
+
+#after { text-align: center; }
+#after canvas { max-height: 56dvh; object-fit: contain; }
+#said { min-height: 5rem; }
+#said p { margin: 0.3rem 0; }
+#after .row { justify-content: center; }
+
+#trouble { position: fixed; right: 0.6rem; bottom: 0.6rem; left: 0.6rem; max-width: 30rem; margin: 0 auto; padding: 0.7rem 1rem; border: 1px solid #ff6f91; border-radius: 0.5rem; background: #2b0d18; text-align: center; }
+#trouble:empty { display: none; }
+
+/* The beast is awake: the edges of the screen glow. */
+#aboard:has(.awake:not([hidden]))::before { content: ""; position: fixed; z-index: -1; inset: 0; box-shadow: inset 0 0 9rem 1rem rgb(200 25 70 / 0.55); pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #mates .speaking p { animation: said 0.35s ease-out; }
+  .running #post canvas, .running #gauges { animation: dark 1.5s ease-in-out; }
+  #aboard:has(.awake:not([hidden]))::before { animation: awake 1.6s ease-in-out infinite; }
+  .bitten { animation: bitten 0.8s ease-out; }
+}
+@keyframes said { from { opacity: 0; transform: translateX(0.5rem); } }
+@keyframes dark { 30%, 80% { opacity: 0.25; } }
+@keyframes awake { 50% { opacity: 0.45; } }
+@keyframes bitten {
+  0% { background: #8d1f3c; }
+  15%, 45% { transform: translate(-0.6rem, 0.3rem); }
+  30%, 60% { transform: translate(0.6rem, -0.3rem); }
+}
+
+/* Small screens, either way up: one line for a mate's name and buttons, and one for what they say. */
+@media (max-width: 800px), (max-height: 600px) {
+  #aboard { padding: 0.4rem; }
+  #aboard button { min-height: 2.3rem; padding: 0 0.65rem; font-size: 0.9rem; }
+  #aboard kbd { display: none; }
+  #bridge { gap: 0.4rem; }
+  #felt { font-size: 0.95rem; }
+  #mates { gap: 0.35rem; }
+  #mates article { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; gap: 0; min-height: 0; padding: 0.3rem 0.6rem; }
+  #mates article p { grid-column: 1 / -1; grid-row: 2; margin: 0.15rem 0 0; font-size: 0.92rem; line-height: 1.25; }
+  #mates h3 { font-size: 0.75rem; letter-spacing: 0.06em; }
+  #post { gap: 0.4rem; padding: 0.4rem; }
+  #post h2 { font-size: 0.8rem; }
+  #post canvas { width: min(60%, 13rem, 24dvh); }
+  #own { gap: 0.3rem; }
+  #own span { min-width: 0; }
+  #gauges { gap: 0.4rem; padding: 0.4rem 0; }
+  #aboard #run { min-height: 2.8rem; }
+  #mates .row span { font-size: 0.8rem; }
+  #pick { margin-top: 0.5rem; }
+  #pick > h2 { font-size: 1.3rem; }
+}
+@media (max-width: 800px) and (min-height: 501px), (max-width: 559px) {
+  #bridge { grid-template-columns: minmax(0, 1fr); }
+  /* The player's own station first, and so low that what the mates say fits below it. */
+  #post { display: grid; grid-template-columns: min(8.5rem, 36vw) minmax(0, 1fr); align-content: start; gap: 0.3rem 0.6rem; }
+  #post canvas { grid-row: 1 / span 3; width: 100%; }
+  #post h2, #hint { text-align: left; }
+  #hint { font-size: 0.92rem; line-height: 1.3; }
+  #own { justify-content: start; }
+  #run { grid-column: 1 / -1; }
+  #gauges { grid-row: 1 / span 3; gap: 0.2rem; padding: 0; }
+  #gauges div { grid-template-columns: 3.4rem minmax(0, 1fr) 1.4rem; gap: 0.3rem; font-size: 0.85rem; }
+  #post[data-station="chart"] { display: flex; }
+}
+@media (max-height: 600px) and (min-width: 560px) {
+  #post canvas { width: min(60%, 34dvh); }
+  #post[data-station="chart"] canvas { width: min(100%, 88dvh); }
+}
+@media (max-width: 420px) {
+  #caves, #posts { grid-template-columns: minmax(0, 1fr); }
+}
+/* The smallest phones on their side: names and buttons share one short line. */
+@media (max-width: 660px) and (max-height: 500px) {
+  #aboard #mates button { min-height: 2rem; padding: 0 0.45rem; font-size: 0.78rem; }
+  #mates h3 { font-size: 0.65rem; letter-spacing: 0; }
+  #mates .row { gap: 0.2rem; }
+  #mates .row span { font-size: 0.7rem; }
+}

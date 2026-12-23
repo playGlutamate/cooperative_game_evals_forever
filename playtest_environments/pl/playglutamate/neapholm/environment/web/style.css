@@ -37,12 +37,12 @@ footer { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; 
 #acts #sleep { background: var(--ink); color: var(--paper); }
 #acts #sleep small { color: #b9c9cc; }
 #acts #sleep:hover:not(:disabled) { background: #2a4557; }
-#menu { position: fixed; width: 236px; background: var(--paper); border-radius: 12px; padding: 8px; box-shadow: 0 10px 34px #06202c77; }
+#menu { position: fixed; z-index: 1; width: 236px; background: var(--paper); border-radius: 12px; padding: 8px; box-shadow: 0 10px 34px #06202c77; }
 #menu h3 { margin: 4px 8px 6px; font-size: 14px; }
 #menu h3 span { font-weight: 400; color: var(--faint); }
 #menu button { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; padding: 7px 8px; }
 #menu button:hover:not(:disabled) { background: #e9e0c8; }
-#menu button small { font-size: 13px; text-align: right; }
+#menu button small { flex-shrink: 9999; font-size: 13px; text-align: right; }
 #menu p { margin: 4px 8px 6px; color: var(--faint); font-size: 14px; }
 #menu p.wet { margin-top: 0; color: #1f6480; font-weight: 600; font-size: 13px; }
 #master, #ship { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); width: min(560px, 94vw); padding: 16px 20px 18px; border-radius: 16px; background: var(--paper); box-shadow: 0 14px 50px #06202c99; text-align: center; }
@@ -66,7 +66,7 @@ dialog button:first-child:hover { background: #2a4557 !important; }
 [hidden] { display: none !important; }
 @media (max-width: 860px) {
   header { top: 12px; left: 14px; } h1 { font-size: 27px; } #goal { margin: 3px 0 4px; } #next { max-width: none; margin: 0 14px 6px 0; font-size: 13px; }
-  #stores { grid-template-columns: repeat(3, auto auto); gap: 2px 8px; font-size: 13px; } #stores dd { font-size: 15px; } #stores small { display: none; }
+  #stores { grid-template-columns: repeat(3, auto auto); gap: 2px 8px; font-size: 13px; } #stores dd { font-size: 15px; } #stores small { display: none; } #stores .words { grid-column: 2 / -1; } #stores .words small { display: inline; }
   nav { top: 10px; right: 12px; gap: 5px; } nav button { padding: 6px 9px; font-size: 13px; }
   footer { flex-direction: column; align-items: stretch; left: 8px; right: 8px; bottom: 8px; gap: 10px; padding: 10px; }
   #tides { height: 66px; flex: none; gap: 2px; } #acts { flex-wrap: wrap; justify-content: space-between; } #plan { flex: 1 1 100%; } #acts button { flex: 1; } #news { bottom: 210px; width: 90vw; }

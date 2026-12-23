@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - run: .github/fetch_linked_games.sh ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
       - if: github.event_name == 'pull_request'
         run: git rev-parse --verify HEAD^2
@@ -47,6 +48,9 @@ jobs:
       TESTS: ${{ needs.plan.outputs.tests }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: .github/fetch_linked_games.sh ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - id: emulator
@@ -94,7 +98,7 @@ jobs:
     if: needs.plan.outputs.browser == 'true'
     # The version of Ubuntu decides the version of Emscripten.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       GAME: playtest_environments/pl/playglutamate/dendrology_battle
       DENDROLOGY_BROWSER: browser.local
@@ -102,7 +106,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends emscripten
+      - run: .github/install_emscripten.sh
       - id: emulator
         uses: actions/cache@v4
         with:
@@ -144,6 +148,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - run: .github/fetch_linked_games.sh ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - id: emulator

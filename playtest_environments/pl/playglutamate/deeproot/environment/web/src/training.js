@@ -12,7 +12,7 @@ class Story {
   constructor() { this.start = null; this.rounds = []; this.members = []; this.test = null; this.stopped = false; }
   take(line) {
     if (line.kind === "start") Object.assign(this, new Story(), { start: line });
-    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members.push(line); }
+    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members = [...this.members.filter((m) => m.member !== line.member), line]; }
     if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;
     this.stopped = line.kind === "stop";
@@ -154,7 +154,7 @@ class Page {
       if (line.kind === "round" && line.kept?.length) crowd.keep(line.kept, at_once);
     }
     if (story.rounds.length) this.films.offer(story.rounds);
-    this.words(); this.curve(); crowd.draw();
+    this.plan(); this.words(); this.curve(); crowd.draw();
   }
 
   get over() { return Boolean(this.story.test || this.story.stopped || this.given || this.gone); }
@@ -166,15 +166,45 @@ class Page {
     $("title").textContent = test ? `Trained for ${several(last.round, "round")}` : !last ? "Playing before any training" : done ? "The last test, on new worlds" : stopped ? `Stopped after round ${last.round} of ${start.rounds}` : `Round ${next} of ${start.rounds}`;
     document.title = `${$("title").textContent}: Deeproot`;
     this.when();
-    $("learns").textContent = `The bot's plan is written by hand. ${last?.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}${last ? ` Both films show world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
+    const learns = start.learns ?? `The bot's plan is written by hand. ${last?.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}`;
+    $("learns").textContent = `${[learns].flat().join(" ")}${last ? ` Both films show world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
     $("climb").hidden = !members.length;
     if (!members.length) return;
     const [one] = members, fight = isFight(one), sum = (of) => members.reduce((n, m) => n + m[of], 0), closed = last?.round === one.round;
     const each = (list) => (fight ? `${average(list.map((m) => m.wins)).toFixed(1)} of ${one.games}` : `${average(list.map(reachedBy)).toFixed(1)} of 9 milestones`);
-    const known = before?.length && before[0].stage === one.stage && before[0].games === one.games ? `, after ${each(before)} in the round before` : "";
-    $("crowd-title").textContent = `Round ${one.round}: ${start.settings.crowd} versions of the bot ${fight ? `each fight the worm ${several(one.games, "time")}` : `each play ${several(one.games, "whole game")}`}`;
+    const known = before?.length && before[0].stage === one.stage && (!fight || before[0].games === one.games) ? `, after ${each(before)} in the round before` : "";
+    $("crowd-title").textContent = `Round ${one.round}: ${start.settings.crowd} versions of the bot ${fight ? `each fight the worm ${several(one.games, "time")}` : `each play ${several(Math.min(...members.map((m) => m.games)), "whole game")}${members.some((m) => m.games !== one.games) ? ", and the best play more" : ""}`}`;
     $("crowd-note").textContent = closed ? `In training they won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")}, on average ${each(members)}${known}. ${last.round >= start.rounds ? `The ${last.kept.length} with a golden leaf shaped the bot` : `The next round builds on the ${last.kept.length} with a golden leaf`}.` : `So far ${members.length} of them have played, and won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")} in training.`;
     $("crowd").ariaLabel = `How many versions stand where: ${columnsOf(one).map((label, i) => [label, members.filter((m) => columnOf(m) === i).length]).filter(([, n]) => n).map(([label, n]) => `${label}: ${n}`).join(", ")}`;
+  }
+
+  // What the bot wants, in the order in which it wants it. A wish that changed its place glides there.
+  plan() {
+    const { last } = this.story, box = $("wishes"), wishes = last?.plan;
+    $("plan").hidden = !wishes?.length;
+    if (!wishes?.length || this.planned === last) return;
+    this.planned = last;
+    $("plan-title").textContent = last.round ? `The best bot's plan after round ${last.round}` : "The plan before training";
+    // The same wish may stand in the list twice.
+    const nth = {}, old = new Map([...box.children].map((e) => [e.dataset.key, e])), was = new Map([...old].map(([key, e], place) => [key, { x: e.offsetLeft - box.offsetLeft, y: e.offsetTop - box.offsetTop, place }]));
+    box.replaceChildren(...wishes.map((wish) => {
+      const key = `${wish} ${(nth[wish] = (nth[wish] ?? 0) + 1)}`;
+      return old.get(key) ?? this.#wish(wish, key);
+    }));
+    if (this.crowd.calm || !was.size) return;
+    for (const [place, e] of [...box.children].entries()) {
+      const from = was.get(e.dataset.key), x = e.offsetLeft - box.offsetLeft, y = e.offsetTop - box.offsetTop, colour = from?.place === place ? {} : { background: "#5a4d86" };
+      if (!from) e.animate([{ opacity: 0, scale: 0.6 }, {}], 500);
+      else if (from.x !== x || from.y !== y) e.animate([{ translate: `${from.x - x}px ${from.y - y}px`, ...colour }, { translate: "0 0", ...colour, offset: 0.7 }, {}], { duration: 1100, easing: "ease-in-out" });
+    }
+  }
+
+  // With the game's own picture, if the wish is for a thing that has one.
+  #wish(wish, key) {
+    const li = make("li", { data: { key } });
+    if (ITEMS[wish] || BLOCKS[wish]) { const icon = make("canvas"); drawIcon(icon, wish, this.crowd.tiles); li.append(icon); }
+    li.append(wish.replaceAll("_", " "));
+    return li;
   }
 
   // The line at the top right: is anything still happening?
@@ -190,27 +220,30 @@ class Page {
     const { rounds, start, test, last } = this.story, box = $("chart");
     if (!rounds.length || !box.clientWidth) return;
     const { games, seeds: [from, to] } = rounds[0].check, most = Math.max(start.rounds, last.round), wide = box.clientWidth, high = box.clientHeight, left = 26, right = 16, top = 34, bottom = 22;
-    $("curve-note").textContent = `After each round the bot plays the same ${games} worlds, ${from} to ${to}. Training never does. With so few worlds, a few wins more or less are chance.`;
+    // A bot that learns the whole way wins late. Until then, how far it gets is what shows that it learns.
+    const way = rounds.some((r) => r.plan), full = way ? NINE.length : games, value = (r) => (way ? r.check.mean_milestones : r.check.wins);
+    $("curve-title").textContent = way ? "Milestones reached" : "Worlds won";
+    $("curve-note").textContent = `After each round the bot plays the same ${games} worlds, ${from} to ${to}. Training never does. ${way ? `Shown is the average. The newest bot won ${last.check.wins} of these worlds.` : "With so few worlds, a few wins more or less are chance."}`;
     $("curve-note").hidden = Boolean(test);
-    const x = (n) => left + (n / most) * (wide - left - right), y = (w) => high - bottom - (w / games) * (high - top - bottom);
-    const svg = shape("svg", { width: wide, height: high, role: "group", "aria-label": "Worlds won after each round" });
-    for (const w of [0, games / 2, games]) svg.append(shape("line", { class: "grid", x1: left, x2: wide - right, y1: y(w), y2: y(w) }), shape("text", { class: "tick", x: left - 6, y: y(w) + 4, "text-anchor": "end" }, String(Math.round(w))));
+    const x = (n) => left + (n / most) * (wide - left - right), y = (w) => high - bottom - (w / full) * (high - top - bottom);
+    const svg = shape("svg", { width: wide, height: high, role: "group", "aria-label": way ? "Milestones reached after each round" : "Worlds won after each round" });
+    for (const w of (way ? [0, 3, 6, 9] : [0, games / 2, games])) svg.append(shape("line", { class: "grid", x1: left, x2: wide - right, y1: y(w), y2: y(w) }), shape("text", { class: "tick", x: left - 6, y: y(w) + 4, "text-anchor": "end" }, String(Math.round(w))));
     svg.append(shape("text", { class: "tick", x: left, y: high - 4 }, "Before training"), shape("text", { class: "tick", x: wide - right, y: high - 4, "text-anchor": "end" }, `Round ${most}`));
-    svg.append(shape("polyline", { class: "line", points: rounds.map((r) => `${x(r.round)},${y(r.check.wins)}`).join(" ") }));
+    svg.append(shape("polyline", { class: "line", points: rounds.map((r) => `${x(r.round)},${y(value(r))}`).join(" ") }));
     const shown = this.films.views[0]?.number, gap = x(1) - x(0);
     for (const r of rounds) {
       const words = `${r.round ? `Round ${r.round}` : "Before training"}: ${r.check.wins} of ${games} worlds won, ${r.check.mean_milestones} milestones on average`;
-      svg.append(shape("circle", { class: `dot${r.round ? "" : " zero"}${r.round === shown ? " shown" : ""}`, cx: x(r.round), cy: y(r.check.wins), r: r.round === shown ? 7 : 5 }));
+      svg.append(shape("circle", { class: `dot${r.round ? "" : " zero"}${r.round === shown ? " shown" : ""}`, cx: x(r.round), cy: y(value(r)), r: r.round === shown ? 7 : 5 }));
       if (this.given && !this.given[r.round]) continue;
       const hit = shape("rect", { class: "hit", x: x(r.round) - Math.max(6, gap / 2), y: 0, width: Math.max(12, gap), height: high - bottom, tabindex: 0, role: "button", "aria-label": `${words}. Show its film` }, shape("title", {}, `${words}. Click for its film`));
       const pick = () => { this.films.pick(r.round); this.curve(); };
       hit.addEventListener("click", pick); hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       svg.append(hit);
     }
-    const at = x(last.round), end = at > wide - 90, falls = rounds.length > 1 && rounds.at(-2).check.wins > last.check.wins && y(last.check.wins) < high - bottom - 34;
+    const at = x(last.round), end = at > wide - 90, falls = rounds.length > 1 && value(rounds.at(-2)) > value(last) && y(value(last)) < high - bottom - 34;
     // Beside the point, or above the top line if it would sit on it.
-    const beside = y(last.check.wins) - 11, above = beside < top + 20 ? top - 8 : beside;
-    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(last.check.wins) + 28 : above, "text-anchor": end ? "end" : "start" }, `${last.check.wins} of ${games}`));
+    const beside = y(value(last)) - 11, above = beside < top + 20 ? top - 8 : beside;
+    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(value(last)) + 28 : above, "text-anchor": end ? "end" : "start" }, way ? `${value(last).toFixed(1)} of 9` : `${last.check.wins} of ${games}`));
     const focus = [...box.querySelectorAll(".hit")].indexOf(document.activeElement);
     box.replaceChildren(svg);
     if (focus >= 0) box.querySelectorAll(".hit")[focus]?.focus();

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import stat
 import subprocess
@@ -39,9 +40,17 @@ test "$(du -sb "$1" | cut -f1)" -le "$3"
 """
 
 
+def _environment() -> dict[str, str]:
+    """By default every build adds a note of its own to the image, so that building it again replaces it.
+
+    While that happens the image has no name for a moment, and an attempt that starts then does not find it.
+    """
+    return {**os.environ, "BUILDX_NO_DEFAULT_ATTESTATIONS": "1"}
+
+
 def docker(*args: str, timeout: float = 120) -> subprocess.CompletedProcess[bytes]:
     try:
-        done = subprocess.run(["docker", *args], capture_output=True, timeout=timeout)
+        done = subprocess.run(["docker", *args], capture_output=True, timeout=timeout, env=_environment())
     except (subprocess.TimeoutExpired, FileNotFoundError) as error:
         raise InfraError(f"docker {args[0]}: {error}") from error
     if done.returncode != 0:

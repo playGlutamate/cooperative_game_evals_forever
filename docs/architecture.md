@@ -80,8 +80,10 @@ Keep a game in its own GitHub repository and link it as a git submodule, pinned 
 git submodule add https://github.com/<user>/<repo> playtest_environments/<shard>/<user>/<environment>
 ```
 
-The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically on your
-machine. Our CI does not fetch submodules yet, so it does not check those tasks: run `check` and `validate` yourself.
+The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically. Link it by its
+`https://` address, and keep it public: our CI fetches it, and checks its tests, tasks and attempts whenever the link moves.
+If the repository disappears later, CI warns and leaves the game out. So let our pages link to that repository, never to a
+file in the folder, which may be empty.
 
 ## Games that cannot be shared
 

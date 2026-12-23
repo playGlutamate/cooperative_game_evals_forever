@@ -1,0 +1,32 @@
+/* The end of a dive. A lost one stays in the dark, and a won one comes up into the light. */
+.ending { position: relative; overflow: hidden; margin-bottom: 0.6rem; padding: 0.4rem 0.8rem 0.7rem; border-radius: 0.6rem; text-align: center; }
+.ending h2 { position: relative; margin: 0.2rem 0; color: var(--text); font-size: 1.5rem; letter-spacing: 0; text-transform: none; }
+.ending p { position: relative; margin: 0.2rem auto; max-width: 44rem; text-wrap: balance; }
+.ending .how { font-weight: 600; }
+.ending .why { color: #ff9db4; }
+.ending ul { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.ending li { display: flex; gap: 0.4rem; margin: 0; padding: 0.15rem 0.6rem; border: 1px solid var(--colour); border-radius: 1rem; background: rgb(4 13 20 / 0.72); font-size: 0.85rem; overflow-wrap: anywhere; }
+.ending li b { color: var(--colour); }
+
+.ending.won { padding: 1.3rem 0.8rem 1.1rem; background: linear-gradient(#fdf6cf, #8fe3ea 22%, #2592ab 62%, #0d3c55); }
+.ending.won::before {
+  content: "";
+  position: absolute;
+  inset: -60% -20% 0;
+  background: repeating-conic-gradient(from 100deg at 50% 0, rgb(255 250 214 / 0.5) 0 5deg, transparent 9deg 17deg);
+  -webkit-mask: linear-gradient(#000 30%, transparent 92%);
+  mask: linear-gradient(#000 30%, transparent 92%);
+}
+.ending.won h2 { color: #04202d; font-size: clamp(1.9rem, 6vw, 3.2rem); font-weight: 800; line-height: 1.1; }
+.ending.won .how { color: #04202d; font-size: 1.1rem; }
+.ending.won ul { margin-top: 1.1rem; }
+.bubbles i { position: absolute; bottom: -1rem; border: 1px solid rgb(255 255 255 / 0.8); border-radius: 50%; background: rgb(255 255 255 / 0.25); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ending.won { animation: surface 1.6s ease-out; }
+  .ending.won::before { transform-origin: 50% 0; animation: rays 9s ease-in-out infinite alternate; }
+  .bubbles i { animation: rise 4s linear infinite; }
+}
+@keyframes surface { from { filter: brightness(0.15); } 60% { filter: brightness(1.35); } }
+@keyframes rays { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes rise { to { transform: translateY(-16rem); opacity: 0; } }

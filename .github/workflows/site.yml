@@ -7,8 +7,8 @@ concurrency: site
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -19,8 +19,9 @@ jobs:
         with:
           enable-cache: false
           version: "0.11.32"
+      - run: .github/install_emscripten.sh
       - run: uv sync --locked --no-dev
-      - run: uv run --no-sync python -m core.cli site site.local --url "https://${OWNER,,}.github.io/${REPOSITORY#*/}"
+      - run: uv run --no-sync python -m core.cli site site.local --every-game --url "https://${OWNER,,}.github.io/${REPOSITORY#*/}"
         env:
           OWNER: ${{ github.repository_owner }}
           REPOSITORY: ${{ github.repository }}

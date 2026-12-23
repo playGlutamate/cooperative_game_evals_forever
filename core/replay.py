@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from core import tasks
+from core import clicks, tasks
 from core.errors import UsageError
 from core.films import Player, player_for, players, watch, watcher
 from core.probes import load_environment
@@ -95,7 +95,8 @@ def open_replay(path: Path) -> tuple[Replay, RolloutRecord | None]:
     """Accepts a rollout folder or a replay.json, and picks up the rollout.json beside it."""
     file = path / "replay.json" if path.is_dir() else path
     has_record = (file.parent / "rollout.json").is_file()
-    return load_replay(file), load_record(file.parent) if has_record else None
+    replay = clicks.with_every_click(load_replay(file), file.parent / "transcript.jsonl")
+    return replay, load_record(file.parent) if has_record else None
 
 
 def render_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes]:
@@ -109,6 +110,21 @@ def render_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes
     for state in (replay.initial_state, *(s.state for s in replay.steps)):
         environment.load_state(state)
         yield environment.render_png()
+
+
+def _ringed(replay: Replay, step: int, png: bytes) -> bytes:
+    """The picture with a ring where the agent clicked in this step. The page draws its own rings."""
+    action = replay.steps[step - 1].action if step else None
+    tiles = replay.initial_state.get("grid")
+    if action is None or "click" not in action.args or not tiles:
+        return png
+    return clicks.ring(png, action.args["click"], action.name, len(tiles[0]))
+
+
+def shown_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes]:
+    """A PNG of every state, with a ring where the agent clicked."""
+    for step, png in enumerate(render_states(replay, frames)):
+        yield _ringed(replay, step, png)
 
 
 def seat_labels(replay: Replay, record: RolloutRecord | None) -> list[str]:
@@ -229,10 +245,15 @@ def build_gif(
         frames.append(picture.quantize(colors=128, dither=Image.Dither.NONE))
         durations.append(duration)
 
+    before = b""
     for index, png in enumerate(render_states(replay, saved)):
+        if index and clicks.did_something(replay.steps[index - 1]):
+            # First the board as it was, or the ring would seem to be around what moved there.
+            add(_ringed(replay, index, before), STEP_MS)
+        before = png
         for clip in clip_frames(saved[index]) if saved else ():
             add(clip.read_bytes(), CLIP_MS)
-        add(png, STEP_MS)
+        add(_ringed(replay, index, png), STEP_MS)
     durations[-1] = LAST_STEP_MS
     out = io.BytesIO()
     frames[0].save(

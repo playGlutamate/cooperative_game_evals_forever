@@ -87,7 +87,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 button[aria-pressed="true"] { background: var(--colour); border-color: var(--colour); color: #06131b; }
 #mute[aria-pressed="true"] { background: var(--quiet); border-color: var(--quiet); }
 button[aria-pressed="true"] kbd { color: inherit; }
-#go, #intro button { background: #ffc93d; border-color: #ffc93d; color: #1d1303; font-weight: 700; }
+#go, #intro-mates { background: #ffc93d; border-color: #ffc93d; color: #1d1303; font-weight: 700; }
 #go kbd { color: inherit; }
 kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
 
@@ -101,6 +101,9 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
   h1 { font-size: 1.1rem; letter-spacing: 0.2em; }
   #intro { gap: 0.6rem; padding: 0.5rem; }
   #intro p { font-size: 1rem; }
+  #intro small { display: none; }
+  #intro div { gap: 0.4rem; }
+  #intro button { padding: 0 0.6rem; font-size: 0.9rem; }
   #news { margin: 0.3rem 0; font-size: 0.9rem; line-height: 1.3; }
   .stage { max-width: max(12rem, calc((100dvh - 22.5rem) * 28 / 13)); }
   #stations { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }

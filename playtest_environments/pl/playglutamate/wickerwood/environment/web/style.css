@@ -103,6 +103,18 @@ dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 40px);
 @media (max-width: 559px) and (max-height: 540px) { .foe .later { display: none; } }
 @media (max-height: 310px) { .hand { height: 201px; } .hand .card { top: 20px; min-height: 176px; } .hand .card .picture { height: 32px; } .table { padding-block: 2px; } }
 @media (max-width: 345px), (max-height: 480px) and (max-width: 620px) { .tray { gap: 4px; } .sap span { width: 16px; } .turn { min-width: 50px; } .main { padding: 6px 8px; font-size: 14px; } }
+/* A low window on a computer: the scene gives way, so that the whole hand shows. */
+@media (min-width: 761px) and (min-height: 481px) and (max-height: 800px) {
+  body:has(.table) { height: 100dvh; } main:has(> .table) { min-height: 0; } main > .table { flex: none; } main > .stage { flex: 1 1 0; min-height: 150px; grid-template-rows: minmax(0, 1fr); padding-block: 14px 12px; } .hand { min-height: 240px; padding-top: 12px; }
+  .foes { height: 100%; align-items: stretch; } .stage .foe, .stage .walker { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; } .stage .walker { height: 100%; } .stage .foe > *, .stage .walker > * { flex: none; } .stage .foe > .body, .stage .walker > .body { position: relative; flex: 0 1 184px; min-height: 30px; } .stage .foe > .body svg, .stage .walker > .body svg { position: absolute; inset: 0; height: 100%; } .foe > .intent { align-self: center; }
+  .wheel svg { display: block; width: clamp(56px, calc(100dvh - 500px), 150px); margin: auto; } .wheel p { margin-top: 2px; }
+}
+@media (min-width: 761px) and (min-height: 481px) and (max-height: 590px) { .hand { min-height: 196px; } .hand .card { min-height: 176px; rotate: 0deg; translate: 0 0; } .hand .card .picture { flex: none; height: 44px; } .hand .card .picture svg { margin-top: -20px; } .foe .later { display: none; } .table { padding-block: 5px 3px; } .tray { margin-bottom: 0; } }
+/* The way through the wood on a phone: where to go next is on the first screen. */
+@media (max-width: 760px), (max-height: 480px) {
+  header:has(#self .bark) { position: relative; min-height: 52px; padding-right: 84px; } header:has(#self .bark) #rules-open { position: absolute; right: 8px; top: 6px; } .sheet:has(> .scroll) { padding-top: 10px; } .sheet > .scroll { margin-block: 8px; } .sheet:has(> .scroll) h2 { font-size: 21px; } .choices { margin-top: 6px; }
+}
+@media (max-height: 480px) { .sheet > .scroll { order: 1; } .sheet > .scroll ~ :not(.choices) { order: 2; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 .end > div { justify-self: start; padding: 22px 30px 26px; border: 4px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); } .end h2, .end.lost h2 { color: var(--ink); } @media (max-width: 760px) { .end > div { justify-self: center; } }
 

@@ -1,4 +1,5 @@
 // The page of one person. The server decides what this person may know, and this page draws nothing else.
+import { showEnding } from "./ending.js";
 import { drawQr, LONGEST } from "./qr.js";
 import { drawState } from "./render.js";
 import { chartScale, drawChart, drawHelm, drawSonar } from "./screens.js";
@@ -12,11 +13,9 @@ const STATIONS = {
 };
 const DIRECTIONS = { left: "◀", up: "▲", down: "▼", right: "▶" };
 const KEYS = { ArrowLeft: "left", ArrowUp: "up", ArrowDown: "down", ArrowRight: "right" };
-const ENDINGS = {
-  won: "Everybody is out!", sunk: "The beast sank you.", no_air: "The air is gone.",
-};
 const ROUND_MS = 1900;
 const READ_MS = 900;
+const HOLD_MS = 3000; // how long the last moment stays before the replay
 const RETRY_MS = 1500;
 const PROBLEM_MS = 5000;
 const KEEP = "hush-crew";
@@ -129,6 +128,7 @@ function showStations() {
   if (chart) {
     const where = picked ? `You point at (${picked.join(",")}). Tap it again to mark it.` : "Where are we? Ask Helm, then tap the chart there.";
     say("chart", where);
+    $("#decoys").hidden = chart.vents.length > 0;
     const shots = Object.entries(DIRECTIONS).map(([name, arrow]) => {
       const button = element("button", arrow, { type: "button", "aria-label": `Decoy ${name}`, "aria-pressed": String(chart.decoy === name) });
       button.disabled = !chart.decoys;
@@ -153,6 +153,8 @@ function showEngine(engine) {
   say("engine", engine.sounds.length
     ? `Last round we made: ${loud}. The beast hears it that many steps away. How near is it? Ask Sonar.`
     : "How near is the beast? Ask Sonar. After a silent round, Sonar hears exactly where it is.");
+  const roar = engine.roar === 0 ? "The vents roar THIS round, 16 loud: be noisy now!" : `The vents roar in ${engine.roar} ${engine.roar === 1 ? "round" : "rounds"}${engine.expected === null ? "" : `, not ${engine.expected}`}. Chart knows where.`;
+  if (engine.roar !== null) cards.engine.querySelector(".says").prepend(element("b", `${roar} `));
   $("#gears").replaceChildren(...engine.gears.map(({ name, steps, loudness, battery }) => {
     const button = element("button", name, { type: "button", "aria-pressed": String(name === engine.gear) });
     button.append(element("small", `${steps} ${steps === 1 ? "step" : "steps"}`), element("small", `loud ${loudness}`), element("small", `battery ${battery}`));
@@ -194,6 +196,7 @@ function listen() {
       if (source === "decoy") sound("decoy");
     }
   }
+  if (view.events.includes("roar")) sound("vent");
   if (view.events.includes("bump")) sound("bump", { delay: 0.6 });
   if (view.events.includes("rescue")) sound("winch", { delay: 0.5 });
   if (view.events.includes("wakes")) sound("wakes", { delay: 1.1 });
@@ -226,7 +229,7 @@ function show(next) {
   $("#talk").hidden = false;
   showChat();
   $("#round").textContent = view.phase === "dive"
-    ? `Round ${view.round} of 22 · Divers ${view.rescued}/${view.divers}` : "";
+    ? `${view.cave.title} · ${view.round} of 22 · Divers ${view.rescued}/${view.divers}` : "";
   if (view.phase === "lobby") showLobby();
   if (view.phase === "dive") {
     if (before !== "dive") {
@@ -241,12 +244,12 @@ function show(next) {
     showStations();
     listen();
   }
-  if (view.phase === "over" && before !== "over") reveal();
+  if (view.phase === "over" && before !== "over") reveal({ hold: true });
 }
 
 /** What everybody aboard notices. It flashes in every round, so that the same news twice is seen twice. */
 function tell() {
-  const goal = "Fetch the three divers, then reach the way out, before the air is gone. Only you see your screen: say what is on it.";
+  const goal = `${view.cave.title}: ${view.cave.about} Fetch the three divers, then reach the way out, before the air is gone. Only you see your screen: say what is on it.`;
   const next = view.rescued === view.divers ? "All divers are aboard. Now the way out!" : "";
   const taker = person(view.lost_to)?.name;
   if (!view.mine.length) {
@@ -264,9 +267,13 @@ function tell() {
 }
 
 /** Everybody watches the whole truth, with what was said on the way. */
-async function reveal() {
+async function reveal({ hold = false } = {}) {
   const mine = ++showing;
-  $("#verdict").textContent = `${ENDINGS[view.outcome]} This is what was really down there.`;
+  showEnding($(".ending"), view, (station) => {
+    const holder = person(view.seats[station]);
+    if (!holder) return "nobody";
+    return `${holder.number === view.you ? "You" : holder.name}${holder.agent ? " (AI)" : ""}`;
+  });
   $("#again").disabled = !view.mine.length;
   let story;
   try {
@@ -274,6 +281,11 @@ async function reveal() {
   } catch {
     complain("The replay could not be loaded.");
     return;
+  }
+  if (hold) {
+    $("#said").textContent = "";
+    frame = { state: story.at(-1).state, start: 0, length: 1 };
+    await wait(HOLD_MS);
   }
   for (const [index, { state, said }] of story.entries()) {
     if (mine !== showing) return;
@@ -396,8 +408,9 @@ $("#say").onsubmit = (event) => {
   if ($("#text").value.trim()) act("say", { text: $("#text").value });
   $("#text").value = "";
 };
-$("#start").onclick = $("#again").onclick = () => act("start");
-$("#replay").onclick = reveal;
+$("#start").onclick = () => act("start", { cave: $("#which-cave").value });
+$("#again").onclick = () => act("start");
+$("#replay").onclick = () => reveal();
 $("#ping").onclick = () => {
   sound("ping");
   act("ping");

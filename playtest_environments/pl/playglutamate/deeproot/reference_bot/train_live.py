@@ -412,6 +412,7 @@ def train(folder: Path, rounds: int, settings: Settings) -> bool:
             if not trainer.tested():
                 trainer.test()
         except KeyboardInterrupt:
+            ignore_ctrl_c()  # a second one must not break off the clean end
             pool.terminate()
             training.add({"kind": "stop"})
             print("\nStopped. The same command goes on after the last finished round.", flush=True)
