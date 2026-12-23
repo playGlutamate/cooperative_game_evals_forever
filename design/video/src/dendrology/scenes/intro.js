@@ -47,8 +47,9 @@ export default {
     this.peak = this.wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
     this.first = await image(`${TASKS}/extract_first_frame/task/verifier/first_frame.png`);
     this.patched = await image(PATCHED);
-    const { ginkgo, pine } = (await run("state_opus")).views[0];
-    this.data = ["{", `  "foe": "${ginkgo.name}",`, `  "vigor": ${ginkgo.vigor},`, `  "next": "${ginkgo.announces.move}",`, `  "sap": ${pine.sap}`, "}"];
+    // Part of the state that Opus 5.6 was given before its first move, under the names it has there.
+    const { announces, vigor, sap } = (await run("state_opus")).views[0].ginkgo;
+    this.data = `"ginkgo": ${JSON.stringify({ announces, vigor, sap }, null, 2)}`.split("\n");
   },
 
   draw(ctx, t, env) {
@@ -150,9 +151,9 @@ export default {
     card(ctx, x - RIM, y - RIM, width + 2 * RIM, height + 2 * RIM, () => {
       ctx.imageSmoothingEnabled = false;
       if (i === 0) {
-        ctx.font = `500 30px "${FONT.mono}"`;
+        ctx.font = `500 26px "${FONT.mono}"`;
         ctx.fillStyle = COLOR.ink;
-        this.data.forEach((line, row) => ctx.fillText(line, x + 34, y + 50 + row * 38));
+        this.data.forEach((line, row) => ctx.fillText(line, x + 32, y + 30 + row * 30));
       } else if (i === 2) {
         // The loudest and the quietest sample of each slice of the game's first second.
         const bars = 48;
