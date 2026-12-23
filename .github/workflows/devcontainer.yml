@@ -20,3 +20,6 @@ jobs:
           curl --silent --fail --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/state'
       - name: Both games load, and containers run inside
         run: npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder . bash -lc 'uv run python -m core.cli probe'
+      - name: Why Docker did not start
+        if: failure()
+        run: npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder . sudo tail -n 40 /tmp/dockerd.log
