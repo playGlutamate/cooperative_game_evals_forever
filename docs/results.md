@@ -77,6 +77,7 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 | | Task | Posted attempts |
 |---|---|---|
 | <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island/picture.jpg" width="200" alt=""> | [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island)<br>Keep an island above a rising sea for 24 nights. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island/picture.jpg" width="200" alt=""> | [`plan_every_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island)<br>Write a planner that keeps islands it has never seen above a rising sea. | None yet |
 
 <!-- end of tasks -->
 
