@@ -55,6 +55,14 @@ mechanic to it.
 one-hit TURBOSMAK above is Claude Opus 5.6's work.
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/media/neapholm.webp" width="100%" alt="A small hexagon island grows fields, houses, a lighthouse and a ring of dykes while the sea rises around it">
+<br><b><a href="playtest_environments/pl/playglutamate/neapholm/environment/README.md">Neapholm</a></b> · <a href="docs/results.md#neapholm">1 eval</a>
+<br>Keep an island above a rising sea for 24 nights. The tide table is known from the start, so all of it is planning. No
+model has tried it yet: a search program plays the picture.
+</td>
+</tr>
 </table>
 
 ## Add your game

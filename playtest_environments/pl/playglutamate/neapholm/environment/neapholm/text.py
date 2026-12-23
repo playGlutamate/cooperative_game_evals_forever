@@ -1,0 +1,100 @@
+"""The rules and the island in plain words. Agents read exactly this."""
+
+from __future__ import annotations
+
+from . import engine as e
+from .engine import Built, Ground, Hex, Island
+
+LETTERS = {Ground.GRASS: "g", Ground.WOOD: "w", Ground.ROCK: "r", Ground.SHALLOWS: "~"}
+BUILT_LETTERS = {Built.HALL: "H", Built.HOUSE: "h", Built.FIELD: "f", Built.DYKE: "d", Built.TOWER: "T"}
+
+RULES = f"""\
+NEAPHOLM: keep a small island above a rising sea for {e.NIGHTS} nights.
+You win if {e.GOAL} people or more wake up on the last morning.
+
+THE MAP is {len(e.HEXES)} hexagons in rows A (north) to I (south), numbered from the west. The middle is E5.
+Every tile has a height. Neighbours lie east, west, north-east, north-west, south-east and south-west.
+
+BY DAY every person does one job:
+  fell TILE    cut down a wood: +{e.FELL_TIMBER} timber, and the tile becomes grass
+  quarry TILE  +{e.QUARRY_STONE} stone from bare rock, which gets 1 lower. Rock of height 1 gives no more
+  comb         +{e.COMB_TIMBER} timber from the beach
+  field TILE   on empty grass without salt, for {e.FIELD_TIMBER} timber. +{e.FIELD_FOOD} food every morning
+  house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}
+  dyke TILE    raise a tile by 1, up to {e.TOP}, for nothing but the work. It must have no wood and
+               no building. Nothing else can be built on a dyke. You can start one in the shallows
+  tower TILE   add one stage to the lighthouse, for {e.STAGE_TIMBER} timber and {e.STAGE_STONE} stone.
+               There is only one lighthouse, on empty grass or bare rock, with {e.MAX_STAGES} stages at most
+  sleep        end the day, even if some people are idle
+
+BY NIGHT, in this order:
+  1. The tide comes in from the edge of the map. It covers a tile if the tile is lower than the tide AND the
+     water can reach it over other covered tiles. So low land stays dry inside an
+     unbroken ring that is high enough.
+     Water destroys the hall, houses and fields, and takes one stage off the lighthouse. Dykes survive it.
+     The land it covered is salty: no new field there until it has been dry for {e.SALT_NIGHTS} nights.
+  2. If there is a gale, every dyke that stayed dry and has water next to it on the side the wind comes
+     from gets 1 lower. Beyond the edge of the map is water.
+  3. The lamp burns 1 timber if the lighthouse has {e.STAGES_PER_SHIP} stages or more and stands dry. Every
+     {e.STAGES_PER_SHIP} stages bring 1 ship home that night.
+  4. Shallows that stayed dry become salty grass.
+IN THE MORNING:
+  5. Fields give food. People without a bed leave. Everyone eats 1 food, and people without food leave.
+  6. One person from each ship stays, if there is a bed and 1 more food left over for each of them.
+     They work from that day on. Nobody arrives in any other way.
+
+Nothing is random. The tide table below is exact for the whole game."""
+
+
+def _cell(island: Island, at: Hex) -> str:
+    tile = island.tiles[at]
+    letter = BUILT_LETTERS.get(tile.built) or LETTERS[tile.ground]
+    return f"{tile.height}{letter}{'*' if tile.salt else ' '}"
+
+
+def draw_map(island: Island) -> str:
+    rows = []
+    for r in range(-e.RADIUS, e.RADIUS + 1):
+        row = [at for at in e.HEXES if at[1] == r]
+        cells = "   ".join(_cell(island, at) for at in row)
+        rows.append(f"{chr(ord('A') + r + e.RADIUS)}  {'   ' * abs(r)}{cells}".rstrip())
+    return "\n".join(rows)
+
+
+LEGEND = (
+    "number = height, g grass, w wood, r rock, ~ shallows, H hall, h house, f field, d dyke, T lighthouse, "
+    "* salty. Each row starts at 1 in the west."
+)
+
+
+def names(tiles: list[Hex]) -> str:
+    return " ".join(e.name_of(at) for at in tiles) or "none"
+
+
+def tide_table(island: Island) -> str:
+    coming = [
+        f"{number + 1}:{night.tide}" + (f" gale from the {night.gale}" if night.gale else "")
+        for number, night in enumerate(island.nights)
+        if number >= island.night
+    ]
+    return ", ".join(coming)
+
+
+def describe(island: Island) -> str:
+    """All there is to know, since nothing is hidden."""
+    parts = [*island.news, draw_map(island), LEGEND]
+    stock = f"{island.food} food, {island.timber} timber, {island.stone} stone"
+    built = f"lighthouse {island.stages} of {e.MAX_STAGES} stages, {island.ships} ships so far"
+    if island.over:
+        end = "You won!" if island.hands >= e.GOAL else "You lost."
+        parts.append(f"The game is over after night {island.night}. {island.hands} people are here. {end}")
+        return "\n".join(parts)
+    parts.append(
+        f"Day {island.night + 1} of {e.NIGHTS}. {island.hands} people ({island.idle} idle), "
+        f"{island.beds} beds, {stock}, {built}."
+    )
+    parts.append(f"Tides, night:height: {tide_table(island)}")
+    wet = e.flood(island.tiles, island.nights[island.night].tide)
+    land = [at for at in e.HEXES if at in wet and island.tiles[at].ground is not Ground.SHALLOWS]
+    parts.append(f"Land that tonight's tide would cover as things stand: {names(land)}")
+    return "\n".join(parts)

@@ -1,0 +1,220 @@
+"""A local web server for one game. Python owns the rules and the art; the page draws and sends orders."""
+
+from __future__ import annotations
+
+import json
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from urllib.parse import urlsplit
+
+from interfaces import Action
+from interfaces.serialization import JsonObject
+
+from .engine import GOAL, HEXES, STAGES_PER_SHIP, Ground, Island, Job, flood, name_of, refuse
+from .env import Neapholm
+from .picture import night_sea
+from .scene import DAY_SEA, paint
+
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8000
+MAX_BODY = 4096
+MAX_SEED = 2**32
+WEB = Path(__file__).resolve().parent.parent / "web"
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+}
+REACH = 12
+DARK = 0.82
+RISING, STANDING, FALLING = 20, 10, 14
+
+
+def picture_of(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 0) -> JsonObject:
+    return dict(paint(island, sea, dusk, ships, REACH).to_json())
+
+
+def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
+    """Everything the page shows. Nothing in this game is hidden."""
+    island = game.island
+    jobs = {
+        name_of(at): {job.value: refuse(island, job, at) for job in Job if job not in (Job.COMB, Job.SLEEP)}
+        for at in HEXES
+    }
+    covered = [
+        [name_of(at) for at in HEXES if at in wet and island.tiles[at].ground is not Ground.SHALLOWS]
+        for wet in (flood(island.tiles, night.tide) for night in island.nights)
+    ]
+    return {
+        "state": game.state(),
+        "beds": island.beds,
+        "goal": GOAL,
+        "seed": seed,
+        "can_undo": can_undo,
+        "jobs": jobs,
+        "covered": covered,
+        "scene": picture_of(island),
+    }
+
+
+def nightfall(island: Island) -> list[JsonObject]:
+    """Dusk, the tide coming in, and the ships. Call it before the night has been worked out."""
+    top = night_sea(island.nights[island.night].tide)
+    frames = []
+    for i in range(1, RISING + 1):
+        share = i / RISING
+        ease = share * share * (3 - 2 * share)
+        frames.append(picture_of(island, DAY_SEA + (top - DAY_SEA) * ease, DARK * min(1.0, share * 1.6)))
+    tower = island.tower()
+    dry = tower is not None and tower not in flood(island.tiles, top)
+    ships = island.stages // STAGES_PER_SHIP if dry and island.timber else 0
+    return frames + [picture_of(island, top, DARK, ships)] * STANDING
+
+
+def daybreak(island: Island) -> list[JsonObject]:
+    """The water going out over what is left. Call it after the night."""
+    top = night_sea(island.nights[island.night - 1].tide)
+    return [
+        picture_of(island, top + (DAY_SEA - top) * i / FALLING, DARK * (1 - i / FALLING))
+        for i in range(1, FALLING)
+    ]
+
+
+class GameServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port: int = DEFAULT_PORT, seed: int = 0) -> None:
+        super().__init__((HOST, port), Handler)
+        self.game = Neapholm()
+        self.lock = Lock()
+        self.seed = seed
+        self.past: list[JsonObject] = []
+        self.game.reset(seed)
+        # Requests are looked up here, never joined onto a path.
+        self.files = {f"/{p.name}": p for p in WEB.iterdir() if p.suffix in CONTENT_TYPES}
+        self.files["/"] = self.files["/index.html"]
+        self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
+
+    def view(self) -> JsonObject:
+        return view(self.game, self.seed, can_undo=bool(self.past))
+
+    def order(self, data: JsonObject) -> JsonObject:
+        name, tile = data.get("name"), data.get("tile")
+        if not isinstance(name, str) or not isinstance(tile, str | None):
+            raise ValueError('expected {"name": string, "tile": string}')
+        before = self.game.state()
+        sleeping = name == Job.SLEEP and not self.game.island.over
+        frames = nightfall(self.game.island) if sleeping else []
+        result = self.game.step(Action(name, args={} if tile is None else {"tile": tile}))
+        if result.changed:
+            self.past.append(before)
+        if sleeping:
+            frames += daybreak(self.game.island)
+        return {"changed": result.changed, "message": result.message, "frames": frames, "view": self.view()}
+
+    def undo(self) -> JsonObject:
+        if self.past:
+            self.game.load_state(self.past.pop())
+        return self.view()
+
+    def restart(self, data: JsonObject) -> JsonObject:
+        seed = data.get("seed", self.seed)
+        if type(seed) is not int or not 0 <= seed < MAX_SEED:
+            raise ValueError(f"seed must be a whole number from 0 to {MAX_SEED - 1}")
+        self.seed, self.past = seed, []
+        self.game.reset(seed)
+        return self.view()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: GameServer
+    timeout = 10
+
+    def do_GET(self) -> None:
+        if not self._is_local():
+            return
+        path = urlsplit(self.path).path
+        if path == "/api/view":
+            with self.server.lock:
+                found = self.server.view()
+            self._send_json(found)
+        elif path == "/api/frame.png":
+            with self.server.lock:
+                frame = self.server.game.render_png()
+            self._send(HTTPStatus.OK, "image/png", frame)
+        elif file := self.server.files.get(path):
+            self._send(HTTPStatus.OK, CONTENT_TYPES[file.suffix], file.read_bytes())
+        else:
+            self._send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:
+        # The body may be left unread on an error, so do not reuse the connection.
+        self.close_connection = True
+        if not self._is_local():
+            return
+        try:
+            data = self._read_json()
+            with self.server.lock:
+                match urlsplit(self.path).path:
+                    case "/api/order":
+                        reply = self.server.order(data)
+                    case "/api/undo":
+                        reply = self.server.undo()
+                    case "/api/reset":
+                        reply = self.server.restart(data)
+                    case _:
+                        self._send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+                        return
+        except (ValueError, RecursionError) as error:
+            self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            return
+        self._send_json(reply)
+
+    def _is_local(self) -> bool:
+        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
+        origin = self.headers.get("Origin")
+        local_host = self.headers.get("Host") in self.server.hosts
+        if local_host and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
+            return True
+        self._send_json({"error": "only this machine's own page may use this server"}, HTTPStatus.FORBIDDEN)
+        return False
+
+    def _read_json(self) -> JsonObject:
+        length = int(self.headers.get("Content-Length", 0))
+        if not 0 < length <= MAX_BODY:
+            raise ValueError(f"expected a JSON body of at most {MAX_BODY} bytes")
+        data = json.loads(self.rfile.read(length))
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+        return data
+
+    def _send_json(self, data: JsonObject, status: HTTPStatus = HTTPStatus.OK) -> None:
+        self._send(status, "application/json", json.dumps(data, separators=(",", ":")).encode())
+
+    def _send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Stay quiet: a line per move is noise."""
+
+
+def serve(port: int = DEFAULT_PORT, seed: int = 0) -> None:
+    try:
+        server = GameServer(port, seed)
+    except OSError as error:
+        sys.exit(f"cannot use port {port}: {error.strerror}. Try another with --port.")
+    with server:
+        print(f"Neapholm is at http://{HOST}:{server.server_port} (Ctrl+C stops it)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print()
