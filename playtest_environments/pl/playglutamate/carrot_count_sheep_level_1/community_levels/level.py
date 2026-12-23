@@ -227,7 +227,8 @@ def home(author: str) -> Path:
 
 
 def community_levels() -> Iterator[Path]:
-    yield from sorted(HERE.glob("*/*/*.txt"))
+    # On Windows the pattern alone would also find Mine.TXT.
+    yield from sorted(p for p in HERE.glob("*/*/*.txt") if p.suffix == ".txt")
 
 
 def misplaced(file: Path) -> str | None:
