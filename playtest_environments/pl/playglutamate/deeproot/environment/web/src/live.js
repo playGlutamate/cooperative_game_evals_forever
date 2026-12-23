@@ -41,7 +41,7 @@ class Live extends Player {
   constructor(state) {
     super(new Film(state.film));
     this.rules = state.rules; this.bot = state.bot;
-    this.keys = new Set(); this.botSpeed = 1;
+    this.keys = new Set(); this.tapped = new Set(); this.botSpeed = 1;
     this.#panel(); this.#start(state.news);
     this.playing = true;
     document.body.classList.add("live");
@@ -49,7 +49,7 @@ class Live extends Player {
 
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
-    this.keys.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.busy = false; this.pause = 0; this.#toggle(false);
+    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
     this.applyFrame(this.film.count - 1, true);
@@ -111,7 +111,7 @@ class Live extends Player {
       const pad = make("div", { id: "pad" });
       for (const [label, key, name] of [["▲", "w", "Ahead"], ["◀", "a", "Left"], ["▼", "s", "Back"], ["▶", "d", "Right"]]) {
         const b = make("button", { type: "button", textContent: label, className: key }); b.setAttribute("aria-label", name);
-        b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.keys.add(key); });
+        b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.keys.add(key); this.tapped.add(key); });
         for (const kind of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(kind, () => this.keys.delete(key));
         pad.append(b);
       }
@@ -137,7 +137,7 @@ class Live extends Player {
       if (this.bot) { if (key === "v") this.#cut(); return; }
       const here = this.film.frames.at(-1).player.pos.map(Math.floor);
       const single = { f: ["attack"], e: ["eat"], p: ["plant"], t: ["wait"], r: ["place", { block: this.choice }], b: ["place", { block: this.choice, at: here }] };
-      if ("wasd ".includes(key) || key === "x") { this.keys.add(key); this.help.hidden = true; e.preventDefault(); }
+      if ("wasd ".includes(key) || key === "x") { this.keys.add(key); if (!e.repeat) this.tapped.add(key); this.help.hidden = true; e.preventDefault(); }
       else if (single[key]) { if (!e.repeat || key === "f" || key === "t") this.once = single[key]; e.preventDefault(); }
       else if (key === "c") this.craft.hidden = !this.craft.hidden;
       else if (key === "v") this.#cut();
@@ -145,7 +145,7 @@ class Live extends Player {
       else if (/^[1-9]$/.test(key)) this.#choose(this.#blocksInBag()[key - 1]);
     });
     addEventListener("keyup", (e) => this.keys.delete(chart[e.key] ?? e.key.toLowerCase()));
-    addEventListener("blur", () => { this.keys.clear(); this.hold = null; });
+    addEventListener("blur", () => { this.keys.clear(); this.tapped.clear(); this.hold = null; });
     $("bag").addEventListener("click", (e) => this.#choose(e.target.closest("li")?.dataset.item));
     view.addEventListener("contextmenu", (e) => { e.preventDefault(); this.#place(this.#pick(e)); });
     view.addEventListener("pointerdown", (e) => {
@@ -218,10 +218,12 @@ class Live extends Player {
       if (this.world.shape[this.world.get(...this.hold)] !== "none") return ["mine", { at: this.hold }];
       this.hold = null;
     }
-    const here = this.film.frames.at(-1).player.pos.map(Math.floor);
-    if (this.keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
-    if (this.keys.has(" ")) return ["mine", {}];
-    const ahead = (this.keys.has("w") ? 1 : 0) - (this.keys.has("s") ? 1 : 0), right = (this.keys.has("d") ? 1 : 0) - (this.keys.has("a") ? 1 : 0);
+    // However short a press was, it counts for one step.
+    const keys = new Set([...this.keys, ...this.tapped]), here = this.film.frames.at(-1).player.pos.map(Math.floor);
+    this.tapped.clear();
+    if (keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
+    if (keys.has(" ")) return ["mine", {}];
+    const ahead = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), right = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
     if (!ahead && !right) return null;
     // Keys follow the camera; the game knows four directions.
     const { turn } = this.manual, x = -Math.sin(turn) * ahead + Math.cos(turn) * right, z = -Math.cos(turn) * ahead - Math.sin(turn) * right;
@@ -324,7 +326,9 @@ class Live extends Player {
     if (now - this.since < SLOW.window) return;
     const rate = (this.drawn * 1000) / (now - this.since);
     this.since = 0;
+    // The help card would cover the note, so it waits.
     if (++this.looks < 2 || rate >= SLOW.rate) return;
+    if (!this.help.hidden) { this.looks--; return; }
     this.looks = SLOW.looks;
     const { make } = this, close = make("button", { type: "button", textContent: "Close" }), note = make("p", { id: "slow", role: "status" }, matchMedia("(pointer: coarse)").matches ? "This device draws the world slowly. Closing other tabs and apps may help. "
       : "This browser draws the world slowly, perhaps without the graphics card. A smaller window helps. So does turning on hardware acceleration in the browser's settings. ", close);

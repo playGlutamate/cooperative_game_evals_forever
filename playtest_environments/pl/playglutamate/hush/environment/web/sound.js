@@ -105,6 +105,10 @@ const SOUNDS = {
   decoy: (at, side) => {
     for (let i = 0; i < 7; i++) tone("square", 620 + (i % 2) * 210, 600, at + i * 0.09, 0.08, 0.16, { side, wet: 0.9 });
   },
+  vent: (at, side) => {
+    for (const pitch of [90, 240, 700]) noise(pitch, 0.9, at, 1.9, 0.7, { attack: 0.35, side, wet: 1.2 });
+    tone("sawtooth", 34, 58, at, 1.8, 0.22, { attack: 0.4, side, wet: 1 });
+  },
   winch: (at, side) => {
     tone("sawtooth", 210, 640, at, 0.75, 0.2, { attack: 0.1, side, wet: 1 });
     noise(2100, 9, at, 0.75, 0.6, { attack: 0.1, side, wet: 1 });

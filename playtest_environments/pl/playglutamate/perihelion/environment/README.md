@@ -4,11 +4,13 @@ Throw one comet. Let gravity carry it through every ring.
 
 ![One launch threads all five rings of the third level](../../../../../docs/media/perihelion.gif)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/perihelion/page/play.py
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
+Open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
 picks another port.
 
 ## Rules
@@ -26,6 +28,11 @@ orange.
 The **Daily** button opens one more level, the same for everybody on that date. Throw as often as you like until you thread
 every ring. Then **Share result** gives you a few lines to paste into a chat: how many launches you needed and how many rings
 each one threaded, but not how. [How the days are made](../page/README.md).
+
+## Levels by players
+
+The **Levels** button shows every level that somebody sent in, with their name. Yours can be next: it is
+[one text file](../community_levels/README.md), and a program helps you to place the rings.
 
 ## Controls
 

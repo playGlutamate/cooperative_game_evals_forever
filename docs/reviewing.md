@@ -47,7 +47,7 @@ One text file in `community_levels/`. If the pull request changes nothing else, 
 once:
 
 ```bash
-cd playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels
+cd playtest_environments/pl/playglutamate/perihelion/community_levels    # or carrot_count_sheep_level_1/community_levels
 uv run python level.py check yo/yourname/first_steps.txt
 uv run python level.py play yo/yourname/first_steps.txt
 ```
