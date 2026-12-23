@@ -18,7 +18,7 @@ from core.models import is_isolated, outside_seat
 from core.runner import Arena, record_rollout
 from core.tasks import REPO, find_task
 from interfaces import ImageContent, TextContent, ToolResult, ToolSpec
-from tests.conftest import make_record, write_json
+from tests.conftest import hand_in, make_record, write_json
 from tests.test_openai_agent import needs_docker
 
 mcp = pytest.importorskip("mcp")
@@ -156,6 +156,7 @@ def test_outside_results_never_share_a_table_with_isolated_ones(repo):
         repo.task, run_id="outside-run", players=(seat,), harness=seat.harness, has_replay=False, agents=()
     )
     write_json(folder / "rollout.json", record)
+    hand_in(folder)
     assert all(c.passed for _, checks in rollouts.validate() for c in checks)
     after = rollouts.load_catalog()
     assert after.leaderboard() == before.leaderboard()
