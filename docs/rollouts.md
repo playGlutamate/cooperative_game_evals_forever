@@ -40,6 +40,11 @@ export function drawState(ctx, state, sprites, { tile, frame }) {} // draws one 
 The state needs a `grid` with one string per row, which sets the canvas size. Without that module, the HTML page
 uses pictures from the environment's `render_png()`. GIFs always do.
 
+### Games with a player of their own
+
+A game that is better watched in another way can bring its own page. `replay <game>` then opens its first film, and
+`replay <film file>` any other one. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
+
 ## Check rollouts before posting
 
 ```bash

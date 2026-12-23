@@ -71,6 +71,12 @@ repository. The record says `outside-codex` as the harness, `catalog` lists it i
 only what you typed. Turns and tokens are unknown, so they are left out. `join` has been tested with a scripted MCP client,
 in the real containers, and not yet with a real agent.
 
+## Which task first?
+
+`predict_the_board` suits a small model. It needs no pictures, gives its rules in writing, and grades ten questions that
+climb from easy to hard, so the verdict shows how far the model got. The play tasks also give partial credit, but expect
+the model to find out the rules by itself.
+
 ## What is the same for every model
 
 This section is about our own two harnesses.

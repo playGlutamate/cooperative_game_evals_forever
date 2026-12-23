@@ -44,7 +44,7 @@ playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/bu
 uv run python -m core.cli play dendrology_battle
 ```
 
-## Carrot Count Sheep: one level, five evals
+## Carrot Count Sheep: one game, six evals
 
 | Task | What the agent must do |
 |---|---|
@@ -53,6 +53,7 @@ uv run python -m core.cli play dendrology_battle
 | [`multi_view`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper |
 | [`multi_agent_4p`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare |
 | [`add_hole_mechanic`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it |
+| [`predict_the_board`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself |
 
 ### Results
 
@@ -63,6 +64,7 @@ uv run python -m core.cli play dendrology_battle
 | `multi_view` | Won, map 100% right | Won, map 92% right |
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+| `predict_the_board` | Not run yet | Not run yet |
 
 ## Dendrology Battle: one ROM, eight evals
 
