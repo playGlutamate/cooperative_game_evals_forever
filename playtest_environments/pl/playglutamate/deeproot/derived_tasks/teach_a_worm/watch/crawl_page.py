@@ -40,8 +40,7 @@ type Json = dict[str, Any]
 class WormTraining(Training):
     """The folder of `../training/train_and_watch.py`."""
 
-    schema, name = SCHEMA, "teach_a_worm-training"
-    again = "uv run python -m core.cli train teach_a_worm"
+    schema = SCHEMA
 
 
 class OneWorm:

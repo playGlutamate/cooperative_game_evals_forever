@@ -12,6 +12,7 @@ import json
 import multiprocessing
 import os
 import random
+import shlex
 import signal
 import sys
 import threading
@@ -23,6 +24,7 @@ sys.path.insert(0, str(HERE))
 
 from search import CHECKS, NUMBERS, one_round, score  # noqa: E402
 
+REPOSITORY = next(p for p in HERE.parents if (p / "core" / "cli.py").is_file())
 SCHEMA = "worm-training/1"
 ROUNDS, STEPS, CROWD, LIVES = 20, 10, 48, 6
 TESTS = range(5_000_000, 5_001_000)  # the 1,000 open lives of the README
@@ -86,6 +88,16 @@ class Training:
         replace(self.folder / "state.json", json.dumps(self.state) + "\n")
 
 
+def command(folder, rounds):
+    """What to type to train further in this folder. The page shows it word for word."""
+    words, folder = f"uv run python -m core.cli train teach_a_worm --rounds {rounds}", folder.resolve()
+    if folder == REPOSITORY / "runs" / "teach_a_worm-training":
+        return words
+    if folder.is_relative_to(REPOSITORY):
+        folder = folder.relative_to(REPOSITORY)
+    return f"{words} --out {shlex.quote(folder.as_posix())}"
+
+
 def told(line):
     clock = f"{int(line['seconds']) // 60}:{int(line['seconds']) % 60:02}"
     if line["kind"] == "test":
@@ -121,7 +133,8 @@ def train(training, pool, rounds):
     if training.lines[-1]["kind"] != "test":
         best = max(training.done, key=lambda one: one["score"])
         result = round(score(pool, best["numbers"], tests), 3)
-        finish(line("test", round=best["round"], lives=len(tests), score=result))
+        further = command(training.folder, max(60, last["round"] + 40))
+        finish(line("test", round=best["round"], lives=len(tests), score=result, further=further))
 
 
 def set_aside(folder):
@@ -177,10 +190,12 @@ def main():
             train(training, pool, training.lines[0]["rounds"])
         except KeyboardInterrupt:
             deaf()  # a second one must not break off the clean end
-            training.add({"kind": "stop"})
-            print("\nStopped. The same command goes on after the last finished round.", flush=True)
+            further = command(args.out, training.lines[0]["rounds"])
+            training.add({"kind": "stop", "further": further})
+            print(f"\nStopped. To go on after the last finished round:\n  {further}", flush=True)
             return
     print(f"Its 109 numbers are in {args.out / 'numbers.json'}")
+    print(f"To train it further:\n  {training.lines[-1]['further']}\nTo start again, add --new.")
 
 
 if __name__ == "__main__":

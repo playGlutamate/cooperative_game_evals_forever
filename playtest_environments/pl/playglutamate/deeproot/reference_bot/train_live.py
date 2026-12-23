@@ -19,6 +19,7 @@ import multiprocessing
 import os
 import pickle
 import random
+import shlex
 import signal
 import statistics
 import sys
@@ -259,6 +260,7 @@ class Trainer:
         "Its plan for the rest of the game is written by hand, and changes only after round 8."
     )
     course, shown = "fight", "centre"
+    enough = 12  # rounds to suggest to somebody who has done fewer
 
     def __init__(self, training: Training, pool: Any, rounds: int) -> None:
         self.t, self.pool, self.s, self.rounds = training, pool, training.settings, rounds
@@ -390,7 +392,9 @@ class Trainer:
             "high": high,
             "mean_milestones": round(statistics.fmean(n for _, n in results), 3),
             "times_tested": 1 + sum(old["kind"] == "test" for old in self.t.lines),
+            "reached": [sum(n > i for _, n in results) for i in range(len(MILESTONES))],
             "others": others(seeds),
+            "further": command(self.t.folder, self.course, max(self.enough, self.t.round + 10)),
         }
         self.finish(line)
 
@@ -402,6 +406,23 @@ def between(wins: int, games: int) -> tuple[float, float]:
     room = z * math.sqrt(share * (1 - share) / games + z * z / (4 * games * games))
     below = 1 + z * z / games
     return round((middle - room) / below, 2), round((middle + room) / below, 2)
+
+
+def command(folder: Path, course: str, rounds: int) -> str:
+    """What to type to train further in this folder."""
+    words = ["uv run python -m core.cli train deeproot"]
+    name = "deeproot-training"
+    if course != "whole":
+        words.append(f"--only {course}")
+        name += f"-{course}"
+    words.append(f"--rounds {rounds}")
+    folder = folder.resolve()
+    if folder != REPOSITORY / "runs" / name:
+        inside = folder.is_relative_to(REPOSITORY)
+        words.append(
+            f"--out {shlex.quote((folder.relative_to(REPOSITORY) if inside else folder).as_posix())}"
+        )
+    return " ".join(words)
 
 
 def others(seeds: Sequence[int]) -> dict[str, int]:
@@ -480,11 +501,13 @@ def train(folder: Path, rounds: int, settings: Any, trainer_of: type[Trainer] = 
                 trainer.test()
         except KeyboardInterrupt:
             ignore_ctrl_c()  # a second one must not break off the clean end
-            training.add({"kind": "stop"})
-            print("\nStopped. The same command goes on after the last finished round.", flush=True)
+            further = command(folder, trainer_of.course, rounds)
+            training.add({"kind": "stop", "further": further})
+            print(f"\nStopped. To go on after the last finished round:\n  {further}", flush=True)
             return False
     print(f"The numbers are in {folder / 'numbers.json'}")
-    print(f"To train further: --rounds {max(rounds, training.round) + 4}. To start again: --new.")
+    further = next(line["further"] for line in reversed(training.lines) if line["kind"] == "test")
+    print(f"To train further:\n  {further}\nTo start again, add --new.")
     return True
 
 

@@ -247,7 +247,8 @@ def test_the_page_follows_a_training_and_a_changed_file(crawl_page, solution, tm
     news = training.news()
     assert [line["kind"] for line in news["lines"]] == ["start", "round", "round", "test"]
     assert training.news(news["next"], news["run"])["lines"] == []
-    assert news["command"].startswith("uv run python -m core.cli train teach_a_worm --out ")
+    further = news["lines"][-1]["further"]
+    assert further.startswith("uv run python -m core.cli train teach_a_worm --rounds 60 --out ")
     file = tmp_path / "worm.json"
     file.write_text(json.dumps([0] * 109), "utf-8")
     worm = crawl_page.OneWorm(file)

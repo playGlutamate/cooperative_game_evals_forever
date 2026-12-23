@@ -28,14 +28,12 @@ from film_page import POLICY, assemble, pack  # noqa: E402
 from live import HOST, LocalHandler, LocalServer  # noqa: E402
 
 SCHEMA = "deeproot-training/1"
-AGAIN = "uv run python -m core.cli train deeproot"
-RUNS = WEB.parents[5] / "runs"  # where `core.cli train` writes, unless it is told another folder
 
 
 class Training:
     """The folder of one training, read only. The trainer may be writing in it at the same time."""
 
-    schema, again, name = SCHEMA, AGAIN, "deeproot-training"
+    schema = SCHEMA
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder.resolve()
@@ -56,14 +54,7 @@ class Training:
         lines = [json.loads(line) for line in whole[after:].splitlines()]
         if after == 0 and lines and lines[0].get("schema") != self.schema:
             raise ValueError(f"{path} is not {self.schema}")
-        news = {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
-        return news | {"command": self.command()}
-
-    def command(self) -> str:
-        """What trains the bot of this folder further, without the number of rounds."""
-        if self.folder.parent == RUNS and self.folder.name.startswith(self.name):
-            return self.again
-        return f'{self.again} --out "{self.folder}"'
+        return {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
 
     def film(self, number: int) -> bytes | None:
         """The film of a round, gzipped."""
@@ -86,6 +77,8 @@ def page_of(folder: Path) -> str:
     lines = training.news()["lines"]
     if not lines:
         raise ValueError(f"{folder} holds no training")
+    for line in lines:
+        line.pop("further", None)  # it may name a folder of the machine where this was trained
     rounds = [line["round"] for line in lines if line["kind"] == "round"]
     films = {number: training.film(number) for number in {*rounds[:1], *rounds[-1:]}}
     told = json.dumps({"lines": lines, "films": {n: pack(film) for n, film in films.items() if film}})
