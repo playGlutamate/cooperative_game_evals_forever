@@ -95,10 +95,12 @@ def shelf_json(playing: Path) -> list[JsonObject]:
                 workshop.open_level(file)
             state = CarrotCountSheepEnv(file).view()
         except (ValueError, OSError) as error:
-            shown.append({"id": name, "file": file.name, "error": str(error)})
+            shown.append({"id": name, "file": file.name, "error": f"Not a level yet: {error}"})
             continue
         words = credits(file) if file != LEVEL_1 else {"title": "Level 1", "by": "playGlutamate"}
         shown.append({"id": name, **words, "state": state, "playing": file == playing.resolve()})
+    lost = {file: place for file, place in workshop.strays().items() if file not in set(shelf().values())}
+    shown += [{"id": file.name, "file": file.name, "error": place} for file, place in lost.items()]
     return shown
 
 

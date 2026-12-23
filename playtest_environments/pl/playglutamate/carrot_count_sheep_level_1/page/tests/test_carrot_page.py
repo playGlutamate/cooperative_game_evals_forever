@@ -169,5 +169,12 @@ def test_a_draft_that_is_not_a_level_yet_says_why(serve, tmp_path, monkeypatch):
     assert good["title"] == "Good"
 
 
+def test_a_draft_in_the_wrong_folder_says_where_it_belongs(serve, tmp_path, monkeypatch):
+    (tmp_path / "mine.txt").write_text("; title=Mine\n; by=someone\n@.s1s2s3P.\n", encoding="utf-8")
+    monkeypatch.setattr(workshop, "HERE", tmp_path)
+    _, lost = serve()("GET", "/api/levels")[1]["levels"]
+    assert (lost["file"], "so/someone/mine.txt" in lost["error"]) == ("mine.txt", True)
+
+
 def test_no_shortest_win_for_a_level_that_cannot_be_won():
     assert shortest_win("@.s3s2s1P.\n") is None
