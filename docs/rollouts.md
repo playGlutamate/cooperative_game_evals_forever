@@ -60,6 +60,8 @@ Every posted rollout must:
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
 - have a replay that gives the same states when its actions are played again;
+- claim no more than that replay shows. An attempt that passed has the outcome `won`. In a match `won` means that
+  player 1 won and `lost` that player 1 did not, while a match that a player gave up may still be `playing`;
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
   This is a pattern search, so read a transcript yourself before you post it.
 
