@@ -21,6 +21,7 @@ const { values: args } = parseArgs({
     fps: { type: "string", default: String(FPS) },
     crf: { type: "string", default: "16" },
     workers: { type: "string", default: "6" },
+    logo: { type: "boolean", default: false },
     raw: { type: "boolean", default: false },
     serve: { type: "boolean", default: false },
   },
@@ -43,7 +44,7 @@ if (args.serve) {
 
 const slot = args.scene ? SCENES.find((s) => s.id === args.scene) : { id: "trailer", start: 0, duration: DURATION };
 if (!slot) throw new Error(`no scene called ${args.scene}`);
-const name = args.still ? `still_${args.still}.png` : args.sheet ? `${slot.id}_sheet.png` : `${slot.id}.mp4`;
+const name = args.logo ? "logo.png" : args.still ? `still_${args.still}.png` : args.sheet ? `${slot.id}_sheet.png` : `${slot.id}.mp4`;
 const out = resolve(args.out ?? join(HERE, "out", name));
 mkdirSync(dirname(out), { recursive: true });
 
@@ -87,7 +88,10 @@ async function* frames(count, timeOf) {
 }
 
 try {
-  if (args.still) {
+  if (args.logo) {
+    const page = await openPage();
+    writeFileSync(out, Buffer.from((await page.evaluate(() => window.logoImage())).split(",")[1], "base64"));
+  } else if (args.still) {
     writeFileSync(out, await grab(await openPage(), Number(args.still), "image/png"));
   } else {
     const fps = Number(args.sheet ?? args.fps);

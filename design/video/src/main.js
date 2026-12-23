@@ -1,4 +1,5 @@
 import { loadEnv } from "./lib/assets.js";
+import { LOGO, drawLogo } from "./lib/logo.js";
 import { createPost } from "./lib/post.js";
 import { DURATION, FPS, HEIGHT, SCENES, WIDTH } from "./timeline.js";
 import finale from "./scenes/finale.js";
@@ -42,6 +43,15 @@ window.ready = (async () => {
 window.frameAt = (time, type = "image/png") => {
   renderAt(time);
   return (raw ? stage : screen).toDataURL(type, 0.97);
+};
+
+/** Used by `render.mjs --logo`. The finished logo on a transparent background, as a PNG data URL. */
+window.logoImage = (scale = 2) => {
+  const sheet = document.createElement("canvas");
+  sheet.width = LOGO.width * scale;
+  sheet.height = LOGO.height * scale;
+  drawLogo(sheet.getContext("2d"), { x: sheet.width / 2, y: sheet.height / 2, scale, sprites: env.sprites });
+  return sheet.toDataURL("image/png");
 };
 
 const scrub = document.querySelector("input");
