@@ -1,0 +1,4 @@
+# What `python -m core.cli train teach_a_worm` runs. `core/training.py` reads it.
+[train]
+script = "train_and_watch.py"
+page = "../watch/crawl_page.py"

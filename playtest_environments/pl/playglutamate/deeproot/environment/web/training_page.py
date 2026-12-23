@@ -35,6 +35,8 @@ RUNS = WEB.parents[5] / "runs"  # where `core.cli train` writes, unless it is to
 class Training:
     """The folder of one training, read only. The trainer may be writing in it at the same time."""
 
+    schema, again, name = SCHEMA, AGAIN, "deeproot-training"
+
     def __init__(self, folder: Path) -> None:
         self.folder = folder.resolve()
         self._mark = secrets.token_hex(4)  # so that a page left open notices another server on the same port
@@ -52,16 +54,16 @@ class Training:
         if run != now or not 0 <= after <= len(whole) or whole[after - 1 : after] not in (b"", b"\n"):
             after = 0
         lines = [json.loads(line) for line in whole[after:].splitlines()]
-        if after == 0 and lines and lines[0].get("schema") != SCHEMA:
-            raise ValueError(f"{path} is not {SCHEMA}")
+        if after == 0 and lines and lines[0].get("schema") != self.schema:
+            raise ValueError(f"{path} is not {self.schema}")
         news = {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
         return news | {"command": self.command()}
 
     def command(self) -> str:
         """What trains the bot of this folder further, without the number of rounds."""
-        if self.folder.parent == RUNS and self.folder.name.startswith("deeproot-training"):
-            return AGAIN
-        return f'{AGAIN} --out "{self.folder}"'
+        if self.folder.parent == RUNS and self.folder.name.startswith(self.name):
+            return self.again
+        return f'{self.again} --out "{self.folder}"'
 
     def film(self, number: int) -> bytes | None:
         """The film of a round, gzipped."""

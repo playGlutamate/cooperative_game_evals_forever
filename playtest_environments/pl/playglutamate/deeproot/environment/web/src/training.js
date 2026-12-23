@@ -32,11 +32,11 @@ const columnOf = (member) => (isFight(member) ? member.wins : Math.round(reached
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 // What most worlds see of the nine milestones, and what they do not.
-const ENOUGH = 30; // rounds of the whole game after which a bot won most worlds, in the one training that we timed
+const ENOUGH = 30; // rounds of the whole game after which each of three bots won most worlds
 function progress({ last, test }) {
   const { reached, games, of } = test.reached ? { ...test, of: "new" } : { ...last.check, of: "check" };
   const names = (often) => NINE.filter((_, i) => reached[i] > games / 2 === often).map((name) => titleOf(name)[0]);
-  return { games, of, can: names(true), not: names(false), rounds: last.round < ENOUGH ? ENOUGH : last.round + 10 };
+  return { games, of, can: names(true), not: names(false), rounds: last.round < ENOUGH ? ENOUGH : last.round + 4 };
 }
 
 class Films {
