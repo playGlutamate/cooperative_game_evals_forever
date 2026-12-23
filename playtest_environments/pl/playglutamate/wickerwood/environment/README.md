@@ -42,4 +42,5 @@ print(game.describe())
 game.step(Action("pick", args={"number": 1}))
 ```
 
-How well simple players do is in [`baselines/`](../baselines). There is no art yet. Code is Apache-2.0.
+Its tasks are in [`derived_tasks/`](../derived_tasks). How well simple players do is in [`baselines/`](../baselines). There is no art yet: recorded
+runs are shown as text. Code is Apache-2.0.
