@@ -333,11 +333,12 @@ def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
     elif best := _best(attempts):
         button = _button("watch", "Watch a run", f"of {game.title}", f"/attempt/{best.record.run_id}")
     link = f'<a href="#{escape(game.name)}">'
+    more = "How agents did" if attempts else "Challenges"
     return f"""<article class="tile front">
 {link}<img src="/thumb/{escape(game.id)}" alt="" width="800" height="500">
 <strong>{escape(game.title)}</strong></a>
-<div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}Tasks and runs<span class="unseen"> of
-{escape(game.title)}</span></a></div><p class="state" role="status"></p>
+<div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}{more}<span class="unseen">
+in {escape(game.title)}</span></a></div><p class="state" role="status"></p>
 </article>"""
 
 
@@ -383,6 +384,7 @@ class Gallery:
     def __init__(self) -> None:
         self.games = {game.id: game for game in games()}
         self.problem = ""
+        self.last_tile = ""  # What follows the games on the first screen
         self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
         self.first: frozenset[str] | None = None
@@ -421,7 +423,7 @@ class Gallery:
             tiles.append(_tile(game, attempts))
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
-        return template.replace("<!--TILES-->", "".join(tiles)).replace(
+        return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
             "<!--GAMES-->", problem + "".join(sections)
         )
 

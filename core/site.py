@@ -21,9 +21,13 @@ from core.gallery import Gallery
 LINK = re.compile(r'(href|src)="/([a-z]+)/([^"]+)"')
 MEDIA = Path(__file__).resolve().parent.parent / "docs" / "media"
 NAME = "Cooperative Game Evals Forever"
-WHY = "Games for people and AI agents."
+WHY = "Games for people and AI agents, who say what was fun and what was confusing."
 WATCH = f"{WHY} Watch recorded attempts by AI models."
 PLAY = f"{WHY} Play one in your browser, or watch recorded attempts by AI models."
+ADD = f"{REPOSITORY}/blob/main/docs/first-task.md"
+YOURS = f"""<article class="tile yours">
+<a href="{ADD}"><span class="plus" aria-hidden="true">+</span><strong>Your game here</strong></a>
+<p>Small steps, starting from a game that already works.</p></article>"""
 FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
 TITLE = re.compile(r"<title>.*?</title>")
@@ -48,6 +52,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         )
         for name, game in sorted(shown.games.items(), key=lambda item: _rank(item[1], playable))
     }
+    shown.last_tile = YOURS
     shown.source = f"{REPOSITORY}/tree/main"
     page, files = shown.html(), {}
 
@@ -60,7 +65,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
     words = PLAY if playable else WATCH
-    for part, new in ((OPENING, _opening(words, licenses=bool(playable))), (TITLE, _head(words, address))):
+    for part, new in ((OPENING, _opening(words)), (TITLE, _head(words, address))):
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
@@ -68,6 +73,8 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         # Fetches what the games share while the visitor still chooses one.
         ahead = '<script type="module" src="play/runtime/ahead.js"></script>'
         page = page.replace("</head>", f"{ahead}\n</head>", 1)
+        licenses = '<footer><a href="play/LICENSES.txt">Licenses</a></footer>'
+        page = page.replace("</body>", f"{licenses}\n</body>", 1)
     files["index.html"] = page.encode
     files["logo.svg"] = (MEDIA / "logo.svg").read_bytes
     files["social_card.png"] = (MEDIA / "social_card.png").read_bytes
@@ -86,11 +93,11 @@ def _rank(game: gallery.GameCard, playable: dict[str, str]) -> tuple[bool, bool]
     return game.name not in playable, game.name != FIRST
 
 
-def _opening(words: str, *, licenses: bool) -> str:
+def _opening(words: str) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
-    more = ' <a href="play/LICENSES.txt">Licenses</a>.' if licenses else ""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
-<p>{words} It is open source: <a href="{REPOSITORY}">add your own game</a>.{more}</p>
+<p>{words}</p>
+<p class="ways"><a href="{ADD}">Add your own game</a> <a href="{REPOSITORY}">Source on GitHub</a></p>
 """
 
 
