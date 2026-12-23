@@ -8,7 +8,7 @@ is for people:
 - **Watch** plays an attempt on the board and shows the playtest note that the agent wrote.
 - On a phone, swipe on the board or tap a tile beside the carrot.
 - **Levels by players** shows every level in [`community_levels/`](../community_levels) with its author. Add a file there and it
-  appears, also before anybody has seen your pull request. After a win, the page says how close you were to the shortest.
+  appears, also before anybody has seen your pull request. If the file is not a level yet, its card says why. After a win, the page says how close you were to the shortest.
 
 ## Change the page here, not in `environment/`
 

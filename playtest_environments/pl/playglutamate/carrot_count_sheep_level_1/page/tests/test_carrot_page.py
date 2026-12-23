@@ -157,14 +157,16 @@ def test_other_sites_cannot_change_the_level(serve):
     assert serve()("POST", "/api/level", body, {"Origin": "http://example.com"})[0] == 403
 
 
-def test_a_draft_that_is_not_a_level_yet_does_not_break_the_shelf(serve, tmp_path, monkeypatch):
+def test_a_draft_that_is_not_a_level_yet_says_why(serve, tmp_path, monkeypatch):
     folder = tmp_path / "so" / "someone"
     folder.mkdir(parents=True)
-    (folder / "draft.txt").write_text("; title=Draft\n@.s1\n", encoding="utf-8")
+    (folder / "draft.txt").write_text("; title=Draft\n; by=someone\n@.s1..xx\n", encoding="utf-8")
     (folder / "good.txt").write_text("; title=Good\n; by=someone\n@.s1s2s3P.\n", encoding="utf-8")
     monkeypatch.setattr(workshop, "HERE", tmp_path)
-    levels = serve()("GET", "/api/levels")[1]["levels"]
-    assert [entry["title"] for entry in levels] == ["Level 1", "Good"]
+    _, draft, good = serve()("GET", "/api/levels")[1]["levels"]
+    assert draft["file"] == "draft.txt"
+    assert "unknown cell code 'xx'" in draft["error"]
+    assert good["title"] == "Good"
 
 
 def test_no_shortest_win_for_a_level_that_cannot_be_won():

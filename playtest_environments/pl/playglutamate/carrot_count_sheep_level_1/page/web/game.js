@@ -292,7 +292,13 @@ async function choose(id) {
 
 /** A picture, a title and a name for every level in community_levels/, and a place for the reader's own. */
 function showShelf(levels) {
-  const cards = levels.map(({ id, title, by, state: start, playing }) => {
+  const cards = levels.map(({ id, title, by, state: start, playing, file, error }) => {
+    if (error) {
+      const draft = Object.assign(document.createElement("div"), { className: "draft" });
+      const name = Object.assign(document.createElement("strong"), { textContent: file });
+      draft.append(name, Object.assign(document.createElement("span"), { textContent: `Not a level yet: ${error}` }));
+      return draft;
+    }
     const picture = document.createElement("canvas");
     [picture.width, picture.height] = [start.grid[0].length * THUMB_TILE, start.grid.length * THUMB_TILE];
     drawState(picture.getContext("2d"), start, sprites, { tile: THUMB_TILE, frame: 0 });
@@ -314,7 +320,8 @@ function showShelf(levels) {
     return item;
   }));
   document.querySelector("#shelf").hidden = false;
-  const next = levels[levels.findIndex((level) => level.playing) + 1];
+  const whole = levels.filter((level) => !level.error);
+  const next = whole[whole.findIndex((level) => level.playing) + 1];
   const button = document.querySelector("#next");
   button.hidden = !next;
   if (next) button.onclick = () => choose(next.id);

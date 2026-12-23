@@ -87,14 +87,15 @@ def shelf() -> dict[str, Path]:
 
 
 def shelf_json(playing: Path) -> list[JsonObject]:
-    """What the page needs to show each level. Leaves out files that are not a level yet."""
+    """What the page needs to show each level. A draft that is no level yet says what is wrong."""
     shown = []
     for name, file in shelf().items():
         try:
             if file != LEVEL_1:
                 workshop.open_level(file)
             state = CarrotCountSheepEnv(file).view()
-        except (ValueError, OSError):
+        except (ValueError, OSError) as error:
+            shown.append({"id": name, "file": file.name, "error": str(error)})
             continue
         words = credits(file) if file != LEVEL_1 else {"title": "Level 1", "by": "playGlutamate"}
         shown.append({"id": name, **words, "state": state, "playing": file == playing.resolve()})
