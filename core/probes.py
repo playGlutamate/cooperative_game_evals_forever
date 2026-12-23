@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core.containers import LIMITS, docker
 from interfaces import Action, Check, GameEnvironment
-from interfaces.serialization import JsonObject
+from interfaces.serialization import JsonObject, content_hash
 
 PROBE_IMAGE = "python:3.12-slim"
 STEPS = 200
@@ -42,13 +42,30 @@ def load_environment(directory: Path, options: JsonObject | None = None) -> Game
     return environment
 
 
-def _play(environment: GameEnvironment, actions: list[Action]) -> list[str]:
+type Seen = dict[str, str]
+
+
+def _seen(environment: GameEnvironment) -> Seen:
+    """A hash of each field, so that a difference can be named without keeping every state."""
+    return {name: content_hash(value) for name, value in environment.state().items()}
+
+
+def _play(environment: GameEnvironment, actions: list[Action]) -> list[Seen]:
     environment.reset(seed=7)
-    hashes = [environment.state_hash()]
+    seen = [_seen(environment)]
     for action in actions:
         environment.step(action)
-        hashes.append(environment.state_hash())
-    return hashes
+        seen.append(_seen(environment))
+    return seen
+
+
+def _difference(expected: list[Seen], found: list[Seen], hint: str) -> str:
+    """Where two games first part, which is usually enough to find out why."""
+    for number, (one, other) in enumerate(zip(expected, found, strict=True)):
+        if one != other:
+            fields = sorted(name for name in one.keys() | other.keys() if one.get(name) != other.get(name))
+            return f"{', '.join(map(repr, fields))} differs after {number} actions. {hint}"
+    return ""
 
 
 def probe_environment(directory: Path) -> list[Check]:
@@ -75,17 +92,21 @@ def _probe(directory: Path, options: JsonObject, choices: Sequence[JsonObject]) 
     possible = [Action.from_json(c) for c in choices] or [Action(n) for n in first.action_names()]
     actions = [rng.choice(possible) for _ in range(STEPS)]
     original = _play(first, actions)
-    checks = [Check("same actions give the same states", original == _play(second, actions))]
+    hint = "Take all chance from the seed, and never look at the clock"
+    problem = _difference(original, _play(second, actions), hint)
+    checks = [Check("same actions give the same states", not problem, problem)]
     middle = STEPS // 2
     _play(second, actions[:middle])
     saved = second.state()
     second.reset(seed=1)
     second.load_state(saved)
-    resumed = [second.state_hash()]
+    resumed = [_seen(second)]
     for action in actions[middle:]:
         second.step(action)
-        resumed.append(second.state_hash())
-    checks.append(Check("a saved state resumes exactly", resumed == original[middle:]))
+        resumed.append(_seen(second))
+    hint = "Everything that the game remembers has to be in state() and load_state()"
+    problem = _difference(original[middle:], resumed, hint)
+    checks.append(Check("a saved state resumes exactly", not problem, problem))
     return checks
 
 
