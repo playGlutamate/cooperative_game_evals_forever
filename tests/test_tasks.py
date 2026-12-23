@@ -2,8 +2,9 @@ import dataclasses
 
 import pytest
 
-from core import tasks
-from interfaces import PlayerModel
+from core import runner, tasks
+from core.tasks import find_task
+from interfaces import PlayerModel, Verdict
 
 
 def edit(task, old, new):
@@ -82,3 +83,17 @@ def test_a_competitive_task_says_so_and_needs_an_opponent(repo):
         tasks.load_task(repo.task.path)
     edit(repo.task, "[agent]", "[agent]\nplayers = 2")
     assert tasks.load_task(repo.task.path).competitive
+
+
+def test_what_a_grader_wants_shown_is_kept_with_the_attempt(monkeypatch, tmp_path):
+    async def attempt(task, contestant, output):
+        shown = output / "verdict" / "shown"
+        shown.mkdir(parents=True)
+        (shown / "answer.json").write_text("{}", encoding="utf-8")
+        return runner.Result(runner.NO_ATTEMPT, Verdict(passed=False, reward=0.0, summary="nothing"))
+
+    monkeypatch.setattr(runner, "attempt", attempt)
+    task = find_task("basic_play_test")
+    record, folder = runner.record_rollout(task, [PlayerModel("nobody")], tmp_path)
+    assert (folder / "shown" / "answer.json").read_text(encoding="utf-8") == "{}"
+    assert not record.has_replay
