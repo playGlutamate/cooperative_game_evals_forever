@@ -321,6 +321,21 @@ async function watch() {
   $("#intro").hidden = false;
 }
 
+/** Hands the page to a dive with three mates. It has its own screens, and knows no more than they do. */
+async function join() {
+  run += 1;
+  crew = null;
+  round = null;
+  busy = true;
+  document.querySelector("main").hidden = true;
+  const { board } = await import("./aboard.js");
+  board(() => {
+    document.querySelector("main").hidden = false;
+    document.body.classList.remove("watching");
+    $("#intro").hidden = false;
+  });
+}
+
 async function dive() {
   run += 1;
   document.body.classList.remove("watching");
@@ -348,14 +363,14 @@ let quiet = false;
 function toggleMute() {
   quiet = !quiet;
   mute(quiet);
-  $("#mute").setAttribute("aria-pressed", String(quiet));
+  for (const id of ["#mute", "#hush"]) $(id).setAttribute("aria-pressed", String(quiet));
 }
 
 function listen() {
   addEventListener("resize", resize);
   addEventListener("pointerdown", wake);
   addEventListener("keydown", wake);
-  $("#mute").onclick = toggleMute;
+  $("#mute").onclick = $("#hush").onclick = toggleMute;
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.toLowerCase() === "m") toggleMute();
@@ -393,6 +408,7 @@ function listen() {
   document.querySelectorAll("[data-gear]").forEach((b) => (b.onclick = () => choose(b.dataset.gear)));
   $("#watch").onclick = $("#intro-watch").onclick = watch;
   $("#dive").onclick = $("#intro-dive").onclick = dive;
+  $("#intro-mates").onclick = join;
 }
 
 try {
@@ -405,6 +421,7 @@ try {
   requestAnimationFrame(draw);
   if (location.search === "?watch") watch();
   if (location.search === "?dive") dive();
+  if (location.search === "?mates") join();
 } catch (error) {
   news.textContent = `The game could not start: ${error.message}`;
 }
