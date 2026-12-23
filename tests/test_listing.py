@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from core.errors import UsageError
-from core.listing import describe
+from core.listing import describe, facts
 from core.rollouts import Catalog, PostedRollout, load_catalog
 
 
@@ -76,3 +76,10 @@ def test_only_one_game_or_one_list(catalog):
     assert "best_line" not in text
     with pytest.raises(UsageError, match="Did you mean wickerwood"):
         describe(catalog, "wickerwod")
+
+
+def test_other_pages_get_the_same_facts_as_values(catalog):
+    task = next(t for t in catalog.tasks if t.path.name == "head_to_head")
+    known = facts(task, catalog)
+    assert (known.limit_minutes, known.players, known.starter) == (60, 2, False)
+    assert known.needs == ("2 players, against each other",)
