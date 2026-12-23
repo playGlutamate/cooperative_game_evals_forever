@@ -6,6 +6,7 @@ import threading
 
 import pytest
 from carrot_count_sheep.__main__ import parse_moves, play
+from carrot_count_sheep.attempts import SHORTEST_WIN, comparison
 from carrot_count_sheep.engine import move, parse_level
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
 from carrot_count_sheep.server import GameServer
@@ -138,6 +139,18 @@ def test_server_plays_the_game(request_page):
     assert request_page("GET", "/api/state") == (200, result["state"])
     assert request_page("GET", "/api/frame.png")[1].startswith(b"\x89PNG")
     assert request_page("POST", "/api/reset") == (200, start)
+
+
+def test_comparison_counts_the_winning_try(request_page):
+    status, shown = request_page("GET", "/api/attempts")
+    assert (status, shown["shortest"]) == (200, SHORTEST_WIN)
+    wins = {entry["model"]: (entry["moves"], entry["tries"]) for entry in shown["models"]}
+    assert wins["claude-haiku-5-5"] == (25, 2)
+    assert all(moves >= SHORTEST_WIN for moves, _ in wins.values())
+
+
+def test_comparison_without_posted_attempts(tmp_path):
+    assert comparison(tmp_path) == {"shortest": SHORTEST_WIN, "models": []}
 
 
 @pytest.mark.parametrize("path", ["/", "/game.js", "/render.js", "/style.css", "/assets/sheep_idle.png"])

@@ -15,7 +15,14 @@
         <span id="moves"></span>
       </header>
       <p id="message" role="status">Loading…</p>
-      <div class="stage"><canvas id="board" role="img" aria-label="Game board"></canvas></div>
+      <div class="stage"><canvas id="board" role="img" aria-label="Game board"></canvas>
+        <section id="result" aria-labelledby="result-title" hidden>
+          <h2 id="result-title"></h2>
+          <ol id="ranking"></ol>
+          <p id="result-note"></p>
+          <button id="again" type="button">Play again <kbd>R</kbd></button>
+        </section>
+      </div>
       <div class="buttons">
         <button id="undo" type="button">Undo <kbd>Z</kbd></button>
         <button id="restart" type="button">Restart <kbd>R</kbd></button>
