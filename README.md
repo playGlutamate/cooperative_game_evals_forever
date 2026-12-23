@@ -36,7 +36,7 @@ uv sync --all-extras
 uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py
 ```
 
-Open http://127.0.0.1:8000. Win, and the page ranks you against every model that has tried the level.
+Open http://127.0.0.1:8000. Win, and the page ranks you against the models that beat it.
 
 ## Games
 
