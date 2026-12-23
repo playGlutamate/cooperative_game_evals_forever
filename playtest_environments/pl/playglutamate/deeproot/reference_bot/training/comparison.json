@@ -17,6 +17,17 @@
      "rootling": 1
     }
    },
+   "first try of another author": {
+    "games": 60,
+    "wins": 29,
+    "mean_milestones": 6.167,
+    "median_steps_of_wins": 1824,
+    "deaths": {
+     "hunger": 14,
+     "husk": 11,
+     "out of time": 6
+    }
+   },
    "first bot, by hand": {
     "games": 60,
     "wins": 32,
@@ -69,6 +80,17 @@
      "ember": 2,
      "fall": 1,
      "rootling": 1
+    }
+   },
+   "first try of another author": {
+    "games": 200,
+    "wins": 118,
+    "mean_milestones": 6.615,
+    "median_steps_of_wins": 1844.0,
+    "deaths": {
+     "hunger": 48,
+     "husk": 26,
+     "out of time": 8
     }
    },
    "first bot, by hand": {

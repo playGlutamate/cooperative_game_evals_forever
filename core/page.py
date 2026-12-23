@@ -99,12 +99,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, "text/plain", b"not found")
 
     def do_POST(self) -> None:
+        # Read first, whatever the answer. Windows drops the answer if a body is still coming when we hang up.
+        stated = self.headers.get("Content-Length", "")
+        length = int(stated) if stated.isdecimal() else 0
+        body = self.rfile.read(min(length, MAX_BODY))
         origin = self.headers.get("Origin")
         allowed = origin is None or origin.removeprefix("http://") in self.server.hosts
         if self.headers.get("Host") not in self.server.hosts or not allowed:
             self._send(403, "text/plain", b"only this machine may play")
             return
-        length = int(self.headers.get("Content-Length", 0))
         if length > MAX_BODY:
             self._send(413, "text/plain", b"too long")
             return
@@ -114,7 +117,7 @@ class _Handler(BaseHTTPRequestHandler):
                 with self.server.lock:
                     self.server.game.reset()
             elif self.path == "/api/step":
-                action = Action.from_json(json.loads(self.rfile.read(length)))
+                action = Action.from_json(json.loads(body))
                 with self.server.lock:
                     message = self.server.game.step(action).message
             else:

@@ -30,9 +30,9 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
-from core import doctor, films, play, replay, tasks
+from core import cards, doctor, films, play, replay, tasks
 from core.errors import InfraError, UsageError
-from core.listing import Facts, facts
+from core.listing import Facts, facts, starters
 from core.probes import UnavailableError
 from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
 from core.tasks import Task
@@ -50,6 +50,7 @@ POLICY = (
 )
 # Pages of games and attempts may run their own scripts, but cannot reach this server or start anything.
 SEALED = "sandbox allow-scripts allow-downloads"
+SHOWN = 4  # tasks of a game before "more"
 PALETTES = (
     ("#17324d", "#f2b134", "#ed553b", "#f6e8cf"), ("#2b2d42", "#ef6f6c", "#56e39f", "#f7f1e1"),
     ("#0b4f4a", "#ffb400", "#f6511d", "#e9f2dc"), ("#472d5b", "#ff9b71", "#ffd97d", "#e8f0f2"),
@@ -69,6 +70,8 @@ class GameCard:
     in_terminal: bool
     fix: str
     player: films.Player | None
+    # On a published site: the address of a version that runs in the browser alone, or "" if there is none.
+    web: str | None = None
 
     @property
     def name(self) -> str:
@@ -208,9 +211,15 @@ def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
         old = "" if attempt.current else " This was an older version of the task."
         mark = "won" if attempt.record.verdict.passed else "lost"
         text = f"<b>{escape(words)}</b><small>{escape(more + old)}</small>"
-        if attempt.record.has_replay or replay.find_watcher(attempt.path):
+        if attempt.record.has_replay or films.watcher(task):
             link = f"/attempt/{attempt.record.run_id}"
             text = f'<a href="{escape(link)}" target="_blank" rel="noopener">{text}</a>'
+        if attempt.record.has_replay and not films.watcher(task):
+            card = escape(f"/card/{attempt.record.run_id}")
+            text += (
+                f'<a class="share" href="{card}" target="_blank" rel="noopener">Picture to share'
+                f'<span class="unseen">: {escape(words)}</span></a>'
+            )
         rows.append(f'<li class="{mark}">{text}</li>')
     return f'<ul class="attempts">{"".join(rows)}</ul>'
 
@@ -252,10 +261,17 @@ def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
     )
 
 
+def _play(game: GameCard) -> str:
+    """The button that plays a game, or nothing if it cannot be played from this page."""
+    if game.web is not None:
+        return _button("play", "Play", game.title, game.web) if game.web else ""
+    return _button("play", "Play", game.title, game=game.id) if game.in_browser and not game.fix else ""
+
+
 def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
     buttons, note, command = [], "", ""
-    if game.in_browser and not game.fix:
-        buttons.append(_button("play", "Play", game.title, game=game.id))
+    if button := _play(game):
+        buttons.append(button)
     if game.player:
         buttons.append(_button("watch", "Watch a run", f"of {game.title}", f"/watch/{game.id}"))
         note = game.player.note
@@ -267,7 +283,10 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
         about = f"of {game.title}"
         buttons.append(_button("watch", "Watch a run", about, f"/attempt/{best.record.run_id}"))
         note = f"{replay.attempt_note(best.record)} ({best.record.task.rpartition('/')[2]})"
-    if game.fix and (game.in_browser or game.in_terminal):
+    if game.web is not None:
+        if not game.web and (game.in_browser or game.in_terminal):
+            command = _command("Play it on your own machine.", f"{doctor.CLI} play {game.name}")
+    elif game.fix and (game.in_browser or game.in_terminal):
         # `doctor` puts what the command needs behind it, in brackets.
         fix, _, needs = game.fix.partition("    (")
         what = f"To play it, run this once ({needs}, then load this page again." if needs else ""
@@ -278,9 +297,33 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
     return row + (f'<p class="note">The run: {escape(note)}</p>' if note else "") + command
 
 
-def _game(game: GameCard, attempts: list[PostedRollout], cards: str, count: int) -> str:
+def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
+    """What the first screen shows of a game: its picture, and the quickest way in."""
+    if button := _play(game):
+        pass
+    elif game.player:
+        button = _button("watch", "Watch a run", f"of {game.title}", f"/watch/{game.id}")
+    elif best := _best(attempts):
+        button = _button("watch", "Watch a run", f"of {game.title}", f"/attempt/{best.record.run_id}")
+    link = f'<a href="#{escape(game.name)}">'
+    return f"""<article class="tile front">
+{link}<img src="/poster/{escape(game.id)}" alt="" width="800" height="500">
+<strong>{escape(game.title)}</strong></a>
+<div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}Tasks and runs<span class="unseen"> of
+{escape(game.title)}</span></a></div><p class="state" role="status"></p>
+</article>"""
+
+
+def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str]) -> str:
+    count = len(cards)
     heading = "1 task" if count == 1 else f"{count} tasks"
-    below = f'<h3>{heading}</h3><div class="tasks">{cards}</div>' if count else "<p>It has no tasks yet.</p>"
+    below = f'<h3>{heading}</h3><div class="tasks">{"".join(cards[:SHOWN])}</div>'
+    if not cards:
+        below = "<p>It has no tasks yet.</p>"
+    if count > SHOWN:
+        more = "1 more task" if count == SHOWN + 1 else f"{count - SHOWN} more tasks"
+        rest = "".join(cards[SHOWN:])
+        below += f'<details class="more"><summary>{more}</summary><div class="tasks">{rest}</div></details>'
     return f"""<section class="game" aria-labelledby="{escape(game.name)}">
 <div class="front">
 <img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
@@ -299,6 +342,7 @@ class Gallery:
         self.games = {game.id: game for game in games()}
         self.problem = ""
         self.attempts: dict[str, PostedRollout] = {}
+        self.first: frozenset[str] | None = None
         try:
             self.catalog = catalog = load_catalog()
         except (UsageError, *BAD_DATA) as error:
@@ -315,21 +359,28 @@ class Gallery:
     def known(self, task: Task) -> Facts | None:
         """None if a list of tasks names one that is not there. The page is still worth showing then."""
         try:
-            return facts(task, self.catalog)
+            if self.first is None:
+                self.first = starters()
+            return facts(task, self.catalog, self.first)
         except (UsageError, *BAD_DATA):
             return None
 
     def html(self) -> str:
-        sections = []
+        sections, tiles = [], []
         for game in self.games.values():
             mine = [task for task in self.tasks.values() if task.id.rpartition("/")[0] == game.id]
             attempts = [attempt for task in mine for attempt in self.of(task)]
-            cards = "".join(_task(task, self.known(task), self.of(task)) for task in mine)
-            sections.append(_game(game, attempts, cards, len(mine)))
+            known = {task.id: self.known(task) for task in mine}
+            # The good first tasks lead, and the rest keeps its order.
+            mine.sort(key=lambda task: not ((it := known[task.id]) and it.starter))
+            cards = [_task(task, known[task.id], self.of(task)) for task in mine]
+            sections.append(_game(game, attempts, cards))
+            tiles.append(_tile(game, attempts))
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
-        links = "".join(f'<a href="#{escape(g.name)}">{escape(g.title)}</a>' for g in self.games.values())
-        return template.replace("<!--LINKS-->", links).replace("<!--GAMES-->", problem + "".join(sections))
+        return template.replace("<!--TILES-->", "".join(tiles)).replace(
+            "<!--GAMES-->", problem + "".join(sections)
+        )
 
 
 # --- games that run ---
@@ -461,15 +512,21 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "card" and attempt and attempt.record.has_replay:
+            self._card(attempt)
         else:
             self._refuse(HTTPStatus.NOT_FOUND, "There is nothing here.")
 
     def do_POST(self) -> None:
-        self.close_connection = True  # The body may be left unread.
+        self.close_connection = True  # A body that is too long is left unread.
+        # Read first, whatever the answer. Windows drops the answer if a body is still coming when we hang up.
+        stated = self.headers.get("Content-Length", "")
+        length = int(stated) if stated.isdecimal() else 0
+        body = self.rfile.read(min(length, MAX_BODY))
         if not self._is_local():
             return
         try:
-            game = self.server.gallery.games.get(str(self._read_json().get("game")))
+            game = self.server.gallery.games.get(str(self._json(body, length).get("game")))
         except ValueError as error:
             self._refuse(HTTPStatus.BAD_REQUEST, str(error))
             return
@@ -492,19 +549,26 @@ class Handler(BaseHTTPRequestHandler):
         self._refuse(HTTPStatus.FORBIDDEN, "Only this machine's own page may use this server.")
         return False
 
-    def _read_json(self) -> JsonObject:
+    def _json(self, body: bytes, length: int) -> JsonObject:
         if self.headers.get("Content-Type") != "application/json":
             raise ValueError("expected JSON")
-        length = int(self.headers.get("Content-Length", 0))
         if not 0 < length <= MAX_BODY:
             raise ValueError(f"expected a JSON body of at most {MAX_BODY} bytes")
-        data = json.loads(self.rfile.read(length))
+        data = json.loads(body)
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
         return data
 
     def _picture(self, data: bytes) -> None:
         self._send(HTTPStatus.OK, kind_of(data), data)
+
+    def _card(self, attempt: PostedRollout) -> None:
+        try:
+            data = cards.default_card(attempt.path)
+        except (*BAD_DATA, UnavailableError, NotImplementedError) as error:
+            self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"This cannot be drawn: {error}")
+            return
+        self._picture(data)
 
     def _page(self, build: Callable[[], str]) -> None:
         try:

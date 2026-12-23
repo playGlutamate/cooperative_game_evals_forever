@@ -41,6 +41,20 @@ uv run python -m core.cli card <rollout folder> card.png --step 12
 It is 1200 by 630 pixels, the size of a link preview. Without `--step` it shows the middle of the game. It credits
 the art with the `author` and `art_license` in the game's `environment.toml`. The art keeps that license.
 
+To put all of it on the web, or to send it to somebody:
+
+```bash
+uv run python -m core.cli site my_site --url https://you.github.io/my_site
+```
+
+This writes the gallery, every replay and every card into a new folder as plain files, about 40 MB. `--url` is optional:
+with it, a link to an attempt shows its card as the preview. Nothing is published by the command itself.
+
+Five games can be played on that site with nothing installed. Their own Python servers run inside the browser tab, with
+[Pyodide](https://pyodide.org), which the command downloads (`--no-games` leaves it out). Browsers allow that only for a page
+that a web server sends, so the command also prints how to try it on your machine. To add your game, see `GAMES` in
+`core/browser.py`: it must need nothing but Python's standard library to play.
+
 Replays store states, so the viewer holds no game rules. It draws them with the environment's
 `web/render.js`, a module without imports that exports two functions:
 
@@ -76,6 +90,9 @@ It prints only what is wrong, then one line with the count. `--all` shows every 
   player 1 won and `lost` that player 1 did not, while a match that a player gave up may still be `playing`;
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
   This is a pattern search, so read a transcript yourself before you post it.
+
+Then `uv run python -m core.cli results` adds the attempt to the tables in [docs/results.md](results.md). A test fails while
+they are out of date, and says so.
 
 ### When you change a game that has rollouts
 

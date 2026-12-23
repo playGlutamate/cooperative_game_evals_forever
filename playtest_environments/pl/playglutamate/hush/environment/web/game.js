@@ -1,15 +1,19 @@
 // Input, playback and what the crew knows. The Python server owns the rules; this page sends orders and draws states.
 import { drawState, loadSprites } from "./render.js";
+import { mute, play as sound, wake } from "./sound.js";
 
 const DELTAS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 const GEARS = { 1: "silent", 2: "cruise", 3: "sprint" };
 const STEPS = { silent: 1, cruise: 3, sprint: 5 };
 const COST = { silent: 0, cruise: 1, sprint: 3 };
+const LOUDNESS = { silent: 2, cruise: 6, sprint: 10, ping: 10, winch: 16, decoy: 16 };
 const PING_RADIUS = 4;
+const DECOY_RANGE = 8;
 const ROUND_MS = 1700;
 const READ_MS = 2300;
 const SPEAK_MS = 420;
+const REFUSED_MS = 900;
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#cave");
@@ -26,6 +30,8 @@ let view = null; // The server's last answer.
 let gear = "cruise";
 let shot = null;
 let course = [];
+let refused = null; // { from, to, start } after a step into rock.
+let hint = ""; // Why the last key did nothing.
 let busy = true;
 let history = [];
 let run = 0; // Counts up to cancel a playback that is no longer wanted.
@@ -44,13 +50,46 @@ function draw(now) {
   if (shown) {
     const clock = stillness.matches ? 0 : now / 1000;
     const t = round ? Math.min(1, (now - round.start) / round.length) : 1;
-    drawState(ctx, shown, {}, { tile, clock, t, crew, course: crew ? cells() : [] });
+    drawState(ctx, shown, {}, { tile, clock, t, crew, course: crew ? cells() : [], reach: crew && !busy ? reach() : [], refused: knock(now) });
   }
   requestAnimationFrame(draw);
 }
 
+const sideOf = ([x]) => (x / shown.grid[0].length) * 1.6 - 0.8;
+
+/** The round as it sounds, in step with the picture. The crew gets no hint of a beast that it cannot hear. */
+function score(state, length) {
+  const at = (part) => ({ delay: (length * part) / 1000 });
+  const here = sideOf(state.sub);
+  const steps = state.sub_path.length - 1;
+  if (steps) sound("engine", { ...at(0), side: here, steps });
+  for (const { source, at: cell } of state.sounds) {
+    if (source === "decoy") sound("decoy", { ...at(0.05), side: sideOf(cell) });
+    if (source === "winch") sound("winch", { ...at(0.3), side: sideOf(cell) });
+    if (source === "bump") sound("bump", { ...at(0.36), side: here });
+  }
+  if (state.events.includes("wakes")) sound("wakes", { ...at(0.6), side: crew ? 0 : sideOf(state.beast) });
+  if (state.events.includes("bite")) sound("bite", { ...at(0.93), side: here });
+  if (state.status === "won") sound("escape", at(0.8));
+  if (state.status === "lost") sound("lost", at(1));
+  if (state.status !== "playing") return;
+  if (crew) {
+    if (state.ran === "silent") sound("breath", { ...at(1), side: sideOf(state.beast) - here });
+  } else if (state.mood === "hunting") {
+    const far = Math.abs(state.beast[0] - state.sub[0]) + Math.abs(state.beast[1] - state.sub[1]);
+    const loud = Math.max(0.15, 1 - far / 16);
+    for (let beat = 0.1; beat < 1; beat += far < 6 ? 0.28 : 0.45) sound("heart", { ...at(beat), loud });
+  }
+}
+
+function knock(now) {
+  const age = refused ? (now - refused.start) / REFUSED_MS : 1;
+  return age < 1 ? { ...refused, age: Math.max(0, age) } : null;
+}
+
 async function playRound(state, length = ROUND_MS) {
   shown = state;
+  score(state, length);
   if (stillness.matches) return;
   round = { start: performance.now(), length };
   await wait(length);
@@ -86,6 +125,24 @@ function cells() {
   return course.map((name) => [(x += DELTAS[name][0]), (y += DELTAS[name][1])]);
 }
 
+/** What the planned orders would let the beast hear, as far as the crew's own chart can tell. */
+function reach() {
+  const ends = cells();
+  const sounds = [];
+  const stop = ends.at(-1);
+  if (stop) sounds.push({ at: stop, loudness: LOUDNESS[gear], source: "engine" });
+  for (const cell of ends) {
+    if (shown.divers.some((diver) => same(diver, cell))) sounds.push({ at: cell, loudness: LOUDNESS.winch, source: "winch" });
+  }
+  if (shot) {
+    const [dx, dy] = DELTAS[shot];
+    let at = shown.sub;
+    for (let i = 0; i < DECOY_RANGE && crew.rocks[at[1] + dy]?.[at[0] + dx] === "."; i++) at = [at[0] + dx, at[1] + dy];
+    sounds.push({ at, loudness: LOUDNESS.decoy, source: "decoy" });
+  }
+  return sounds;
+}
+
 function say(station, text) {
   cards[station].querySelector(".says").textContent = text;
 }
@@ -99,6 +156,7 @@ function refresh() {
   const over = state.status !== "playing";
   say("sonar", state.pinged ? screens.sonar.split("\n").at(-1) : screens.sonar);
   say("chart", state.decoys ? `${state.decoys} decoys left. Fire one this round?` : "No decoys left.");
+  $("#decoys").textContent = state.decoys ? `Fire a decoy (${state.decoys})` : "No decoys left";
   say("engine", `${state.air} rounds of air, ${state.battery} battery. ${gear}: up to ${STEPS[gear]} steps.`);
   say("helm", `At (${state.sub.join(",")}). Course: ${course.join(", ") || "stay here"}.`);
   $("#ping").disabled = busy || over || state.pinged;
@@ -111,23 +169,39 @@ function refresh() {
     button.setAttribute("aria-pressed", String(button.dataset.gear === gear));
   });
   $("#go").disabled = busy || over;
+  $("#go span").textContent = course.length ? "Go" : "Wait a round";
   document.querySelectorAll("[data-steer]").forEach((button) => {
-    button.disabled = busy || over || course.length >= STEPS[gear];
+    button.disabled = busy || over;
   });
   $("#clear").disabled = busy || over || !course.length;
-  news.textContent = felt.join(" ");
+  const first = "Pick up the three divers, then leave by the light on the right. The red mark is the beast, asleep: three rounds of cruising will not wake it.";
+  const all = "Everybody is aboard. Now the way out, on the right.";
+  const goal = over ? "" : history.length === 0 ? first : state.divers.length === 0 ? all : "";
+  news.textContent = hint || [...felt, goal].join(" ").trim();
 }
 
 function plot(direction) {
-  if (busy || course.length >= STEPS[gear]) return;
+  if (busy) return;
+  hint = "";
+  if (course.length >= STEPS[gear]) {
+    hint = `That is all for this round: ${gear} allows ${STEPS[gear]} ${STEPS[gear] === 1 ? "step" : "steps"}.`;
+    refresh();
+    return;
+  }
+  const from = cells().at(-1) ?? shown.sub;
   course.push(direction);
-  const [x, y] = cells().at(-1);
-  if (crew.rocks[y]?.[x] !== ".") course.pop();
+  const to = cells().at(-1);
+  if (crew.rocks[to[1]]?.[to[0]] !== ".") {
+    course.pop();
+    refused = { from, to, start: performance.now() };
+    hint = `Rock. There is no way ${direction} from there.`;
+  }
   refresh();
 }
 
 function choose(name) {
   if (busy || COST[name] > view.state.battery) return;
+  hint = "";
   gear = name;
   course = course.slice(0, STEPS[gear]);
   refresh();
@@ -143,6 +217,8 @@ function aim(direction) {
 async function guarded(work) {
   if (busy) return;
   busy = true;
+  hint = "";
+  refused = null;
   refresh();
   try {
     await work();
@@ -157,6 +233,8 @@ async function guarded(work) {
 const ping = () => guarded(async () => {
   view = await api("step", { name: "ping" });
   shown = view.state;
+  sound("ping", { side: sideOf(shown.sub) });
+  sound("breath", { delay: 0.9, side: sideOf(shown.beast) - sideOf(shown.sub) });
   learn(shown);
 });
 
@@ -217,6 +295,7 @@ async function watch() {
     if (steps[i - 1].name === "steer") Object.keys(cards).forEach((name) => say(name, ""));
     if (step.name === "ping") {
       news.textContent = "PING. Everything within 10 steps hears it.";
+      sound("ping", { side: sideOf(shown.sub) });
       await wait(900);
     } else {
       speak(station);
@@ -265,13 +344,25 @@ function resize() {
   canvas.height = shown.grid.length * tile;
 }
 
+let quiet = false;
+function toggleMute() {
+  quiet = !quiet;
+  mute(quiet);
+  $("#mute").setAttribute("aria-pressed", String(quiet));
+}
+
 function listen() {
   addEventListener("resize", resize);
+  addEventListener("pointerdown", wake);
+  addEventListener("keydown", wake);
+  $("#mute").onclick = toggleMute;
   addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || !crew) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.toLowerCase() === "m") toggleMute();
+    if (!crew) return;
     if (event.key === "Enter" && event.target.matches("button")) return;
     const act = {
-      Enter: go, Backspace: () => { course.pop(); refresh(); }, p: ping,
+      Enter: go, Backspace: () => { course.pop(); hint = ""; refresh(); }, p: ping,
       ...Object.fromEntries(Object.entries(KEYS).map(([key, name]) => [key, () => plot(name)])),
       ...Object.fromEntries(Object.entries(GEARS).map(([key, name]) => [key, () => choose(name)])),
     }[event.key.length === 1 ? event.key.toLowerCase() : event.key];
@@ -296,7 +387,7 @@ function listen() {
   });
   $("#ping").onclick = ping;
   $("#go").onclick = go;
-  $("#clear").onclick = () => { course = []; refresh(); };
+  $("#clear").onclick = () => { course = []; hint = ""; refresh(); };
   document.querySelectorAll("[data-steer]").forEach((b) => (b.onclick = () => plot(b.dataset.steer)));
   document.querySelectorAll("[data-shot]").forEach((b) => (b.onclick = () => aim(b.dataset.shot)));
   document.querySelectorAll("[data-gear]").forEach((b) => (b.onclick = () => choose(b.dataset.gear)));

@@ -315,6 +315,9 @@ def record_rollout(
         frames = output / "verdict" / "frames"
         if frames.is_dir():
             shutil.copytree(frames, folder / "frames")
+    shown = output / "verdict" / "shown"
+    if shown.is_dir():
+        shutil.copytree(shown, folder / "shown")
     return record, folder
 
 

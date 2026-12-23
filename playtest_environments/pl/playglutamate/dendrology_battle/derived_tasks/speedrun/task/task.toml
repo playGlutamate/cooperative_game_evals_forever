@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/dendrology_battle/speedrun"
+version = "1.1.0"
+title = "Win a Game Boy Advance battle in as few frames as possible"
+kind = "workspace"
+capabilities = ["tool_assisted_speedrunning"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/run.txt"]
+image_tool = true
+
+[verifier]
+timeout_sec = 120

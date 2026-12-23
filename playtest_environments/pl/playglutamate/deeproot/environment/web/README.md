@@ -74,6 +74,20 @@ python3 learn_page.py /tmp/learn.html --zero zero.json --hand hand.json --traine
 Every part may be left out. Its place then stays empty and says so. Synthetic films, and films of different worlds, are
 refused. The page works out from the films until which step the bots do exactly the same.
 
+## Watch an attempt
+
+`core.cli replay <folder of a rollout>` shows an attempt at `first_night`, `down_to_the_roots`, `build_the_bot`, `fix_the_bot` or
+`two_bots_one_world` in this player. Beside the film stand the result and each call with its answer, or how every game of the bot
+went. A click on a call goes to its first step; `N` and `P` go to the next and the previous call.
+
+`attempt_page.py` makes these pages for the tasks' `watch/page.py`. It plays the recorded actions again and makes every call of the
+transcript once more, in order to know which steps belong to which call. If that does not lead to what the grader recorded, there
+is no page.
+
+The other tasks have pages of their own, all in the frame of `answer_page.py` and `answer.html`: `where_was_this` draws the view from
+each answered place beside the photo, `what_went_wrong` shows both orders, `draw_the_world` the wrong pixels, and `twelve_wells` the
+village with what each keeper heard. The answers come from the folder `shown/`, which the grader writes.
+
 ## Two keepers
 
 A film with `"player_count": 2` shows both. Far apart, each has half of the screen; close together, they share one picture.
@@ -96,6 +110,29 @@ choose. The table comes from `reference_bot/training/pair/comparison.json`. `pai
 The light from the heartroot to the worm, the rocky underside, the faint light around the keeper underground, clouds,
 blades of grass, the flowers that open after the bloom, the scarf and all particles are added by the player. They are
 not in the film and mean nothing in the game.
+
+## The film
+
+A run is one JSON file, so the player needs no rules and no world generation:
+
+```jsonc
+{
+  "schema": "deeproot-film/1",
+  "seed": 7,
+  "size": [64, 48, 64],                 // x, y (up), z
+  "palette": ["air", "dirt", "grass"],  // block names; index = id
+  "blocks": [[0, 5120], [1, 300]],      // start world, run-length [id, count], order: y, then z, then x fastest
+  "frames": [{
+    "step": 0, "day": 0.25,             // day: 0 midnight, 0.5 noon
+    "player": {"pos": [x, y, z], "yaw": 0, "pitch": 0, "health": 20, "food": 20, "held": "wood_axe", "act": "mine"},
+    "mobs": [{"id": 3, "kind": "husk", "pos": [x, y, z], "yaw": 0, "health": 8, "act": "walk"}],
+    "set": [[x, y, z, id]],             // blocks changed since the frame before
+    "inventory": {"log": 3},            // only when it changed
+    "events": [{"kind": "milestone", "name": "wood"}]
+  }],
+  "result": {"status": "won", "steps": 5120, "milestones": ["wood"]}
+}
+```
 
 ## Files
 

@@ -95,11 +95,16 @@ The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are co
 and may be missing. Links are left out, so they cannot lead to your reference. So is anything over 256 MB or with
 folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/solution`.
 
+A workspace container that has stopped counts as the agent's doing, because the agent can stop it: its files are
+missing and the attempt is graded.
+
 ## Verifiers
 
 Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
 submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
 verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
+If no game was played, write what a page about the attempt would need, such as the answer as you read it, to
+`/verdict/shown/`. It is kept with the attempt, so keep it small.
 If the shipped environment cannot draw those states, also write one PNG per state to `/verdict/frames/`
 (`0000.png` is the start), and the viewer shows those instead. Optional `0003_000.png`, `0003_001.png` and so on
 play on the way to state 3.
@@ -133,3 +138,21 @@ uv run python -m core.cli check <task>
 ```
 
 The reference solution must pass and an empty attempt must fail.
+
+If your game is in [docs/results.md](results.md), `uv run python -m core.cli results` adds the task to its table. Never type a row
+yourself. A new game does not have to be there.
+
+If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
+affect. CI does the same for a pull request, and checks all tasks once it is on main.
+
+## After it is released
+
+Once a task has rollouts, `validate` and the tests fail if anything in `task/` changes, or any file that the task copies from the
+game's `environment/`. Otherwise old and new attempts would not be comparable. To see what your tasks copy:
+
+```bash
+grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile
+```
+
+So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies, such as
+`page/`. If a watched file has to change, see [rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts).

@@ -15,7 +15,7 @@ tried on Linux only, not yet on Windows or macOS.
 ## 1. Set up
 
 ```bash
-uv sync --all-extras
+uv sync
 uv run python -m core.cli doctor
 ```
 
@@ -80,6 +80,7 @@ players it has, and which models have tried it. The name above a task's title is
 **This uses the person's plan, credits or server. Ask them first.** With a Claude login:
 
 ```bash
+uv sync --all-extras    # once: adds the Claude runner, about 160 MB
 uv run python -m core.cli doctor run
 uv run python -m core.cli run predict_the_board --model claude-haiku-5-5
 ```
@@ -96,7 +97,7 @@ a key into the chat, and never write one into a file.
 
 ## 7. Change something
 
-To add a game, [docs/first-task.md](docs/first-task.md) leads you through it in eight small steps. It starts with the commands
+To add a game, [docs/first-task.md](docs/first-task.md) leads you through it in nine small steps. It starts with the commands
 below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
 
 ```bash
@@ -113,6 +114,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/authoring-tasks.md](docs/auth
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+uv sync --all-extras    # mypy also reads the code that runs models
 uv run mypy
 uv run pytest -n auto
 ```

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +22,8 @@ RECORDS = sorted((TASK / "records").glob("*.txt"))
 
 @pytest.fixture(scope="session")
 def judge(tmp_path_factory):
+    if shutil.which("g++") is None and not os.environ.get("CI"):
+        pytest.skip("needs a C++ compiler, g++")
     built = tmp_path_factory.mktemp("judge") / "judge"
     source = TASK / "task" / "workspace" / "judge.cpp"
     subprocess.run(["g++", "-std=c++20", "-O2", "-o", built, source], check=True)
@@ -137,3 +141,6 @@ def test_a_record_is_worth_what_its_name_says(judge, file):
     assert verdict.metrics.get("moves") == int(name[1]), verdict.summary
     assert verdict.passed, f"a record needs {PASS_MOVES} moves or more"
     assert replay.initial_state["countdown"] == load_level(file).countdown
+    said = [step.message for step in replay.steps if step.message]
+    assert said[0].startswith("The judge plays the shortest win")
+    assert sum("goes into the pen" in words for words in said) == load_level(file).countdown

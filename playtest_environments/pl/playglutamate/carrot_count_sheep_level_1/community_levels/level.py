@@ -6,7 +6,7 @@ import argparse
 import sys
 from collections import deque
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -32,6 +32,10 @@ type Key = tuple[Position, tuple[tuple[Position, int], ...], int]
 
 class LevelError(ValueError):
     """Something the author of a level can fix."""
+
+
+class UnwinnableError(LevelError):
+    """No order of moves wins."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +136,10 @@ def solve(start: Board, limit: int = MAX_POSITIONS) -> Solution:
 
     It leaves out only positions that have lost, or whose sheep outside the corners cannot count down.
     """
+    if not _enough(tuple(sorted(start.sheep.values())), start.next_needed):
+        raise LevelError("these sheep cannot make 3, 2 and 1, not even by merging")
     if _hopeless(start):
-        raise LevelError("the sheep outside the corners cannot make 3, 2 and 1, not even by merging")
+        raise UnwinnableError("this level cannot be won")
     first = _key(start)
     came_from: dict[Key, tuple[Key, str] | None] = {first: None}
     reached_by: dict[Key, list[Key]] = {first: []}
@@ -159,7 +165,7 @@ def solve(start: Board, limit: int = MAX_POSITIONS) -> Solution:
                 queue.append((there, after))
             reached_by[there].append(here)
     if path is None:
-        raise LevelError(f"this level cannot be won: we tried all {len(came_from):,} positions")
+        raise UnwinnableError("this level cannot be won")
     alive = set(winning)
     while winning:
         for before in reached_by[winning.pop()]:
@@ -172,6 +178,38 @@ def solve(start: Board, limit: int = MAX_POSITIONS) -> Solution:
         traps += any(not other.won and _key(other) not in alive for other in others)
         board = move(board, direction)
     return Solution(path, traps)
+
+
+def _why(start: Board) -> str:
+    """What to change in a level that cannot be won."""
+    if not _winnable(replace(start, sheep={}, next_needed=0)):
+        return "the carrot cannot walk to the pen, even without any sheep"
+    stuck = [
+        f"sheep {value} in column {x + 1}, row {y + 1}"
+        for (x, y), value in sorted(start.sheep.items())
+        if not _winnable(replace(start, sheep={(x, y): 1}, next_needed=1))
+    ]
+    if stuck:
+        return f"even with no other sheep around, the carrot cannot push {' or '.join(stuck)} to the pen"
+    return (
+        "each sheep could reach the pen alone, but not all of them in the order 3, 2, 1. Give them more room"
+    )
+
+
+def _winnable(board: Board) -> bool:
+    try:
+        solve(board)
+    except UnwinnableError:
+        return False
+    return True
+
+
+def prove(start: Board) -> Solution:
+    """`solve`, with a hint for the author if the level cannot be won."""
+    try:
+        return solve(start)
+    except UnwinnableError as error:
+        raise UnwinnableError(f"{error}: {_why(start)}") from error
 
 
 def _path(came_from: dict[Key, tuple[Key, str] | None], last: Key) -> tuple[str, ...]:
@@ -204,7 +242,7 @@ def film(file: Path, path: tuple[str, ...]) -> Replay:
 
 def report(file: Path, *, spoil: bool = False) -> None:
     level = open_level(file)
-    solution = solve(level.board)
+    solution = prove(level.board)
     print(f"ok   {level.title}, by {level.author}")
     print(f"     shortest win: {len(solution.path)} moves" + (f", {solution.letters}" if spoil else ""))
     print(f"     at {solution.traps} of those moves, a wrong step ruins the level")
@@ -254,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             from core.replay import build_gif
 
-            solution = solve(open_level(args.file).board)
+            solution = prove(open_level(args.file).board)
             args.output.write_bytes(build_gif(film(args.file, solution.path)))
             print(f"wrote {args.output}")
     except (LevelError, OSError, UnicodeDecodeError) as error:

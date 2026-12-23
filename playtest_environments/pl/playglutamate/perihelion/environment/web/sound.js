@@ -1,13 +1,27 @@
 // Every sound is synthesised here. Nothing plays before the first launch, as browsers require.
 const NOTES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
-let context = null, on = true;
+let context = null, speakers = null, tape = null, on = true;
 
 export const isOn = () => on;
 export function toggle() { on = !on; }
 
 function output() {
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    speakers = context.createGain();
+    speakers.connect(context.destination);
+  }
   return context;
+}
+
+// Everything that is played, as a stream for a video.
+export function recording() {
+  const audio = output();
+  if (!tape) {
+    tape = audio.createMediaStreamDestination();
+    speakers.connect(tape);
+  }
+  return tape.stream;
 }
 
 function tone(frequency, length, volume, type = "sine", glide = frequency) {
@@ -20,7 +34,7 @@ function tone(frequency, length, volume, type = "sine", glide = frequency) {
   level.gain.setValueAtTime(0.0001, now);
   level.gain.exponentialRampToValueAtTime(volume, now + 0.012);
   level.gain.exponentialRampToValueAtTime(0.0001, now + length);
-  source.connect(level).connect(audio.destination);
+  source.connect(level).connect(speakers);
   source.start(now);
   source.stop(now + length);
 }

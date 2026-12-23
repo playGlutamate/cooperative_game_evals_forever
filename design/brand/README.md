@@ -13,12 +13,24 @@ All three come from [`make.py`](make.py). To draw them again:
 uv run --with fonttools --with brotli python design/brand/make.py
 ```
 
-The card needs Google Chrome. If yours has another name, put its path in `CHROME`.
+The card and Wickerwood's walker need Google Chrome. If yours has another name, put its path in `CHROME`.
 
 ## Put your game on the track
 
 The heroes of our games run round the loop. If you add a game, add its hero to `runners()` in `make.py` and draw the
-pictures again.
+pictures again. Keep the number of runners odd, or two of them always meet at the crossing.
+
+## Put your game on the wall
+
+The wall of moving pictures on top of the main README is made by [`tiles.py`](tiles.py) from recordings in `docs/media`.
+Add a line for your game to `TILES`, then:
+
+```bash
+uv run python design/brand/tiles.py <your game>
+```
+
+Aim for less than 600 KB. In the README, add the picture to the wall and one sentence to the list below it. Say who is
+playing in the picture: a model, your own bot, or a script. A picture has the license of the game that it shows.
 
 ## Colours
 

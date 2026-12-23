@@ -1,0 +1,360 @@
+// The server sends the island as flat shapes, back to front. This page draws them, makes the sea sway and sends orders.
+const $ = (id) => document.getElementById(id);
+const canvas = $("island");
+const ctx = canvas.getContext("2d");
+const WORLD = { width: 1200, height: 760, middle: [600, 385], island: [1010, 560] };
+const SIZE = 58, SQUASH = 0.6;
+const FRAME_MS = 62;
+const JOBS = {
+  fell: ["Fell the wood", "+3 timber"],
+  quarry: ["Quarry", "+3 stone, 1 lower"],
+  field: ["Field", "1 timber"],
+  house: ["House", "4 timber"],
+  dyke: ["Raise a dyke", "1 higher"],
+  tower: ["Lighthouse stage", "1 timber, 2 stone"],
+};
+// Each job keeps its number on every tile.
+const KEYS = Object.keys(JOBS);
+const ARROWS = {
+  "east": "←", "north-east": "↙", "north-west": "↘", "west": "→", "south-west": "↗", "south-east": "↖",
+};
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let view = null;
+let scene = null;
+let busy = false;
+let skip = false;
+let hover = null;
+let chosen = null;
+let peek = null;
+let fit = { scale: 1, x: 0, y: 0 };
+
+async function send(path, body) {
+  const reply = await fetch(path, body && { method: "POST", body: JSON.stringify(body) });
+  const data = await reply.json();
+  if (!reply.ok) throw new Error(data.error);
+  return data;
+}
+
+function resize() {
+  const ratio = devicePixelRatio || 1;
+  canvas.width = innerWidth * ratio;
+  canvas.height = innerHeight * ratio;
+  const panel = document.querySelector("footer").getBoundingClientRect();
+  // The panel lies below the island, or beside it on a phone held sideways.
+  const beside = panel.top < 60;
+  $("news").style.bottom = beside ? "" : `${innerHeight - panel.top + 10}px`;
+  const small = innerWidth <= 860;
+  const top = beside ? 44 : small ? document.querySelector("header").getBoundingClientRect().bottom + 4 : 30;
+  const wide = beside ? panel.left : small ? innerWidth : innerWidth - 60;
+  const room = (beside ? innerHeight : panel.top) - top - 8;
+  const scale = Math.min(wide / WORLD.island[0], room / WORLD.island[1]);
+  const middle = beside ? wide / 2 : innerWidth / 2;
+  fit = { scale, ratio, x: middle - WORLD.middle[0] * scale, y: top + room / 2 - WORLD.middle[1] * scale };
+}
+
+function sway(x, y, time) {
+  return calm ? 0 : Math.sin(x * 0.021 + time * 0.0011) * 1.1 + Math.sin(y * 0.034 - time * 0.0008 + x * 0.008) * 1.1;
+}
+
+function trace(points, moving, time) {
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i += 2) {
+    const y = points[i + 1] + (moving ? sway(points[i], points[i + 1], time) : 0);
+    i ? ctx.lineTo(points[i], y) : ctx.moveTo(points[i], y);
+  }
+  ctx.closePath();
+}
+
+function hexagon(name, scale = 1) {
+  const [x, y] = scene.tops[name];
+  const points = [];
+  for (let i = 0; i < 6; i++) {
+    const turn = (Math.PI / 3) * i;
+    points.push(x + SIZE * scale * Math.sin(turn), y - SIZE * scale * SQUASH * Math.cos(turn));
+  }
+  return points;
+}
+
+function mark(name, fill, line) {
+  trace(hexagon(name, 0.97));
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (line) { ctx.strokeStyle = line; ctx.lineWidth = 2.5; ctx.stroke(); }
+}
+
+function draw(time) {
+  requestAnimationFrame(draw);
+  if (!scene) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = scene.shapes[0][1];
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const s = fit.scale * fit.ratio;
+  ctx.setTransform(s, 0, 0, s, fit.x * fit.ratio, fit.y * fit.ratio);
+  for (const [kind, colour, alpha, points] of scene.shapes) {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = colour;
+    if (kind === "flag" && !calm) {
+      const wave = [...points];
+      wave[3] += Math.sin(time * 0.006) * 3;
+      trace(wave);
+    } else trace(points, kind === "sea", time);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha = 1;
+  for (const [x, y, radius, [r, g, b], strength] of scene.glows) {
+    const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    const flicker = calm ? 1 : 0.95 + 0.05 * Math.sin(time * 0.007 + x);
+    for (const [stop, share] of [[0, 1], [0.25, 0.5], [0.55, 0.16], [1, 0]]) {
+      light.addColorStop(stop, `rgba(${r},${g},${b},${strength * share * flicker})`);
+    }
+    ctx.fillStyle = light;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  if (busy) return;
+  if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
+  if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
+  if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
+}
+
+function tileAt(clientX, clientY) {
+  const x = (clientX - fit.x) / fit.scale, y = (clientY - fit.y) / fit.scale;
+  // Tiles further south are in front, so ask them first.
+  for (const name of Object.keys(scene.tops).reverse()) {
+    const [cx, cy] = scene.tops[name];
+    const dx = Math.abs(x - cx) / SIZE, dy = Math.abs(y - cy) / (SIZE * SQUASH);
+    if (dx <= Math.sqrt(3) / 2 && dy <= 1 - dx / Math.sqrt(3)) return name;
+  }
+  return null;
+}
+
+function make(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function showMenu() {
+  const menu = $("menu");
+  menu.hidden = !chosen || busy;
+  if (menu.hidden) return;
+  const [height, ground, built, salt] = view.state.tiles[chosen];
+  const title = make("h3", `${chosen} · ${built === "tower" ? "lighthouse" : built || ground} `);
+  title.append(make("span", `height ${height}${salt ? `, salty for ${salt} more` : ""}`));
+  menu.replaceChildren(title);
+  // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
+  const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
+  open.forEach(([job, why]) => {
+    const button = make("button", `${KEYS.indexOf(job) + 1}  ${JOBS[job][0]}`);
+    button.append(make("small", JOBS[job][1]));
+    button.disabled = Boolean(why);
+    button.onclick = () => give(job, chosen);
+    menu.append(button);
+  });
+  if (!open.length) menu.append(make("p", view.state.idle ? "Nothing to do here." : "Nobody is idle. Time to sleep."));
+  const [x, y] = scene.tops[chosen];
+  const left = fit.x + (x + SIZE) * fit.scale + 6;
+  const flip = left + 244 > innerWidth ? fit.x + (x - SIZE) * fit.scale - 242 : left;
+  menu.style.left = `${Math.max(8, flip)}px`;
+  const under = innerWidth <= 860;
+  if (under) menu.style.left = `${Math.max(8, Math.min(fit.x + x * fit.scale - 118, innerWidth - 244))}px`;
+  const row = fit.y + y * fit.scale + (under ? SIZE * fit.scale : -30);
+  const panel = document.querySelector("footer").getBoundingClientRect();
+  const floor = panel.top < 60 ? innerHeight : panel.top;
+  menu.style.top = `${Math.max(8, Math.min(row, floor - menu.offsetHeight - 8))}px`;
+}
+
+function showTides() {
+  const { nights, night: tonight } = view.state;
+  $("tides").replaceChildren(...nights.map(([tide, gale], n) => {
+    const cell = make("button", undefined, `night${n < tonight ? " past" : n === tonight ? " now" : ""}`);
+    cell.title = `Night ${n + 1}: tide ${tide}${gale ? `, gale from the ${gale}` : ""}`;
+    cell.setAttribute("aria-label", cell.title);
+    if (gale) cell.append(make("span", ARROWS[gale], "gale"));
+    cell.append(make("b", tide));
+    const bar = make("i");
+    bar.style.height = `${tide * 9}px`;
+    cell.append(bar, make("span", (n + 1) % 2 ? n + 1 : "\u00a0"));
+    if (n >= tonight) {
+      cell.onfocus = () => { peek = n; };
+      cell.onblur = () => { peek = null; };
+    }
+    return cell;
+  }));
+}
+
+function refresh() {
+  const { state, beds, goal } = view;
+  const over = state.status !== "playing";
+  const fields = Object.values(state.tiles).filter((t) => t[2] === "field").length;
+  $("goal").textContent = over ? "The last morning" : `Day ${state.night + 1} of ${state.nights.length}`;
+  $("next").textContent = view.next && `Next: ${view.next}`;
+  const stores = [
+    ["People", state.hands, `goal ${goal}, ${beds} beds`],
+    ["Food", state.food, `+${fields * 2} −${state.hands} a day`],
+    ["Timber", state.timber, ""],
+    ["Stone", state.stone, ""],
+    ["Lighthouse", state.stages, `stages, ${Math.floor(state.stages / 3)} a night`],
+    ["Ships home", state.ships, ""],
+  ];
+  $("stores").replaceChildren(...stores.flatMap(([label, value, note]) => {
+    const dd = make("dd", `${value} `);
+    dd.append(make("small", note));
+    return [make("dt", label), dd];
+  }));
+  $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} still idle` : "Everyone is busy";
+  $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
+  $("comb").disabled = busy || over || !state.idle;
+  $("sleep").disabled = busy || over;
+  $("undo").disabled = busy || !view.can_undo;
+  $("new").disabled = busy;
+  const risk = over ? 0 : view.covered[state.night].length;
+  $("tonight").textContent = over ? "" : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
+  showTides();
+  resize();
+  showMenu();
+}
+
+function accept(next) {
+  view = next;
+  scene = view.scene;
+  refresh();
+}
+
+let newsTimer = 0;
+function tell(text, stay = 6000) {
+  clearTimeout(newsTimer);
+  $("news").textContent = text;
+  newsTimer = setTimeout(() => { $("news").textContent = ""; }, stay);
+}
+
+async function give(name, tile) {
+  if (busy) return;
+  busy = true;
+  skip = false;
+  refresh();
+  if (name === "sleep" && !calm) tell("Click or press a key to skip the night.", 2500);
+  try {
+    const reply = await send("/api/order", tile ? { name, tile } : { name });
+    for (const frame of calm ? [] : reply.frames) {
+      if (skip) break;
+      scene = frame;
+      await new Promise((done) => setTimeout(done, FRAME_MS));
+    }
+    if (name === "sleep") chosen = null;
+    busy = false;
+    accept(reply.view);
+    if (name === "sleep" || reply.message) tell(reply.message);
+    if (reply.changed && view.state.status !== "playing") finish();
+  } catch (error) {
+    tell(String(error.message ?? error));
+  } finally {
+    busy = false;
+    refresh();
+  }
+}
+
+function finish() {
+  const { state, goal } = view;
+  const won = state.status === "won";
+  const [title, text] = [$("end").querySelector("h2"), $("end").querySelector("p")];
+  title.textContent = won ? "The island held." : state.hands ? "Too few stayed." : "The island is empty.";
+  text.textContent = `${state.hands} people woke up on the last morning. You needed ${goal}. ` +
+    `${state.ships} ships came home by your light.`;
+  $("end").returnValue = "";
+  $("end").showModal();
+}
+
+async function restart(seed) {
+  chosen = null;
+  accept(await send("/api/reset", { seed }));
+  tell(`Island number ${view.seed}`);
+}
+
+async function undo() {
+  if (busy || !view.can_undo) return;
+  accept(await send("/api/undo", {}));
+}
+
+const fresh = () => restart(Math.floor(Math.random() * 100000));
+$("comb").onclick = () => give("comb");
+$("sleep").onclick = () => give("sleep");
+$("undo").onclick = undo;
+$("new").onclick = fresh;
+function explain() {
+  $("rules").classList.remove("brief");
+  if (!$("rules").open) $("rules").showModal();
+}
+
+// The bars are narrow on a phone, so a finger may slide along the whole table.
+function pickNight(event) {
+  const { left, width } = $("tides").getBoundingClientRect();
+  const count = view.state.nights.length;
+  const n = Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - left) / width) * count)));
+  peek = n >= view.state.night ? n : null;
+  if (event.pointerType === "touch") tell($("tides").children[n].title, 2500);
+}
+$("tides").onpointerdown = (event) => {
+  $("tides").setPointerCapture(event.pointerId);
+  if (!busy) pickNight(event);
+};
+$("tides").onpointermove = (event) => { if (!busy) pickNight(event); };
+$("tides").onpointerleave = $("tides").onpointerup = $("tides").onpointercancel = () => { peek = null; };
+$("help").onclick = $("more").onclick = explain;
+$("end").onclose = () => {
+  if ($("end").returnValue === "again") restart(view.seed);
+  if ($("end").returnValue === "new") fresh();
+};
+canvas.onpointermove = (event) => { if (scene) hover = tileAt(event.clientX, event.clientY); };
+canvas.onpointerleave = () => { hover = null; };
+canvas.onclick = (event) => {
+  if (busy || !scene) return;
+  const found = tileAt(event.clientX, event.clientY);
+  chosen = found === chosen ? null : found;
+  showMenu();
+};
+
+function move(dx, dy) {
+  const from = scene.tops[chosen ?? "E5"];
+  if (!chosen) { chosen = "E5"; return showMenu(); }
+  let best = null, least = Infinity;
+  for (const [name, [x, y]] of Object.entries(scene.tops)) {
+    const along = (x - from[0]) * dx + (y - from[1]) * dy, across = Math.abs((x - from[0]) * dy) + Math.abs((y - from[1]) * dx);
+    if (along > 12 && along + across * 1.6 < least) { best = name; least = along + across * 1.6; }
+  }
+  if (best) chosen = best;
+  showMenu();
+}
+
+function press(job) {
+  if (!chosen) return tell("Choose a tile first.", 2500);
+  const why = view.jobs[chosen][job];
+  if (why) tell(why.replace("tower costs", "A lighthouse stage costs"), 3500);
+  else give(job, chosen);
+}
+
+addEventListener("pointerdown", () => { skip = true; });
+addEventListener("keydown", (event) => {
+  if (busy && !event.repeat) { skip = true; event.preventDefault(); return; }
+  if (busy || !view || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) return;
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (event.key in arrows) { event.preventDefault(); move(...arrows[event.key]); return; }
+  if (/^[1-6]$/.test(event.key)) { press(KEYS[event.key - 1]); return; }
+  const onButton = event.target instanceof HTMLButtonElement;
+  if (event.key === " " && !onButton && !$("sleep").disabled) { event.preventDefault(); give("sleep"); }
+  if (event.key === "c" && !$("comb").disabled) give("comb");
+  if (event.key === "z") undo();
+  if (event.key === "h") explain();
+  if (event.key === "Escape") { chosen = null; showMenu(); }
+});
+addEventListener("resize", () => { resize(); if (view) showMenu(); });
+
+resize();
+accept(await send("/api/view"));
+$("want").textContent = view.goal;
+if (view.state.night === 0 && !view.can_undo) $("rules").showModal();
+requestAnimationFrame(draw);
