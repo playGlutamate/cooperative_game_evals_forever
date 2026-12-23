@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use these games, tasks or recorded attempts, please cite the repository and name the commit you used."
+title: "cooperative_game_evals_forever: crowd-sourced games, evals and agent rollouts"
+type: software
+authors:
+  - name: playGlutamate
+repository-code: "https://github.com/playGlutamate/cooperative_game_evals_forever"
+license: Apache-2.0
