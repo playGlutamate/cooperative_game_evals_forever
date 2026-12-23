@@ -105,7 +105,8 @@ It prints only what is wrong, then how many it checked and how many replays it p
 check. Every posted rollout must:
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
-- come with `submission.tar`, or with the note that it was too large. Only the first 26 attempts have neither;
+- come with `submission.tar`. A task where agents make files also accepts the note that it was too large. The first 26
+  attempts have neither, so `core/first_attempts.txt` holds a hash of each, and they may not change;
 - be real files, not links;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
 - have met the same game: see the next section;

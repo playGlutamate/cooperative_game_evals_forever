@@ -2,13 +2,15 @@
 
 import json
 import socket
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from core import tasks
 from core.probes import load_environment
-from core.submissions import TOO_LARGE
+from core.submissions import SUBMISSION, pack
 from interfaces import Action, AgentUsage, Replay, ReplayStep, RolloutRecord, Verdict
 
 ENVIRONMENT_ID = "someone/counter"
@@ -120,9 +122,11 @@ def make_record(task, /, **changes):
     return RolloutRecord(**{**fields, **changes})
 
 
-def left_out(folder):
-    """The note that stands in for what the agent handed in."""
-    (folder / TOO_LARGE).write_text("The agent handed in 1 file, 99999999 bytes.\n", encoding="utf-8")
+def hand_in(folder):
+    """Something that an agent could have handed in. No grader here reads it."""
+    with tempfile.TemporaryDirectory() as made:
+        Path(made, "session.json").write_text('{"actions": []}', encoding="utf-8")
+        assert pack(Path(made), folder / SUBMISSION)
 
 
 def write_json(path, value):
@@ -152,7 +156,7 @@ def repo(tmp_path, monkeypatch):
     rollout.mkdir(parents=True)
     game = load_environment(environment)
     write_json(rollout / "rollout.json", make_record(task))
-    left_out(rollout)
+    hand_in(rollout)
     write_json(rollout / "replay.json", play(game, ["add", "add", "undo", "add", "add"]))
     (rollout / "transcript.jsonl").write_text('{"role":"assistant","text":"I add."}\n', encoding="utf-8")
     return SimpleNamespace(task=task, rollout=rollout, environment=environment, game=game)

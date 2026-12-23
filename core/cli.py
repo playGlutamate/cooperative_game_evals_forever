@@ -142,6 +142,17 @@ def cmd_run(args: argparse.Namespace) -> bool:
         return all(list(pool.map(one, chosen)))
 
 
+def _ask_to_look(folder: Path, why: str) -> None:
+    """On GitHub, shown on the pull request itself, because nobody opens the log of a job that passed."""
+    text = f"{folder.parent.name}/{folder.name}: {why}"
+    if os.environ.get("GITHUB_ACTIONS"):
+        for letter in "%\r\n":
+            text = text.replace(letter, f"%{ord(letter):02X}")
+        print(f"::warning::{text}")
+    else:
+        print(f"look {text}")
+
+
 def _grade_changed(since: str) -> bool:
     """Whether the graders confirm every posted attempt that changed since then."""
     folders = changed_attempts(changed_files(since))
@@ -150,7 +161,10 @@ def _grade_changed(since: str) -> bool:
     if kept:
         doctor.require("check")
     refused = 0
-    for folder in kept:
+    for folder in folders:
+        if folder not in kept:
+            _ask_to_look(folder, "it cannot be graded again, because what the agent handed in is not here")
+            continue
         found = differences(folder)
         # A grader that runs the agent's program can differ from one time to the next, so a person must look.
         varies = find_task(rollouts.load_record(folder).task).kind == "workspace"
@@ -158,12 +172,8 @@ def _grade_changed(since: str) -> bool:
         print(f"{word} {folder.parent.name}/{folder.name}")
         for line in found:
             print(f"     {line}")
-        if word == "look" and os.environ.get("GITHUB_ACTIONS"):
-            # Shown on the pull request itself, because nobody opens the log of a job that passed.
-            text = f"{folder.parent.name}/{folder.name}: the grader disagrees with the record: {found[0]}"
-            for letter in "%\r\n":
-                text = text.replace(letter, f"%{ord(letter):02X}")
-            print(f"::warning::{text}")
+        if word == "look":
+            _ask_to_look(folder, f"the grader disagrees with the record: {found[0]}")
         refused += word == "FAIL"
     return not refused
 

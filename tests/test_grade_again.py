@@ -88,6 +88,7 @@ def test_a_replay_that_starts_later_is_found(repo, grader, monkeypatch, tmp_path
 
 
 def test_it_says_why_an_attempt_cannot_be_graded_again(repo, grader, monkeypatch, tmp_path):
+    (repo.rollout / SUBMISSION).unlink()
     with pytest.raises(UsageError, match="cannot be graded again"):
         runner.differences(repo.rollout)
     _, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
@@ -103,7 +104,12 @@ def test_a_huge_submission_is_left_out_and_the_person_is_told(repo, grader, monk
     record, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
     assert not (folder / SUBMISSION).exists()
     assert "1 files and folders, 15 bytes" in (folder / TOO_LARGE).read_text("utf-8")
-    assert all(check.passed for check in check_rollout(posted_as(repo.task, record, folder), repo.task))
+    assert all(
+        check.passed
+        for check in check_rollout(
+            posted_as(repo.task, record, folder), dataclasses.replace(repo.task, kind="workspace")
+        )
+    )
     assert load_record(folder) == record
     assert "nobody else can grade it again" in runner.finish_rollout(repo.task, record, folder, post=False)
 
@@ -334,8 +340,11 @@ def test_a_pull_request_with_a_forged_attempt_fails(posted, monkeypatch, capsys)
 def test_an_attempt_without_what_was_handed_in_needs_no_docker(posted, monkeypatch, capsys):
     (posted / SUBMISSION).unlink()
     monkeypatch.setattr(cli.doctor, "require", lambda what: pytest.fail("asked for Docker"))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     assert grade_changed()
-    assert "1 posted attempts changed, and 0 of them" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "1 posted attempts changed, and 0 of them" in said
+    assert "::warning::nobody/" in said and "cannot be graded again" in said
     shutil.rmtree(posted)
     assert grade_changed()
     assert "0 posted attempts changed" in capsys.readouterr().out
@@ -351,6 +360,8 @@ def test_a_posted_attempt_gets_the_job_that_grades_it(posted):
     file = (posted / "rollout.json").relative_to(tasks.ENVIRONMENTS.parent).as_posix()
     assert make_plan([file]).tasks
     (posted / SUBMISSION).unlink()
+    assert make_plan([file]).tasks, "it says that nobody can grade this one"
+    shutil.rmtree(posted)
     assert not make_plan([file]).tasks
 
 
@@ -367,23 +378,44 @@ def test_forged_checks_and_metrics_are_found():
     assert found.endswith("not those in the record: used no hint")
 
 
-def test_what_was_handed_in_cannot_be_left_out_in_silence(posted, repo, monkeypatch, tmp_path):
-    def failed():
-        return [check.name for check in check_rollout(posted, repo.task) if not check.passed]
+def failed_checks(folder, task):
+    return [check.name for check in check_rollout(folder, task) if not check.passed]
 
-    assert failed() == []
+
+def test_what_was_handed_in_cannot_be_left_out_in_silence(posted, repo):
+    makes_files = dataclasses.replace(repo.task, kind="workspace")
+    missing = ["what the agent handed in is here"]
+    assert failed_checks(posted, repo.task) == []
     (posted / SUBMISSION).unlink()
-    assert failed() == ["what the agent handed in is here"]
-    old = tmp_path / "old.txt"
-    old.write_text(f"another\n{posted.name}\n", "utf-8")
-    monkeypatch.setattr(rollouts, "WITHOUT_SUBMISSION", old)
-    assert failed() == []
+    assert failed_checks(posted, repo.task) == failed_checks(posted, makes_files) == missing
+    (posted / TOO_LARGE).write_text("too big, sorry", "utf-8")
+    assert failed_checks(posted, repo.task) == missing, "a log of moves is never that large"
+    assert failed_checks(posted, makes_files) == []
 
 
-def test_the_list_of_attempts_without_it_is_closed():
-    names = rollouts.WITHOUT_SUBMISSION.read_text("utf-8").split()
-    assert len(names) == len(set(names)) == 26
-    assert max(names) < "20261223T17", "attempts have kept it since then"
+def test_a_first_attempt_can_be_neither_edited_nor_copied(posted, repo, monkeypatch, tmp_path):
+    (posted / SUBMISSION).unlink()
+    name = posted.relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+    listed = tmp_path / "first.txt"
+    listed.write_text(f"{tasks.folder_hash(posted)} {name}\n", "utf-8")
+    monkeypatch.setattr(rollouts, "FIRST_ATTEMPTS", listed)
+    assert failed_checks(posted, repo.task) == []
+    copy = shutil.copytree(posted, posted.parents[1] / "super-model" / posted.name)
+    write_json(copy / "rollout.json", dataclasses.replace(load_record(posted), model="super-model"))
+    assert "what the agent handed in is here" in failed_checks(copy, repo.task)
+    changed = Verdict(passed=True, reward=1.0, summary="everything is exact")
+    write_json(posted / "rollout.json", dataclasses.replace(load_record(posted), verdict=changed))
+    assert failed_checks(posted, repo.task) == ["the attempt is as it was posted"]
+    (posted / TOO_LARGE).write_text("too big, sorry", "utf-8")
+    assert "the attempt is as it was posted" in failed_checks(posted, repo.task)
+
+
+def test_the_list_of_first_attempts_is_closed():
+    lines = [line.split() for line in rollouts.FIRST_ATTEMPTS.read_text("utf-8").splitlines()]
+    assert len({path for _, path in lines}) == len(lines) == 26
+    for digest, path in lines:
+        assert path.rpartition("/")[2] < "20261223T17", "attempts have kept what was handed in since then"
+        assert tasks.folder_hash(tasks.REPO / path) == digest
 
 
 @pytest.mark.parametrize("where", ["run", "model", "rollouts", "task", "file"])

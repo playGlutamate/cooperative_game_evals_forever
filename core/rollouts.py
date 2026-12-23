@@ -48,8 +48,9 @@ RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
 NOT_PLAYED = "NOT PLAYED BACK"
 SKIPPED = "SKIPPED"
 PLAYBACK = "replay plays back identically"
-# These were posted before attempts kept what the agent handed in. Nothing is ever added here.
-WITHOUT_SUBMISSION = Path(__file__).with_name("attempts_without_submission.txt")
+# These were posted before attempts kept what the agent handed in, so nobody can grade them again. Each
+# has the hash of its folder instead, which must never change, and no attempt is ever added.
+FIRST_ATTEMPTS = Path(__file__).with_name("first_attempts.txt")
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -428,6 +429,27 @@ def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Che
     return Check("verdict agrees with the replay", fits, detail)
 
 
+def check_submission(folder: Path, task: Task) -> Check:
+    """Whether what the agent handed in is here, or a good reason why not."""
+    lines = (line.split() for line in FIRST_ATTEMPTS.read_text(encoding="utf-8").splitlines())
+    first = {path: digest for digest, path in lines}
+    if known := first.get(_relative(folder)):
+        same = tasks.folder_hash(folder) == known
+        detail = (
+            "" if same else f"it is one of the first attempts, in core/{FIRST_ATTEMPTS.name}. Undo the change"
+        )
+        return Check("the attempt is as it was posted", same, detail)
+    name = "what the agent handed in is here"
+    if (folder / SUBMISSION).is_file():
+        return Check(name, passed=True)
+    if not (folder / TOO_LARGE).is_file():
+        return Check(name, passed=False, detail=f"{SUBMISSION} is missing. `run` made it: post that too")
+    if task.kind == "session":
+        # That is a log of moves, and no agent can say so much.
+        return Check(name, passed=False, detail=f"{TOO_LARGE} is only for tasks where agents make files")
+    return Check(name, passed=True, detail=f"{TOO_LARGE} stands in for it")
+
+
 def check_rollout(folder: Path, task: Task) -> list[Check]:
     try:
         leaks = scan_private(folder)
@@ -452,10 +474,7 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
-    if not (folder / SUBMISSION).is_file() and not (folder / TOO_LARGE).is_file():
-        is_old = record.run_id in WITHOUT_SUBMISSION.read_text(encoding="utf-8").split()
-        missing = "" if is_old else f"{SUBMISSION} is missing. `run` made it, or {TOO_LARGE}: post that too"
-        checks.append(Check("what the agent handed in is here", is_old, missing))
+    checks.append(check_submission(folder, task))
     now = task.environment_version()
     checks.append(
         Check(
