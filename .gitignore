@@ -6,3 +6,6 @@ __pycache__/
 .DS_Store
 runs/
 *.local.*
+
+node_modules/
+design/**/out/
