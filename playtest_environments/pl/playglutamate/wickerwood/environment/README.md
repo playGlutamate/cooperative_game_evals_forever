@@ -44,6 +44,10 @@ A recorded walk plays on the same page. `replay` opens the first one, and `web/w
 uv run python -m core.cli replay wickerwood
 ```
 
+`replay wickerwood --learn` puts one bot before and after training side by side, floor by floor in the same wood, with its
+learning curve and its wins in 200 other woods. In the wood that is shown both lose: it was fixed before anybody had seen it
+played. `web/learn_page.py` makes the page.
+
 The page gets `view()` from `web/view.py`, which names every field it lets through. The seed and the order of the cards
 never leave the server; the seed is printed in the terminal. A test swaps the hidden cards in hundreds of positions, and
 the view must stay the same to the byte.

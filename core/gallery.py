@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,7 @@ HERE = Path(__file__).resolve().parent / "gallery_page"
 HOST = "127.0.0.1"
 MAX_BODY = 1024
 START_SEC = 30
+TRIES = 3
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
@@ -352,19 +354,22 @@ class Table:
             return f"http://{HOST}:{running.port}/"
 
     def _launch(self, game: GameCard) -> Running:
-        port, errors = play.free_port(), tempfile.TemporaryFile()
-        command = [sys.executable, "-m", "core.cli", "play", game.name, "--no-open", "--port", str(port)]
-        process = subprocess.Popen(command, cwd=tasks.REPO, stdout=subprocess.DEVNULL, stderr=errors)
-        deadline = time.monotonic() + START_SEC
-        while time.monotonic() < deadline and process.poll() is None:
+        problem = ""
+        # Not the usual port of `play`, which two galleries would both want. Who listens there must be ours.
+        for _ in range(TRIES):
+            port = any_port()
             if play.listening(port):
+                continue
+            errors = tempfile.TemporaryFile()
+            command = [sys.executable, "-m", "core.cli", "play", game.name, "--no-open", "--port", str(port)]
+            process = subprocess.Popen(command, cwd=tasks.REPO, stdout=subprocess.DEVNULL, stderr=errors)
+            if _starts(process, port):
                 return Running(process, port, errors)
-            time.sleep(0.05)
-        _end(process)
-        errors.seek(0)
-        last = errors.read().decode(errors="replace").strip().split("\n")[-1]
-        errors.close()
-        raise InfraError(f"{game.title} did not start. {last}".strip())
+            _end(process)
+            errors.seek(0)
+            problem = errors.read().decode(errors="replace").strip().split("\n")[-1]
+            errors.close()
+        raise InfraError(f"{game.title} did not start. {problem}".strip())
 
     def close(self) -> None:
         with self._lock:
@@ -374,6 +379,23 @@ class Table:
                 _end(running.process)
                 running.errors.close()
             self._running.clear()
+
+
+def any_port() -> int:
+    """One that the system says is free, and different nearly every time."""
+    with socket.socket() as probe:
+        probe.bind((HOST, 0))
+        return int(probe.getsockname()[1])
+
+
+def _starts(process: subprocess.Popen[bytes], port: int) -> bool:
+    """Waits until the game listens. False if it ends or takes too long."""
+    deadline = time.monotonic() + START_SEC
+    while time.monotonic() < deadline and process.poll() is None:
+        if play.listening(port):
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def _end(process: subprocess.Popen[bytes]) -> None:

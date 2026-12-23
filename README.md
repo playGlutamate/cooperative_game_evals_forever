@@ -155,6 +155,15 @@ season, and cards bloom in theirs. Over 200 woods a random player and a greedy o
 ([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
 run on its tasks yet.
 
+![Two bots in the same wood. One falls on floor 17, the other reaches the Feller on floor 20 and falls there](docs/media/wickerwood_learning.webp)
+
+*Our bot before and after training, in one wood that was fixed before anybody had seen it played. Both lose here, the trained
+one three floors later. One wood says little: on 200 others, training took it from 55 wins to 170.*
+
+```bash
+uv run python -m core.cli replay wickerwood --learn    # the same two, floor by floor, and how the bot learned
+```
+
 | Task | What the agent must do | |
 |---|---|---|
 | [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts | <img src="playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood/picture.jpg" width="240" alt="A map of twenty floors with many paths"> |
