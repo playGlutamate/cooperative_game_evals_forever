@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 
 from interfaces import Action
 
@@ -18,19 +20,22 @@ def main() -> None:
     parser.add_argument(
         "--orders", help='print the island after these orders, such as "field D5, comb, sleep"'
     )
+    parser.add_argument("--moves", help="the same orders, but print the state as JSON")
     args = parser.parse_args()
-    if args.orders is None:
+    orders = args.orders if args.moves is None else args.moves
+    if orders is None:
         serve(args.port, args.seed)
         return
     game = Neapholm()
     game.reset(args.seed)
-    print(RULES, end="\n\n")
-    for line in filter(None, (part.strip() for part in args.orders.split(","))):
+    if args.moves is None:
+        print(RULES, end="\n\n")
+    for line in filter(None, (part.strip() for part in orders.split(","))):
         job, _, tile = line.partition(" ")
         result = game.step(Action(job, args={"tile": tile.strip()} if tile else {}))
         if not result.changed:
-            print(f"{line}: {result.message}")
-    print(describe(game.island))
+            print(f"{line}: {result.message}", file=sys.stderr if args.moves is not None else None)
+    print(describe(game.island) if args.moves is None else json.dumps(game.state()))
 
 
 if __name__ == "__main__":
