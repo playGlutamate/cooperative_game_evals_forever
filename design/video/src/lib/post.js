@@ -80,8 +80,16 @@ function schedule(scenes, extra) {
   return [...cuts, ...extra].sort((a, b) => a.time - b.time);
 }
 
-/** The effect settings at one moment. `calm` is for a bright film: only a soft push through each cut and a trace of grain. Kept apart from the drawing so it can be read and tested on its own. */
+/**
+ * The effect settings at one moment, kept apart from the drawing so they can be read and tested on their own. `calm` is
+ * for a bright film: a trace of grain and nothing else. Its scenes fade in and out themselves.
+ */
 export function settings(time, hits, scenes, calm = false) {
+  if (calm) {
+    const grain = 0.012; // Just enough to keep the gradient from banding.
+    const seed = Math.floor(time * 30 + 1e-6) % 997;
+    return { shake: [0, 0], whip: [0, 0], punch: 1, zoom: 0, split: 0, bloom: 0, flash: 0, vignette: 0, grain, seed };
+  }
   let kick = 0;
   let glow = 0;
   let x = 0;
@@ -107,11 +115,6 @@ export function settings(time, hits, scenes, calm = false) {
     index = i;
     side = dt < -1e-6 ? 1 : -1;
     smear = dt < -1e-6 ? ramp(dt, -CUT_IN, 0) ** 2 : (1 - ramp(dt, 0, CUT_OUT)) ** 2;
-  }
-  if (calm) {
-    const grain = 0.012; // Just enough to keep the gradient from banding.
-    const seed = Math.floor(time * 30 + 1e-6) % 997;
-    return { shake: [0, 0], whip: [0, 0], punch: 1, zoom: 0.05 * smear, split: 0, bloom: 0, flash: 0, vignette: 0, grain, seed };
   }
   const whips = index % 2 === 0;
   if (kick < 0.02) kick = x = y = 0;

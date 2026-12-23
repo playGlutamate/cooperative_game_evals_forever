@@ -24,8 +24,8 @@ export function chapter(ctx, t, number, title) {
     ctx.fillText(text, lerp(960 - (width * big) / 200, 96, go), lerp(from, to, go) + big * 0.22 * (1 - k));
     ctx.restore();
   };
-  place(label, measure(ctx, label, 100), 54, 30, 452, 88, COLOR.hot, 0);
-  place(title, measure(ctx, title, 100), size, 52, 600, 146, COLOR.ink, 0.1);
+  place(label, measure(ctx, label, 100), 54, 36, 452, 86, COLOR.hot, 0);
+  place(title, measure(ctx, title, 100), size, 58, 600, 150, COLOR.ink, 0.1);
 }
 
 /** The result of a challenge, `t` seconds after it lands, centred on `x, y`: a pill such as "Solved in 41 inputs". */

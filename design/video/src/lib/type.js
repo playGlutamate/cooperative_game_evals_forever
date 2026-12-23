@@ -106,7 +106,7 @@ export function card(ctx, x, y, width, height, draw, { radius = 28, fill = "#fff
 }
 
 /** A model's own words, `t` seconds after they appear: a small label over a chat bubble. `y` is the top. Returns its height. */
-export function quote(ctx, t, { x, y, width, label, text, size = 44 }) {
+export function quote(ctx, t, { x, y, width, label, text, size = 50 }) {
   ctx.save();
   ctx.font = `500 ${size}px "${FONT.body}"`;
   const lines = [""];
@@ -122,17 +122,17 @@ export function quote(ctx, t, { x, y, width, label, text, size = 44 }) {
     ctx.translate(0, lerp(24, 0, k));
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.font = `600 30px "${FONT.body}"`;
-    ctx.fillStyle = COLOR.quiet;
-    ctx.fillText(label, x + 8, y + 26);
+    ctx.font = `600 40px "${FONT.body}"`;
+    ctx.fillStyle = COLOR.ink;
+    ctx.fillText(label, x + 4, y + 34);
     ctx.fillStyle = COLOR.bubble;
     ctx.beginPath();
-    ctx.roundRect(x, y + 48, width, height, 34);
+    ctx.roundRect(x, y + 60, width, height, 34);
     ctx.fill();
     ctx.font = `500 ${size}px "${FONT.body}"`;
     ctx.fillStyle = COLOR.ink;
-    lines.forEach((line, i) => ctx.fillText(line, x + size * 0.9, y + 48 + size * 1.55 + i * size * 1.3));
+    lines.forEach((line, i) => ctx.fillText(line, x + size * 0.9, y + 60 + size * 1.55 + i * size * 1.3));
   }
   ctx.restore();
-  return height + 48;
+  return height + 60;
 }
