@@ -50,6 +50,8 @@ A **harness** is what runs the model. New rollouts name their harness; the first
    played, it plays the moves again from the start.
 4. If the harness itself fails, there is no result: that is an `INFRA` error, not a loss. A workspace that stops is graded,
    because the agent can stop it.
+5. The rollout keeps the messages, the verdict, the replay if a game was played and, in newer ones, what was handed in
+   (`submission.tar`). So anyone can grade a posted attempt again and compare: `regrade --compare <rollout folder>`.
 
 Logins and keys never enter a container. `core.cli probe` checks that these limits hold, and plays every game twice to see
 that the same moves give the same game.
