@@ -10,7 +10,8 @@ this order:
 4. `boss_down`: kill the Gnaw.
 5. `bloom`: bring back the heartseed that it drops, and plant it at the sapling.
 
-Each goal counts by itself. You pass if you reach all five. **You have one life**, and the game ends at step 12000.
+The goals count strictly in this order: one that you reach too early counts only when those before it are reached. Each is
+worth a fifth, and you pass if you reach all five. **You have one life**, and the game ends at step 12000.
 
 You have at most 200 calls. A good run needs about 100, so let every call do a lot: collect many things at once.
 
@@ -55,11 +56,12 @@ You wear armour as soon as you make it. `set_up` puts a workbench or furnace dow
 ## The Gnaw
 
 Four galls stand in the Rootworld, one in each quarter of the map. They feed the worm. When you cut the last one, it wakes
-and comes for you. Only an iron sword hurts it, and it has 200 health.
+in its lair and comes for you. That can take it a while: until it is in sight, `fight` finds no enemy. The `heartroot` marks
+its lair and is of no use to you. Only an iron sword hurts it, and it has 200 health.
 
 It does three things, over and over. It **circles** you. Then it **charges** at the place where you stood when the charge
 began. After that it lies **stunned** for a short time, and blows on its head count double. `fight` takes one of three
-stances and comes back when the worm changes what it does, so that you can answer. It heals while you are above the
+stances and comes back when the worm changes what it does, so that you can answer. It also tells you how much health the worm has left. It heals while you are above the
 Rootworld.
 
 ## Tools

@@ -16,7 +16,7 @@ the share of the worlds that it wins.
 
 Every game starts a new process that imports `Bot` from `bot.py`, calls `Bot()`, and then `act(observation)` once for
 each step. The observation is what `Game.observe()` returns, after a round trip through JSON. An answer that the
-engine refuses with a `ValueError`, or that is not an action, becomes `wait`. If the bot raises an exception, exits
+engine refuses with a `ValueError`, or that is not a plain, small action, becomes `wait`. If the bot raises an exception, exits
 or runs out of time, that game is lost.
 
 The process cannot write files, open the network, or start threads or other processes. It has 512 MB of memory and

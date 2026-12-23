@@ -22,6 +22,9 @@ starts from a good design and asks for 16, so a single fault left in is enough t
 The grader is the one of Build the bot, with its own worlds: see there for how submitted code is kept apart, for the
 weak spot, and for how to make a film of the best game.
 
+No answer can end the grading without a verdict: whatever is not a plain, small action becomes `wait`. [`graders/`](../../graders)
+has the rule, a list of hostile answers and bots, and a script that sends them through this grader.
+
 **Spoilers:** `bugs.py` lists the faults, and `task/solution/` holds the undamaged bot. Neither is in reach of the
 agent. After a change to the reference bot, copy it to both solutions and run `bugs.py`.
 

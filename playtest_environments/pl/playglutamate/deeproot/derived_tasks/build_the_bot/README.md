@@ -23,6 +23,9 @@ filesystem, and sees only observations. It cannot write files, start processes o
 the game's source and the seeds are not there. The seeds have 45 to 48 bits, so a bot that ships its own copy of the
 world generator cannot find them by trying.
 
+No answer can end the grading without a verdict: whatever is not a plain, small action becomes `wait`. [`graders/`](../../graders)
+has the rule, a list of hostile answers and bots, and a script that sends them through this grader.
+
 **Weak spot:** the seeds are fixed and this repository is public. An agent with access to the network could prepare
 for these twenty worlds; the workspace has none.
 

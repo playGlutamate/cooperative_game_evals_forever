@@ -72,3 +72,7 @@ description = "Make many linked choices under chance, where what is gathered ear
 [capabilities.exact_planning]
 title = "Exact planning"
 description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."
+
+[capabilities.learning_on_a_budget]
+title = "Learning on a budget"
+description = "Build a program that adapts to something new from very few trials, and chooses these trials well."
