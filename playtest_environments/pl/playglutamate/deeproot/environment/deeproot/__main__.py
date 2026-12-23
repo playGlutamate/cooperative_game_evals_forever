@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import random
 import sys
@@ -49,22 +50,39 @@ def bench(steps: int = 40_000) -> str:
     return f"{steps / alone:,.0f} steps a second, new worlds included; {looks:,.0f} observations a second"
 
 
+def serve(port: int) -> None:
+    file = Path(__file__).resolve().parent.parent / "web" / "live.py"
+    if not file.is_file():
+        raise SystemExit("the live page, web/live.py, is not in this copy of the repository yet")
+    sys.path.insert(0, str(file.parent))
+    importlib.import_module("live").serve(port)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="deeproot", description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    replay = commands.add_parser("replay", help="play a JSON list of actions; `-` reads it from stdin")
-    replay.add_argument("actions")
+    parser.add_argument("--port", type=int, help="play in the browser, on this port")
+    commands = parser.add_subparsers(dest="command")
+    replay = commands.add_parser("replay", help="play a list of actions, or the run in a replay.json")
+    replay.add_argument("actions", help="a JSON file; `-` reads it from stdin")
     replay.add_argument("--seed", type=int, default=0)
     replay.add_argument("--film", type=Path, help="write a deeproot-film/1 file")
     replay.add_argument("--png", type=Path, help="write a picture of the last state")
     commands.add_parser("bench", help="measure steps a second")
     args = parser.parse_args(argv)
+    if args.command is None:
+        if args.port is None:
+            parser.error("say what to do: replay, bench or --port")
+        serve(args.port)
+        return
     if args.command == "bench":
         print(bench())
         return
     text = sys.stdin.read() if args.actions == "-" else Path(args.actions).read_text(encoding="utf-8")
     try:
-        game, recorder = play(args.seed, json.loads(text))
+        data, seed = json.loads(text), args.seed
+        if isinstance(data, dict):  # a replay from a task that graded a bot
+            data, seed = data["meta"]["run"]["actions"], data["meta"]["run"]["seed"]
+        game, recorder = play(seed, data)
     except (ValueError, KeyError, TypeError) as error:
         parser.error(f"bad actions: {error}")
     if args.film:

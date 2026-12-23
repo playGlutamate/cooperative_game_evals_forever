@@ -19,8 +19,15 @@ from deeproot.engine import MAX_STEPS, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 
 
-def play(seed: int, limit: int = MAX_STEPS, film: Path | None = None, actions: Path | None = None) -> str:
-    game, bot, start = Game(seed), Bot(), time.perf_counter()
+def play(
+    seed: int,
+    limit: int = MAX_STEPS,
+    checkpoint: Path | None = None,
+    film: Path | None = None,
+    actions: Path | None = None,
+) -> str:
+    numbers = json.loads(checkpoint.read_text(encoding="utf-8")) if checkpoint else None
+    game, bot, start = Game(seed), Bot(numbers), time.perf_counter()
     recorder = Recorder(game) if film else None
     taken, reached = [], []
     while game.status == "playing" and game.step_count < limit:
@@ -42,18 +49,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", default="1-4", help="one seed, or a range such as 1-8")
     parser.add_argument("--steps", type=int, default=MAX_STEPS, help="stop here")
+    parser.add_argument("--checkpoint", type=Path, help="play with these numbers, not the trained ones")
     parser.add_argument("--film", type=Path, help="one seed only: write its film")
     parser.add_argument("--actions", type=Path, help="one seed only: write its actions")
     args = parser.parse_args()
     first, _, last = args.seeds.partition("-")
     seeds = range(int(first), int(last or first) + 1)
     if len(seeds) == 1:
-        print(play(seeds[0], args.steps, args.film, args.actions))
+        print(play(seeds[0], args.steps, args.checkpoint, args.film, args.actions))
         return
     if args.film or args.actions:
         parser.error("--film and --actions need a single seed")
     with Pool() as pool:
-        for line in pool.starmap(play, [(seed, args.steps) for seed in seeds]):
+        for line in pool.starmap(play, [(seed, args.steps, args.checkpoint) for seed in seeds]):
             print(line)
 
 

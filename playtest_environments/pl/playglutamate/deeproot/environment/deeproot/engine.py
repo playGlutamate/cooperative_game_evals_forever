@@ -324,6 +324,8 @@ class Game:
             del p.inventory[item]
 
     def _hurt(self, p: Player, amount: int, by: str, *, armour: bool = True) -> None:
+        if self.growth:  # nothing can go wrong any more once the tree is growing
+            return
         if armour:
             amount = max(1, amount - len(p.worn))
         p.health = max(0, p.health - amount)
