@@ -110,4 +110,6 @@ def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
         lines = (folder / "rounds.jsonl").read_text()[-300:]
         assert time.monotonic() < end, f"the page is still there. {lines}\n{said.read_text()[-2000:]}"
         time.sleep(0.05)
-    assert json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1]) == {"kind": "stop"}
+    last = json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1])
+    assert (last["kind"], set(last)) == ("stop", {"kind", "further"})
+    assert last["further"].startswith("uv run python -m core.cli train deeproot --rounds ")
