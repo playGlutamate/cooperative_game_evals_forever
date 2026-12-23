@@ -130,6 +130,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "count_up", "--model", "other"], "called 'other'"),
         (["play", "countre"], "no game called"),
         (["replay", "counter"], "Its tasks are: count_together, count_up"),
+        (["probe", "countre"], "Did you mean counter"),
         (["replay", "missing.json"], "no folder or file"),
         (["regrade", "nope"], "not a saved run"),
         (["catalog", "--task", "count_upp"], "Did you mean count_up"),
@@ -154,6 +155,12 @@ def test_replay_finds_the_best_game_posted_for_a_task(repo):
 def test_the_first_things_to_try_exist():
     assert (replay.find_rollout(replay.FIRST_WATCH) / "replay.json").is_file()
     assert play.find_game(play.FIRST_GAME).is_file()
+
+
+def test_one_game_can_be_probed_without_docker(repo, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "probe_sandbox", lambda: pytest.fail("used Docker"))
+    assert command(monkeypatch, "probe", "counter") == 0
+    assert capsys.readouterr().out.count("ok   ") == 2
 
 
 def test_a_game_without_a_page_says_so(repo):
