@@ -1,27 +1,33 @@
-import { backdrop, burst, display, shake, slam, title, vignette } from "../lib/cursor.js";
-import { clamp, inOut, lerp, noise, out, outBack, ramp } from "../lib/ease.js";
 import { VIEWS, createBoard3d, inPicture } from "../lib/board3d.js";
-import { COLOR } from "../lib/theme.js";
+import { chapter, outlinePen, stamp } from "../lib/chapter.js";
+import { arrive, backdrop, caption, player } from "../lib/cursor.js";
+import { inOut, lerp, noise, out, outBack, ramp } from "../lib/ease.js";
+import { COLOR, FONT } from "../lib/theme.js";
 import { BEAT } from "../timeline.js";
 
-const at = (beat) => beat * BEAT;
-const FOLD = [0.6, 1.55];
-const POP = (i) => at(3.75) + i * 0.025;
-const FLASH = (i) => at(4.25) + i * (BEAT / 4);
-const BLACKOUT = at(7);
-const SEND = (i) => at(7.2) + i * (BEAT / 6);
+const FOLD = [0.6, 1.45];
+const POP = (i) => 1.24 + i * 0.02;
+const FLASH = (i) => BEAT * 3 + i * 0.1;
+const GIVEN = 1.44;
+const BLACKOUT = 2.5;
+const SEND = (i) => BLACKOUT + 0.12 + i * 0.05;
 const FLIGHT = 0.16;
-const RIGHT = at(9);
-const SOLVED = at(10);
+const RIGHT = 3.51;
+const RUN = [RIGHT + 0.03, 3.85];
+const PASSED = 3.86;
 const TILE = 96;
+// The flat board: pixels a tile, and how far below the middle of the frame it sits, clear of the title.
+const FLAT = 100;
+const LOW = 56;
+const PEN = [4, 4];
 // The map is built in the middle, then moves left to make room for the verdict. x, y, tile size.
-const BUILD = [960 - 4 * 84, 194, 84];
-const VERDICT = [96, 206, 96];
+const BUILD = [960 - 4 * 84, 190, 84];
+const VERDICT = [110, 206, 96];
 
-// Where each photo lands: centre x, centre y, tilt. The board stands between the two piles.
+// Where each photo lands: centre x, centre y, tilt. Both piles keep clear of the map and the captions.
 const SLOTS = [
-  [215, 330, -0.07], [1700, 200, 0.06], [440, 415, 0.05], [1480, 330, -0.05], [205, 555, 0.05],
-  [1715, 455, -0.06], [440, 640, -0.06], [1490, 580, 0.06], [215, 790, -0.04], [1705, 705, 0.05],
+  [205, 285, -0.05], [1715, 285, 0.05], [395, 375, 0.04], [1525, 375, -0.04], [205, 490, 0.04],
+  [1715, 490, -0.05], [395, 585, -0.05], [1525, 585, 0.05], [205, 705, -0.03], [1715, 705, 0.04],
 ];
 const PHOTO = 350;
 
@@ -34,6 +40,7 @@ let finder;
 
 export default {
   id: "multiview",
+  hits: [[PASSED, 0.4]],
   async load(env) {
     run = await env.replay("multi_view/opus");
     start = run.initial_state;
@@ -64,72 +71,66 @@ export default {
   },
 
   draw(ctx, t, env) {
-    const fold = ramp(t, ...FOLD);
-    const tip = inOut(ramp(t, FOLD[0], FOLD[1] + 0.1));
-    const away = inOut(ramp(t, at(3.7), at(4.7)));
-    backdrop(ctx, t, 960, 560, t < BLACKOUT ? "#2b6cb8" : t < RIGHT ? COLOR.hot : COLOR.win, 0.25 + 0.7 * Math.sin(ramp(t, 0.6, 2) * Math.PI));
-
-    ctx.save();
-    shake(ctx, t - 0.2, 14, 0.25);
-    shake(ctx, t - at(3), 20);
-    shake(ctx, t - RIGHT, 16);
-    shake(ctx, t - SOLVED, 26);
-    if (t < BLACKOUT + 0.2) board3d(ctx, t, env, fold, tip, away);
-    if (t >= BLACKOUT) map(ctx, t, env);
+    backdrop(ctx, 960, 540);
+    if (t < BLACKOUT + 0.15) board3d(ctx, t, env);
     piles(ctx, t);
-    ctx.restore();
-    vignette(ctx, 0.45);
-
-    const veil = 1 - ramp(t, 0.68, 0.9);
-    ctx.fillStyle = `rgba(11,13,18,${0.45 * veil})`;
-    ctx.fillRect(0, 0, 1920, 1080);
-
-    if (t < BLACKOUT + 0.05) {
-      slam(ctx, t, [["THE AI GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]], 960, 975, 104, at(4.5), { align: "center" });
+    if (t >= BLACKOUT) {
+      ctx.save();
+      ctx.globalAlpha = ramp(t, BLACKOUT, BLACKOUT + 0.1);
+      map(ctx, t, env);
+      ctx.restore();
     }
-    const words = 1010;
-    if (t >= BLACKOUT + 0.05 && t < RIGHT) {
-      slam(ctx, t, [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]], 960, 975, 104, BLACKOUT + 0.05, { align: "center" });
+    if (t >= GIVEN && t < RIGHT) {
+      const given = t < BLACKOUT;
+      ctx.save();
+      arrive(ctx, t, given ? GIVEN : BLACKOUT);
+      const words = given ? [["THE AI GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]] : [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]];
+      caption(ctx, words, 960, 975, 104, { align: "center" });
+      ctx.restore();
     }
     if (t >= RIGHT) {
-      burst(ctx, t - SOLVED, 1400, 740, { count: 100, reach: 1100, size: 30, life: 1.1, seed: 9 });
-      slam(ctx, t, [["MAP ", COLOR.paper], ["100%", COLOR.win]], words, 400, 124, RIGHT);
-      slam(ctx, t, [["RIGHT", COLOR.paper]], words, 535, 124, RIGHT + 0.06);
-      slam(ctx, t, [["SOLVED", COLOR.win]], words, 800, 190, SOLVED, { from: 3, tilt: -0.05 });
-      const flash = t >= SOLVED ? 1 - ramp(t, SOLVED, SOLVED + 0.16) : (1 - ramp(t, RIGHT, RIGHT + 0.12)) * 0.5;
-      ctx.fillStyle = `rgba(255,255,255,${0.7 * flash})`;
-      ctx.fillRect(0, 0, 1920, 1080);
+      ctx.save();
+      arrive(ctx, t, RIGHT + 0.04);
+      caption(ctx, [["IT GOT THE", COLOR.paper]], 1010, 350, 104);
+      caption(ctx, [["MAP RIGHT", COLOR.paper]], 1010, 470, 104);
+      ctx.restore();
+      stamp(ctx, t - PASSED, { x: 1400, y: 740, passed: true, note: "ONE ATTEMPT", scale: 1.15 });
     }
-    title(ctx, t, 2, "SEE IT IN 3D");
+    chapter(ctx, t, 2, "SEE IT IN 3D");
+    if (t > 0.75) player(ctx, "CLAUDE OPUS 5.6");
   },
 };
 
-function board3d(ctx, t, env, fold, tip, away) {
-  const leave = ramp(t, BLACKOUT, BLACKOUT + 0.2);
+function board3d(ctx, t, env) {
+  const fold = ramp(t, ...FOLD);
+  const tip = inOut(ramp(t, FOLD[0], FOLD[1] + 0.08));
+  const away = inOut(ramp(t, 1.24, 1.74));
+  const leave = ramp(t, BLACKOUT, BLACKOUT + 0.15);
   ctx.save();
   ctx.globalAlpha = 1 - leave;
   if (t < FOLD[0]) {
-    ctx.translate(960 - 448, 540 - 448);
-    env.drawState(ctx, start, env.sprites, { tile: 112 });
+    ctx.translate(960 - 4 * FLAT, 540 + LOW - 4 * FLAT);
+    env.drawState(ctx, start, env.sprites, { tile: FLAT });
+    outlinePen(ctx, PEN[0] * FLAT, PEN[1] * FLAT, FLAT);
     ctx.restore();
     return;
   }
-  // 112 px a tile straight down is where drawState leaves off.
-  const flatDistance = 1080 / 112 / 2 / Math.tan((35 * Math.PI) / 360);
+  // Straight down at FLAT px a tile is where drawState leaves off.
+  const flatDistance = 1080 / FLAT / 2 / Math.tan((35 * Math.PI) / 360);
   const view = {
     pitch: lerp(lerp(90, 33, tip), 44, away) + 40 * leave,
-    turn: lerp(0, -38, tip) + ramp(t, FOLD[1], BLACKOUT) * 62,
-    distance: lerp(lerp(flatDistance, 13.6, tip), 21.5, away),
-    shiftY: lerp(lerp(0, 40, tip), -45, away),
+    turn: lerp(0, -38, tip) + ramp(t, FOLD[1], BLACKOUT) * 56,
+    distance: lerp(lerp(flatDistance, 13.6, tip), 23.5, away),
+    shiftY: lerp(lerp(LOW, 60, tip), -35, away),
     height: lerp(0, 0.4, tip),
   };
   const picture = scene.render(fold, t, view, (i) => ({
-    pop: outBack(ramp(t, POP(i), POP(i) + 0.22)),
+    pop: outBack(ramp(t, POP(i), POP(i) + 0.18)),
     flash: t < FLASH(i) ? 0 : 1 - ramp(t, FLASH(i), FLASH(i) + 0.3),
   }));
   ctx.drawImage(picture, 0, 0, 1920, 1080);
   ctx.globalCompositeOperation = "lighter";
-  // Small on purpose: eight flashes a second over a large area is unsafe for photosensitive viewers.
+  // Small on purpose: ten flashes a second over a large area is unsafe for photosensitive viewers.
   VIEWS.forEach((_, i) => {
     const age = t - FLASH(i);
     if (age < 0 || age > 0.22) return;
@@ -171,39 +172,33 @@ function piles(ctx, t) {
     if (age < 0 || t >= SEND(i) + FLIGHT) return;
     const [sx, sy, tilt] = SLOTS[i];
     const [cx, cy] = scene.spot(i);
-    const k = out(ramp(age, 0, 0.34));
+    const k = out(ramp(age, 0, 0.24));
     const go = ramp(t, SEND(i), SEND(i) + FLIGHT) ** 2;
-    const target = [BUILD[0] + 4 * BUILD[2], BUILD[1] + 4 * BUILD[2]];
+    // Each photo slides in behind the near edge of the map.
+    const target = [BUILD[0] + (i % 2 ? 5.5 : 2.5) * BUILD[2], BUILD[1] + (1.5 + i * 0.55) * BUILD[2]];
     const x = lerp(lerp(cx, sx, k), target[0], go);
     const y = lerp(lerp(cy, sy, k) - Math.sin(k * Math.PI) * 90, target[1], go);
-    const width = lerp(40, PHOTO, outBack(ramp(age, 0, 0.34))) * (1 - 0.8 * go);
-    photo(ctx, i, x, y, width, tilt + (1 - k) * (i % 2 ? 0.9 : -0.9) + Math.sin(t * 3 + i) * 0.012, 1 - ramp(age, 0, 0.3));
+    const width = lerp(40, PHOTO, outBack(ramp(age, 0, 0.24))) * (1 - 0.45 * go);
+    photo(ctx, i, x, y, width, tilt + (1 - k) * (i % 2 ? 0.9 : -0.9), 1 - ramp(age, 0, 0.3));
   });
 }
 
 function map(ctx, t, env) {
-  const slide = out(ramp(t, RIGHT, RIGHT + 0.25));
+  const slide = inOut(ramp(t, RIGHT - 0.02, RIGHT + 0.14));
   const [left, top, size] = BUILD.map((v, i) => lerp(v, VERDICT[i], slide));
-  const enter = outBack(ramp(t, BLACKOUT, BLACKOUT + 0.25));
   ctx.save();
-  ctx.translate(left + 4 * size, top + 4 * size);
-  const beat = 1 + 0.03 * ramp(t, SOLVED, SOLVED + 0.94) + 0.05 * (t >= RIGHT ? 1 - ramp(t, RIGHT, RIGHT + 0.25) : 0);
-  ctx.scale(enter * beat, enter * beat);
-  ctx.translate(-4 * size, -4 * size);
-  ctx.shadowColor = t < RIGHT ? COLOR.hot : COLOR.win;
-  ctx.shadowBlur = 70;
+  ctx.translate(left, top);
   ctx.fillStyle = "#171b25";
-  ctx.fillRect(-10, -10, 8 * size + 20, 8 * size + 20);
-  ctx.shadowColor = "transparent";
-  ctx.strokeStyle = t < RIGHT ? COLOR.hot : COLOR.win;
+  ctx.strokeStyle = t < PASSED ? "#59627a" : COLOR.win;
   ctx.lineWidth = 6;
+  ctx.fillRect(-10, -10, 8 * size + 20, 8 * size + 20);
   ctx.strokeRect(-10, -10, 8 * size + 20, 8 * size + 20);
   if (t >= RIGHT) {
     solve(ctx, t, env, size);
     ctx.restore();
     return;
   }
-  ctx.font = display(46);
+  ctx.font = `46px "${FONT.display}"`;
   ctx.textAlign = "center";
   finder.forEach((source, i) => {
     const x = i % 8;
@@ -218,25 +213,26 @@ function map(ctx, t, env) {
       ctx.fillStyle = "#59627a";
       ctx.fillText("?", 0, 17);
     } else {
-      const zoom = lerp(1.7, 1, outBack(k));
-      ctx.scale(zoom * clamp(k * 3), zoom);
+      ctx.scale(out(k), 1);
       ctx.drawImage(board, x * TILE, y * TILE, TILE, TILE, -size / 2, -size / 2, size + 0.5, size + 0.5);
       ctx.fillStyle = `rgba(255,210,63,${0.9 * (1 - k)})`;
       ctx.fillRect(-size / 2, -size / 2, size, size);
     }
     ctx.restore();
   });
+  if (t > SEND(finder[PEN[1] * 8 + PEN[0]]) + FLIGHT + 0.2) outlinePen(ctx, PEN[0] * size, PEN[1] * size, size);
   ctx.restore();
 }
 
-/** Its own 23 moves, played back on the map between the two stamps. */
+/** The 23 moves it handed in, played back on the map. */
 function solve(ctx, t, env, size) {
-  const done = Math.floor(ramp(t, RIGHT + 0.03, SOLVED) * run.steps.length + 1e-6);
+  const done = Math.floor(ramp(t, ...RUN) * run.steps.length + 1e-6);
   env.drawState(ctx, done ? run.steps[done - 1].state : start, env.sprites, { tile: size, frame: Math.floor(t * 5) });
+  outlinePen(ctx, PEN[0] * size, PEN[1] * size, size);
   ctx.strokeStyle = COLOR.gold;
   ctx.lineWidth = 12;
   ctx.lineCap = ctx.lineJoin = "round";
-  ctx.globalAlpha = 0.9 - 0.45 * ramp(t, SOLVED + 0.1, SOLVED + 0.5);
+  ctx.globalAlpha = 0.9 - 0.45 * ramp(t, PASSED + 0.1, PASSED + 0.5);
   ctx.beginPath();
   for (const [x, y] of [start, ...run.steps.slice(0, done).map((s) => s.state)].map((s) => s.players[0])) ctx.lineTo((x + 0.5) * size, (y + 0.5) * size);
   ctx.stroke();

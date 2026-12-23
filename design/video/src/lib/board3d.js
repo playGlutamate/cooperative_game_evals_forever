@@ -1,6 +1,7 @@
 // Level 1 as a real 3D scene. Geometry, colours and camera poses come from derived_tasks/multi_view/render,
 // so what the trailer shows is the scene the ten task pictures were taken of. `fold` 0 is the flat 2D board.
 import * as THREE from "three";
+import { outlinePen } from "./chapter.js";
 import { clamp, inOut, lerp, outBack, ramp } from "./ease.js";
 
 const CELL = 128;
@@ -270,7 +271,9 @@ export function createBoard3d(state, sprites) {
       if (kind === "P") {
         const sign = floorQuad(decal(texture(crop(sprites.pen, 0, 0))));
         sign.position.y = 0.012;
-        group.add(sign);
+        const frame = floorQuad(decal(texture(sheet((ctx) => outlinePen(ctx, 0, 0, 256), 256), true)));
+        frame.position.y = 0.014;
+        group.add(sign, frame);
       }
       scene.add(group);
       cells.push(cell);
