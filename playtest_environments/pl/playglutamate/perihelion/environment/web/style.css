@@ -79,6 +79,12 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
 #shelf .draft { border: 1px dashed #ff8c5a; }
 #shelf .draft strong { color: #ff8c5a; }
 
+/* A phone held sideways: the buttons would cover the comet, so they stand at the right, where little happens. */
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  nav { inset: 3.5% 2.5% auto auto; flex-direction: column; align-items: stretch; gap: 0.35em; }
+  #message { bottom: 3.5%; max-width: 70%; }
+}
+
 /* On an upright screen game.js turns the scene a quarter, and the words and buttons go above and below it. */
 @media (max-aspect-ratio: 1/1) {
   body { font-size: clamp(14px, 3.8vw, 24px); }

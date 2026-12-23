@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from hush.engine import DIRECTIONS, GEARS, HULL, Gear, Station, distances
-from hush.env import STATIONS, dive_from_json
+from hush.engine import DIRECTIONS, GEARS, Gear, Station
+from hush.env import STATIONS
 
 from crew.room import Room, RoomError
 from crew.scripted import Chart, Engine, Helm, Line, Mate, Sonar
@@ -15,7 +15,7 @@ NAMES = {Station.SONAR: "Sonar", Station.CHART: "Chart", Station.ENGINE: "Engine
 class Alone:
     """The player has one station. For the other three they ask, and the mates there answer."""
 
-    def __init__(self, station: object) -> None:
+    def __init__(self, station: object, cave: object = None) -> None:
         if not isinstance(station, str) or station not in tuple(Station):
             raise RoomError("There is no such station.")
         self.mine = Station(station)
@@ -25,7 +25,7 @@ class Alone:
         self._keys = {s: self.room.join(NAMES[s]) for s in STATIONS}
         for place, key in self._keys.items():
             self.room.sit(key, place.value)
-        self.room.start(self._keys[self.mine])
+        self.room.start(self._keys[self.mine], cave)
         self._stay = False
         self._brief()
 
@@ -101,21 +101,7 @@ class Alone:
             seen["orders"] = self._orders()
             if self.mine is Station.CHART:
                 seen["notes"] = self._chart.notes(self._screen(Station.CHART))
-        else:
-            seen["ending"] = self._ending()
         return seen
-
-    def _ending(self) -> str:
-        """How close it was, which is what makes somebody dive again."""
-        states = [part["state"] for part in self.room.story()]
-        last, rounds, aboard = states[-1], len(states) - 1, len(states[-1]["all_divers"])
-        if last["status"] == "won":
-            return f"Out in {rounds} rounds, with {last['hull']} of {HULL} hull plates."
-        if last["divers"]:
-            return f"{last['rescued']} of {aboard} divers aboard after {rounds} rounds."
-        level, _ = dive_from_json(last)
-        steps = distances(level, level.exit)[tuple(last["sub"])]
-        return f"All {aboard} divers aboard, {steps} step{'' if steps == 1 else 's'} from the way out."
 
     def _orders(self) -> JsonObject:
         """What the mates have been asked to do, so that the page can show it on their buttons."""
@@ -123,7 +109,7 @@ class Alone:
         return {
             "pinged": sonar["pinged"],
             "decoy": chart["decoy"],
-            "decoys": chart["decoys"],
+            "decoys": None if chart["vents"] else chart["decoys"],  # none to be had, not none left
             "gear": engine["gear"],
             # Which buttons work, and not the number behind it: that is for Engine to say.
             "gears": [g["name"] for g in engine["gears"] if g["battery"] <= engine["battery"]],
@@ -148,7 +134,7 @@ class Alone:
         self._way()
         engine = self._screen(Station.ENGINE)
         mine = self.mine is Station.ENGINE
-        self._say(Station.ENGINE, self._engine.report(engine) if mine else self._engine.advise(engine))
+        self._say(Station.ENGINE, self._engine.call(engine) if mine else self._engine.advise(engine))
 
     def _way(self) -> None:
         if self.mine is not Station.CHART:

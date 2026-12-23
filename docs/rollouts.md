@@ -24,6 +24,10 @@ This opens a page on your own machine that plays the game back, with every move 
 other. Below it are the agent's own closing words, such as its note on what was fun and what was confusing, and how the
 attempt was graded. Space plays; the left and right arrow keys step.
 
+For a game played with a mouse, a ring shows where the agent clicked: gold if that did something, broken and white if not.
+`replay.json` has only the clicks that the game reacted to. The page takes the others, and what the agent wrote before each
+click, from the transcript.
+
 | Option | Result |
 |---|---|
 | `--model haiku` | With a task name: only attempts by models with this in their name |

@@ -7,11 +7,13 @@ home: every ship brings somebody who may stay. You win with 25 people on the las
 
 *Played by [a search program](../baselines/keeper.py), not by a model.*
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/neapholm/environment/play.py --seed 6
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed is another island.
+Open <http://127.0.0.1:8000>. Every seed is another island.
 
 ## What makes it interesting
 
