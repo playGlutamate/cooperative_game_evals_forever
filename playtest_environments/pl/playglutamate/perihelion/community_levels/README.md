@@ -8,6 +8,16 @@ You place planets and rings in a text file. You write no Python, and need no Doc
 then checks that a person can win your level, and says what to change if not. Your level then stands in the game with your
 name on it, for everyone who plays.
 
+## The quick way: on the page
+
+Press **Levels**, then **Make your own**. Drag planets, rings and the comet, and drag empty space to throw. When you have won your
+level, **Share** copies a link that holds all of it, so a friend can play it at once. **Copy as text** gives you the file for
+[Share it](#share-it) below, with your winning throw in it.
+
+The rest of this page is for doing it in a text file, with programs that place the rings and check the level.
+
+## Try it
+
 Play one first. You need [uv](https://docs.astral.sh/uv/) and a copy of the repository. From its root:
 
 ```bash
@@ -16,7 +26,7 @@ cd playtest_environments/pl/playglutamate/perihelion/community_levels
 uv run python level.py play pl/playglutamate/music_box.txt
 ```
 
-## Make yours
+## Make yours in a file
 
 1. In this folder, make `<first two letters>/<your github name>/<level>.txt`, all in lowercase. Put this in it, with your
    name, and move the planets as you like:
@@ -74,6 +84,8 @@ If your level cannot be won, `check` names the ring that no comet reaches, or sa
 ## Share it
 
 You can do this in the browser, without git:
+
+A level made on the page has only been won, not checked: we run `check` on it before it goes in.
 
 1. Sign in to GitHub and open
    [a new file in this folder](https://github.com/playGlutamate/cooperative_game_evals_forever/new/main/playtest_environments/pl/playglutamate/perihelion/community_levels).

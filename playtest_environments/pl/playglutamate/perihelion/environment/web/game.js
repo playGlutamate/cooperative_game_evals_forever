@@ -1,8 +1,9 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
 import * as clip from "./clip.js";
-import { keep, link, load, share, shareText, streak, today, untilNext } from "./daily.js";
+import { copy, keep, link, load, share, shareText, streak, today, untilNext } from "./daily.js";
 import { nearMiss, place, preview } from "./fall.js";
 import * as shelf from "./levels.js";
+import * as maker from "./maker.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
@@ -28,7 +29,10 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
 let day = null; // While the daily level is open: { date, number, played }.
-let guest = null; // While a player's level is open: { id, by, proven, played }.
+let guest = null; // While a player's level is open: { id or text, by, proven, played }.
+let made = null; // While you make a level: what is in it. Then `guest` holds its text.
+let chosen = null; // The thing in it that you touched last.
+let moving = false; // Whether it follows your finger.
 let hasMore = false; // The plain game's own server has only its three levels.
 let aim = { angle: 0, power: 50 };
 let flight = null; // { path, rings, end, step, stop, near }
@@ -65,13 +69,21 @@ async function ask(path, body) {
   return data;
 }
 
-function open(next, daily = null, shared = null) {
+function loadPlanet(look) {
+  planets[look] = null;
+  picture(`/planet/${look}.png`).then((image) => { planets[look] = image; }).catch(say);
+}
+
+function open(next, daily = null, shared = null, making = null) {
   // Space throws now, and no longer presses the button that opened this level.
   if (!$("shelf").open && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   clip.drop();
   taken = null;
   day = daily;
   guest = shared;
+  made = making;
+  chosen = null;
+  document.body.classList.toggle("making", made !== null);
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -81,8 +93,7 @@ function open(next, daily = null, shared = null) {
   }
   for (const { look } of next.level.bodies) {
     if (look in planets) continue;
-    planets[look] = null;
-    picture(`/planet/${look}.png`).then((image) => { planets[look] = image; }).catch(say);
+    loadPlanet(look);
   }
   const { angle, power } = next.first ?? next.state;
   aim = { angle, power };
@@ -146,18 +157,61 @@ async function openGuest(id) {
 }
 
 async function throwGuest(thrown) {
-  const shared = guest, { id, played } = shared, flown = await ask("/api/levels", { id, ...thrown });
+  const shared = guest, { id, played } = shared, flown = await ask("/api/levels", { ...which(shared), ...thrown });
   played.launches.push(flown.rings.length);
   if (flown.end === "cleared") {
     played.won = thrown;
-    shelf.keep(id, played.launches.length);
+    if (id) shelf.keep(id, played.launches.length);
   }
   return { flight: flown, state: stateOf(shared), level: view.level };
 }
 
+// How the server knows a player's level: by its name on the shelf, or by its whole text.
+const which = ({ id, text }) => (id ? { id } : { text });
+
+// A level that somebody made on the page and sent as a link. Nobody but the server's reader has looked at it.
+async function openMade(hash) {
+  const { text, launches } = maker.unpack(hash), found = await ask("/api/made", { text });
+  remember(hash);
+  const shared = { id: null, text, hash, by: found.by, proven: found.proven, toBeat: launches, number: 1, played: { launches: [], won: null } };
+  open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
+  $("message").textContent = launches ? `Can you beat ${shelf.launchesText(launches)}? Drag anywhere to aim. Let go to throw.` : "Drag anywhere to aim. Let go to throw.";
+}
+
+const NEW = "Drag planets, rings and the comet. Drag empty space to throw.";
+function openMaker(start) {
+  made = start;
+  remember("#make");
+  const shared = { id: null, text: "", by: "you", proven: false, number: 1, played: { launches: [], won: null } };
+  open({ state: { ...stateOf(shared), ...(start.first ?? { angle: 0, power: 50 }) }, level: maker.toLevel(start, "Your level"), first: null }, null, shared, start);
+  changed();
+  $("message").textContent = NEW;
+}
+
+// After every change the level has to be won again.
+function changed() {
+  guest.text = maker.toText(made, { title: "Your level", by: "you" });
+  guest.played = { launches: [], won: null };
+  view = { state: stateOf(guest), level: maker.toLevel(made, "Your level"), first: null };
+  flight = null;
+  taken = null;
+  clip.drop();
+  old = [];
+  threaded = new Map();
+  for (const { look } of view.level.bodies) if (!(look in planets)) loadPlanet(look);
+  maker.saveDraft(made);
+  words();
+}
+
 function wonGuest() {
-  const { id, proven, played } = guest, count = played.launches.length, best = shelf.record(id) ?? count;
-  if (!proven) return `You won it! Add this line to your file: win angle=${played.won.angle} power=${played.won.power}`;
+  const { id, proven, played, toBeat, by } = guest, count = played.launches.length;
+  if (made) return `You won your own level in ${shelf.launchesText(count)}. Now share it!`;
+  if (toBeat) {
+    const end = count < toBeat ? ` You beat ${by}'s ${toBeat}!` : count === toBeat ? ` As good as ${by}.` : ` ${by} says ${toBeat}.`;
+    return `Won in ${shelf.launchesText(count)}!${end}`;
+  }
+  const best = shelf.record(id) ?? count;
+  if (id && !proven) return `You won it! Add this line to your file: win angle=${played.won.angle} power=${played.won.power}`;
   return `Won in ${shelf.launchesText(count)}!${best < count ? ` Your best is ${best}.` : ""}`;
 }
 
@@ -185,16 +239,22 @@ function words() {
   const shown = count && !flying() ? `, best ${best()}` : "";
   const where = day || guest ? "Launch" : `Level ${state.level}/${level.count}, launch`;
   $("progress").textContent = `${where} ${count}${shown}`;
-  $("by").hidden = !guest;
-  $("by").textContent = guest ? `by ${guest.by}` : "";
+  $("by").hidden = !guest || made !== null;
+  $("by").textContent = guest ? `by ${guest.by}${guest.id ? "" : ", not checked by us"}` : "";
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
-  $("clip").hidden = taken === null || flying();
+  $("clip").hidden = taken === null || flying() || made !== null;
   $("next").hidden = !(state.cleared && !flying() && hasNext());
   $("share").hidden = !day || !state.cleared || flying();
-  $("restart").hidden = Boolean(day);
-  $("daily").hidden = !hasMore || Boolean(day);
+  $("restart").hidden = Boolean(day) || (made !== null && !view.state.cleared);
+  $("sound").hidden = made !== null;
+  $("daily").hidden = !hasMore || Boolean(day) || made !== null;
   $("levels").hidden = !hasMore;
+  for (const tool of document.querySelectorAll(".tool")) tool.hidden = made === null;
+  if (!made) return;
+  $("smaller").disabled = $("larger").disabled = !chosen || chosen.kind === "start";
+  $("remove").disabled = !maker.canRemove(made, chosen);
+  $("send").disabled = guest.played.won === null || flying();
 }
 
 const hasNext = () => (guest ? Boolean(guest.after) : !day && view.state.level < view.level.count);
@@ -311,7 +371,7 @@ function closeCall() {
 
 // Resolves to words that are true of this very throw, or to nothing.
 async function askHint({ angle, power }) {
-  const where = day ? { date: day.date } : guest ? { id: guest.id } : { level: view.state.level };
+  const where = day ? { date: day.date } : guest ? which(guest) : { level: view.state.level };
   return ask("/api/hint", { angle, power, ...where }).then(({ hint }) => hint, () => "");
 }
 
@@ -434,6 +494,17 @@ function drawAim(time) {
   pen.restore();
 }
 
+function drawChoice() {
+  const [x, y, radius] = maker.where(made, chosen);
+  pen.strokeStyle = "#ffffff";
+  pen.lineWidth = 3;
+  pen.setLineDash([12, 9]);
+  pen.beginPath();
+  pen.arc(x, y, radius + 16, 0, Math.PI * 2);
+  pen.stroke();
+  pen.setLineDash([]);
+}
+
 // Points to a comet that has left the picture.
 function drawArrow(x, y) {
   const edge = 34, cx = Math.min(1600 - edge, Math.max(edge, x)), cy = Math.min(900 - edge, Math.max(edge, y));
@@ -496,6 +567,7 @@ function frame(time) {
       drawAim(time);
       drawComet(...view.level.start);
     }
+    if (made && chosen && !flying()) drawChoice();
     if (flight && (flying() || view.state.cleared)) drawComet(...flight.path[step]);
     if (flying()) drawArrow(...flight.path[step]);
     sparks = sparks.filter((s) => (s.life -= seconds * 1.4) > 0);
@@ -536,16 +608,45 @@ function drag(event) {
   words();
 }
 
+// While you make a level, a drag that begins on a thing moves it, and any other drag throws.
+function moveThing(event) {
+  const [x, y] = scenePoint(event);
+  if (!moving && Math.hypot(x - from[0], y - from[1]) < TAP / 2) return;
+  if (!moving) moving = true;
+  maker.move(made, chosen, x + chosen.grip[0], y + chosen.grip[1]);
+  changed();
+  $("message").textContent = "";
+}
+
 canvas.addEventListener("pointerdown", (event) => {
+  if (made) {
+    const [x, y] = scenePoint(event), thing = maker.hit(made, x, y);
+    chosen = thing && { kind: thing.kind, n: thing.n, grip: [thing.at[0] - x, thing.at[1] - y] };
+    if (chosen) {
+      from = [x, y];
+      kept = aim;
+      canvas.setPointerCapture(event.pointerId);
+      words();
+      return;
+    }
+    words();
+  }
   if (!view || (view.state.cleared && !flying())) return;
   from = scenePoint(event);
   kept = aim;
   fast = flying();
   canvas.setPointerCapture(event.pointerId);
 });
-canvas.addEventListener("pointermove", (event) => { if (from) drag(event); });
+canvas.addEventListener("pointermove", (event) => { if (from) (made && chosen ? moveThing : drag)(event); });
 canvas.addEventListener("pointerup", (event) => {
   if (!from) return;
+  if (made && chosen) {
+    const tapped = !moving && chosen.kind === "start";
+    from = null;
+    moving = false;
+    if (tapped) launch();
+    return;
+  }
   const [x, y] = scenePoint(event), [sx, sy] = view.level.start;
   const tapped = !dragging && !fast && Math.hypot(x - sx, y - sy) < 120;
   const thrown = dragging && Math.hypot(x - from[0], y - from[1]) >= TAP;
@@ -558,7 +659,7 @@ canvas.addEventListener("pointerup", (event) => {
   fast = dragging = false;
   if (tapped || thrown) launch();
 });
-canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = false; });
+canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = moving = false; });
 
 async function next() {
   if (!view.state.cleared || flying() || !hasNext()) return;
@@ -567,7 +668,12 @@ async function next() {
 }
 async function restart() {
   if (day) return;
-  if (guest) await openGuest(guest.id);
+  if (made) {
+    if (view.state.cleared && !flying()) changed(); // The same level, to win it in fewer launches.
+    return;
+  }
+  if (guest?.hash) await openMade(guest.hash);
+  else if (guest) await openGuest(guest.id);
   else open(await ask("/api/reset", {}));
 }
 $("next").addEventListener("click", () => next().catch(say));
@@ -581,11 +687,61 @@ async function openOwn() {
 $("levels").addEventListener("click", async () => {
   try {
     const { levels } = await ask("/api/levels");
-    shelf.show($("shelf"), levels, guest?.id, (id) => (id ? openGuest(id) : openOwn()).catch(say));
+    const from = guest && !made ? view.level : levels.find((l) => l.level)?.level ?? view.level, draft = maker.loadDraft();
+    const makers = [["Make your own", `Start from ${from.title}`, () => openMaker(maker.fromLevel(from))]];
+    if (draft) makers.unshift(["Your draft", "Go on where you were", () => openMaker(draft)]);
+    shelf.show($("shelf"), levels, guest?.id, (id) => (id ? openGuest(id) : openOwn()).catch(say), makers);
   } catch (error) {
     say(error);
   }
 });
+function change(make) {
+  if (!made || flying()) return;
+  make();
+  changed();
+}
+for (const kind of ["planet", "moon", "ring"]) {
+  $(`add-${kind}`).addEventListener("click", () => change(() => {
+    const added = maker.add(made, kind, chosen);
+    if (added) chosen = added;
+  }));
+}
+$("smaller").addEventListener("click", () => change(() => maker.resize(made, chosen, -1)));
+$("larger").addEventListener("click", () => change(() => maker.resize(made, chosen, 1)));
+$("remove").addEventListener("click", () => change(() => { maker.remove(made, chosen); chosen = null; }));
+$("send").addEventListener("click", () => {
+  $("sending-title").textContent = `You won it in ${shelf.launchesText(guest.played.launches.length)}`;
+  $("sent").textContent = "";
+  $("for-good").href = `${shelf.DESIGN}#share-it`;
+  $("sending").showModal();
+});
+async function copyMade(asLink) {
+  const title = $("made-title").value.trim(), by = $("made-by").value.trim(), { won, launches } = guest.played;
+  try {
+    if (!title || !by) throw new Error("Give the level a name, and yourself one too.");
+    if (!/^[a-z\d]+(-[a-z\d]+)*$/i.test(by)) throw new Error("Your name can have letters from a to z, digits, and hyphens in between.");
+    const text = maker.toText(made, { title, by, win: won });
+    await ask("/api/made", { text }); // The same reader that your friend's page will ask.
+    const { href } = levelPage();
+    const copied = await copy(asLink ? href.split("#")[0] + maker.pack(text, launches.length) : `${text}\n`);
+    if (!copied) return;
+    const here = asLink && ["127.0.0.1", "localhost"].includes(levelPage().hostname);
+    $("sent").textContent = here ? "Copied. This game runs on your own computer, so the link opens only here." : "Copied. Paste it into a chat.";
+    if (!asLink) $("sent").textContent = "Copied. Paste it into a text file.";
+  } catch (error) {
+    $("sent").textContent = error.message.replace(/^line \d+: /, "");
+  }
+}
+// The page that people see in the address bar: on the site, the one around this frame.
+function levelPage() {
+  try {
+    return parent.location.href.startsWith("http") ? parent.location : location;
+  } catch {
+    return location;
+  }
+}
+$("copy-link").addEventListener("click", () => copyMade(true));
+$("copy-text").addEventListener("click", () => copyMade(false));
 $("share").addEventListener("click", async () => {
   const { number, date, played } = day, rings = view.level.rings.length;
   const text = shareText({ number, rings, launches: played.launches, streak: streak(date), url: link() });
@@ -603,7 +759,7 @@ $("sound").addEventListener("click", () => {
 
 const TURNS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener("keydown", (event) => {
-  if (!view || $("shelf").open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!view || $("shelf").open || $("sending").open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target instanceof HTMLButtonElement && [" ", "Enter"].includes(event.key)) return;
   if (TURNS[event.key]) {
     const [turn, push] = TURNS[event.key], size = event.shiftKey ? 0.1 : 1;
@@ -624,7 +780,7 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => { if (event.key === " ") fast = false; });
 
-// A link ends in #daily or #level=<id>. On the site the game sits in a frame, so the page around it has the link.
+// A link ends in #daily, #level=<id>, #make, or #made= and a whole level. On the site the game sits in a frame, so the page around it has the link.
 function wanted() {
   try {
     return location.hash || parent.location.hash;
@@ -637,6 +793,8 @@ ask("/api/state").then((next) => {
   open(next);
   const link = wanted();
   if (hasMore && link === "#daily") return openDaily();
+  if (hasMore && link.startsWith("#made=")) return openMade(link);
+  if (hasMore && link === "#make" && maker.loadDraft()) return openMaker(maker.loadDraft());
   if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
 }).catch(say);
 requestAnimationFrame(frame);
