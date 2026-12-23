@@ -5,7 +5,7 @@ async function begin(load) {
   try {
     const film = await load();
     $("empty").hidden = true;
-    const player = new Player(film);
+    const player = film.partner ? new Duo(film) : new Player(film);
     window.deeproot = player;
     if (options.has("bare")) document.body.classList.add("idle");
     if (options.has("at")) { $("opening").hidden = true; player.seek(Number(options.get("at"))); player.draw(); }
@@ -33,6 +33,7 @@ async function beginLive() {
 
 const packed = $("film");
 if ($("live")) beginLive();
+else if ($("pairs")) begin(chosenPair).then(offerPairs);
 else if (packed) begin(() => unpackFilm(packed.textContent));
 else {
   $("empty").hidden = false; $("opening").hidden = true;

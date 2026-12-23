@@ -23,6 +23,7 @@ async function beginWalk() {
     book = JSON.parse($("book-data").textContent);
     const film = await unpackWalk($("walk").textContent);
     watching = new Walk(film, $("walk").dataset.note);
+    if ($("walk").dataset.embedded !== undefined) { document.body.classList.add("embedded"); obey(watching); return; }
     watching.go(Number(new URLSearchParams(location.search).get("at") ?? 0));
   } catch (error) { tell(error.message); console.error(error); return; }
   $("rules-open").addEventListener("click", () => openBook("The rules", el("pre", { textContent: book.rules })));

@@ -81,6 +81,7 @@ dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 40px);
 
 /* A recorded walk. */
 .watching main button:not(.pile):not(.end button) { pointer-events: none; } .watching .node.open { animation: none; }
+.embedded #reel, .embedded #rules-open, .embedded .end button { display: none; }
 #reel { position: sticky; bottom: 0; z-index: 7; display: grid; gap: 4px; padding: 9px max(14px, 2vw) max(9px, env(safe-area-inset-bottom)); border-top: 4px solid var(--ink); background: var(--paper); }
 #reel div { display: flex; align-items: center; gap: 8px; } #reel button { min-height: 42px; min-width: 44px; padding: 5px 12px; border: 2.5px solid var(--ink); border-radius: 9px; background: #fff; font-weight: 700; } #reel #play { min-width: 84px; background: #ffcf57; }
 #told { min-height: 1.4em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #told b { font-variant-numeric: tabular-nums; } #reel small { font-size: 13px; }

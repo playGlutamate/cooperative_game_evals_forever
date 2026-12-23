@@ -46,15 +46,17 @@ def read_walk(film: bytes) -> dict[str, Any]:
     return {"schema": SCHEMA, "views": views, "picks": picks, "result": data["result"]}
 
 
-def build_page(film: bytes, note: str = "") -> str:
+def build_page(film: bytes, note: str = "", *, embedded: bool = False) -> str:
     """The page with its styles, scripts and the walk inside. `film` is JSON, gzipped or not.
 
-    `note` says who played. Without it the page says that this is not stated.
+    `note` says who played. Without it the page says that this is not stated. `embedded` is for
+    `learn_page.py`: the page then has no controls and does what the page around it says.
     """
     raw = json.dumps(read_walk(film), separators=(",", ":")).encode()
     # Base64 has no "<", so nothing in the walk can close its tag. mtime=0 keeps the page reproducible.
     packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
-    data = f'<script type="text/plain" id="walk" data-note="{html.escape(note)}">{packed}</script>'
+    mark = " data-embedded" if embedded else ""
+    data = f'<script type="text/plain" id="walk" data-note="{html.escape(note)}"{mark}>{packed}</script>'
     words = json.dumps(book()).replace("<", "\\u003c")
     data += f'\n<script type="application/json" id="book-data">{words}</script>'
 
