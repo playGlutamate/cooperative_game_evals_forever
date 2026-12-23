@@ -25,7 +25,7 @@ https://docs.astral.sh/uv/ first.
 |---|---|
 | See something | Step 3 |
 | Play a game | Step 4 |
-| Know whether a task works | Step 5 |
+| Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
 | Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
 | Change or add something | Step 7 |
@@ -59,12 +59,13 @@ terminal. Both **keep running until they are stopped**.
 ## 5. Test a task (needs Docker)
 
 ```bash
-uv run python -m core.cli list
+uv run python -m core.cli list starter
 uv run python -m core.cli check predict_the_board
 ```
 
-Success: `list` prints one task per line, and `check` prints two lines that start with `ok`. The last part of a task's id
-is enough as its name.
+Success: `list starter` prints four tasks, each marked `[good first task]`, and `check` prints two lines that start with
+`ok`. `list` alone prints every task, grouped by game: how long it may take, whether the model must see images, how many
+players it has, and which models have tried it. The name above a task's title is what `check` and `run` take.
 
 ## 6. Have a model attempt a task (needs Docker and a model)
 

@@ -1,4 +1,4 @@
-# The one list of capabilities that tasks can claim to measure.
+# The one list of capabilities that tasks can claim to measure. `images = true` means that the model must see images.
 schema = "cge-taxonomy/1"
 
 [capabilities.interactive_rule_discovery]
@@ -12,10 +12,12 @@ description = "Extend a working game with a new mechanic that plays correctly al
 [capabilities.multi_view_3d_spatial_reasoning]
 title = "Multi-view 3D spatial reasoning"
 description = "Combine several partial views of a 3D scene into one correct model of the space."
+images = true
 
 [capabilities.visual_localisation]
 title = "Visual localisation"
 description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
+images = true
 
 [capabilities.multi_agent_coordination]
 title = "Multi-agent coordination and swarms"
@@ -24,6 +26,7 @@ description = "Separate agents reach a shared goal that none of them could reach
 [capabilities.long_horizon_gui_computer_use]
 title = "Long-horizon GUI computer use"
 description = "Operate a program over many steps from pixels, using a mouse or keyboard."
+images = true
 
 [capabilities.procedural_3d_scenes]
 title = "Procedural 3D scenes"

@@ -8,7 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import chart, doctor, outside, play, replay, rollouts, scaffold, tasks
+from core import chart, doctor, listing, outside, play, replay, rollouts, scaffold, tasks
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
@@ -20,6 +20,7 @@ START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} doctor    what works on this machine and what is missing
   {doctor.CLI} replay    watch four agents solve a puzzle together
   {doctor.CLI} play      play that game yourself
+  {doctor.CLI} list      every task, and what each one needs
 """
 
 
@@ -40,12 +41,6 @@ def _report(checks: list[Check]) -> bool:
     for item in checks:
         print(f"{'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
     return all(c.passed for c in checks)
-
-
-def cmd_list(args: argparse.Namespace) -> bool:
-    for task in all_tasks():
-        print(f"{task.id}  v{task.version}  {', '.join(task.capabilities)}")
-    return True
 
 
 def cmd_probe(args: argparse.Namespace) -> bool:
@@ -129,8 +124,7 @@ def main() -> int:
     doctor.add_commands(commands)
     play.add_commands(commands)
 
-    listing = commands.add_parser("list", help="list every task")
-    listing.set_defaults(run=cmd_list)
+    listing.add_commands(commands)
 
     probe = commands.add_parser("probe", help="check determinism and sandbox isolation")
     probe.add_argument("game", nargs="?", help="check only this game, without Docker")
