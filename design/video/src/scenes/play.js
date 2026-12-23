@@ -6,7 +6,7 @@ import { COLOR, FONT } from "../lib/theme.js";
 import { backdrop, card, fade, measure, quote, say } from "../lib/type.js";
 import { BEAT, SCENES } from "../timeline.js";
 
-const { start: START } = SCENES.find((scene) => scene.id === "play");
+const { start: START, duration: LENGTH } = SCENES.find((scene) => scene.id === "play");
 const SCREEN = { x: 1040, y: 100, scale: 1.02 };
 const TILE = 96;
 const PEN = [4, 4];
@@ -121,14 +121,14 @@ function badge(ctx, k, x, y, good) {
 
 /** The order it means to deliver them in: 1 2 3, then 3 2 1 once the game has said no. */
 function order(ctx, t, env) {
-  const [y, size, gap] = [710, 168, 200];
+  const [y, size, gap] = [715, 168, 200];
   const swap = inOut(ramp(t, ...SWAP));
-  say(ctx, t - PLAN - 0.35, ["Its plan"], { x: LEFT + 8, y: 565, size: 30, align: "left", color: COLOR.quiet });
+  say(ctx, t - PLAN - 0.35, ["Its plan"], { x: LEFT + 8, y: 590, size: 40, align: "left", color: COLOR.quiet });
   [1, 2, 3].forEach((value, i) => {
     const show = ramp(t, PLAN + 0.45 + i * 0.12, PLAN + 0.75 + i * 0.12);
     if (show <= 0) return;
     const x = LEFT + 90 + lerp(i, 2 - i, swap) * gap;
-    const lift = Math.sin(swap * Math.PI) * (value === 1 ? -80 : value === 3 ? 80 : 0);
+    const lift = Math.sin(swap * Math.PI) * (value === 1 ? -60 : value === 3 ? 60 : 0);
     ctx.save();
     ctx.globalAlpha *= show;
     drawSheep(ctx, env.sprites, x, y + lift + 20 * (1 - out(show)), size, { value, shadow: 0.14, frame: Math.floor(t * 4) });
@@ -142,7 +142,7 @@ function words(ctx, t, { label, text }, start, end = Infinity) {
   if (t < start || t > end) return;
   ctx.save();
   ctx.globalAlpha *= 1 - ramp(t, end - 0.12, end);
-  quote(ctx, t - start, { x: LEFT, y: 240, width: 800, label, text, size: 46 });
+  quote(ctx, t - start, { x: LEFT, y: 205, width: 860, label, text, size: 50 });
   ctx.restore();
 }
 
@@ -157,19 +157,23 @@ export default {
   },
   draw(ctx, t, env) {
     backdrop(ctx, START + t);
-    const n = Math.max(0, TIMES.findLastIndex((time, i) => i > 0 && t >= time - 1e-6));
-    if (t > OPEN) {
-      fade(ctx, ramp(t, OPEN, OPEN + 0.25), (layer) => {
-        layer.translate(0, 40 * (1 - out(ramp(t, OPEN, OPEN + 0.5))));
-        screen(layer, t, n, env);
-      });
-    }
-    words(ctx, t, FIRST, PLAN, RETHINK);
-    words(ctx, t, SECOND, RETHINK);
-    order(ctx, t, env);
-    if (n && t < WON) say(ctx, t - PLAN + 1, [`Input ${n}`], { x: LEFT + 8, y: 930, size: 46, align: "left", color: COLOR.quiet });
-    const note = `Solved in ${WIN} inputs`;
-    stamp(ctx, t - WON, { x: LEFT + (measure(ctx, note, 46) + 150) / 2, y: 915, passed: true, note });
-    chapter(ctx, t, 1, "Blind playtesting with no rules");
+    fade(ctx, 1 - ramp(t, LENGTH - 0.12, LENGTH), (layer) => picture(layer, t, env));
   },
 };
+
+function picture(ctx, t, env) {
+  const n = Math.max(0, TIMES.findLastIndex((time, i) => i > 0 && t >= time - 1e-6));
+  if (t > OPEN) {
+    fade(ctx, ramp(t, OPEN, OPEN + 0.25), (layer) => {
+      layer.translate(0, 40 * (1 - out(ramp(t, OPEN, OPEN + 0.5))));
+      screen(layer, t, n, env);
+    });
+  }
+  words(ctx, t, FIRST, PLAN, RETHINK);
+  words(ctx, t, SECOND, RETHINK);
+  order(ctx, t, env);
+  if (n && t < WON) say(ctx, t - PLAN + 1, [`Input ${n}`], { x: LEFT + 4, y: 955, size: 88, align: "left" });
+  const note = `Solved in ${WIN} inputs`;
+  stamp(ctx, t - WON, { x: LEFT + (measure(ctx, note, 46) + 150) / 2, y: 925, passed: true, note });
+  chapter(ctx, t, 1, "Blind playtesting with no rules");
+}

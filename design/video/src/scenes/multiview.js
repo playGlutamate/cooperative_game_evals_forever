@@ -5,7 +5,7 @@ import { COLOR, FONT } from "../lib/theme.js";
 import { backdrop, card, fade, say } from "../lib/type.js";
 import { SCENES } from "../timeline.js";
 
-const { start: START } = SCENES.find((scene) => scene.id === "multiview");
+const { start: START, duration: LENGTH } = SCENES.find((scene) => scene.id === "multiview");
 const OPEN = 1.12;
 const FOLD = [1.18, 1.75];
 const POP = (i) => 1.45 + i * 0.02;
@@ -74,20 +74,24 @@ export default {
 
   draw(ctx, t, env) {
     backdrop(ctx, START + t);
-    if (t > OPEN && t < BLACKOUT + 0.2) {
-      fade(ctx, ramp(t, OPEN, OPEN + 0.2) * (1 - ramp(t, BLACKOUT, BLACKOUT + 0.2)), (layer) => board3d(layer, t, env));
-    }
-    piles(ctx, t);
-    if (t >= BLACKOUT) {
-      fade(ctx, ramp(t, BLACKOUT, BLACKOUT + 0.2), (layer) => map(layer, t, env));
-    }
-    say(ctx, t - GIVEN, ["Agent only gets *10 photos*"], { y: 985, size: 80, leave: BLACKOUT - GIVEN });
-    say(ctx, t - TASK, ["It must rebuild the map and find the solution"], { y: 880, size: 60, stagger: 0.045 });
-    stamp(ctx, t - PASSED, { x: 960, y: 980, passed: true, note: `Map 100% correct, solved in ${run.steps.length} moves` });
-    chapter(ctx, t, 2, "3D reconstruction");
-    say(ctx, t - 1.2, ["Opus 5.6"], { x: 1824, y: 88, size: 34, align: "right", color: COLOR.quiet });
+    fade(ctx, 1 - ramp(t, LENGTH - 0.12, LENGTH), (layer) => picture(layer, t, env));
   },
 };
+
+function picture(ctx, t, env) {
+  if (t > OPEN && t < BLACKOUT + 0.2) {
+    fade(ctx, ramp(t, OPEN, OPEN + 0.2) * (1 - ramp(t, BLACKOUT, BLACKOUT + 0.2)), (layer) => board3d(layer, t, env));
+  }
+  piles(ctx, t);
+  if (t >= BLACKOUT) {
+    fade(ctx, ramp(t, BLACKOUT, BLACKOUT + 0.2), (layer) => map(layer, t, env));
+  }
+  say(ctx, t - GIVEN, ["Agent only gets *10 photos*"], { y: 985, size: 80, leave: BLACKOUT - GIVEN });
+  say(ctx, t - TASK, ["It must rebuild the map and find the solution"], { y: 880, size: 60, stagger: 0.045 });
+  stamp(ctx, t - PASSED, { x: 960, y: 980, passed: true, note: `Map 100% correct, solved in ${run.steps.length} moves` });
+  chapter(ctx, t, 2, "3D reconstruction");
+  say(ctx, t - 1.2, ["Opus 5.6"], { x: 1824, y: 92, size: 40, align: "right", color: COLOR.quiet });
+}
 
 function board3d(ctx, t, env) {
   const fold = ramp(t, ...FOLD);
