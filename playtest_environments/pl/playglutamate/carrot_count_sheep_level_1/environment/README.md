@@ -20,6 +20,9 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Use `--port`
 
 The level has no randomness. The shortest win takes 21 moves.
 
+After a win, the page ranks your moves beside the shortest solution and every model with a posted win of
+[`basic_play_test`](../derived_tasks/basic_play_test). Post an attempt there and its model joins the list.
+
 ## Controls
 
 | Action | Keyboard | Mouse or touch | API name |
@@ -54,6 +57,7 @@ The server listens on 127.0.0.1 only, runs one shared game and refuses requests 
 | `POST /api/step` with `{"name": "up", "player": 0}` | `{"state": ..., "changed": true}` |
 | `POST /api/reset` | The starting state |
 | `GET /api/frame.png` | The state as a picture |
+| `GET /api/attempts` | The shortest win and each model's best posted win |
 
 ```bash
 curl -d '{"name": "up"}' http://127.0.0.1:8000/api/step
@@ -72,6 +76,7 @@ water, `.` is floor and `P` is the pen. `status` is `playing`, `won` or `lost`. 
 ## Files
 
 - `carrot_count_sheep/engine.py`: the rules. `env.py` adds undo, restart and saved states.
+- `carrot_count_sheep/attempts.py`: what the page compares you with after a win.
 - `carrot_count_sheep/render.py` and `web/render.js`: the same picture in Python and in a browser canvas.
 - `levels/level_01.txt`: the level.
 
