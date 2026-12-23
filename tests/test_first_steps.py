@@ -159,7 +159,7 @@ def test_the_first_things_to_try_exist():
 def test_a_game_without_a_page_says_so(repo):
     script = repo.environment / "play.py"
     script.write_text("", encoding="utf-8")
-    with pytest.raises(UsageError, match="no page to play it on"):
+    with pytest.raises(UsageError, match="cannot be played by hand"):
         play.find_game("counter")
     with (repo.environment / "environment.toml").open("a", encoding="utf-8") as file:
         file.write('controls = ["keyboard"]')
