@@ -1,0 +1,81 @@
+"""The games that run in a browser tab alone. Python stands in for Pyodide: it runs the very same pack."""
+
+import json
+import re
+import subprocess
+import sys
+import zipfile
+
+import pytest
+
+from core import browser
+from core.browser import GAMES, BrowserGame
+
+PLAY = """
+import json, sys
+sys.path.insert(0, ".")
+from start_game import answer
+for method, path, body in json.load(sys.stdin):
+    status, kind, content = answer(method, path, body)
+    print(json.dumps([status, kind, content.decode()]))
+"""
+MOVES = {
+    "carrot_count_sheep_level_1": ("/api/step", {"name": "right"}),
+    "hush": ("/api/step", {"name": "ping"}),
+    "neapholm": ("/api/order", {"name": "sleep"}),
+    "perihelion": ("/api/step", {"name": "launch", "args": {"angle": 0, "power": 50}}),
+    "wickerwood": ("/api/pick", {"number": 1}),
+}
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    """Everything but Pyodide, which would need a network."""
+    folder = tmp_path_factory.mktemp("site")
+    with pytest.MonkeyPatch.context() as changes:
+        changes.setattr(browser, "_pyodide", lambda: dict.fromkeys(browser.RUNTIME, b"python"))
+        return folder, browser.write(folder)
+
+
+def test_every_game_gets_a_page(site):
+    folder, written = site
+    assert written == {game.name: f"{game.name}/index.html" for game in GAMES}
+    for page in written.values():
+        assert (folder / page).is_file()
+
+
+@pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
+def test_a_page_asks_nothing_of_another_site(site, game: BrowserGame):
+    folder = site[0] / game.name
+    page = (folder / "index.html").read_text("utf-8")
+    for script, link in re.findall(r'<(\w+)[^>]* (?:src|href)="([^"]+)"', page):
+        if script in ("script", "link", "img") and not link.startswith("data:"):
+            assert not re.match(r"/|\w+:", link), link
+            assert (folder / link).is_file(), link
+
+
+@pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
+def test_the_pack_plays_without_the_repository_or_pillow(site, tmp_path, game: BrowserGame):
+    with zipfile.ZipFile(site[0] / game.name / "game.zip") as pack:
+        pack.extractall(tmp_path)
+    start = tmp_path / "start_game.py"
+    start.write_text(start.read_text("utf-8").replace("/repository/", f"{tmp_path.as_posix()}/"), "utf-8")
+    path, body = MOVES[game.name]
+    asked = [("GET", f"/{ask}", "") for ask in game.asks]
+    asked += [("POST", path, json.dumps(body)), *asked]
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", PLAY.replace('"."', repr(str(tmp_path)))],
+        input=json.dumps(asked), capture_output=True, text=True, timeout=60, cwd=tmp_path,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    answers = [json.loads(line) for line in done.stdout.splitlines()]
+    assert [(status, kind) for status, kind, _ in answers] == [(200, "application/json")] * len(asked), (
+        answers
+    )
+    before, after = answers[0][2], answers[len(game.asks) + 1][2]
+    assert before != after, "the move changed nothing"
+    page = (site[0] / game.name / "index.html").read_text("utf-8")
+    found = re.search(r"window.browserGame = (.*);</script>", page)
+    first = json.loads(found[1])["first"]
+    for ask, (_, _, shown) in zip(game.asks, answers, strict=False):
+        assert first.get(ask, shown) == shown, f"{ask}: the page shows something else at first"
