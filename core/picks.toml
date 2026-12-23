@@ -1,5 +1,5 @@
 # Posted attempts that a newcomer should watch first, in this order. The gallery shows them as "Start with these".
-# Pick what is fun to watch in under half a minute. Say in a few short sentences what happens,
+# Pick what is worth watching in under half a minute. Say in a few short sentences what happens,
 # and only what the record shows.
 # `step` is the move whose picture is on the card. `clip` names one of its saved frames instead.
 
@@ -13,6 +13,12 @@ step = 13
 run = "20261223T055730Z-play_visual-claude-opus-5-6"
 title = "Only screenshots and a mouse"
 words = "Nobody told it the rules. The first sheep goes in and vanishes, so it thinks something went wrong and starts over. It loses once on the way, then wins."
+step = 17
+
+[[pick]]
+run = "20261223T055730Z-play_visual-claude-haiku-5-5"
+title = "One tile from the rule"
+words = "The same task. One click, beside the bug, moves it. The agent then tries the bug itself, a tile too far and a diagonal, and stops after 25 of its 200 clicks."
 step = 17
 
 [[pick]]
