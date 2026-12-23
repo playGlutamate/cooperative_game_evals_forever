@@ -435,6 +435,12 @@ class Game:
         p.held, p.act, p.gripped = "", "hold", self.step_count
         p.grip = spot[0] + ROW * spot[2] + LAYER * spot[1]
         p.strain += 1
+        rivals = [q for q in self.players if q is not p and q.gripped == self.step_count]
+        if rivals:  # the root bears one pair of hands: it throws off everybody, and the shell stays shut
+            for q in (p, *rivals):
+                q.strain, q.slipped, q.gripped = GRIP_LIMIT, True, -10
+                self._event("grip_lost", **self._who(q))
+            return self._refuse("two of you pulled at once, and the root threw you both off")
         if p.strain >= GRIP_LIMIT:
             p.slipped = True
             self._event("grip_lost", **self._who(p))
@@ -545,7 +551,7 @@ class Game:
     def _break(self, p: Player, i: int, name: str) -> None:
         drop = BLOCKS[ID[name]].drop
         self._set(i, ID["bare_bush"] if name == "berry_bush" else AIR)
-        self._event("break", block=name)
+        self._event("break", block=name, **self._who(p))
         if name == "gall":
             self._event("gall", left=self.galls_left)
         if drop:
@@ -618,7 +624,7 @@ class Game:
         for name, n in recipe.needs:
             self._take(p, name, n)
         p.held, p.act = item, "craft"
-        self._event("craft", item=item)
+        self._event("craft", item=item, **self._who(p))
         if item in ARMOUR:
             p.worn.append(item)
             if all(len(q.worn) == len(ARMOUR) for q in self.players):
@@ -998,6 +1004,8 @@ class Game:
         if self.together and all(q.gripped < self.step_count - 1 for q in self.players if q is not p):
             self.message = "its shell is closed: a partner must hold the heartroot"
             return
+        if self.together:
+            damage *= 2  # the open shell bares the flesh
         if m is not head:
             damage //= 3
         elif boss.phase == "stunned":

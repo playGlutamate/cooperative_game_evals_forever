@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE / "baselines"), str(HERE.parent / "environment")]
 
 import train  # noqa: E402
+import train_pair  # noqa: E402
 from bot import DEFAULTS, Bot, trained  # noqa: E402
 from hand_fight import HandFight  # noqa: E402
 
@@ -95,3 +96,23 @@ def test_the_bot_is_told_nothing_but_the_observation():
     source = (HERE / "bot.py").read_text()
     assert "deeproot" not in source
     assert isinstance(Bot({}).p, dict)
+
+
+@pytest.mark.parametrize("strategy", ["agreeing", "knowing"])
+def test_the_recorded_pairs_are_real(strategy):
+    path = HERE.parent / "environment" / "films" / f"seed4242_pair_{strategy}.actions.json"
+    game, bots, taken = train.Game(4242, 2), train_pair.pair(strategy), []
+    while game.status == "playing":
+        taken.append([bot.act(game.observe(number)) for number, bot in enumerate(bots)])
+        for number, action in enumerate(taken[-1]):
+            game.step(action["name"], action.get("args"), number)
+    assert json.loads(json.dumps(taken)) == json.loads(path.read_text())
+    assert game.status == ("won" if strategy == "agreeing" else "lost")
+
+
+def test_the_seeds_of_the_pairs_never_overlap():
+    groups = [train_pair.TRAINING_SEEDS, train_pair.CURVE_SEEDS, train_pair.TEST_SEEDS]
+    groups += [train.TRAINING_SEEDS, train.CURVE_SEEDS, train.TEST_SEEDS]
+    assert len(set().union(*groups)) == sum(map(len, groups))
+    results = json.loads((HERE / "training" / "pair" / "comparison.json").read_text())
+    assert results["seeds"] == [train_pair.TEST_SEEDS[0], train_pair.TEST_SEEDS[-1]]
