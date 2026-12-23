@@ -47,6 +47,7 @@ class World:
     sapling: tuple[int, int, int]
     spawn: tuple[int, int, int]
     lair: tuple[int, int, int]
+    galls: tuple[int, ...]  # block indices
 
 
 def _noise(rng: Rng, cell: int, reach: int = 1000) -> Callable[[int, int], float]:
@@ -259,6 +260,22 @@ def _rootworld(rng: Rng, blocks: bytearray, sapling: tuple[int, int, int]) -> tu
     return lx, 6, lz
 
 
+def _galls(rng: Rng, blocks: bytearray, lair: tuple[int, int, int]) -> tuple[int, ...]:
+    """One gall in each quarter of the Rootworld, standing on open ground. They feed the worm."""
+    found = []
+    for east, south in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        while True:
+            x, z = rng.between(5, CX - 6) + east * CX, rng.between(5, CZ - 6) + south * CZ
+            column = x + ROW * z
+            floor = next((y for y in range(2, 8) if blocks[column + LAYER * (y + 1)] == AIR), 0)
+            solid = blocks[column + LAYER * floor] in (ID["moss"], ID["rootrock"])
+            if floor and solid and (x - lair[0]) ** 2 + (z - lair[2]) ** 2 > 12 * 12:
+                break
+        found.append(column + LAYER * (floor + 1))
+        blocks[found[-1]] = ID["gall"]
+    return tuple(found)
+
+
 def _pool(rng: Rng, blocks: bytearray, x: int, z: int) -> None:
     moss, level = ID["moss"], 2
     for _ in range(rng.between(5, 14)):
@@ -289,9 +306,10 @@ def generate(seed: int) -> World:
     ground = heights[CX + ROW * CZ]
     sapling = (CX, ground + 1, CZ)
     lair = _rootworld(rng, blocks, sapling)
+    galls = _galls(rng, blocks, lair)
     blocks[CX + ROW * CZ + LAYER * (ground + 1)] = ID["sapling"]
     sx, sz = CX + 2, CZ + 1
     spawn = (sx, heights[sx + ROW * sz] + 1, sz)
     for up in range(3):
         blocks[sx + ROW * sz + LAYER * (spawn[1] + up)] = AIR
-    return World(bytes(blocks), tuple(heights), sapling, spawn, lair)
+    return World(bytes(blocks), tuple(heights), sapling, spawn, lair, galls)

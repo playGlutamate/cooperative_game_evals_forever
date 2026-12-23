@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from deeproot.__main__ import play
 from deeproot.blocks import AIR, BLOCKS, ID, LAYER, LETTERS, MILESTONES, PALETTE, RECIPES, ROW, SX, SY, SZ
-from deeproot.engine import DAY_STEPS, GROW_STEPS, Game
+from deeproot.engine import BLOOM_DAY, DAY_STEPS, GROW_STEPS, Game
 from deeproot.env import DeeprootEnv
 from deeproot.film import Recorder
 from deeproot.worldgen import SEAL_HIGH, SEAL_LOW, generate
@@ -68,6 +68,45 @@ def test_every_world_can_be_finished(seed):
             seen.add(i)
             edge += [i + s for s in (1, -1, ROW, -ROW, LAYER, -LAYER)]
     assert at(*world.lair) in seen
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_every_quarter_of_the_rootworld_has_a_gall(seed):
+    world = generate(seed)
+    assert world.blocks.count(ID["gall"]) == 4
+    places = [(i % ROW, i // LAYER, i // ROW % SZ) for i in world.galls]
+    assert {(x >= SX // 2, z >= SZ // 2) for x, _, z in places} == {(a, b) for a in (0, 1) for b in (0, 1)}
+    assert all(world.blocks[at(x, y + 1, z)] == AIR or y < SEAL_LOW for x, y, z in places)
+
+
+def test_the_worm_wakes_when_the_last_gall_is_cut_and_only_iron_hurts_it():
+    game = Game(5)
+    p = game.players[0]
+    x, _, z = game.world.lair
+    p.x, p.y, p.z = x + 5, 3, z
+    p.worn = ["iron_helm", "iron_plate", "iron_boots"]
+    for _ in range(8):
+        game.step("wait")
+    assert game.boss is None
+    for i in game.world.galls:
+        game._set(i, AIR)
+    for _ in range(8):
+        game.step("wait")
+    head = next(m for m in game.mobs if m.kind == "gnaw")
+    p.inventory["stone_sword"] = 1
+    for sword, wounds in (("stone_sword", 0), ("iron_sword", 7)):
+        p.inventory[sword] = 1
+        p.x, p.y, p.z = head.x + 1, head.y, head.z
+        p.ready, health = 0, head.health
+        assert game._attack(p, {"id": head.id})
+        assert health - head.health == wounds
+    head.health = 1
+    p.ready = 0
+    game.boss.phase = "stunned"
+    assert game._attack(p, {"id": head.id})
+    assert p.inventory["heartseed"] == 1
+    assert "boss_down" in game.latched
+    assert not [m for m in game.mobs if m.kind.startswith("gnaw")]
 
 
 def test_worlds_differ_by_seed():
@@ -146,7 +185,7 @@ def test_crafting_uses_up_what_it_needs():
 
 def test_milestones_count_only_in_order():
     game, p = flat_game()
-    p.inventory.update(ingot=10, log=1)
+    p.inventory.update(ingot=16, log=1)
     game.blocks[at(23, 30, 20)] = ID["workbench"]
     for item in ("iron_helm", "iron_plate", "iron_boots"):
         assert game.step("craft", {"item": item})
@@ -216,6 +255,7 @@ def test_the_heartseed_makes_the_tree_bloom_and_wins():
         game.step("wait")
     assert game.status == "won"
     assert game.milestones == list(MILESTONES)
+    assert game.day == pytest.approx(BLOOM_DAY)
     assert game.blocks.count(ID["blossom"]) > 200
 
 
