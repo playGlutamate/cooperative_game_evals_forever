@@ -5,8 +5,8 @@ import { COLOR, FONT } from "./theme.js";
 const TRANSCRIPT =
   "derived_tasks/add_hole_mechanic/rollouts/claude-opus-5-6/20261223T060843Z-add_hole_mechanic-claude-opus-5-6/transcript.jsonl";
 
-/** The rule for holes exactly as Opus 5.6 typed it, cut out of the recorded edit to engine.py. */
-export async function recordedEdit(level) {
+/** The first `count` lines of the rule for holes, exactly as Opus 5.6 typed it, cut out of the recorded edit to engine.py. */
+export async function recordedEdit(level, count) {
   const response = await fetch(`${level}/${TRANSCRIPT}`);
   if (!response.ok) throw new Error("no transcript for the hole rollout");
   const calls = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
@@ -14,7 +14,7 @@ export async function recordedEdit(level) {
   const start = edit?.indexOf("    if front in board.holes:\n") ?? -1;
   const end = edit?.indexOf("\n    elif board'''", start) ?? -1;
   if (start < 0 || end < 0) throw new Error("the recorded edit to engine.py was not found");
-  return edit.slice(start, end).split("\n").map((line) => line.slice(4));
+  return edit.slice(start, end).split("\n").slice(0, count).map((line) => line.slice(4));
 }
 
 const WORD = /(\b(?:if|elif|in|dict)\b)|(\bholes\b)|(-?\b\d+\b)|(.)/g;
