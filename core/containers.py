@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import stat
 import subprocess
 import uuid
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from interfaces.serialization import JsonObject, canonical_json
 LIMITS = ("--network", "none", "--memory", "768m", "--cpus", "1", "--pids-limit", "256", "--label", "cge=1")
 MAX_LINE = 32 * 1024 * 1024
 OUTPUT_LIMIT = 16_000
+SESSION_TIMEOUT = 60.0
 
 
 class InfraError(RuntimeError):
@@ -67,17 +69,31 @@ class Session:
             await self._process.wait()
 
     async def request(self, payload: JsonObject) -> JsonObject:
+        # Arguments that are not JSON, such as NaN, are the agent's mistake and must not end the run.
+        line = canonical_json(payload).encode() + b"\n"
+        # An agent that runs out of time mid-call must not leave its reply for the next request to read.
+        return await asyncio.shield(asyncio.ensure_future(self._exchange(line)))
+
+    async def _exchange(self, line: bytes) -> JsonObject:
         process = self._process
         if process is None or process.stdin is None or process.stdout is None or process.stderr is None:
             raise InfraError("session is not running")
         async with self._lock:
-            process.stdin.write(canonical_json(payload).encode() + b"\n")
-            await process.stdin.drain()
-            line = await asyncio.wait_for(process.stdout.readline(), timeout=60)
-            if not line:
+            try:
+                process.stdin.write(line)
+                await process.stdin.drain()
+                answer = await asyncio.wait_for(process.stdout.readline(), timeout=SESSION_TIMEOUT)
+            except TimeoutError as error:
+                raise InfraError(f"session did not answer in {SESSION_TIMEOUT:.0f} seconds") from error
+            except (OSError, ValueError) as error:
+                raise InfraError(f"session cannot be reached: {error}") from error
+            if not answer:
                 detail = (await process.stderr.read()).decode(errors="replace")[-2000:]
                 raise InfraError(f"session exited: {detail}")
-        reply: JsonObject = json.loads(line)
+        try:
+            reply: JsonObject = json.loads(answer)
+        except ValueError as error:
+            raise InfraError(f"session wrote something that is not JSON: {answer[:200]!r}") from error
         return reply
 
     async def tools(self) -> list[ToolSpec]:
@@ -133,11 +149,28 @@ class Workspace:
         docker("cp", str(source), f"{self._name}:{target}")
 
     def copy_out(self, source: str, target: Path) -> bool:
-        """False when the agent never made the file."""
+        """False when the agent never made the file, or made a link or a pipe in its place."""
         if docker_exec(self._name, ["test", "-e", source], 30).returncode != 0:
             return False
         docker("cp", f"{self._name}:{source}", str(target))
+        return keep_plain_files(target)
+
+
+def keep_plain_files(path: Path) -> bool:
+    """Remove everything but ordinary files and folders. False when `path` itself had to go.
+
+    `docker cp` keeps links as they are, so a submitted one could lead to the verifier's own reference answer.
+    """
+    mode = path.lstat().st_mode
+    if stat.S_ISREG(mode):
         return True
+    if not stat.S_ISDIR(mode):
+        path.unlink()
+        return False
+    path.chmod(0o755)  # A closed folder could hide a link from us, but not from a verifier that runs as root.
+    for entry in list(path.iterdir()):
+        keep_plain_files(entry)
+    return True
 
 
 def docker_exec(name: str, command: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes]:
