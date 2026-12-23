@@ -1,0 +1,31 @@
+name: Publish the site
+# Only by hand, and only once the owner has chosen GitHub Actions as the source in Settings > Pages.
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: site
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: uv sync
+      - run: uv run python -m core.cli site site.local --url "$ADDRESS"
+        env:
+          ADDRESS: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site.local
+      - uses: actions/deploy-pages@v4
+        id: deploy

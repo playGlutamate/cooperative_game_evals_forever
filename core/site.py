@@ -13,7 +13,7 @@ from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
-from core import cards, gallery, replay
+from core import browser, cards, gallery, replay
 from core.errors import UsageError
 from core.gallery import Gallery
 
@@ -23,15 +23,24 @@ LOCAL_WORDS = "All of it runs on your own machine."
 SUFFIXES = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg"}
 
 
-def write(folder: Path, address: str = "") -> int:
-    """Fills a new or empty folder, and returns how many files there are."""
+def write(folder: Path, address: str = "", *, games: bool = False) -> int:
+    """Fills a new or empty folder, and returns how many files there are.
+
+    With `games`, those that can run in a browser alone are in it to play. That needs a network, for Python.
+    """
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise UsageError(f"{folder} is not an empty folder. Name a new one, so that nothing is overwritten")
     shown = Gallery()
     if shown.problem:
         raise UsageError(shown.problem)
+    playable = browser.write(folder / "play") if games else {}
     # What this machine lacks, such as an emulator, does not matter to a visitor.
-    shown.games = {name: dataclasses.replace(game, fix="", web="") for name, game in shown.games.items()}
+    shown.games = {
+        name: dataclasses.replace(
+            game, fix="", web=f"play/{playable[game.name]}" if game.name in playable else ""
+        )
+        for name, game in shown.games.items()
+    }
     page, files = shown.html(), {}
 
     def place(link: re.Match[str]) -> str:
@@ -53,7 +62,7 @@ def write(folder: Path, address: str = "") -> int:
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(make())
-    return len(files)
+    return sum(file.is_file() for file in folder.rglob("*"))
 
 
 def _file(shown: Gallery, what: str, name: str, address: str) -> tuple[str, Callable[[], bytes]]:
@@ -96,9 +105,13 @@ def _attempt(shown: Gallery, name: str, address: str) -> str:
 
 
 def cmd_site(args: argparse.Namespace) -> bool:
-    count = write(args.folder, args.url or "")
+    count = write(args.folder, args.url or "", games=not args.no_games)
     size = sum(file.stat().st_size for file in args.folder.rglob("*") if file.is_file())
     print(f"wrote {count} files, {size / 1e6:.0f} MB: open {args.folder / 'index.html'}")
+    if not args.no_games:
+        # Browsers run no Python for a page that was opened from disk.
+        print(f"To play too: uv run python -m http.server --bind 127.0.0.1 --directory {args.folder}")
+        print("and open http://127.0.0.1:8000/")
     return True
 
 
@@ -112,4 +125,5 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     site = commands.add_parser("site", help="write the gallery as plain files, to publish or open from disk")
     site.add_argument("folder", type=Path, help="a new folder")
     site.add_argument("--url", type=_address, help="where it will be, for previews of links")
+    site.add_argument("--no-games", action="store_true", help="only to watch; needs no network")
     site.set_defaults(run=cmd_site)
