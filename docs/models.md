@@ -74,7 +74,8 @@ in the real containers, and not yet with a real agent.
 ## Which task first?
 
 `predict_the_board` suits a small model. It needs no pictures, gives its rules in writing, and grades ten questions that
-climb from easy to hard, so the verdict shows how far the model got. The play tasks also give partial credit, but expect
+climb from easy to hard, so the verdict shows how far the model got. `first_night` is the next step: a game with simple
+tools, explained rules and four goals that each count. The play tasks also give partial credit, but expect
 the model to find out the rules by itself.
 
 ## What is the same for every model
