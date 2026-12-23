@@ -38,6 +38,16 @@ def test_the_trainer_of_the_game_gets_the_folder_and_the_options(game, tmp_path)
     assert told == ["--out", str(folder), "--seed", "7", "--rounds", "3", "--quick"]
 
 
+def test_a_part_of_the_bot_can_be_trained_alone(game, tmp_path):
+    (game.environment / "part.py").write_text(SCRIPT.replace("told.json", "part.json"), encoding="utf-8")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('\n[train.parts]\nfight = "part.py"\n')
+    assert run("counter", "--only", "fight", "--out", tmp_path / "bot")
+    assert (tmp_path / "bot" / "part.json").is_file()
+    with pytest.raises(UsageError, match="Did you mean fight"):
+        run("counter", "--only", "figth")
+
+
 def test_a_trainer_that_fails_is_not_a_success(game, tmp_path):
     assert not run("counter", "--new", "--out", tmp_path / "bot")
 

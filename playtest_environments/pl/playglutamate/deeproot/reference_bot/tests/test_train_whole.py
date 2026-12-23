@@ -1,0 +1,119 @@
+"""The training of the whole plan. The tiny form of it is the real thing with small numbers."""
+
+import json
+import random
+import re
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(HERE), str(HERE.parent / "environment")]
+
+import train_live  # noqa: E402
+import train_whole  # noqa: E402
+from deeproot.blocks import RECIPES  # noqa: E402
+from train import FIGHT  # noqa: E402
+from wishes import LIMITS, WISHES, Wisher, in_order  # noqa: E402
+
+SMALL = replace(train_whole.QUICK, crowd=4, again=2, checks=1, tests=1)
+
+
+def lines(folder):
+    rows = [json.loads(line) for line in (folder / "rounds.jsonl").read_text().splitlines()]
+    return [{key: value for key, value in row.items() if key != "seconds"} for row in rows]
+
+
+def train(folder, rounds):
+    return train_live.train(folder, rounds, SMALL, train_whole.WholeTrainer)
+
+
+@pytest.fixture(scope="module")
+def whole(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("whole")
+    assert train(folder, 2)
+    return folder
+
+
+def test_the_lines_say_what_training_md_promises(whole):
+    start, *middle, test = lines(whole)
+    rounds = [row for row in middle if row["kind"] == "round"]
+    assert (start["schema"], test["kind"]) == ("deeproot-training/1", "test")
+    assert [row["stage"] for row in rounds] == ["untrained", "whole game", "whole game"]
+    assert [row["film"]["of"] for row in rounds] == ["best plan"] * 3
+    assert all(row["plan"] == in_order(row["numbers"]) for row in rounds)
+    first = [row for row in middle if row["kind"] == "member" and row["round"] == 1]
+    assert [row["member"] for row in first[: SMALL.crowd]] == [*range(SMALL.crowd)]
+    again = first[SMALL.crowd :]  # the best have a second line, with all their worlds
+    assert [row["games"] for row in again] == [1 + SMALL.worlds] * SMALL.again
+    assert set(rounds[1]["kept"]) <= {row["member"] for row in again}
+    assert all(len(row["reached"]) == 9 for row in first)
+    told = (HERE / "TRAINING.md").read_text()
+    for row in (start, *middle, test):
+        assert not [field for field in row if field != "kind" and f"`{field}`" not in told]
+
+
+def test_a_stopped_training_ends_where_an_unbroken_one_does(whole, tmp_path):
+    assert train(tmp_path, 1)
+    assert train(tmp_path, 2)
+    assert [r for r in lines(tmp_path) if r["kind"] != "test"] == [
+        r for r in lines(whole) if r["kind"] != "test"
+    ]
+
+
+def test_one_kind_of_training_does_not_go_on_in_the_folder_of_another(whole):
+    with pytest.raises(SystemExit, match="another kind of training"):
+        train_live.train(whole, 3, train_live.QUICK)
+
+
+def test_it_starts_from_dice():
+    plans = [train_whole.dice(random.Random(seed)) for seed in range(40)]
+    assert len({tuple(in_order(plan)) for plan in plans}) == 40
+    assert all(plan[name] == 0 for plan in plans for name in FIGHT)
+    lives = [train_whole.life((plan, 1000 + i, 1200, 500)) for i, plan in enumerate(plans)]
+    assert max(life["reached"] for life in lives) <= 3
+    assert sum(life["reached"] == 0 for life in lives) >= 10
+
+
+def test_children_stay_within_the_limits():
+    rng = random.Random(1)
+    plans = [train_whole.dice(rng) for _ in range(4)]
+    refusals = [{"ingot": {"coal": 1, "furnace": 1}, "iron_pick": {"ingot": 4}}] * 4
+    for _ in range(300):
+        new = train_whole.child(rng, plans, refusals)
+        assert set(new) == set(plans[0])
+        assert len(in_order(new)) == len(set(in_order(new))) <= len(WISHES)
+        assert all(low <= new[name] <= high for name, (low, high) in LIMITS.items())
+
+
+def test_the_bot_learns_what_is_missing_from_the_game_alone():
+    """It wishes for a pick and has nothing. No recipe stands in its own files."""
+    plan = train_whole.with_wishes(dict.fromkeys(LIMITS, 1.0) | dict.fromkeys(FIGHT, 0.0), ["workbench"])
+    game, bot = train_live.Game(3), Wisher(plan)
+    for _ in range(12):
+        action = bot.act(game.observe())
+        game.step(action["name"], action.get("args"))
+    assert bot.refusals == {"workbench": {"plank": 6}}
+    new = train_whole.heed(random.Random(0), plan, ["workbench"], bot.refusals)
+    assert sorted(new) == ["plank", "workbench"]
+    source = (HERE / "wishes.py").read_text() + (HERE / "train_whole.py").read_text()
+    assert "deeproot.blocks import MILESTONES" in source
+    assert not re.search(r"RECIPES|import blocks", source)
+    assert len(RECIPES) == 16
+
+
+def test_a_wish_in_vain_is_set_aside():
+    """Without a pick that cuts it, there is no way to the ore. It must not try for ever."""
+    amounts = dict.fromkeys(LIMITS, 1.0) | dict.fromkeys(FIGHT, 0.0)
+    game, bot, doing = (
+        train_live.Game(3),
+        Wisher(train_whole.with_wishes(amounts, ["iron_ore", "log"])),
+        set(),
+    )
+    while game.status == "playing" and game.step_count < 700:
+        action = bot.act(game.observe())
+        game.step(action["name"], action.get("args"))
+        doing.add(bot.doing)
+    assert {"iron_ore", "log"} <= doing

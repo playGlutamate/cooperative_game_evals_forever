@@ -17,7 +17,10 @@ pair = "web/pair_page.py"
 note = "The reference bot, with numbers set by hand, before any training."
 
 [train]
-script = "../reference_bot/train_live.py"
+script = "../reference_bot/train_whole.py"
+
+[train.parts]
+fight = "../reference_bot/train_live.py"
 
 [[probe]]
 name = "choices with arguments"

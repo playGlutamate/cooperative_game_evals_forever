@@ -1,16 +1,35 @@
 # Train the bot yourself
 
 ```bash
-uv run python -m core.cli train deeproot
+uv run python -m core.cli train deeproot               # the whole game, starting from dice
+uv run python -m core.cli train deeproot --only fight  # only the fight, with a plan written by hand
 ```
 
-This trains the bot on your machine, from the start. No Docker, key, account or network. Stop with Ctrl+C whenever you
+This trains a bot on your machine, from the start. No Docker, key, account or network. Stop with Ctrl+C whenever you
 like: the same command goes on after the last finished round.
 
-**What is learned:** how to move in the fight with the worm, 24 numbers, all 0 at first. **What is not:** the plan of the
-bot, which is written by hand. After round 8, training also changes the 14 numbers of that plan.
+## The whole game
 
-## What to expect
+The bot has a list of wishes, such as `log`, `stone_pick`, `shut_in_at_night` or `go_below`, and always works on the first one that
+is still open. At the start the list is made with dice.
+
+**Learned:** which wishes are on the list, in which order, how much of everything, when to eat, hide and rest, how deep to dig
+for ore, and how to move in the fight with the worm. **Written by hand:** how to find a way, how to do each single thing on the
+list, that a wish without success is set aside for a while, and to strike a creature within reach.
+
+No recipe is given to it. It finds out by trying, and from what the game says when it refuses: after "ingot needs 1 coal", a new
+plan may put coal on its list.
+
+A round tries 128 plans in one world, and the best 20 in six more. The best 14 stay, and the others make way for changed copies of
+them. A plan scores 1 for each milestone and 0.25 for each kind of thing that it had for the first time. Once the plans wake the
+worm, some rounds train the fight instead.
+
+*How far it gets, and how long that takes, is still being measured.*
+
+## Only the fight
+
+Here the plan is written by hand. **Learned:** how to move in the fight, 24 numbers, all 0 at first. After round 8, training also
+changes the 14 numbers of the plan.
 
 Eight rounds and the test took between 3 and 4½ minutes on four cores. We did it with four random seeds:
 
@@ -34,12 +53,12 @@ starts again and keeps the old folder beside the new one.
 
 ## The folder
 
-`runs/deeproot-training/` holds it all:
+`runs/deeproot-training/`, or `runs/deeproot-training-fight/`, holds it all:
 
 | File | What it is |
 |---|---|
 | `rounds.jsonl` | One line for each event. A program that shows the training needs only this and the films |
-| `films/003.json` | The game that the bot played after round 3, as `deeproot-film/1` |
+| `films/003.json` | The game that the bot played after round 3, as `deeproot-film/1`. Like all games here it ends when nothing new has happened for 1,500 steps |
 | `numbers.json` | The numbers of the bot as it is now. `run.py --checkpoint` plays with them |
 | `state.json` | What the next start needs to go on |
 
@@ -56,9 +75,9 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | Field | |
 |---|---|
 | `schema` | `deeproot-training/1` |
-| `settings` | `crowd`: members of a population. `keep`: how many the next round is built on. `fights`, `games`: worlds for each member. `checks`, `tests`: worlds for looking and for the test |
+| `settings` | `crowd`: members of a round. `keep`: how many the next round is built on. `checks`, `tests`: worlds for looking and for the test. The others are explained in the trainers |
+| `learns` | In two sentences: what is learned and what is written by hand |
 | `milestones` | The names of the nine milestones, in order |
-| `fight_rounds` | After this round, members play whole games |
 | `rounds` | How many are planned. It changes when somebody trains further |
 | `check_seeds`, `test_seeds` | The first and the last world of each kind |
 | `film_seed`, `cores` | The world of the films, and the processors of this machine |
@@ -68,7 +87,7 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | Field | |
 |---|---|
 | `round`, `stage` | `stage` is `fight` or `whole game` |
-| `member` | Its number. Number 0 is the bot as the round began |
+| `member` | Its number. In the training of the whole game the best members play more worlds and get a second line in the same round, which replaces the first |
 | `games`, `wins` | In a round of fights, members start where the worm wakes, and a win is a beaten worm. In a round of whole games it is the bloom |
 | `score` | What training goes by. Do not compare scores between the two stages, which count differently |
 | `damage` | The share of the worm's health that it took away, on average |
@@ -82,11 +101,12 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `seconds` | Time spent on training so far, without the pauses |
 | `seeds` | The worlds that the members played |
 | `kept`, `best_member` | The numbers of the members that the next round is built on, the best first, and the first of them |
-| `best`, `mean` | Of the scores |
+| `best`, `mean` | The score of the best member, and the mean of all |
+| `plan` | Only for the whole game: the list of wishes, the first one first |
 | `numbers` | The bot after the round, by name |
-| `spread` | How widely the next round will search around each number |
+| `spread` | How widely the next round will search around each number, or how much the kept plans differ in it |
 | `check` | The bot after the round, on worlds that training never uses: `seeds` (first and last), `games`, `wins`, `mean_milestones`, and `reached`, the number of worlds for each milestone |
-| `film` | The bot after the round in world 4242, which was chosen before anybody had seen it played: `file`, `of`, `seed`, `won`, `milestones`, `steps`. `of` is `centre`: the same bot as in `check`, not the best member, whose score is flattered by luck |
+| `film` | The bot after the round in world 4242, which was chosen before anybody had seen it played: `file`, `of`, `seed`, `won`, `milestones`, `steps`. `of` says which bot it is, always the same as in `check`: the `centre` of the search in the training of the fight, and the `best plan` of the round in that of the whole game |
 
 **`stop`**, the last line after Ctrl+C. It has no other fields.
 
