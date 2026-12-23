@@ -83,7 +83,8 @@ def test_playback_finds_the_first_difference(repo):
 
 
 def test_playback_can_start_anywhere_or_be_skipped(repo, capsys):
-    later = dataclasses.replace(play(repo.game, []), initial_state={"count": 2})
+    won = play(repo.game, ["add", "add", "add"])
+    later = dataclasses.replace(won, initial_state=won.steps[1].state, steps=won.steps[2:])
     write_json(repo.rollout / "replay.json", later)
     assert failures() == []
     modified = dataclasses.replace(later, outcome=Status.WON, meta={"resimulate": False})
@@ -232,3 +233,30 @@ def test_every_mode_of_an_environment_is_probed(repo):
     checks = probe_environment(repo.environment)
     assert [c.name for c in checks][2:] == [f"from two: {c.name}" for c in checks[:2]]
     assert all(c.passed for c in checks)
+
+
+def test_a_lost_game_cannot_be_posted_as_a_pass(repo):
+    write_json(repo.rollout / "replay.json", play(repo.game, ["add"]))
+    assert failures() == ["verdict agrees with the replay"]
+    lost = Verdict(passed=False, reward=0.0, summary="counted to one")
+    write_json(repo.rollout / "rollout.json", make_record(repo.task, verdict=lost))
+    assert failures() == []
+
+
+@pytest.mark.parametrize(
+    ("outcome", "winner", "fits"),
+    [
+        (Status.WON, 0, True),
+        (Status.LOST, 1, True),
+        (Status.PLAYING, None, True),
+        (Status.PLAYING, 0, True),
+        (Status.PLAYING, 1, True),
+        (Status.LOST, 0, False),
+        (Status.WON, 1, False),
+        (Status.WON, None, False),
+    ],
+)
+def test_the_winner_of_a_match_is_the_one_in_the_replay(repo, outcome, winner, fits):
+    replay = dataclasses.replace(play(repo.game, ["add"]), outcome=outcome)
+    verdict = Verdict(passed=True, reward=1.0, summary="", winner=winner)
+    assert rollouts.check_outcome(replay, verdict, competitive=True).passed is fits

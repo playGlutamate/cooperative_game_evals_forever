@@ -57,6 +57,12 @@ one-hit TURBOSMAK above is Claude Opus 5.6's work.
 </tr>
 <tr>
 <td width="50%" valign="top">
+<img src="docs/media/hush.webp" width="100%" alt="A small submarine slips past a long red sea beast in a dark cave, while its crew talks">
+<br><b><a href="playtest_environments/pl/playglutamate/hush/environment/README.md">HUSH</a></b> · <a href="docs/results.md#hush">1 eval</a>
+<br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
+Above is a scripted crew: no model has tried it yet.
+</td>
+<td width="50%" valign="top">
 <img src="docs/media/neapholm.webp" width="100%" alt="A small hexagon island grows fields, houses, a lighthouse and a ring of dykes while the sea rises around it">
 <br><b><a href="playtest_environments/pl/playglutamate/neapholm/environment/README.md">Neapholm</a></b> · <a href="docs/results.md#neapholm">1 eval</a>
 <br>Keep an island above a rising sea for 24 nights. The tide table is known from the start, so all of it is planning. No
@@ -95,8 +101,9 @@ project began as a prompt: read it in the [constitution](CONSTITUTION.md).
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-One attempt per model on every task run so far, so this shows that the tasks work, not how the models rank. Every attempt is here with
-its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
+One attempt per model on every task run so far, Opus at high effort and Haiku at its default. So this shows that the tasks
+work, not how the models rank. Every attempt is here with its full log, wins and failures alike:
+[what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
 
 ```bash
 # watch the four agents at the top of this page win
