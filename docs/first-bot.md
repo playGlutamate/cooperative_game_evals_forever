@@ -187,5 +187,12 @@ Your bot hardly ever wins a wood yet. The way on is always the same: measure, re
 line `lost in` says where to look first. `cards.py` in the game's folder has every card and foe, and `RULES` in `text.py`
 explains the words.
 
-The same bot file is what the task [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker)
-asks of a model. It has to win 42 of 60 hidden woods, and gets none of the help that you had here.
+These tasks ask the same of a model, each step harder than the one before. You can sit down in its place, too: their pages say how.
+
+| Step | Wickerwood, cards | Deeproot, blocks |
+|---|---|---|
+| Improve a small bot, with a command that tells why it lost | [`halfway_bot`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/halfway_bot): cross half the wood | [`night_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/night_bot): survive one night |
+| Win the whole game, with no help at all | [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) |
+
+In [`teach_a_worm`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm) nobody writes the rules: you train a
+worm with a search until it crawls.

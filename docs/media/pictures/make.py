@@ -14,6 +14,7 @@ import importlib
 import itertools
 import json
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -446,6 +447,46 @@ def build_the_walker(folder: Path) -> Image.Image:
     return grid([shoot(wood_page(moments[n]), folder / f"{n}.png", size=size) for n in chosen], 2)
 
 
+def halfway_bot(folder: Path) -> Image.Image:
+    """The example bot of the task in the wood of seed 1, in the last turn of the fight that it loses."""
+    cards = module(WOOD / "environment", "wickerwood.cards")
+    sys.modules["cards"] = cards  # beside the bot, as in the agent's workspace
+    task = WOOD / "derived_tasks" / "halfway_bot" / "task"
+    observe = module(task / "shared", "watching").observe
+    bot = module(task / "workspace" / "bot", "bot").Bot()
+    game = last = module(WOOD / "environment", "wickerwood.engine").Game(1)
+    turn = None
+    while game.phase != "lost":
+        if game.fight and (game.floor, game.fight.turn) != turn:
+            turn, last = (game.floor, game.fight.turn), game.copy()
+        game.pick(game.options()[bot.act(observe(game)) - 1])
+    return Image.open(shoot(wood_page(last), folder / "last.png", size=(1160, 725)))
+
+
+def teach_a_worm(folder: Path) -> Image.Image:
+    """The reference solution on its way to a bite, in the first open life in which no joint is limp."""
+    task = ROOT / "derived_tasks" / "teach_a_worm"
+    world = module(task / "task" / "shared", "crawl")
+    numbers = json.loads((task / "task" / "solution" / "numbers.json").read_text(encoding="utf-8"))
+    for seed in itertools.count(1):
+        track: list[Any] = []
+        world.crawl(numbers, seed, track)
+        if track[0][7] == world.JOINTS and track[-1][6]:
+            break
+    steps = [{"body": world.shape(*step[:4]), "food": step[4:6], "eaten": step[6]} for step in track]
+    at = next(n for n, step in enumerate(steps) if step["eaten"]) - 25
+    [draw] = re.findall(r"^function drawLife.*?^}", (task / "watch/page.js").read_text("utf-8"), re.S | re.M)
+    script = f"""const WIDE = 960, HIGH = 540, SCALE = 34; {draw}
+      const canvas = document.querySelector("canvas");
+      drawLife(canvas.getContext("2d"), {json.dumps({"limp": world.JOINTS, "steps": steps})}, {at});"""
+    page = (
+        f"<style>body {{ margin: 0 }}</style><canvas width=960 height=540></canvas><script>{script}</script>"
+    )
+    whole = Image.open(shoot(page, folder / "worm.png", size=(960, 540))).convert("RGB")
+    left, top = whole.width // 2 - 560, whole.height // 2 - 350
+    return whole.crop((left, top, left + 1120, top + 700))
+
+
 def two_walkers(folder: Path) -> Image.Image:
     """The reference solution in the page that shows both players."""
     task = WOOD / "derived_tasks" / "two_walkers"
@@ -460,10 +501,11 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
-TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, where_was_this, what_went_wrong, draw_the_world,
+TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, teach_a_worm, where_was_this, what_went_wrong,
+         draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
          extract_first_frame, extract_sprites, extract_audio,
-         through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
+         through_the_wood, best_line, two_walkers, halfway_bot, build_the_walker]  # fmt: skip
 
 
 def deeproot(folder: Path) -> Image.Image:

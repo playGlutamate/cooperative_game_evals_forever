@@ -50,7 +50,8 @@ class PageHandler(Handler):
     def _mates(self, what: str, value: object) -> JsonObject:
         """The page is told what the player's station knows, and the whole cave only when the dive is over."""
         if what == "start":
-            self.server.alone = Alone(value)
+            asked = value if isinstance(value, dict) else {"station": value}
+            self.server.alone = Alone(asked.get("station"), asked.get("cave"))
         alone = self.server.alone
         if alone is None:
             raise RoomError("There is no dive now.")

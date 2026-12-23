@@ -4,11 +4,13 @@ Throw one comet. Let gravity carry it through every ring.
 
 ![One launch threads all five rings of the third level](../../../../../docs/media/perihelion.gif)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/perihelion/page/play.py
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
+Open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
 picks another port.
 
 ## Rules

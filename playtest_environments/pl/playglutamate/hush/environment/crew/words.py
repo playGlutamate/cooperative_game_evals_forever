@@ -27,12 +27,12 @@ WORDS = frozenset(
     know lair last later lead least leave left less level little long loud louder low lower lure
     maybe me middle mine more most move moving my near nearest need needs next no nobody noise noisy
     north not nothing now of off ok okay on one only or other our out over past path pick ping
-    please point position quick quiet reach ready really right risk rock round rounds safe same say
+    please point position quick quiet reach ready really right risk roar roars rock round rounds safe same say
     says second see should show side silent slow slowly some somewhere sonar soon sorry sound south
     sprint start station stay steer step steps still stop straight submarine sure swim take tell
     than thanks that the their them then there they think third this three tight time to together
-    too top towards trapped tunnel turn two under until up us use wait wake wakes wall want wants was
-    watch water way we well west what when where which who why will winch with without wrong yes yet
+    too top towards trapped tunnel turn two under until up us use vent vents wait wake wakes wall want wants
+    was watch water way we well west what when where which who why will winch with without wrong yes yet
     you your zero
     """.split()
 )

@@ -1,5 +1,6 @@
 // One person at one station, with three scripted mates at the others. The server decides who knows what: it sends
 // this player's screen and what the crew said, and the cave itself only when the dive is over.
+import { showEnding } from "./ending.js";
 import { drawState } from "./render.js";
 import { chartScale, drawChart, drawHelm, drawSonar } from "./screens.js";
 import { play as sound } from "./sound.js";
@@ -9,10 +10,10 @@ const ARROWS = { left: "◀", up: "▲", down: "▼", right: "▶" };
 const KEYS = { ArrowLeft: "left", ArrowUp: "up", ArrowDown: "down", ArrowRight: "right" };
 const DELTAS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const GEARS = { silent: [1, 2, 0], cruise: [3, 6, 1], sprint: [5, 10, 3] }; // steps, loudness, battery
-const ENDINGS = { won: "Everybody is out!", sunk: "The beast sank you.", no_air: "The air is gone." };
 const DARK_MS = 1500; // the round itself, which nobody sees
 const LINE_MS = 380;
 const REPLAY_MS = 2400;
+const HOLD_MS = 3000;
 
 const $ = (selector) => document.querySelector(`#aboard ${selector}`);
 const stillness = matchMedia("(prefers-reduced-motion: reduce)");
@@ -20,6 +21,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let leave = () => {};
 let post = "helm";
+let cave = "the_cave";
 let view = null;
 let course = [];
 let busy = false;
@@ -146,6 +148,7 @@ function hear(orders, plan, next) {
   if (plan === null || plan.length) sound("engine", { steps: 3 });
   if (orders.decoy) sound("decoy", { delay: 0.1 });
   const events = next.events ?? [];
+  if (events.includes("roar")) sound("vent", { delay: 0.1 });
   if (events.includes("bump")) sound("bump", { delay: 0.5 });
   if (events.includes("rescue")) sound("winch", { delay: 0.4 });
   if (events.includes("wakes")) sound("wakes", { delay: 0.9 });
@@ -186,6 +189,7 @@ async function speak() {
     $("#hint").textContent = hint();
     document.querySelectorAll("#mates article").forEach((box) => {
       box.classList.toggle("speaking", box.dataset.station === station);
+      if (box.dataset.station === "engine") box.classList.toggle("urgent", /\bNOW\b/.test(lines.engine));
       if (box.dataset.station === station) box.querySelector("p").textContent = text;
     });
     if (station !== post) await wait(stillness.matches ? 0 : LINE_MS);
@@ -198,7 +202,7 @@ function show() {
   const held = document.activeElement?.matches("#bridge button:focus-visible") ? document.activeElement.dataset.key : null;
   $("#post").dataset.station = post;
   $("#post h2").textContent = `You: ${NAMES[post]}`;
-  $("#status").textContent = `Round ${view.round} of 22 · Divers ${view.rescued} of ${view.divers}`;
+  $("#status").textContent = `${view.cave.title} · Round ${view.round} of 22 · Divers ${view.rescued} of ${view.divers}`;
   $("#mates").replaceChildren(...Object.keys(NAMES).filter((s) => s !== post).map(mate));
   $("#post canvas").hidden = post === "engine";
   $("#gauges").hidden = post !== "engine";
@@ -227,6 +231,7 @@ function mate(station) {
 function controls(station) {
   const { orders } = view;
   if (station === "sonar") return [button("Ping", () => ask("ping"), { disabled: orders.pinged, key: "P" })];
+  if (station === "chart" && orders.decoys === null) return post === "chart" ? arrows() : [];
   if (station === "chart") {
     const shots = Object.entries(ARROWS).map(([name, arrow]) => button(arrow, () => ask("decoy", orders.decoy === name ? null : name), {
       pressed: orders.decoy === name, disabled: !orders.decoys, label: `Decoy ${name}`,
@@ -256,8 +261,11 @@ function hint() {
   }
   if (post === "chart") return `The way you call to Helm: ${plan}.`;
   if (post === "sonar") return own().pinged ? "Echo: the real rock around us, and the beast." : capital(own().text.replace("Hydrophone, ", ""));
+  const { roar, expected } = own();
+  const vents = roar === null ? "" : roar === 0 ? "The vents roar NOW! "
+    : `The vents roar in ${roar} ${roar === 1 ? "round" : "rounds"}${expected === null ? "" : `, not ${expected}`}. `;
   const [far, loud, cost] = GEARS[view.orders.gear];
-  return capital(`${view.orders.gear}: up to ${far} ${far === 1 ? "step" : "steps"}, heard ${loud} away, battery ${cost}.`);
+  return vents + capital(`${view.orders.gear}: up to ${far} ${far === 1 ? "step" : "steps"}, heard ${loud} away, battery ${cost}.`);
 }
 
 function gauges() {
@@ -275,7 +283,7 @@ async function start(station) {
   $("#trouble").textContent = "The crew comes aboard…";
   $("#pick").inert = true;
   try {
-    view = await send("start", station);
+    view = await send("start", { station, cave });
   } catch (error) {
     $("#trouble").textContent = `The dive could not start: ${error.message}`;
     return;
@@ -297,17 +305,23 @@ function turn(part) {
 
 async function end() {
   turn("after");
-  $("#verdict").textContent = `${ENDINGS[view.outcome]} ${view.ending}`;
-  await replay();
+  showEnding($(".ending"), view, (station) => (station === post ? "You" : "scripted mate"));
+  await replay({ hold: true });
 }
 
 /** The whole truth, with what Sonar heard and what the player asked for. */
-async function replay() {
+async function replay({ hold = false } = {}) {
   const mine = ++playing;
   const { story } = await send("story");
+  if (hold) {
+    // The last moment first, for a while.
+    $("#said").replaceChildren();
+    frame = { state: story.at(-1).state, start: 0, length: 1 };
+    await wait(HOLD_MS);
+  }
   for (const [i, { state, said }] of story.entries()) {
     if (mine !== playing) return;
-    const told = said.filter(({ name, text }) => name === "Sonar" || (name === NAMES[post] && text.endsWith("!")));
+    const told = said.filter(({ name, text }) => name === "Sonar" || (name === "Engine" && text.includes("roar NOW")) || (name === NAMES[post] && text.endsWith("!")));
     $("#said").replaceChildren(...told.map(({ name, text }) => {
       const line = element("p");
       line.append(element("b", name === NAMES[post] ? "You: " : `${name}: `), text);
@@ -315,6 +329,7 @@ async function replay() {
     }));
     if (i) {
       sound("engine", { steps: Math.max(1, state.sub_path.length - 1) });
+      if (state.sounds.some(({ source }) => source === "vent")) sound("vent");
       if (state.events.includes("rescue")) sound("winch", { delay: 0.5 });
       if (state.events.includes("bite")) sound("bite", { delay: REPLAY_MS / 1000 - 0.4 });
     }
@@ -387,9 +402,13 @@ export function board(back) {
     document.querySelector("#aboard").hidden = true;
     leave();
   }));
+  document.querySelectorAll("#caves button").forEach((b, _, all) => (b.onclick = () => {
+    cave = b.dataset.cave;
+    all.forEach((other) => other.setAttribute("aria-pressed", String(other === b)));
+  }));
   $("#run").onclick = go;
   $("#once-more").onclick = () => start(post);
-  $("#replay").onclick = replay;
+  $("#replay").onclick = () => replay();
   $("#other").onclick = () => { playing += 1; turn("pick"); };
   $("#post canvas").onclick = tap;
   addEventListener("keydown", press);

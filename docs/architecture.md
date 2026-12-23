@@ -67,7 +67,7 @@ that the same moves give the same game.
    `regrade runs/<run_id>` grades the saved work again, and the record says so.
 4. **Retired:** drop it from `benchmarks/`. The folder stays, so old results can be reproduced.
 
-Nothing watches the files that a task copies from `interfaces/`, `core/`, another game or another task, so be careful there.
+Nothing watches the files that a task copies from `interfaces/` and `core/`, so be careful there.
 
 Tasks here are public, so future models may have seen them in training. Compare models released close together, and
 keep private levels of your game for held-out tests.
@@ -82,6 +82,8 @@ git submodule add https://github.com/<user>/<repo> playtest_environments/<shard>
 
 The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically. Link it by its
 `https://` address, and keep it public: our CI fetches it, and checks its tests, tasks and attempts whenever the link moves.
+If the repository disappears later, CI warns and leaves the game out. So let our pages link to that repository, never to a
+file in the folder, which may be empty.
 
 ## Games that cannot be shared
 

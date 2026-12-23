@@ -12,18 +12,20 @@ ended without the stop.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import math
+import multiprocessing
 import os
 import pickle
 import random
 import signal
 import statistics
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass
-from multiprocessing import Pool
 from pathlib import Path
 from typing import Any
 
@@ -391,6 +393,29 @@ def told(line: Line) -> str:
     return text + f"   world {film['seed']}: {'won' if film['won'] else 'lost'}, step {film['steps']}"
 
 
+def end(pool: Any, patience: float = 5) -> None:
+    """Ends the other processes. It takes a moment, and never longer than `patience`.
+
+    `Pool.terminate` alone can wait forever: it ends processes that are sending a large result, and then
+    waits for the rest of it, or for its turn to send. What still runs by then is killed.
+    """
+    ending = threading.Thread(target=pool.terminate, daemon=True)
+    ending.start()
+    ending.join(patience)
+    for other in multiprocessing.active_children():
+        other.kill()
+        other.join()
+
+
+@contextlib.contextmanager
+def helpers() -> Iterator[Any]:
+    pool = multiprocessing.Pool(initializer=ignore_ctrl_c)
+    try:
+        yield pool
+    finally:
+        end(pool)
+
+
 def train(folder: Path, rounds: int, settings: Settings) -> bool:
     """True when it got to the end, False when somebody stopped it."""
     training = Training(folder, settings)
@@ -399,7 +424,7 @@ def train(folder: Path, rounds: int, settings: Settings) -> bool:
         for line in training.lines:
             if line["kind"] in ("round", "test"):
                 print(told(line), flush=True)
-    with Pool(initializer=ignore_ctrl_c) as pool:
+    with helpers() as pool:
         try:
             trainer = Trainer(training, pool, rounds)
             if training.round < 0:
@@ -412,7 +437,7 @@ def train(folder: Path, rounds: int, settings: Settings) -> bool:
             if not trainer.tested():
                 trainer.test()
         except KeyboardInterrupt:
-            pool.terminate()
+            ignore_ctrl_c()  # a second one must not break off the clean end
             training.add({"kind": "stop"})
             print("\nStopped. The same command goes on after the last finished round.", flush=True)
             return False

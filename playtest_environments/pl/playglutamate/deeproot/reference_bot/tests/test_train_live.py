@@ -1,6 +1,7 @@
 """The training that a visitor starts. The tiny form of it is the real thing with small numbers."""
 
 import json
+import multiprocessing
 import signal
 import subprocess
 import sys
@@ -122,6 +123,39 @@ def test_ctrl_c_stops_it_cleanly(tmp_path):
     assert "Stopped." in out
     assert "Traceback" not in errors
     assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
+
+
+def test_a_second_ctrl_c_does_not_break_off_the_clean_end(tmp_path, monkeypatch):
+    """`core.cli train` sends one more after three seconds, which a slow computer may still need."""
+
+    def stopped(self):
+        raise KeyboardInterrupt
+
+    add, before = train_live.Training.add, signal.getsignal(signal.SIGINT)
+
+    def slowly(self, line):
+        if line["kind"] == "stop":
+            signal.raise_signal(signal.SIGINT)
+        add(self, line)
+
+    monkeypatch.setattr(train_live.Trainer, "first_look", stopped)
+    monkeypatch.setattr(train_live.Training, "add", slowly)
+    try:
+        assert not train_live.train(tmp_path / "bot", 1, train_live.QUICK)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
+
+
+def test_the_end_does_not_wait_for_a_process_that_was_cut_off():
+    """Killed while it sent a result, it keeps the turn to send. `Pool.terminate` then never returns."""
+    with train_live.helpers() as pool:
+        assert pool.apply(abs, (-1,)) == 1
+        pool._outqueue._wlock.acquire()
+        started = time.monotonic()
+        train_live.end(pool, patience=1)
+        assert time.monotonic() - started < 20
+        assert not multiprocessing.active_children()
 
 
 def test_a_new_start_keeps_the_earlier_training(tmp_path):

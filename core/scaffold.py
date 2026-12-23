@@ -103,6 +103,7 @@ def cmd_new(args: argparse.Namespace) -> bool:
     if new_game:
         print(f"Created {(home / 'environment').relative_to(root).as_posix()}\n\nIt all works already. Try:")
         print(f"  {CLI} play {home.name}")
+        print(f"  {CLI} gallery    (your game stands beside the others)")
         print(f"  uv run pytest {home.relative_to(root).as_posix()}")
         print(f"  {CLI} check {task}    (needs Docker)")
         print(f"\nThen make the game yours, starting in environment/{home.name}/env.py.")

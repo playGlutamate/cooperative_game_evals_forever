@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import random
+import re
 import socket
 import threading
 import time
@@ -16,7 +17,7 @@ from crew import server
 from crew.room import AWAY_AFTER, Room, RoomError
 from hush import engine
 from hush.engine import Gear, Station
-from hush.env import HushEnv
+from hush.env import ROOT, HushEnv
 
 from interfaces import Action
 
@@ -85,7 +86,7 @@ def test_nobody_is_sent_what_belongs_to_another_station():
     shown = {station: room.view(key) for station, key in at.items()}
     common = {
         "version", "phase", "you", "people", "seats", "mine", "chat", "round", "ready", "felt", "events",
-        "screens", "rescued", "divers", "lost_to",
+        "screens", "rescued", "divers", "lost_to", "cave",
     }  # fmt: skip
     for station, view in shown.items():
         assert set(view) == common and set(view["screens"]) == {station}
@@ -93,7 +94,7 @@ def test_nobody_is_sent_what_belongs_to_another_station():
     assert set(shown["helm"]["screens"]["helm"]) == {"at", "rock", "gear", "steps", "course", "bump"}
     # The chart must not know of the fallen rock, nor of the submarine.
     chart = shown["chart"]["screens"]["chart"]
-    assert set(chart) == {"chart", "divers", "lair", "exit", "decoys", "decoy"}
+    assert set(chart) == {"chart", "divers", "lair", "exit", "decoys", "decoy", "vents"}
     assert chart["chart"] != HushEnv().state()["grid"]
     with pytest.raises(RoomError, match="not over"):
         room.story()
@@ -356,3 +357,11 @@ def test_news_arrives_as_soon_as_there_is_some(game):
 def test_without_an_address_only_this_machine_can_connect(game):
     assert game.server_address[0] == "127.0.0.1" and game.link.startswith("http://127.0.0.1:")
     assert set(Station) == set(STATIONS)
+
+
+@pytest.mark.parametrize("page", ["crew/web/index.html", "web/index.html"])
+def test_every_id_on_a_page_is_there_once(page):
+    """A menu once had the id of the replay's canvas, and no crew could watch its dive."""
+    text = (ROOT / page).read_text(encoding="utf-8")
+    found = re.findall(r'\bid="([^"]+)"', text)
+    assert found and len(found) == len(set(found))

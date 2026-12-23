@@ -131,7 +131,7 @@ def test_a_linked_game_is_fetched_where_it_is_checked():
     """Without its files, the plan would find no task in it, and the other two jobs nothing to test."""
     jobs = dict(re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\s*\n|  #.*\n)+)", WORKFLOW, re.MULTILINE))
     for name in ("plan", "quick", "tasks"):
-        assert "submodules: true" in jobs[name], name
+        assert ".github/fetch_linked_games.sh" in jobs[name] and "fetch-depth: 2" in jobs[name], name
 
 
 def test_the_site_checks_no_task():
