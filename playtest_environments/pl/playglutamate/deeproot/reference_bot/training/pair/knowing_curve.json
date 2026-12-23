@@ -1,0 +1,38 @@
+{
+ "curve_seeds": [
+  12000,
+  12039
+ ],
+ "rows": [
+  {
+   "round": 0,
+   "games": 40,
+   "wins": 0,
+   "mean_milestones": 6.55
+  },
+  {
+   "round": 3,
+   "games": 40,
+   "wins": 0,
+   "mean_milestones": 6.5
+  },
+  {
+   "round": 6,
+   "games": 40,
+   "wins": 0,
+   "mean_milestones": 6.55
+  },
+  {
+   "round": 9,
+   "games": 40,
+   "wins": 0,
+   "mean_milestones": 6.5
+  },
+  {
+   "round": 12,
+   "games": 40,
+   "wins": 0,
+   "mean_milestones": 6.55
+  }
+ ]
+}

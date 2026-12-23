@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "xxownerxx/xxgamexx/xxtaskxx"
+version = "0.1.0"
+title = "xxtasktitlexx"
+kind = "session"
+capabilities = ["interactive_rule_discovery"]
+
+[agent]
+players = 1
+max_turns = 120
+timeout_sec = 1800
+
+[verifier]
+timeout_sec = 120

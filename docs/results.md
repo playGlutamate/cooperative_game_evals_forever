@@ -16,6 +16,7 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 | [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
 | [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level) | Design a level whose shortest win is as long as possible. 300 moves pass | Not run yet | Not run yet |
+| [`predict_the_board`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself | Not run yet | Not run yet |
 | [`port_to_gba`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/port_to_gba) | Turn the Python game into a Game Boy Advance cartridge that plays the same, on levels it has not seen | Not run yet | Not run yet |
 
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
@@ -38,6 +39,81 @@ repository, not its source.
 
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
+
+## Deeproot
+
+![The floating island at the start of the run](media/deeproot_island.jpg)
+
+You wake beside a dying sapling. Gather, craft, live through the nights, dig down to the Rootworld, beat the worm that eats
+the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
+original, and inspired by METR's Minecraft Bot tasks.
+
+![A bot fights the worm underground, then the dying tree blooms](media/deeproot_win.webp)
+
+Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
+
+```bash
+uv run python -m core.cli replay deeproot            # one whole game
+uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
+uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
+```
+
+The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
+under slightly older rules. Its plan is still written by hand, and it has since learned how to move in the fight with the worm. On 200 worlds that it never
+trained on:
+
+| Bot | Won |
+|---|---|
+| **Trained** | **188 of 200** |
+| The same bot, with its fight written by hand | 111 of 200 |
+| Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
+
+![Two pairs of bots fight the same worm. The pair that talks takes it from 182 to 0. The other pair keeps grabbing the root at the same time, and the worm stays at 196 of 200](media/deeproot_pair.webp)
+
+With two players, the worm's shell opens only while one holds the glowing root, and only to the other's sword. Two copies
+that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
+before either pair had played it, and each shows a part of its own fight.
+
+These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+
+| Task | What the agent must do | |
+|---|---|---|
+| [`first_night`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
+| [`down_to_the_roots`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots) | Play the rest of the game through tools, from the second morning to the bloom. Each of the five goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots/picture.jpg" width="240" alt="A keeper in iron armour strikes the stunned worm"> |
+| [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
+| [`fix_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
+| [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms) | Write a program that gets to know a new worm in 300 steps of practice, then beats it. It must win 64% of its fights with 240 hidden worms | |
+| [`two_bots_one_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into two that win together: one opens the worm's shell, the other strikes. They must win 17 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world/picture.jpg" width="240" alt="One keeper holds the glowing root while the other stands at the worm"> |
+| [`where_was_this`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
+| [`what_went_wrong`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
+| [`twelve_wells`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells) | As a team of four, find water in twelve fields with few readings each, relying on what the others report | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells/picture.jpg" width="240" alt="Four keepers in fields of sand and clay, some with a stone well"> |
+| [`draw_the_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world) | Write a program that draws any world from any camera by an exact rule. 98% of the pixels must be right in 18 of 20 hidden pictures | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="240" alt="Four pictures in flat colours: an island from above, a lake, a glowing cave and a wood"> |
+
+No model has been run on these tasks yet.
+
+## Wickerwood
+
+A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a
+season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
+([how we measured](../playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
+run on its tasks yet.
+
+![Two bots in the same wood. One falls on floor 17, the other reaches the Feller on floor 20 and falls there](media/wickerwood_learning.webp)
+
+*Our bot before and after training, in one wood that was fixed before anybody had seen it played. Both lose here, the trained
+one three floors later. The command below also has a second wood, fixed in the same way, where both win. Two woods say
+little: on 200 others, training took the bot from 55 wins to 170.*
+
+```bash
+uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
+```
+
+| Task | What the agent must do | |
+|---|---|---|
+| [`through_the_wood`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood/picture.jpg" width="240" alt="A map of twenty floors with many paths"> |
+| [`best_line`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line/picture.jpg" width="240" alt="A walker faces the Hollow Stag with five cards in hand"> |
+| [`two_walkers`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers/picture.jpg" width="240" alt="Two players side by side, each with their own hand and a short message"> |
+| [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | Write a program that plays the whole game, with no score to go by. It must win 42 of 60 hidden woods. The search program wins too few, and our trained one wins 170 of the 200 above | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/picture.jpg" width="240" alt="Four moments of one wood: the map, a choice of cards, the last fight and the win"> |
 
 ## Perihelion
 

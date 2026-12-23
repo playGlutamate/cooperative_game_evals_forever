@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from core.errors import UsageError, suggest
+from core.models import TOGETHER, VERSUS, seat
 from interfaces import PlayerModel
 from interfaces.serialization import JsonObject
 
@@ -17,8 +18,6 @@ REPO = Path(__file__).resolve().parent.parent
 ENVIRONMENTS = REPO / "playtest_environments"
 TASK_SCHEMA = "cge-task/1"
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")
-VERSUS, TOGETHER = "_vs_", "_and_"
 
 type TaskKind = Literal["session", "workspace"]
 
@@ -65,17 +64,16 @@ class Task:
         """Who plays each seat, player 1 first. One value means everyone."""
         for what, values in (("model", models), ("effort", efforts or ["default"])):
             if len(values) not in (1, self.players):
-                raise ValueError(
-                    f"{self.id} has {self.players} player(s), so give 1 or {self.players} {what}s, "
+                raise UsageError(
+                    f"{self.id} is for one player, so give one {what}, not {len(values)}"
+                    if self.players == 1
+                    else f"{self.id} has {self.players} players, so give 1 or {self.players} {what}s, "
                     f"not {len(values)}"
                 )
-        for model in models:
-            if not MODEL_NAME.fullmatch(model) or VERSUS in model or TOGETHER in model:
-                raise ValueError(f"{model!r} cannot be used as a folder name")
         seats = range(self.players)
         everyone = [models[i % len(models)] for i in seats]
         levels = [efforts[i % len(efforts)] if efforts else "default" for i in seats]
-        return tuple(PlayerModel(m, e) for m, e in zip(everyone, levels, strict=True))
+        return tuple(seat(m, e) for m, e in zip(everyone, levels, strict=True))
 
     def matchup(self, names: Iterable[str]) -> str:
         """One name for the whole lineup. A match always names both sides, even when they are the same."""
@@ -90,7 +88,9 @@ class Task:
     def hash(self) -> str:
         """Covers every file in `task/`, so a rollout is tied to the exact task it attempted."""
         digest = hashlib.sha256()
-        for file in sorted(p for p in self.directory.rglob("*") if p.is_file()):
+        files = (p for p in self.directory.rglob("*") if p.is_file())
+        # By parts. Windows sorts whole paths without regard to capitals, which would change the hash there.
+        for file in sorted(files, key=lambda p: p.relative_to(self.directory).parts):
             if "__pycache__" in file.parts or file.name == ".DS_Store":
                 continue
             digest.update(file.relative_to(self.directory).as_posix().encode() + b"\0")
@@ -154,10 +154,20 @@ def all_tasks() -> list[Task]:
 
 
 def find_task(name: str) -> Task:
-    """Accepts a full id or any unique ending of one, such as `basic_play_test`."""
-    matches = [t for t in all_tasks() if t.id == name or t.id.endswith("/" + name)]
-    if len(matches) != 1:
-        raise ValueError(f"{name!r} matches {len(matches)} tasks; run `list` to see the ids")
+    """Accepts a full id, any unique ending of one such as `basic_play_test`, or a game with only one task."""
+    found = all_tasks()
+    matches = [t for t in found if t.id == name or t.id.endswith("/" + name)]
+    if not matches and any(p.parent.name == name for p in ENVIRONMENTS.glob("*/*/*/environment")):
+        matches = [t for t in found if t.environment_dir.parent.name == name]
+        if len(matches) != 1:
+            names = ", ".join(t.path.name for t in matches)
+            raise UsageError(
+                f"{name} is a game. " + (f"Its tasks are: {names}" if names else "It has no tasks yet")
+            )
+    if not matches:
+        raise UsageError(f"{name!r} matches 0 tasks. {suggest(name, [t.path.name for t in found])}")
+    if len(matches) > 1:
+        raise UsageError(f"{name!r} matches {len(matches)} tasks. Use a full id: {[t.id for t in matches]}")
     return matches[0]
 
 

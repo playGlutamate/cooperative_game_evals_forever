@@ -3,8 +3,9 @@ import dataclasses
 
 import pytest
 
-from core.runner import Arena, TurnTaker, model_contestant
-from interfaces import TextContent, ToolCall, ToolResult
+from core.harness import plain
+from core.runner import Arena, TurnTaker, model_contestant, oracle, workspace_tool
+from interfaces import TextContent, ToolCall, ToolResult, canonical_json
 
 
 def said(text, **options):
@@ -94,6 +95,24 @@ def test_an_error_goes_back_without_a_follow_up():
     assert texts(result) == ["no such move"]
 
 
+def test_caches_from_a_test_run_do_not_reach_the_solution(repo):
+    solution = repo.task.directory / "solution"
+    (solution / "bot" / "__pycache__").mkdir(parents=True)
+    (solution / "solve.sh").write_text("", encoding="utf-8")
+    copied = []
+
+    class Workspace:
+        def copy_in(self, source, target):
+            copied.extend(sorted(p.relative_to(source).as_posix() for p in source.rglob("*")))
+            assert target == "/solution"
+
+        def bash(self, command, timeout):
+            return 0, ""
+
+    run(oracle(repo.task, Arena([], None, None, Workspace())))
+    assert copied == ["bot", "solve.sh"]
+
+
 def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
     agent = pytest.importorskip("core.agent")
     seen = []
@@ -110,3 +129,22 @@ def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
     played = run(contestant(task, Arena([], None, leave, None)))
     assert seen == [("a", "high", "You are player 1."), ("b", None, "You are player 2.")]
     assert len(played.usage) == 2
+
+
+def test_what_no_file_can_take_is_replaced_and_the_rest_goes_on():
+    """Broken letters, NaN and endless numbers would otherwise end an attempt as if we had failed."""
+    deep = []
+    for _ in range(100):
+        deep = [deep]
+    numbers = [float("nan"), float("inf"), 10**5000, 1, 2.5, True, None]
+    clean = plain({"text": "a\ud800b \U0001f600 \x00", "numbers": numbers, "deep": deep, "\udfff": 1})
+    assert clean["text"] == "a\ufffdb \U0001f600 \x00"
+    assert clean["numbers"] == [None, None, None, 1, 2.5, True, None]
+    assert canonical_json(clean).encode()
+
+
+@pytest.mark.parametrize("command", ["echo a\0b", "echo " + "x" * 200_000])
+def test_a_command_that_the_system_cannot_take_is_refused(command):
+    result = workspace_tool(None, "bash", {"command": command})
+    assert result.is_error
+    assert "Nothing was done" in result.content[0].text

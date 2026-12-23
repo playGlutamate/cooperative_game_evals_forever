@@ -5,7 +5,7 @@ A rollout is one recorded attempt at a task by one model. Runs are written to `r
 
 ```
 derived_tasks/<task>/rollouts/<model>/<run_id>/
-  rollout.json                 task version and hash, model, verdict, token use, final messages
+  rollout.json                 task version and hash, model, harness, verdict, token use, final messages
   transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
   replay.json                  only if a game was played: the state after every action
 ```
@@ -13,6 +13,8 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
 ## Watch a replay
 
 ```bash
+uv run python -m core.cli replay                          # four agents solving a level together
+uv run python -m core.cli replay play_visual              # the best attempt posted for a task
 uv run python -m core.cli replay <rollout folder or replay.json>
 ```
 
@@ -22,6 +24,7 @@ attempt was graded. Space plays; the left and right arrow keys step.
 
 | Option | Result |
 |---|---|
+| `--model haiku` | With a task name: only attempts by models with this in their name |
 | `--html game.html` | One file with the game's sprites inside. It opens without a server, so you can send it to anyone |
 | `--gif game.gif` | An animated GIF, 384 pixels wide |
 | `--no-open` | Serves the page without opening a browser |
@@ -49,13 +52,21 @@ export function drawState(ctx, state, sprites, { tile, frame }) {} // draws one 
 The state needs a `grid` with one string per row, which sets the canvas size. Without that module, the HTML page
 uses pictures from the environment's `render_png()`. GIFs always do.
 
+### Games with a player of their own
+
+A game that is better watched in another way can bring its own page. `replay <game>` then opens its first film, and
+`replay <film file>` any other one. With `from_replay`, the recorded runs of its tasks open there too. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
+
+A task can also bring a page for its own attempts, in `watch/page.py` next to its `task/` folder. `replay` then uses that one, and
+it needs no `replay.json`. `two_walkers` is the example.
+
 ## Check rollouts before posting
 
 ```bash
 uv run python -m core.cli validate
 ```
 
-Every posted rollout must:
+It prints only what is wrong, then one line with the count. `--all` shows every check. Every posted rollout must:
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
@@ -73,7 +84,7 @@ write replays:
 - An unfinished game may have the outcome `lost`, for a task that sets its own move limit.
 - `restart` returns to the environment's own level. A replay that starts elsewhere and restarts cannot be checked.
 - Set `"resimulate": false` in the replay's `meta` when the game was modified or the replay cannot be checked.
-  The report then says `SKIPPED`.
+  With `--all`, the report then says `SKIPPED`.
 
 ## Find rollouts
 
