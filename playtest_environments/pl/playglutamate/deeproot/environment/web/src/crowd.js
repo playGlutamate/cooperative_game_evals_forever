@@ -63,6 +63,13 @@ class Crowd {
 
   // Members that come at the same moment run in one after another. That order means nothing.
   add(id, column, at_once = false) {
+    // Measured once more: it moves on from where it stands.
+    const known = this.members.find((m) => m.id === id);
+    if (known) {
+      if (known.column !== column) Object.assign(known, { column, from: Math.max(-20, known.x), age: this.calm || at_once ? RUN : Math.min(known.age, 0) });
+      this.#place();
+      return;
+    }
     const latest = Math.min(0, ...this.members.slice(-1).map((m) => m.age - 0.12));
     this.members.push({ id, column, age: this.calm || at_once ? RUN : latest });
     this.#place();
@@ -118,7 +125,7 @@ class Crowd {
     g.globalAlpha = 1;
     const all = this.arrived && this.best.size > 0;
     for (const m of [...this.members].filter((m) => m.age > 0).sort((a, b) => b.line - a.line || a.x - b.x)) {
-      const kept = all && this.best.has(m.id), t = m.age / RUN, x = mix(-20, m.x, 1 - (1 - t) ** 2);
+      const kept = all && this.best.has(m.id), t = m.age / RUN, x = mix(m.from ?? -20, m.x, 1 - (1 - t) ** 2);
       const under = clamp(Math.floor(x / this.each), 0, this.columns.length - 1), ground = t < 1 ? mix(this.#ground(under), m.y, t ** 3) : m.y;
       const hop = kept && this.cheer ? Math.abs(Math.sin(this.cheer * 8 + m.x)) * 9 : t < 1 ? Math.abs(Math.sin(t * 16)) * 4 : 0;
       this.#keeper(g, kept ? "kept" : all ? "faint" : "plain", x, ground - hop, t < 1 ? Math.floor(t * 12) % 2 : 0);
