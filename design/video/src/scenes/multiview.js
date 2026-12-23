@@ -109,7 +109,8 @@ function board3d(ctx, t, env) {
   const away = inOut(ramp(t, 1.24, 1.74));
   const leave = ramp(t, BLACKOUT, BLACKOUT + 0.15);
   ctx.save();
-  ctx.globalAlpha = 1 - leave;
+  // The title's verb rises through here until 0.7 s.
+  ctx.globalAlpha = ramp(t, 0.69, 0.8) * (1 - leave);
   if (t < FOLD[0]) {
     ctx.translate(960 - 4 * FLAT, 540 + LOW - 4 * FLAT);
     env.drawState(ctx, start, env.sprites, { tile: FLAT });
