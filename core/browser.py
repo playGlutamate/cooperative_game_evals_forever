@@ -265,8 +265,11 @@ def write(folder: Path) -> dict[str, str]:
     Leaves out what is `missing()`. If anything fails, nothing is written.
     """
     with tempfile.TemporaryDirectory() as name:
-        made = _fill(Path(name))
-        shutil.copytree(name, folder, dirs_exist_ok=True)
+        # A folder in it, as only its owner may read the temporary one, and a copy would keep that.
+        ready = Path(name) / "play"
+        ready.mkdir()
+        made = _fill(ready)
+        shutil.copytree(ready, folder, dirs_exist_ok=True)
     return made
 
 

@@ -138,6 +138,13 @@ def test_every_game_gets_a_page(site):
         assert (folder / page).is_file()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such rights")
+def test_a_web_server_may_read_everything(site):
+    for path in (site[0], *site[0].rglob("*")):
+        wanted = 0o055 if path.is_dir() else 0o044
+        assert path.stat().st_mode & wanted == wanted, path
+
+
 @pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
 def test_a_page_asks_nothing_of_another_site(site, game: BrowserGame):
     folder = site[0] / game.name
