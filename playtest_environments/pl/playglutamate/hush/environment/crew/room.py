@@ -99,6 +99,9 @@ class Room:
     def knows(self, token: object) -> bool:
         return isinstance(token, str) and token in self._people
 
+    def is_agent(self, token: object) -> bool:
+        return isinstance(token, str) and token in self._people and self._people[token].agent
+
     def touch(self, token: str) -> None:
         was_away = self._is_away(token)
         self._people[token].seen = self._clock()

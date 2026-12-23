@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import copy
+import http.client
 import json
 import socket
 import threading
@@ -278,6 +279,30 @@ def test_the_server_sends_an_agent_no_names_and_nothing_from_before_it_came():
     assert [c["text"] for c in view["chat"]] == ["my … says we go left"]
     assert not any(word in json.dumps(view) for word in ("Ann", "Example", "doctor", "near"))
     assert room.view(ann)["chat"][1]["text"] == "My doctor says we go left"
+
+
+def test_no_other_answer_of_the_server_tells_an_agent_names_or_free_words(server):
+    """Also when the agent does not use our program."""
+    ann = person(server, *STATIONS, name="Ann Example")
+    with server.changed:
+        robo = server.room.join("Robo", agent=True)
+    do(server, "start", ann)
+    do(server, "say", ann, "secret plan")
+
+    def post(path, **body):
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        connection.request("POST", f"/api/{path}", json.dumps({"key": robo, **body}))
+        reply = connection.getresponse()
+        return reply.status, reply.read().decode()
+
+    heard = [post("sit", station="helm"), post("view", version=None), post("ping"), post("story")]
+    for _ in range(22):
+        for station in STATIONS:
+            do(server, "ready", ann, station, is_ready=True)
+    assert server.room.story()[1]["said"][0]["text"] == "secret plan"
+    heard += [post("story"), post("view", version=None), post("start")]
+    assert [status for status, _ in heard] == [400, 200, 400, 400, 400, 200, 400]
+    assert not any(word in body for _, body in heard for word in ("Ann", "Example", "secret"))
 
 
 def test_a_long_chat_in_any_language_does_not_throw_the_agent_out(server):

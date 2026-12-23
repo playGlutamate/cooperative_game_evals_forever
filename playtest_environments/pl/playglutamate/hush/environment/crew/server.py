@@ -153,6 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_is_ours():
             return
         path = self._path()
+        token: Any = None
         try:
             data = self._read_json()
             if path == "/api/join":
@@ -168,6 +169,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(self._wait_for_news(token, data.get("version")))
             elif path == "/api/story":
                 with self.server.changed:
+                    if self.server.room.is_agent(token):
+                        raise RoomError("An agent is not told what people said.")
                     story = list(self.server.room.story())
                 self._send_json({"story": story})
             elif path == "/api/leave":
@@ -186,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             # `RoomError` and unreadable JSON. Both are the visitor's to correct.
             text = str(error) if isinstance(error, RoomError) else "unreadable request"
+            if self.server.room.is_agent(token):
+                text = "refused"  # the reasons can hold people's names
             self._send_error(HTTPStatus.BAD_REQUEST, text)
 
     def _actions(self, token: str, data: JsonObject) -> dict[str, Callable[[], None]]:
