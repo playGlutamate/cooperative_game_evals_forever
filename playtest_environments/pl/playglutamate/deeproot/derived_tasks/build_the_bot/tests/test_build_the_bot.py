@@ -142,5 +142,10 @@ def test_the_reference_bot_wins_a_hidden_world(verify, play):
 def test_the_table_of_bots_is_what_was_measured():
     bots = json.loads((GAME / "reference_bot/training/comparison.json").read_text())["test"]["bots"]
     readme = (TASK / "README.md").read_text()
-    for name in ("first bot, by hand", "today's bot, fight by hand", "trained"):
+    for name in (
+        "first try of another author",
+        "first bot, by hand",
+        "today's bot, fight by hand",
+        "trained",
+    ):
         assert f"{bots[name]['wins']} of 200" in readme

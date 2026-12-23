@@ -13,10 +13,13 @@ learned**, and so are the 14 numbers of the plan.
 | From zero: the plan's first guesses, and no idea of the fight | 50 of 200 | 7.35 |
 | First bot, everything by hand (`baselines/first_bot.py`) | 105 of 200 | 7.80 |
 | Today's bot, untrained, with the hand-written fight (`baselines/hand_fight.py`) | 111 of 200 | 7.97 |
+| First try of another author, untrained (`baselines/first_try.py`) | 118 of 200 | 6.62 |
 | **Trained** | **188 of 200** | **8.79** |
 
 The first row is where training starts. It is weaker than the hand-written bots because its weights for the fight
-are all 0. The honest measure of what training gave is the last row against the one above it.
+are all 0. The honest measure of what training gave is the last row against today's bot with the
+hand-written fight. The first try of another author uses up its 60 seconds in some worlds, so its row can differ a little
+from machine to machine.
 
 ## Training
 
@@ -46,7 +49,7 @@ uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/trai
 `pair.py` has four ways of sharing the fight when the worm can only be hurt together, `train_pair.py` trains each
 with the same budget, and `evaluate_pair.py` compares them on 200 worlds: 0 wins for two that ignore each other, 35
 for a coin toss, 61 for fixed parts without words, and 111 for the pair that talks. On the curve's 40 seeds that pair
-won 29, so the choice of the best round flattered it. Data: `training/pair/`. Seed 4242, chosen before it was played:
+won 29, so the choice of the best round flattered it. Before any training the four win 0, 35, 17 and 92. Data: `training/pair/`. Seed 4242, chosen before it was played:
 `run_pair.py agreeing --seed 4242` wins and `knowing` loses, both recorded in `environment/films/`.
 
 **Spoiler:** this folder holds a solution to the tasks that ask for a bot. No agent's container contains it, except

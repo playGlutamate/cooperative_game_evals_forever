@@ -18,17 +18,19 @@ lost.
 
 ## Why 30 of 40
 
-A first bot written by hand, without any training, already wins half of its games. Each bot here played the same 200 open
+A first bot written by hand, without any training, already wins 5 or 6 of 10 games. Each bot here played the same 200 open
 worlds (seeds 3000 to 3199). The last column is worked out from its wins:
 
 | Bot | Wins | Would pass |
 |---|---|---|
 | Our first bot, everything by hand | 105 of 200 | 3 times in 1,000 |
 | Our later bot, untrained, with the fight by hand | 111 of 200 | 9 times in 1,000 |
-| **The same bot, trained** | **188 of 200** | **always** |
+| [A first try by another author](../../reference_bot/baselines/first_try.py), from the rules and the engine | 118 of 200 | 3 times in 100 |
+| **Our later bot, trained** | **188 of 200** | **always** |
 
 A bot that wins 70% of its games passes about 3 times in 10, and one that wins 85% passes 97 times in 100. An earlier version
-asked for 10 of 20 worlds, and an untrained bot of 250 lines by another author passed it.
+asked for 10 of 20 worlds, and that first try passed it. Its author, an agent, had read this page and the grader, but not our
+bot.
 
 ## How it is graded safely
 
