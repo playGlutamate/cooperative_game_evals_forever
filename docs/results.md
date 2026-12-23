@@ -41,6 +41,12 @@ repository, not its source.
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
+## Neapholm
+
+| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|---|
+| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
+
 ## Deeproot
 
 ![The floating island at the start of the run](media/deeproot_island.jpg)
