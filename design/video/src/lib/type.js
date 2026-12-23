@@ -43,7 +43,7 @@ export function say(ctx, t, lines, { x = 960, y = 540, size = 96, align = "cente
   ctx.font = `${weight} ${size}px "${FONT.display}"`;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  const base = ctx.globalAlpha * (1 - ramp(t, leave, leave + 0.2));
+  const base = ctx.globalAlpha * (leave === Infinity ? 1 : 1 - ramp(t, leave, leave + 0.2));
   const space = ctx.measureText(" ").width;
   let count = 0;
   lines.forEach((line, row) => {
@@ -68,6 +68,24 @@ export function say(ctx, t, lines, { x = 960, y = 540, size = 96, align = "cente
   });
   ctx.restore();
   return (count - 1) * stagger + 0.4;
+}
+
+const spare = [];
+
+/** Paint a whole picture at one `alpha`, so what overlaps inside it does not show through. `paint` gets the context to draw on. */
+export function fade(ctx, alpha, paint) {
+  if (alpha <= 0) return;
+  if (alpha >= 1) return paint(ctx);
+  const layer = spare.pop() ?? Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 }).getContext("2d");
+  layer.reset();
+  layer.setTransform(ctx.getTransform());
+  paint(layer);
+  ctx.save();
+  ctx.resetTransform();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(layer.canvas, 0, 0);
+  ctx.restore();
+  spare.push(layer);
 }
 
 /** A floating card with a soft shadow. `draw` paints inside its rounded corners. */
