@@ -13,6 +13,7 @@ const ENDS = {
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
 const pen = canvas.getContext("2d");
+const upright = matchMedia("(max-aspect-ratio: 1/1)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
@@ -23,6 +24,13 @@ let threaded = new Map(); // Ring number to the time it was threaded, for its fl
 let sparks = [];
 let taken = null; // The last flight as a video, with its name.
 let shake = 0, dragging = false, busy = false, fast = false;
+
+// An upright screen shows the scene turned a quarter, with the game's right at the top.
+function turnScene() {
+  [canvas.width, canvas.height] = upright.matches ? [900, 1600] : [1600, 900];
+}
+upright.addEventListener("change", turnScene);
+turnScene();
 
 const picture = (url) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -226,7 +234,8 @@ function frame(time) {
   if (view) {
     if (flying()) advance(seconds);
     const step = flight ? Math.floor(flight.step) : 0;
-    pen.setTransform(1, 0, 0, 1, 0, 0);
+    if (upright.matches) pen.setTransform(0, -1, 1, 0, 0, 1600);
+    else pen.setTransform(1, 0, 0, 1, 0, 0);
     if (shake > 0.01) {
       pen.translate((Math.random() - 0.5) * 26 * shake, (Math.random() - 0.5) * 26 * shake);
       shake *= 0.88;
@@ -272,7 +281,9 @@ function frame(time) {
 function point(event) {
   const box = canvas.getBoundingClientRect();
   const [x, y] = view.level.start;
-  const dx = (event.clientX - box.left) * 1600 / box.width - x, dy = y - (event.clientY - box.top) * 900 / box.height;
+  const across = (event.clientX - box.left) / box.width, down = (event.clientY - box.top) / box.height;
+  const [px, py] = upright.matches ? [1600 * (1 - down), 900 * across] : [1600 * across, 900 * down];
+  const dx = px - x, dy = y - py;
   const reach = Math.hypot(dx, dy);
   if (reach < 20) return;
   const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;

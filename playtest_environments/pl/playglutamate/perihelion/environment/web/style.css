@@ -37,21 +37,23 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
 #next { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
 [hidden] { display: none; }
 
-/* On an upright screen the words and buttons move out of the picture, above and below it. */
+/* On an upright screen game.js turns the scene a quarter, and the words and buttons go above and below it. */
 @media (max-aspect-ratio: 1/1) {
   body { font-size: clamp(14px, 3.8vw, 24px); }
   #stage {
     display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: end;
-    gap: 0.8em 0;
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+    gap: 0.5em 1em;
+    width: 100%;
+    height: 100dvh;
+    padding: 0.8em 4%;
     aspect-ratio: auto;
-    overflow: visible;
   }
-  canvas { grid-row: 2; grid-column: 1 / 3; }
-  header, aside, #message, nav { position: static; padding: 0 4%; }
-  header { grid-row: 1; }
-  aside { grid-row: 1; }
-  #message { grid-row: 3; grid-column: 1 / 3; min-height: 2.8em; text-align: center; }
-  nav { grid-row: 4; grid-column: 1 / 3; flex-wrap: wrap; justify-content: center; }
+  canvas { grid-area: 2 / 1 / 3 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
+  header, aside, #message, nav { position: static; }
+  header { grid-area: 1 / 1; }
+  h1, #rings { font-size: 1.4em; }
+  #message { grid-area: 3 / 1 / 4 / 3; min-height: 1.4em; text-align: center; }
+  nav { grid-area: 4 / 1 / 5 / 3; gap: 0.4em; justify-content: center; font-size: 0.88em; }
+  button { padding: 0.5em 0.8em; white-space: nowrap; }
 }

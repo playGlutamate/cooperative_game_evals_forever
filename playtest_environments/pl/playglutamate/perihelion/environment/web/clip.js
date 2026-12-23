@@ -31,7 +31,14 @@ export function start(done) {
 
 export function frame(game, title, lines) {
   if (!recorder) return;
-  pen.drawImage(game, 0, 0, film.width, film.height);
+  if (game.height > game.width) {
+    // The scene is turned for an upright screen. Clips are always wide.
+    pen.setTransform(0, 1, -1, 0, film.width, 0);
+    pen.drawImage(game, 0, 0, film.height, film.width);
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+  } else {
+    pen.drawImage(game, 0, 0, film.width, film.height);
+  }
   pen.fillStyle = "#e2e8ff";
   pen.font = `500 32px ${WORDS}`;
   pen.textAlign = "left";
