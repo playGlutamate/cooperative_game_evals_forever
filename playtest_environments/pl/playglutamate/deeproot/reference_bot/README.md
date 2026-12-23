@@ -44,6 +44,9 @@ uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/eval
 uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/train.py --quick
 ```
 
+**To watch it learn on your own machine:** `uv run python -m core.cli train deeproot`. It is the same method in smaller
+steps, and takes a few minutes. [TRAINING.md](TRAINING.md) says what to expect and what it writes.
+
 ## Two bots in one world
 
 `pair.py` has four ways of sharing the fight when the worm can only be hurt together, `train_pair.py` trains each

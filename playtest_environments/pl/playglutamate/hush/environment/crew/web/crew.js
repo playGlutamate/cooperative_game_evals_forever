@@ -65,16 +65,20 @@ const element = (name, text, attributes = {}) => {
   Object.entries(attributes).forEach(([key, value]) => made.setAttribute(key, value));
   return made;
 };
-const person = (number) => view.people.find((p) => p.number === number);
+const person = (number) => view.people.find((p) => p.number === number) ?? null;
+/** An element and not a part of the name, so that nobody can put it on by calling themselves "AI Ann". */
+const badge = () => element("i", "AI", { class: "ai", title: "This is a program" });
+const called = ({ number, name, agent }) => [...(agent ? [badge(), " "] : []), number === view.you ? "you" : name];
 
 function showLobby() {
   $("#seats").replaceChildren(...Object.entries(STATIONS).map(([station, [name, what]]) => {
     const holder = view.seats[station] === null ? null : person(view.seats[station]);
     const mine = holder?.number === view.you;
     const button = element("button", "", { type: "button", "data-station": station, "aria-pressed": String(mine) });
-    const who = mine ? "You" : holder ? holder.name + (holder.away ? " (away)" : "") : "Free";
-    button.append(element("b", name), element("span", who), element("small", what));
-    button.disabled = Boolean(holder) && !mine && !holder.away;
+    const who = element("span", "");
+    who.append(...(mine ? ["You"] : holder ? [...called(holder), holder.away ? " (away)" : ""] : ["Free"]));
+    button.append(element("b", name), who, element("small", what));
+    button.disabled = Boolean(holder) && !mine && !holder.away && !holder.agent;
     button.onclick = () => act("sit", { station });
     return button;
   }));
@@ -85,12 +89,21 @@ function showCrew() {
   $("#crew").replaceChildren(...Object.entries(STATIONS).map(([station, [name]]) => {
     const holder = person(view.seats[station]);
     const ready = view.ready.includes(station);
-    const box = element("div", `${name}: ${holder.number === view.you ? "you" : holder.name}`, { "data-station": station });
-    box.className = holder.away ? "is-away" : ready ? "is-ready" : "";
+    const box = element("div", "", { "data-station": station });
+    box.append(element("span", `${name}: `));
+    box.lastChild.append(...(holder ? called(holder) : ["nobody"]));
+    const gone = !holder || holder.away;
+    box.className = gone ? "is-away" : ready ? "is-ready" : "";
     box.title = ready ? "Ready" : "Not ready";
-    if (holder.away && holder.number !== view.you) {
-      box.append(" ", element("button", "Take over", { type: "button" }));
+    if (gone && holder?.number !== view.you || holder?.agent) {
+      box.append(element("button", "Take over", { type: "button" }));
       box.lastChild.onclick = () => act("sit", { station });
+    }
+    // Somebody without a station, such as a friend whose phone was locked for a while, can be given one of yours.
+    const idle = view.people.find((p) => p.number !== view.you && !p.agent && !p.away && !Object.values(view.seats).includes(p.number));
+    if (idle && holder?.number === view.you) {
+      box.append(element("button", `Give to ${idle.name}`, { type: "button" }));
+      box.lastChild.onclick = () => act("give", { station, to: idle.number });
     }
     return box;
   }));
@@ -192,11 +205,13 @@ function listen() {
 }
 
 function showChat() {
-  const lines = view.chat.map(({ name, text }) => {
+  const lines = view.chat.map(({ name, text, agent }) => {
     const line = element("li", "");
+    if (agent) line.append(badge(), " ");
     line.append(element("b", `${name}: `), text);
     return line;
   });
+  $("#agents").hidden = !view.people.some((p) => p.agent);
   $("#chat").replaceChildren(...lines);
   $("#chat").scrollTop = $("#chat").scrollHeight;
 }
@@ -233,6 +248,13 @@ function show(next) {
 function tell() {
   const goal = "Fetch the three divers, then reach the way out, before the air is gone. Only you see your screen: say what is on it.";
   const next = view.rescued === view.divers ? "All divers are aboard. Now the way out!" : "";
+  const taker = person(view.lost_to)?.name;
+  if (!view.mine.length) {
+    $("#news").textContent = taker
+      ? `${taker} took over while you were away. Ask for a station back: they can give you one.`
+      : "All four stations are taken. Somebody can give you one.";
+    return;
+  }
   $("#news").textContent = view.round === 1 ? goal : [...view.felt, next].join(" ").trim() || "A quiet round.";
   if ($("#news").dataset.round === String(view.round)) return;
   $("#news").dataset.round = view.round;

@@ -50,8 +50,9 @@ A **harness** is what runs the model. New rollouts name their harness; the first
    played, it plays the moves again from the start.
 4. If the harness itself fails, there is no result: that is an `INFRA` error, not a loss. A workspace that stops is graded,
    because the agent can stop it.
-5. The rollout keeps the messages, the verdict, the replay if a game was played and, in newer ones, what was handed in
-   (`submission.tar`). So anyone can grade a posted attempt again and compare: `regrade --compare <rollout folder>`.
+5. The rollout keeps the messages, the verdict, the replay if a game was played, and what was handed in (`submission.tar`, or a
+   note that it was too large). So anyone can grade it again: `regrade --compare <rollout folder>`. The first 26 attempts came
+   before that; `core/first_attempts.txt` holds a hash of each, so that they cannot change.
 
 Logins and keys never enter a container. `core.cli probe` checks that these limits hold, and plays every game twice to see
 that the same moves give the same game.
@@ -59,12 +60,11 @@ that the same moves give the same game.
 ## Life of a task and its rollouts
 
 1. **Draft:** `check` shows that the reference solution passes and that an empty attempt fails.
-2. **Released:** merged with a version. From its first rollout on, two things are watched, and `validate` fails if either changes:
-   - everything in `task/`, by the hash in each rollout;
-   - the files the task copies from `environment/`, by the game's `seal.json`.
-3. **Changed:** raise the version, remove the rollouts that no longer match (git keeps them) and run new ones. After a change in
-   `environment/`, that is only the tasks that copy a changed file: see [rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts).
-   If only the grader changed, `regrade runs/<run_id>` grades the saved work again, and the record says so.
+2. **Released:** merged with a version. From its first rollout on, `task/` and the game files that it copies are watched, and
+   `validate` fails if one changes.
+3. **Changed:** raise the version, remove the rollouts that no longer match and run new ones:
+   [Rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts) has the steps. If only the grader changed,
+   `regrade runs/<run_id>` grades the saved work again, and the record says so.
 4. **Retired:** drop it from `benchmarks/`. The folder stays, so old results can be reproduced.
 
 Nothing watches the files that a task copies from `interfaces/`, `core/`, another game or another task, so be careful there.

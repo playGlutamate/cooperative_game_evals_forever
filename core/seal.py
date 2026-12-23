@@ -5,6 +5,8 @@ game's `environment/`, which that hash does not see. So `<game>/seal.json` keeps
 and each task with posted rollouts, a digest of the files that the task copies. If one of them changes, the
 version must go up. Rollouts of an older version still count for the tasks whose files are the same today.
 
+A task may also copy files from another game, or from another task. They count for the task's own game.
+
 The seal lies beside `environment/`, where no task copies it.
 """
 
@@ -71,8 +73,19 @@ def sources(dockerfile: Path) -> list[str]:
     return found
 
 
-def copied_files(task: Path, environment: Path) -> set[Path]:
-    """The files of the environment that end up in one of the task's containers."""
+def _is_unseen(file: Path, task: Path) -> bool:
+    """Whether the hash of the task's own `task/` misses it. `interfaces/` and `core/` are left out here."""
+    return file.is_relative_to(tasks.ENVIRONMENTS) and not file.is_relative_to(task / "task")
+
+
+def _name(file: Path, environment: Path) -> str:
+    """Short for the task's own game, and from the folder of all games for another one."""
+    base = environment if file.is_relative_to(environment) else tasks.ENVIRONMENTS
+    return file.relative_to(base).as_posix()
+
+
+def copied_files(task: Path) -> set[Path]:
+    """The files of any game, or of another task, that end up in one of the task's containers."""
     root = tasks.ENVIRONMENTS.parent
     files: set[Path] = set()
     for dockerfile in sorted((task / "task").rglob("Dockerfile")):
@@ -82,7 +95,7 @@ def copied_files(task: Path, environment: Path) -> set[Path]:
                 inside = path.rglob("*") if path.is_dir() else (path,)
                 files |= {
                     p for p in inside
-                    if p.is_file() and p.is_relative_to(environment) and not IGNORED & set(p.parts)
+                    if p.is_file() and _is_unseen(p, task) and not IGNORED & set(p.parts)
                 }  # fmt: skip
     return files
 
@@ -90,8 +103,8 @@ def copied_files(task: Path, environment: Path) -> set[Path]:
 def digest(task: Path, environment: Path) -> str:
     """Covers every file that the task copies, by name and content."""
     total = hashlib.sha256()
-    for file in sorted(copied_files(task, environment), key=lambda p: p.relative_to(environment).as_posix()):
-        total.update(file.relative_to(environment).as_posix().encode() + b"\0")
+    for name, file in sorted((_name(file, environment), file) for file in copied_files(task)):
+        total.update(name.encode() + b"\0")
         total.update(hashlib.sha256(file.read_bytes()).digest())
     return "sha256:" + total.hexdigest()
 
@@ -101,9 +114,9 @@ def version(environment: Path) -> str:
 
 
 def _attempted(environment: Path) -> list[Path]:
-    """The game's tasks that have posted rollouts, and copy something from the game."""
+    """The game's tasks that have posted rollouts, and copy something from a game."""
     found = environment.parent.glob("derived_tasks/*/rollouts/*/*/rollout.json")
-    return sorted(t for t in {p.parents[3] for p in found} if copied_files(t, environment))
+    return sorted(t for t in {p.parents[3] for p in found} if copied_files(t))
 
 
 def _read(environment: Path) -> Seals:
@@ -119,8 +132,9 @@ def problem(environment: Path) -> str | None:
     seal_it = f"`uv run python -m core.cli seal {game}`"
     if changed := [t.name for t in attempted if t.name in kept and kept[t.name] != digest(t, environment)]:
         return (
-            f"files in environment/ that {', '.join(changed)} copies are not those of version {now}. Undo "
-            f"the change, or raise `version` in environment.toml and run {seal_it}. Rollouts of these tasks "
+            f"files that {', '.join(changed)} copies from a game or from another task are not "
+            f"those of version {now}. Undo the change, or raise `version` in {game}'s "
+            f"environment.toml and run {seal_it}. Rollouts of these tasks "
             "at the old version then stop counting"
         )
     if new := [t.name for t in attempted if t.name not in kept]:
@@ -147,7 +161,7 @@ def seal(environment: Path) -> bool:
 def is_current(task: tasks.Task, environment_version: str) -> bool:
     """Whether a rollout made with this version of the game met the same files as one made today."""
     environment = task.environment_dir
-    if environment_version == task.environment_version() or not copied_files(task.path, environment):
+    if environment_version == task.environment_version() or not copied_files(task.path):
         return True
     then = _read(environment).get(environment_version, {}).get(task.path.name)
     return then == digest(task.path, environment)
