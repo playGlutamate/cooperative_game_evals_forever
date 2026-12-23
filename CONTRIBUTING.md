@@ -18,7 +18,10 @@ New to this? [Your first task](docs/first-task.md) goes through all of it with a
 ```bash
 uv sync --all-extras
 uv run python -m core.cli doctor check    # is everything here that the rest needs?
-uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -n auto
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest -n auto
 uv run python -m core.cli probe <your game>
 uv run python -m core.cli check <your task>
 ```
