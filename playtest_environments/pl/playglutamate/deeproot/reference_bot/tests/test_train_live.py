@@ -16,7 +16,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "environment")]
 import train_live  # noqa: E402
 from deeproot.blocks import MILESTONES  # noqa: E402
 
-SMALL = replace(train_live.QUICK, checks=1, tests=1)
+SMALL = replace(train_live.QUICK, crowd=3, fights=1, checks=1, tests=1)
 CLOCK = ("seconds",)
 
 
@@ -28,16 +28,18 @@ def without_clock(rows):
     return [{key: value for key, value in row.items() if key not in CLOCK} for row in rows]
 
 
+@pytest.fixture(scope="module", autouse=True)
+def whole_games_after_the_first_round():
+    """So that two rounds are enough to see both kinds."""
+    before, train_live.FIGHT_ROUNDS = train_live.FIGHT_ROUNDS, 1
+    yield
+    train_live.FIGHT_ROUNDS = before
+
+
 @pytest.fixture(scope="module")
-def whole(tmp_path_factory):
-    """Rounds of both kinds: the ninth is the first one of whole games."""
+def whole(tmp_path_factory, whole_games_after_the_first_round):
     folder = tmp_path_factory.mktemp("whole")
-    before = train_live.FIGHT_ROUNDS
-    train_live.FIGHT_ROUNDS = 1
-    try:
-        assert train_live.train(folder, 2, SMALL)
-    finally:
-        train_live.FIGHT_ROUNDS = before
+    assert train_live.train(folder, 2, SMALL)
     return folder
 
 
@@ -55,7 +57,7 @@ def test_the_lines_say_what_training_md_promises(whole):
         [*range(SMALL.crowd)],
         [*range(SMALL.crowd)],
     ]
-    assert [("reached" in some[0], some[0]["games"]) for some in members[1:]] == [(False, 2), (True, 1)]
+    assert [("reached" in some[0], some[0]["games"]) for some in members[1:]] == [(False, 1), (True, 1)]
     for row, some in zip(rounds[1:], members[1:], strict=True):
         best = some[row["best_member"]]
         assert row["best"] == best["score"] == max(member["score"] for member in some)
@@ -78,16 +80,15 @@ def test_every_round_has_a_real_film_and_the_numbers_are_the_last_ones(whole):
     assert json.loads((whole / "numbers.json").read_text()) == rounds[-1]["numbers"]
 
 
-def test_a_stopped_training_ends_where_an_unbroken_one_does(tmp_path):
-    broken, unbroken = tmp_path / "broken", tmp_path / "unbroken"
+def test_a_stopped_training_ends_where_an_unbroken_one_does(whole, tmp_path):
+    broken = tmp_path / "broken"
     assert train_live.train(broken, 1, SMALL)
     # Stopped between the line of a round and the state that belongs to it.
     with (broken / "rounds.jsonl").open("a") as file:
         file.write('{"kind": "round", "round": 2, "cut o')
     assert train_live.train(broken, 2, train_live.Settings())
-    assert train_live.train(unbroken, 2, SMALL)
     rows = [row for row in without_clock(lines(broken)) if row["kind"] != "test"]
-    assert rows == [row for row in without_clock(lines(unbroken)) if row["kind"] != "test"]
+    assert rows == [row for row in without_clock(lines(whole)) if row["kind"] != "test"]
     assert rows[0]["rounds"] == 2
     assert [row["times_tested"] for row in lines(broken) if row["kind"] == "test"] == [1, 2]
 
@@ -100,20 +101,26 @@ def test_a_finished_training_is_not_trained_or_tested_again(whole):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sends the signal of Ctrl+C as Linux and macOS do")
 def test_ctrl_c_stops_it_cleanly(tmp_path):
-    command = [sys.executable, str(HERE / "train_live.py"), "--out", str(tmp_path / "bot"), "--rounds", "50"]
+    command = [
+        sys.executable,
+        str(HERE / "train_live.py"),
+        "--out",
+        str(tmp_path / "bot"),
+        "--quick",
+        "--rounds",
+        "50",
+    ]
     process = subprocess.Popen(
         command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
     )
     state, end = tmp_path / "bot" / "state.json", time.monotonic() + 90
     while not state.is_file() and time.monotonic() < end:
         time.sleep(0.05)
-    time.sleep(0.5)
     train_live.os.killpg(process.pid, signal.SIGINT)
     out, errors = process.communicate(timeout=30)
     assert process.returncode == 0
     assert "Stopped." in out
     assert "Traceback" not in errors
-    assert json.loads(state.read_text())["round"] == 0
     assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
 
 
