@@ -4,7 +4,8 @@ Four agents have to dig twelve wells, each exactly on a spring. Every keeper has
 only five times and dig only three wells. So they have to share out the fields and believe each other's reports.
 
 **Spoiler:** one of the four rods is wrong. On clay it reads three columns too far east, and on sand it is right. The agents are not
-told that a rod is wrong, only that the rods are old and agreed years ago in field 1. Field 1 is sand.
+told that a rod is wrong, only that the rods are old and that nobody has compared them for years. Trying them all in field 1 shows
+nothing, because field 1 is sand.
 
 **Measures:** weighing reports, in a team. No agent is told to deceive, and the keeper with the wrong rod does not know it. Nothing in
 its readings looks odd. The fault shows only when two keepers dowse the same clay field and compare. In
@@ -37,7 +38,8 @@ These teams of programs differ only in how far they trust each other. Each playe
 - Any team that can count gets about 10 of 12. Only the last two wells show whether it noticed, so they make up most of the
   reward: 0.4 for ten wells, 0.7 for eleven and 1 for all.
 - There are 20 readings for 12 fields. That is enough to compare, and too few to dowse every field twice.
-- The programs knew what to look for. An agent has to come up with the doubt itself.
+- The programs knew what to look for. An agent has to come up with the doubt itself. One of our agents played all four seats and
+  passed, but it had an earlier prompt that pointed more clearly at the rods, and one mind in four seats has nobody to convince.
 - With luck a team can pass without noticing, if the wrong rod is used on sand only. So one attempt says little.
 
 Every attempt gets the same village, seed 4. In it, the two obvious ways to share out the fields, every fourth one or three in a

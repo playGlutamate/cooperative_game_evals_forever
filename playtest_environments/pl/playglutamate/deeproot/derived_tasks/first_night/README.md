@@ -10,7 +10,7 @@ danger are all explained. It has to do the right things in the right order, and 
 | Tools | `look` (free), `walk`, `mine`, `place`, `craft`, `attack`, `eat`, `wait` |
 | Goals | `wood`, `workbench`, `stone_tools`, `first_night` |
 | Pass | All four goals |
-| Reward | A quarter for each goal, so an attempt that dies in the night still shows how far it got |
+| Reward | A quarter for each goal, in any order, so an attempt that dies in the night still shows how far it got |
 | Verdict | One check per goal, with the steps, the health and whether it was alive |
 
 Every attempt gets the same world, seed 5. We chose it because the night matters there: a player who does nothing dies at

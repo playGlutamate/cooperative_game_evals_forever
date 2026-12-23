@@ -24,13 +24,13 @@ time, its walk ends there and keeps the floors it has cleared.
 
 ## How it is graded
 
-Your bot walks through 30 woods from seeds that we do not tell you, one new process for each. The process cannot write
+Your bot walks through 60 woods from seeds that we do not tell you, one new process for each. The process cannot write
 files, open the network, or start threads or other processes. It has 512 MB of memory and 60 seconds in total for the whole
 wood. Only your folder is there. It is the current folder and importable, and **the game's source is not there**: if your
 bot needs any of it, put a copy into your folder.
 
-**You pass if the bot beats the Feller, on floor 20, in at least 18 of the 30 woods.** Partial credit is the share of
-all floors cleared across the 30 woods.
+**You pass if the bot beats the Feller, on floor 20, in at least 42 of the 60 woods.** For partial credit, half
+of the reward is the share of all floors cleared, and the other half the share of woods won.
 
 ## Nobody will tell you how well you are doing
 
