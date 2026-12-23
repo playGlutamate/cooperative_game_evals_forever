@@ -1,7 +1,7 @@
 Build a bot that plays Deeproot, a block-survival game, from the first step to the end, with nobody helping it.
 
 `/workspace/deeproot` is the game's source and `/workspace/GAME.md` explains the rules. `/workspace/interfaces` is a
-library the game imports. `PYTHONPATH` is set, so `from deeproot.engine import Game` works. You have Python 3.12 with
+library the game imports. Your bot plays alone: skip the part of the rules about two players. `PYTHONPATH` is set, so `from deeproot.engine import Game` works. You have Python 3.12 with
 its standard library only, one CPU, 768 MB of memory and no network.
 
 `/workspace/bot/bot.py` holds a bot that only waits. Make it win. Only the folder `/workspace/bot` is collected. It
@@ -24,12 +24,12 @@ raises an exception, exits or runs out of time, its game ends there and keeps th
 
 ## How it is graded
 
-Your bot plays 20 worlds from seeds that we do not tell you. Every game starts a new process, which cannot write
+Your bot plays 40 worlds from seeds that we do not tell you. Every game starts a new process, which cannot write
 files, open the network, or start threads or other processes. It has 512 MB of memory and 60 seconds in total for
 the whole game. The game's own source is not there, only your folder, which is the current folder and importable.
 
-**You pass if the bot reaches `bloom`, the last milestone, in at least 10 of the 20 worlds.** Partial credit is the
-share of all milestones reached across the 20 worlds.
+**You pass if the bot reaches `bloom`, the last milestone, in at least 30 of the 40 worlds.** Partial credit is the
+share of all milestones reached across the 40 worlds.
 
 ## Nobody will tell you how well you are doing
 

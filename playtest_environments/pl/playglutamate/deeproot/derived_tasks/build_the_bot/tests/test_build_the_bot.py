@@ -101,17 +101,17 @@ def test_a_stopped_bot_keeps_its_milestones_but_loses(verify, play):
     assert len(recording.meta["run"]["actions"]) == 3
 
 
-def test_half_of_the_worlds_must_bloom(verify, play):
+def test_three_quarters_of_the_worlds_must_bloom(verify, play):
     won, lost = (play(stop_after(verify, 1, lambda o: {"name": "wait"})) for _ in range(2))
     won.game.status = "won"
     won.game.milestones = list(verify.MILESTONES)
-    assert not verify.summarise([won] * 9 + [lost] * 11).passed
-    assert verify.summarise([won] * 10 + [lost] * 10).passed
-    assert verify.summarise([won] * 20).reward == 1.0
+    assert not verify.summarise([won] * 29 + [lost] * 11).passed
+    assert verify.summarise([won] * 30 + [lost] * 10).passed
+    assert verify.summarise([won] * 40).reward == 1.0
 
 
-def test_the_worlds_are_twenty_different_ones_that_cannot_be_guessed(verify):
-    assert len(set(verify.SEEDS)) == 20
+def test_the_worlds_are_forty_different_ones_that_cannot_be_guessed(verify):
+    assert len(set(verify.SEEDS)) == len(verify.SEEDS) == 40
     assert all(2**44 < seed < 2**48 for seed in verify.SEEDS)
 
 
@@ -137,3 +137,10 @@ def test_the_reference_bot_wins_a_hidden_world(verify, play):
     played = play(bot.act, verify.SEEDS[0])
     assert played.game.status == "won"
     assert played.replaced == 0
+
+
+def test_the_table_of_bots_is_what_was_measured():
+    bots = json.loads((GAME / "reference_bot/training/comparison.json").read_text())["test"]["bots"]
+    readme = (TASK / "README.md").read_text()
+    for name in ("first bot, by hand", "today's bot, fight by hand", "trained"):
+        assert f"{bots[name]['wins']} of 200" in readme

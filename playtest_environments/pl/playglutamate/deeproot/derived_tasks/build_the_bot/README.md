@@ -12,22 +12,41 @@ lost.
 |---|---|
 | Tools | `bash` in a container with the game's source and Python 3.12 |
 | Collected | The folder `bot/` |
-| Pass | The bot reaches `bloom` in at least 10 of 20 hidden worlds |
-| Reward | The share of all milestones reached across the 20 worlds |
+| Pass | The bot reaches `bloom` in at least 30 of 40 hidden worlds |
+| Reward | The share of all milestones reached across the 40 worlds |
 | Metrics | Wins, median steps of the wins, and every game's milestones, steps and problems |
+
+## Why 30 of 40
+
+A first bot written by hand, without any training, already wins half of its games. Each bot here played the same 200 open
+worlds (seeds 3000 to 3199). The last column is worked out from its wins:
+
+| Bot | Wins | Would pass |
+|---|---|---|
+| Our first bot, everything by hand | 105 of 200 | 3 times in 1,000 |
+| Our later bot, untrained, with the fight by hand | 111 of 200 | 9 times in 1,000 |
+| **The same bot, trained** | **188 of 200** | **always** |
+
+A bot that wins 70% of its games passes about 3 times in 10, and one that wins 85% passes 97 times in 100. An earlier version
+asked for 10 of 20 worlds, and an untrained bot of 250 lines by another author passed it.
 
 ## How it is graded safely
 
 The game runs in the verifier. The bot runs in its own process for each game, as a throwaway user in a second root
 filesystem, and sees only observations. It cannot write files, start processes or threads, or use the network, and
-the game's source and the seeds are not there. The seeds have 45 to 48 bits, so a bot that ships its own copy of the
-world generator cannot find them by trying.
+the game's source and the seeds are not there. The seeds have 45 to 48 bits, too many for a bot to
+try one by one.
 
 No answer can end the grading without a verdict: whatever is not a plain, small action becomes `wait`. [`graders/`](../../graders)
 has the rule, a list of hostile answers and bots, and a script that sends them through this grader.
 
-**Weak spot:** the seeds are fixed and this repository is public. An agent with access to the network could prepare
-for these twenty worlds; the workspace has none.
+**Weak spots:**
+
+- The seeds are fixed and this repository is public. An agent with access to the network could prepare for these forty
+  worlds; the workspace has none.
+- The random numbers behind a world come from a simple 48-bit generator, so the search for a seed can be cut short. Given
+  the exact numbers behind one vein of ore, a search in C left about 122,000 seeds after 8.5 minutes. A bot has 60 seconds
+  of Python for the whole game, and would first have to work those numbers out from what it sees. We have not seen it done.
 
 ## Watch the best game
 
