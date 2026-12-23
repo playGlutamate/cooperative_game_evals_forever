@@ -396,7 +396,8 @@ function labelSide() {
   const room = (offset) => {
     const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
     if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
-    if (!turned && spots.some(([a, b]) => a < 480 && b < 170)) return -Infinity; // The title is there.
+    // The title is at the top left, the message at the bottom left.
+    if (!turned && spots.some(([a, b]) => (a < 480 && b < 170) || (a < 700 && b > 770))) return -Infinity;
     return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
   };
   const [below, above] = turned ? [100, -75] : [95, -70];
