@@ -40,6 +40,9 @@ COUNTED = ("pyodide.asm.wasm", "python_stdlib.zip")
 PACKED = {".py", ".toml", ".json", ".txt", ".png", ".html", ".css", ".js"}
 LEFT_OUT = {"tests", "films", "__pycache__"}
 INVITATION, ADD = "Join in", "docs/first-contributions.md"
+# Deeproot's page allows only what is written in it. On the site it also needs our scripts and its Python.
+STRICT = "script-src 'unsafe-inline'"
+OPEN = "script-src 'self' 'unsafe-inline'; worker-src 'self'"
 CHARSET = '<meta charset="utf-8">'
 
 LICENSES = """\
@@ -116,6 +119,7 @@ GAMES = (
     ),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
     BrowserGame("perihelion", "perihelion.server", "GameServer", ("api/state",)),
+    BrowserGame("deeproot", "live", "make_server", ("api/state",), ("environment/web", "environment")),
     BrowserGame(
         "wickerwood", "server", "WoodServer", ("api/view", "api/book"), ("environment/web", "environment")
     ),
@@ -196,12 +200,12 @@ def pages(game: BrowserGame) -> dict[str, bytes]:
     """Every file of the game's page. Imports the game, so `write` calls it in a process of its own."""
     folders = [str(game.home / name) for name in game.folders]
     server = bridge.start(folders, game.module, game.server)
-    served = getattr(server, "files", None) or importlib.import_module(game.module).FILES
+    served = getattr(server, "files", None) or getattr(importlib.import_module(game.module), "FILES", ())
     paths = {*served, *getattr(server, "pictures", ())} - {"/", "/index.html"}
     found = {path.lstrip("/"): _get(server, path) for path in paths}
     first = {ask: _get(server, f"/{ask}").decode() for ask in game.asks}
     data = json.dumps({"game": game.name, "first": first}).replace("<", "\\u003c")
-    html = _get(server, "/").decode()
+    html = _get(server, "/").decode().replace(STRICT, OPEN)
     if html.count(CHARSET) != 1:
         raise ValueError(f"{game.name}: index.html needs one {CHARSET}")
     scripts = f'<script>window.browserGame = {data};</script>\n<script src="../runtime/shim.js"></script>'
