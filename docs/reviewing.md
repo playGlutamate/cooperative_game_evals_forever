@@ -1,8 +1,8 @@
 # When a pull request arrives
 
 For whoever looks after this repository. The programs check whether a thing works. You check whether it is honest, safe and
-kind, and you give an answer. Try to give it within a day or two, even if it is only "I will look on Saturday": a first
-contribution that hears nothing is often the last one.
+kind, and you give an answer, even if it is only "I will look on Saturday". A first contribution that hears nothing is often the
+last one.
 
 | What arrives | Commands take | With reading, about |
 |---|---|---|
@@ -103,8 +103,7 @@ down the rest as ideas for a next version. Rights, safety and a way to cheat are
 it means for them:
 
 - The first posted attempt freezes the task. So accept none until they say that it is ready.
-- The game stays theirs, and they can change it with another pull request. If they want it out, take it out. The history and
-  copies that others have made remain, under the license they chose.
+- The game stays theirs, and they can change it with another pull request.
 
 ## An attempt
 
