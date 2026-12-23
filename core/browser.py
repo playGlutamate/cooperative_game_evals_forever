@@ -14,6 +14,7 @@ import multiprocessing
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import tomllib
 import urllib.request
 import zipfile
@@ -128,7 +129,10 @@ GAMES = (
 
 @dataclass(frozen=True, slots=True)
 class BuiltGame:
-    """A game that needs no Python in the tab: its own script writes the whole page into a folder."""
+    """A game that needs no Python in the tab: its own script writes the whole page into a folder.
+
+    The script copies files as they lie there, even ones that git does not know: publish a clean checkout.
+    """
 
     name: str
     script: str
@@ -239,7 +243,11 @@ def _frame(home: Path, invitation: str, add: str) -> str:
 
 def missing() -> dict[str, str]:
     """The games that this machine cannot build for the browser, and what they need."""
-    return {game.name: game.install for game in BUILT if shutil.which(game.tool) is None}
+    return {
+        game.name: game.install
+        for game in BUILT
+        if shutil.which(game.tool) is None or shutil.which("sh") is None
+    }
 
 
 def _build(game: BuiltGame, target: Path) -> None:
@@ -254,9 +262,16 @@ def _build(game: BuiltGame, target: Path) -> None:
 def write(folder: Path) -> dict[str, str]:
     """Writes the games and what they share into `folder`. Returns each game's page, relative to it.
 
-    Leaves out what is `missing()`.
+    Leaves out what is `missing()`. If anything fails, nothing is written.
     """
-    python = _pyodide()  # first, so that nothing is left behind when there is no network
+    with tempfile.TemporaryDirectory() as name:
+        made = _fill(Path(name))
+        shutil.copytree(name, folder, dirs_exist_ok=True)
+    return made
+
+
+def _fill(folder: Path) -> dict[str, str]:
+    python = _pyodide()
     runtime = folder / "runtime"
     (runtime / "pyodide").mkdir(parents=True, exist_ok=True)
     for name, content in python.items():

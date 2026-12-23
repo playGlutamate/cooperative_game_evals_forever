@@ -14,6 +14,7 @@ from core.browser import GAMES, BrowserGame
 from core.errors import UsageError
 from core.tasks import REPO
 
+NO_PYTHON = dict.fromkeys(browser.COUNTED, b"")
 PLAY = """
 import json, sys
 sys.path.insert(0, ".")
@@ -111,6 +112,15 @@ def test_a_built_game_gets_the_same_bar(tmp_path, monkeypatch):
     script.write_text("echo no compiler here >&2; exit 3", encoding="utf-8")
     with pytest.raises(UsageError, match="no compiler here"):
         browser._build(dataclasses.replace(game, script=str(script)), tmp_path / "other")
+    monkeypatch.setattr(
+        browser, "_pyodide", lambda: {"pyodide-lock.json": b'{"info": {"python": "3"}}'} | NO_PYTHON
+    )
+    monkeypatch.setattr(browser, "GAMES", ())
+    monkeypatch.setattr(browser, "BUILT", (dataclasses.replace(game, script=str(script), tool="sh"),))
+    with pytest.raises(UsageError, match="no compiler here"):
+        browser.write(tmp_path / "site")
+    assert not (tmp_path / "site").exists()
+    monkeypatch.setattr(browser, "BUILT", (game,))
     monkeypatch.setattr(browser.shutil, "which", lambda tool: None)
     assert browser.missing() == {game.name: game.install}
 
