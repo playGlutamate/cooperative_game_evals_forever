@@ -6,10 +6,14 @@ from core.chart import draw
 from core.rollouts import load_catalog
 
 
-def test_the_chart_is_valid_and_names_every_task():
+def test_the_chart_is_valid_and_names_every_task_that_was_attempted():
     catalog = load_catalog()
     words = {e.text for e in ElementTree.fromstring(draw(catalog, ["claude-opus-5-6"])).iter()}
-    assert {t.path.name for t in catalog.tasks} <= words
+    tried = {r.record.task for r in catalog.rollouts if "claude-opus-5-6" in r.record.model}
+    assert {t.path.name for t in catalog.tasks if t.id in tried} <= words
+    waiting = {t.path.name for t in catalog.tasks if t.id not in tried}
+    assert not waiting & words
+    assert not waiting or any(str(len(waiting)) in w and "no attempt" in w for w in words if w)
 
 
 def test_the_chart_says_at_which_effort_each_model_ran():

@@ -36,11 +36,13 @@ def draw(catalog: Catalog, names: Sequence[str]) -> str:
     if not 1 <= len(names) <= len(SERIES):
         raise UsageError(f"name 1 to {len(SERIES)} models")
     models = [seat(name) for name in names]
+    cells = {(t.id, m): _cell(catalog, t, m) for t in catalog.tasks for m in models}
+    tried = [t for t in catalog.tasks if any(cells[t.id, m].total for m in models)]
     groups = [
-        (environment.title, [t for t in catalog.tasks if t.environment_dir == environment.path])
+        (environment.title, tasks)
         for environment in catalog.environments
+        if (tasks := [t for t in tried if t.environment_dir == environment.path])
     ]
-    cells = {(t.id, m): _cell(catalog, t, m) for _, tasks in groups for t in tasks for m in models}
     longest = max((c.minutes or 0 for c in cells.values()), default=0)
     step = next((s for s in (1, 2, 5, 10, 20, 30, 60) if longest <= 5 * s), 120)
     ticks = range(0, (int(longest // step) + 2) * step, step)
@@ -83,6 +85,9 @@ def draw(catalog: Catalog, names: Sequence[str]) -> str:
                     out.append(_bar(plot_x, top, x(cell.minutes) - plot_x, SERIES[i]))
                     out.append(_text(x(cell.minutes) + 6, top + 9.5, f"{cell.minutes:.1f}", size=11))
             y += row
+    if waiting := len(catalog.tasks) - len(tried):
+        words = "1 more task has" if waiting == 1 else f"{waiting} more tasks have"
+        out.append(_text(LEFT, height + 20, f"{words} no attempt by {_these(models)} yet.", fill=QUIET))
     return "\n".join([*out, "</svg>", ""])
 
 
@@ -100,10 +105,16 @@ def _cell(catalog: Catalog, task: Task, model: PlayerModel) -> Cell:
     return Cell(sum(r.verdict.passed for r in mine), len(mine), minutes)
 
 
+def _these(models: Sequence[PlayerModel]) -> str:
+    return "this model" if len(models) == 1 else "these models"
+
+
 def _subtitle(cells: Iterable[Cell]) -> str:
     most = max((c.total for c in cells if c.minutes is not None), default=0)
     return (
-        "One attempt per model per task." if most <= 1 else "Passes of all attempts, and their median time."
+        "One attempt per model per task, apart from matches."
+        if most <= 1
+        else "Passes of all attempts, and their median time."
     )
 
 

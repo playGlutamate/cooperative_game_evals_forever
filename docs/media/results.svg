@@ -1,22 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 748" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Results of every task by model, with the time each attempt took">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 710" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Results of every task by model, with the time each attempt took">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="20" fill="#191919" font-weight="600" text-anchor="start">Results so far</text>
-<text x="24.0" y="56.0" font-size="13" fill="#666666" font-weight="400" text-anchor="start">One attempt per model per task. Effort: Opus 5.6 high, Haiku 5.5 default.</text>
+<text x="24.0" y="56.0" font-size="13" fill="#666666" font-weight="400" text-anchor="start">One attempt per model per task, apart from matches. Effort: Opus 5.6 high, Haiku 5.5 default.</text>
 <text x="446.0" y="88.0" font-size="13" fill="#666666" font-weight="400" text-anchor="start">Minutes per attempt</text>
 <rect x="279.0" y="78" width="10" height="10" rx="2" fill="#257de0"/>
 <text x="293.0" y="88.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">Opus 5.6</text>
 <rect x="357.0" y="78" width="10" height="10" rx="2" fill="#f47230"/>
 <text x="371.0" y="88.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">Haiku 5.5</text>
-<path d="M446.0 104V704" stroke="#c2c2c2"/>
-<text x="446.0" y="724.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">0</text>
-<path d="M546.0 104V704" stroke="#e7e7e7"/>
-<text x="546.0" y="724.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">20</text>
-<path d="M646.0 104V704" stroke="#e7e7e7"/>
-<text x="646.0" y="724.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">40</text>
-<path d="M746.0 104V704" stroke="#e7e7e7"/>
-<text x="746.0" y="724.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">60</text>
-<path d="M846.0 104V704" stroke="#e7e7e7"/>
-<text x="846.0" y="724.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">80</text>
+<path d="M446.0 104V666" stroke="#c2c2c2"/>
+<text x="446.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">0</text>
+<path d="M546.0 104V666" stroke="#e7e7e7"/>
+<text x="546.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">20</text>
+<path d="M646.0 104V666" stroke="#e7e7e7"/>
+<text x="646.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">40</text>
+<path d="M746.0 104V666" stroke="#e7e7e7"/>
+<text x="746.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">60</text>
+<path d="M846.0 104V666" stroke="#e7e7e7"/>
+<text x="846.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">80</text>
 <text x="24.0" y="127.0" font-size="13" fill="#191919" font-weight="600" text-anchor="start">Carrot Count Sheep, level 1</text>
 <text x="24.0" y="161.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">add_hole_mechanic</text>
 <g transform="translate(297.0 157.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="161.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
@@ -32,81 +32,79 @@
 <g transform="translate(375.0 195.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="199.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
 <path d="M446 195.0h0.0q3.09166666666664 0 3.09166666666664 3.09166666666664v4.81666666666672q0 3.09166666666664 -3.09166666666664 3.09166666666664h-0.0z" fill="#f47230"/>
 <text x="455.1" y="204.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.6</text>
-<text x="24.0" y="237.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">cruel_level</text>
-<text x="313.0" y="237.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">–</text>
-<text x="391.0" y="237.0" font-size="13" fill="#666666" font-weight="400" text-anchor="middle">–</text>
-<text x="24.0" y="275.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">multi_agent_4p</text>
+<text x="24.0" y="237.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">multi_agent_4p</text>
+<g transform="translate(297.0 233.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="237.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 220.0h2.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.7z" fill="#257de0"/>
+<text x="458.7" y="229.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.3</text>
+<g transform="translate(375.0 233.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="237.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
+<path d="M446 233.0h1.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-1.2z" fill="#f47230"/>
+<text x="457.2" y="242.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.0</text>
+<text x="24.0" y="275.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">multi_view</text>
 <g transform="translate(297.0 271.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="275.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 258.0h2.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.7z" fill="#257de0"/>
-<text x="458.7" y="267.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.3</text>
-<g transform="translate(375.0 271.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="275.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
-<path d="M446 271.0h1.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-1.2z" fill="#f47230"/>
-<text x="457.2" y="280.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.0</text>
-<text x="24.0" y="313.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">multi_view</text>
+<path d="M446 258.0h0.4q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.4z" fill="#257de0"/>
+<text x="456.4" y="267.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.9</text>
+<g transform="translate(375.0 271.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="275.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 271.0h15.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-15.7z" fill="#f47230"/>
+<text x="471.7" y="280.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">3.9</text>
+<text x="24.0" y="313.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_visual</text>
 <g transform="translate(297.0 309.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="313.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 296.0h0.4q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.4z" fill="#257de0"/>
-<text x="456.4" y="305.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.9</text>
-<g transform="translate(375.0 309.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="313.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 309.0h15.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-15.7z" fill="#f47230"/>
-<text x="471.7" y="318.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">3.9</text>
-<text x="24.0" y="351.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_visual</text>
-<g transform="translate(297.0 347.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="351.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 334.0h0.3q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.3z" fill="#257de0"/>
-<text x="456.3" y="343.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.9</text>
-<g transform="translate(375.0 347.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="351.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
-<path d="M446 347.0h0.0q3.5 0 3.5 3.5v4.0q0 3.5 -3.5 3.5h-0.0z" fill="#f47230"/>
-<text x="455.5" y="356.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.7</text>
-<text x="24.0" y="389.0" font-size="13" fill="#191919" font-weight="600" text-anchor="start">Dendrology Battle</text>
-<text x="24.0" y="423.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_audio</text>
+<path d="M446 296.0h0.3q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.3z" fill="#257de0"/>
+<text x="456.3" y="305.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.9</text>
+<g transform="translate(375.0 309.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="313.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
+<path d="M446 309.0h0.0q3.5 0 3.5 3.5v4.0q0 3.5 -3.5 3.5h-0.0z" fill="#f47230"/>
+<text x="455.5" y="318.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.7</text>
+<text x="24.0" y="351.0" font-size="13" fill="#191919" font-weight="600" text-anchor="start">Dendrology Battle</text>
+<text x="24.0" y="385.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_audio</text>
+<g transform="translate(297.0 381.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="385.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 368.0h23.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-23.7z" fill="#257de0"/>
+<text x="479.7" y="377.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">5.5</text>
+<g transform="translate(375.0 381.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="385.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 381.0h70.6q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-70.6z" fill="#f47230"/>
+<text x="526.6" y="390.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">14.9</text>
+<text x="24.0" y="423.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_first_frame</text>
 <g transform="translate(297.0 419.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="423.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 406.0h23.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-23.7z" fill="#257de0"/>
-<text x="479.7" y="415.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">5.5</text>
+<path d="M446 406.0h23.6q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-23.6z" fill="#257de0"/>
+<text x="479.6" y="415.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">5.5</text>
 <g transform="translate(375.0 419.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="423.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 419.0h70.6q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-70.6z" fill="#f47230"/>
-<text x="526.6" y="428.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">14.9</text>
-<text x="24.0" y="461.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_first_frame</text>
+<path d="M446 419.0h72.0q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-72.0z" fill="#f47230"/>
+<text x="528.0" y="428.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">15.2</text>
+<text x="24.0" y="461.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_sprites</text>
 <g transform="translate(297.0 457.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="461.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 444.0h23.6q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-23.6z" fill="#257de0"/>
-<text x="479.6" y="453.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">5.5</text>
+<path d="M446 444.0h0.0q3.6750000000000114 0 3.6750000000000114 3.6750000000000114v3.6499999999999773q0 3.6750000000000114 -3.6750000000000114 3.6750000000000114h-0.0z" fill="#257de0"/>
+<text x="455.7" y="453.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.7</text>
 <g transform="translate(375.0 457.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="461.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 457.0h72.0q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-72.0z" fill="#f47230"/>
-<text x="528.0" y="466.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">15.2</text>
-<text x="24.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">extract_sprites</text>
-<g transform="translate(297.0 495.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 482.0h0.0q3.6750000000000114 0 3.6750000000000114 3.6750000000000114v3.6499999999999773q0 3.6750000000000114 -3.6750000000000114 3.6750000000000114h-0.0z" fill="#257de0"/>
-<text x="455.7" y="491.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.7</text>
-<g transform="translate(375.0 495.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 495.0h18.4q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-18.4z" fill="#f47230"/>
-<text x="474.4" y="504.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">4.5</text>
-<text x="24.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">head_to_head</text>
-<text x="313.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="middle">won 2 of 2</text>
-<text x="391.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="middle">won 0 of 2</text>
-<text x="24.0" y="575.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">patch_turbosmak</text>
+<path d="M446 457.0h18.4q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-18.4z" fill="#f47230"/>
+<text x="474.4" y="466.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">4.5</text>
+<text x="24.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">head_to_head</text>
+<text x="313.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="middle">won 2 of 2</text>
+<text x="391.0" y="499.0" font-size="13" fill="#191919" font-weight="400" text-anchor="middle">won 0 of 2</text>
+<text x="24.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">patch_turbosmak</text>
+<g transform="translate(297.0 533.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 520.0h37.8q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-37.8z" fill="#257de0"/>
+<text x="493.8" y="529.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">8.4</text>
+<g transform="translate(375.0 533.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="537.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
+<path d="M446 533.0h112.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-112.2z" fill="#f47230"/>
+<text x="568.2" y="542.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">23.2</text>
+<text x="24.0" y="575.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">patch_turbosmak_no_emulator</text>
 <g transform="translate(297.0 571.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="575.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 558.0h37.8q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-37.8z" fill="#257de0"/>
-<text x="493.8" y="567.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">8.4</text>
+<path d="M446 558.0h300.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-300.7z" fill="#257de0"/>
+<text x="756.7" y="567.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">60.9</text>
 <g transform="translate(375.0 571.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="575.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 571.0h112.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-112.2z" fill="#f47230"/>
-<text x="568.2" y="580.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">23.2</text>
-<text x="24.0" y="613.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">patch_turbosmak_no_emulator</text>
+<path d="M446 571.0h169.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-169.7z" fill="#f47230"/>
+<text x="625.7" y="580.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">34.7</text>
+<text x="24.0" y="613.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_from_images</text>
 <g transform="translate(297.0 609.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="613.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 596.0h300.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-300.7z" fill="#257de0"/>
-<text x="756.7" y="605.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">60.9</text>
-<g transform="translate(375.0 609.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="613.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 609.0h169.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-169.7z" fill="#f47230"/>
-<text x="625.7" y="618.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">34.7</text>
-<text x="24.0" y="651.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_from_images</text>
+<path d="M446 596.0h0.8q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.8z" fill="#257de0"/>
+<text x="456.8" y="605.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.0</text>
+<g transform="translate(375.0 609.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="613.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
+<path d="M446 609.0h0.0q3.125 0 3.125 3.125v4.75q0 3.125 -3.125 3.125h-0.0z" fill="#f47230"/>
+<text x="455.1" y="618.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.6</text>
+<text x="24.0" y="651.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_with_state</text>
 <g transform="translate(297.0 647.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="651.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 634.0h0.8q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-0.8z" fill="#257de0"/>
-<text x="456.8" y="643.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.0</text>
+<path d="M446 634.0h2.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.7z" fill="#257de0"/>
+<text x="458.7" y="643.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.3</text>
 <g transform="translate(375.0 647.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="651.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
-<path d="M446 647.0h0.0q3.125 0 3.125 3.125v4.75q0 3.125 -3.125 3.125h-0.0z" fill="#f47230"/>
-<text x="455.1" y="656.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">0.6</text>
-<text x="24.0" y="689.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">play_with_state</text>
-<g transform="translate(297.0 685.0)"><circle r="8" fill="#0aac23"/><path d="M-4 0l3 3l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="310.0" y="689.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">pass</text>
-<path d="M446 672.0h2.7q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.7z" fill="#257de0"/>
-<text x="458.7" y="681.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.3</text>
-<g transform="translate(375.0 685.0)"><circle r="8" fill="#dc3c3d"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><text x="388.0" y="689.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">fail</text>
-<path d="M446 685.0h2.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.2z" fill="#f47230"/>
-<text x="458.2" y="694.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.2</text>
+<path d="M446 647.0h2.2q4.0 0 4.0 4.0v3.0q0 4.0 -4.0 4.0h-2.2z" fill="#f47230"/>
+<text x="458.2" y="656.5" font-size="11" fill="#191919" font-weight="400" text-anchor="start">1.2</text>
+<text x="24.0" y="686.0" font-size="13" fill="#666666" font-weight="400" text-anchor="start">19 more tasks have no attempt by these models yet.</text>
 </svg>
