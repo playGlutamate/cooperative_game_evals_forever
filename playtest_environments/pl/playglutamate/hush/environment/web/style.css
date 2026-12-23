@@ -22,7 +22,8 @@ h1 { margin: 0; font-size: 1.7rem; letter-spacing: 0.35em; }
 header p { margin: 0; color: var(--quiet); }
 nav { display: flex; gap: 0.5rem; margin-left: auto; }
 
-.stage { position: relative; }
+/* Never so tall that the stations fall off the screen. The cave is 28 by 13 cells. */
+.stage { position: relative; max-width: max(20rem, calc((100dvh - 21rem) * 28 / 13)); margin: 0 auto; }
 canvas { display: block; width: 100%; border-radius: 0.6rem; touch-action: manipulation; }
 #intro {
   position: absolute;
@@ -80,13 +81,50 @@ button:hover:enabled { border-color: currentColor; }
 button:focus-visible { outline: 3px solid var(--sonar); outline-offset: 2px; }
 button:disabled { opacity: 0.4; cursor: default; }
 button[aria-pressed="true"] { background: var(--colour); border-color: var(--colour); color: #06131b; }
+#mute[aria-pressed="true"] { background: var(--quiet); border-color: var(--quiet); }
 button[aria-pressed="true"] kbd { color: inherit; }
 #go, #intro button { background: #ffc93d; border-color: #ffc93d; color: #1d1303; font-weight: 700; }
 #go kbd { color: inherit; }
 kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
 
 .help { color: var(--quiet); text-align: center; text-wrap: balance; }
-@media (max-width: 800px) {
-  #stations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Small screens: one line per station. What Chart and Engine say while you dive is also in the bar above the cave. */
+@media (max-width: 800px), (max-height: 500px) {
+  main { padding: 0.5rem; }
+  header { flex-wrap: nowrap; align-items: center; margin-bottom: 0.4rem; }
+  header p, kbd, .help { display: none; }
+  h1 { font-size: 1.1rem; letter-spacing: 0.2em; }
+  #intro { gap: 0.6rem; padding: 0.5rem; }
   #intro p { font-size: 1rem; }
+  #news { margin: 0.3rem 0; font-size: 0.9rem; line-height: 1.3; }
+  .stage { max-width: none; }
+  #stations { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+  article {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    min-height: 0;
+    padding: 0.3rem 0.5rem;
+    border-top-width: 1px;
+    border-left: 3px solid var(--colour);
+  }
+  h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.06em; }
+  .says { margin: 0; font-size: 0.85rem; line-height: 1.25; }
+  .controls { flex-wrap: nowrap; }
+  body:not(.watching) :is([data-station="chart"], [data-station="engine"]) .says { display: none; }
+  :is([data-station="chart"], [data-station="engine"]) .controls { grid-column: 2 / -1; justify-content: end; }
+  [data-station="helm"] .says { grid-column: 2 / -1; }
+  [data-station="helm"] .controls { grid-column: 1 / -1; justify-content: end; }
+  button { padding: 0 0.7rem; }
+}
+
+/* A phone on its side: the cave on the left, the stations on the right. */
+@media (max-height: 500px) and (min-width: 600px) {
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 0 0.6rem; }
+  header { grid-column: 1; }
+  .stage { grid-column: 1; width: 100%; }
+  #news { grid-column: 1; }
+  #stations { grid-column: 2; grid-row: 1 / span 4; align-content: start; }
 }

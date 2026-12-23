@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -203,7 +204,7 @@ def site():
 
 
 def test_the_server_plays_and_refuses(site):
-    assert b"HUSH" in site("/") and b"drawState" in site("/render.js")
+    assert b"HUSH" in site("/") and b"drawState" in site("/render.js") and site("/sound.js")
     assert json.loads(site("/api/step", {"name": "listen"}))["state"]["station"] == "chart"
     refused = json.loads(site("/api/step", {"name": "listen"}))
     assert not refused["changed"] and "chart" in refused["message"]
@@ -220,6 +221,22 @@ def test_the_server_plays_and_refuses(site):
 def test_the_demo_escapes():
     steps = server.demo()
     assert steps[-1]["state"]["status"] == Status.WON.value and steps[-1]["state"]["hull"] == engine.HULL
+
+
+def test_the_page_shows_the_real_loudness():
+    page = (server.ROOT / "web" / "game.js").read_text(encoding="utf-8")
+    shown = {
+        name: int(value)
+        for name, value in re.findall(r"(\w+): (\d+)", re.search(r"const LOUDNESS = {(.*)}", page).group(1))
+    }
+    gears = {gear.value: spec.loudness for gear, spec in engine.GEARS.items()}
+    others = {
+        "ping": engine.PING_LOUDNESS,
+        "winch": engine.WINCH_LOUDNESS,
+        "decoy": engine.DECOY_LOUDNESS,
+    }
+    assert shown == gears | others
+    assert f"const DECOY_RANGE = {engine.DECOY_RANGE};" in page
 
 
 def test_the_level_file_is_the_one_in_the_readme():

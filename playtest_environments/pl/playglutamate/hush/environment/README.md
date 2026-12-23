@@ -54,6 +54,10 @@ There is no randomness.
 | Ping | P | Button |
 | Decoy | | Arrows on the Chart card |
 | Go | Enter | Button |
+| Mute | M | Button |
+
+While you plan a round, a dashed diamond shows how far each sound will carry. The beast hears it if it is inside. After a
+quiet round you hear the beast breathe, on the side where it is, so headphones help.
 
 `?watch` and `?dive` after the address start either one directly.
 
@@ -75,6 +79,7 @@ The server listens on 127.0.0.1 only. `GET /api/state`, `POST /api/step` with `{
 
 - `hush/engine.py`: the rules. `hush/screens.py`: what each station sees. `hush/env.py`: orders and saved states.
 - `web/render.js` draws the cave, with no picture files. `hush/render.py` is a simpler still picture for GIFs.
+- `web/sound.js` makes every sound in the browser. There are no sound files.
 - `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
 
-Code and art are Apache-2.0. All of the art is drawn by the code in this folder.
+Code, art and sound are Apache-2.0. All of the art and sound is made by the code in this folder.
