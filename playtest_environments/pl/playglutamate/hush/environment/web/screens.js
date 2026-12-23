@@ -117,7 +117,8 @@ export function chartScale(width) {
   return { cell, edge: cell * 1.4, height: cell * 14.4 };
 }
 
-export function drawChart(ctx, width, screen, picked, marks) {
+/** `notes` are pencil marks: { at, beast, collapsed } as others told them, and `way`, the cells of a plan. */
+export function drawChart(ctx, width, screen, picked, marks, notes = null) {
   const { cell, edge, height } = chartScale(width);
   ctx.fillStyle = "#d9cfae";
   ctx.fillRect(0, 0, width, height);
@@ -162,6 +163,7 @@ export function drawChart(ctx, width, screen, picked, marks) {
     ctx.lineTo(px + cell * 0.2, py + cell * 0.8);
     ctx.stroke();
   }
+  if (notes) drawNotes(ctx, cell, at, notes);
   if (picked) {
     const [px, py] = at(...picked);
     ctx.strokeStyle = "#04121b";
@@ -170,6 +172,44 @@ export function drawChart(ctx, width, screen, picked, marks) {
     ctx.fillRect(edge, py, width - edge, cell);
     ctx.fillRect(px, edge, cell, height - edge);
   }
+}
+
+function drawNotes(ctx, cell, at, { at: here, beast, collapsed, way }) {
+  ctx.fillStyle = "#6d5b3e";
+  for (const [x, y] of collapsed) {
+    const [px, py] = at(x, y);
+    ctx.fillRect(px, py, cell, cell);
+    ctx.beginPath();
+    ctx.moveTo(px + cell * 0.15, py + cell * 0.15);
+    ctx.lineTo(px + cell * 0.85, py + cell * 0.85);
+    ctx.moveTo(px + cell * 0.85, py + cell * 0.15);
+    ctx.lineTo(px + cell * 0.15, py + cell * 0.85);
+    ctx.stroke();
+  }
+  if (beast) {
+    const [px, py] = at(beast[0] + 0.5, beast[1] + 0.5);
+    ctx.beginPath();
+    ctx.arc(px, py, cell * 0.8, 0, TAU);
+    ctx.stroke();
+  }
+  if (!here) return;
+  if (way.length) {
+    ctx.strokeStyle = "#04121b";
+    ctx.beginPath();
+    ctx.moveTo(...at(here[0] + 0.5, here[1] + 0.5));
+    way.forEach(([x, y]) => ctx.lineTo(...at(x + 0.5, y + 0.5)));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(...at(way.at(-1)[0] + 0.5, way.at(-1)[1] + 0.5), cell * 0.25, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#e0a100";
+  ctx.strokeStyle = "#04121b";
+  ctx.lineWidth = Math.max(1, cell * 0.08);
+  ctx.beginPath();
+  ctx.ellipse(...at(here[0] + 0.5, here[1] + 0.5), cell * 0.5, cell * 0.32, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
 }
 
 export function drawHelm(ctx, size, screen, clock) {
