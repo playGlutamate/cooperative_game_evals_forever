@@ -79,6 +79,9 @@ class Film {
     }
   }
 
+  // A film can begin in the middle of a game, after some milestones.
+  get reached() { return Math.max(this.milestones.length, this.json.result?.milestones?.length ?? 0); }
+
   // The film counts yaw clockwise from north (-z). Here every body is modelled looking along +z.
   static #turnBodies({ player, mobs = [] }) { for (const body of [player, ...mobs]) body.yaw = (540 - (body.yaw ?? 0)) % 360; }
 
