@@ -1,167 +1,50 @@
-/* The board is the stage. Upright, the words are above it. On a wide or sideways screen they stand beside it. */
 :root {
-  color-scheme: dark;
-  --ink: #0b0d12;
-  --paper: #fbf8ef;
-  --panel: #171c24;
-  --quiet: #a9b3ab;
-  --key: #262d38;
-  --key-edge: #05070a;
-  --bar: #2b3441;
-  --gold: #ffd23f;
-  --hot: #ff5a1f;
-  --won: #46e08a;
-  --lost: #ff6b79;
+  color-scheme: light dark;
+  --page: light-dark(#f5f7ee, #171c18);
+  --text: light-dark(#1d2a1f, #e8efe4);
+  --quiet: light-dark(#536154, #a3b0a3);
+  --button: light-dark(#fff, #263029);
+  --edge: light-dark(#8a998b, #5f6f62);
+  --won: light-dark(#1c6b2c, #8fdc9b);
+  --lost: light-dark(#a32a1d, #ffab9e);
 }
 
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
 
 body {
-  min-height: 100dvh;
   margin: 0;
-  display: grid;
-  align-items: center;
-  /* The checkered field of the project's pictures. */
-  background: var(--ink) repeating-conic-gradient(rgb(58 122 62 / 13%) 0 25%, transparent 0 50%) 0 0 / 8rem 8rem;
-  color: var(--paper);
+  background: var(--page);
+  color: var(--text);
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-main {
-  display: grid;
-  grid-template: "header header" "message countdown" "help help" "stage stage" "buttons buttons" "note note" / 1fr auto;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
-    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
-}
+main { max-width: 50rem; margin: 0 auto; padding: 1rem; }
 
-header { grid-area: header; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
-h1 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
-#moves { color: var(--quiet); font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+h1 { margin: 0; font-size: 1.4rem; }
+#moves { font-variant-numeric: tabular-nums; }
 
-#message { grid-area: message; margin: 0; color: var(--gold); font-weight: 600; }
+#message { min-height: 1.5em; margin: 0.25rem 0 0.75rem; font-weight: 600; }
 #message[data-status="won"] { color: var(--won); }
 #message[data-status="lost"] { color: var(--lost); }
 
-#countdown { grid-area: countdown; display: flex; gap: 0.4rem; margin: 0.5rem 0; padding: 0; list-style: none; }
-#countdown li {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border: 2px solid #4a5464;
-  border-radius: 0.6rem;
-  color: var(--quiet);
-  font-weight: 700;
-}
-#countdown .next { border-color: var(--gold); color: var(--gold); }
-#countdown .in { border-color: var(--won); background: var(--won); color: var(--ink); }
+.stage { display: flex; justify-content: center; }
+canvas { display: block; image-rendering: pixelated; touch-action: manipulation; }
 
-.help { grid-area: help; margin: 0 0 0.75rem; color: var(--quiet); }
-.touch { display: none; }
-
-.stage { grid-area: stage; position: relative; display: flex; justify-content: center; }
-canvas {
-  display: block;
-  border-radius: 0.6rem;
-  box-shadow: 0 0 0 0.5rem var(--panel), 0 1.25rem 3rem rgb(0 0 0 / 55%);
-  image-rendering: pixelated;
-  touch-action: none;
-}
-
-.buttons { grid-area: buttons; display: flex; justify-content: center; gap: 0.75rem; margin: 1.25rem 0 0.25rem; }
+.buttons { display: flex; justify-content: center; gap: 0.75rem; margin: 1rem 0; }
 button {
   min-height: 2.75rem;
-  padding: 0 1.1rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: var(--key);
-  box-shadow: 0 4px 0 var(--key-edge);
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--button);
   color: inherit;
   font: inherit;
-  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
 }
-button:hover { color: var(--gold); }
-button:active { box-shadow: 0 1px 0 var(--key-edge); translate: 0 3px; }
-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-kbd { opacity: 0.75; font: inherit; font-weight: 400; }
+button:hover { border-color: currentColor; }
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+kbd { color: var(--quiet); font: inherit; }
 
-#result {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: min(26rem, 96%);
-  max-height: 100%;
-  overflow: auto;
-  padding: 1rem 1.25rem 1.25rem;
-  border-radius: 1rem;
-  background: var(--panel);
-  box-shadow: 0 0 0 2px var(--gold), 0 0.75rem 2.5rem rgb(0 0 0 / 60%);
-  text-align: center;
-}
-#result h2 { margin: 0 0 0.75rem; color: var(--gold); font-size: 1.3rem; }
-#ranking { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; text-align: left; }
-#ranking li {
-  display: grid;
-  grid-template-columns: 1fr auto 4.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.4rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.35rem;
-  background: linear-gradient(var(--bar), var(--bar)) no-repeat 0 / var(--length) 100%;
-  font-variant-numeric: tabular-nums;
-}
-#ranking button { min-height: 2rem; padding: 0 0.6rem; background: #3a4353; box-shadow: 0 2px 0 var(--key-edge); }
-#ranking .you { --bar: #7a5216; font-weight: 700; }
-#result-note { margin: 0.75rem 0; color: var(--quiet); font-size: 0.9rem; text-wrap: balance; }
-#again { background: var(--hot); box-shadow: 0 4px 0 #8a2c0a; color: var(--ink); font-weight: 700; }
-
-#playtest-note { grid-area: note; margin-top: 1.25rem; padding: 1rem 1.25rem; border-radius: 0.75rem; background: var(--panel); }
-#playtest-note h2 { margin: 0 0 0.5rem; color: var(--gold); font-size: 1.15rem; }
-#playtest-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-.shake { animation: shake 0.35s; }
-@keyframes shake {
-  20%, 60% { transform: translateX(-0.5rem); }
-  40%, 80% { transform: translateX(0.5rem); }
-}
-
-@media (min-width: 33rem) and (min-aspect-ratio: 5 / 4) {
-  main {
-    grid-template: "stage header" 1fr "stage message" auto "stage countdown" auto "stage help" auto "stage buttons" 1fr "note note" auto
-      / minmax(0, 1fr) minmax(13rem, 19rem);
-    column-gap: 2.5rem;
-    max-width: 72rem;
-  }
-  header { flex-direction: column; align-self: end; margin-bottom: 0.5rem; }
-  h1 { font-size: 1.8rem; }
-  #message { font-size: 1.15rem; }
-  .stage { justify-content: flex-end; }
-  .buttons { align-self: start; justify-content: flex-start; }
-}
-/* A phone on its side. */
-@media (min-width: 33rem) and (min-aspect-ratio: 5 / 4) and (max-height: 30rem) {
-  main { column-gap: 1.5rem; font-size: 0.9rem; line-height: 1.35; }
-  h1 { font-size: 1.2rem; }
-  #message { font-size: 1rem; }
-  #countdown { margin: 0.25rem 0; }
-  .help { margin-bottom: 0; }
-  .buttons { margin-top: 0.6rem; }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  kbd, .keys { display: none; }
-  .touch { display: inline; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .shake { animation: none; }
-}
+.help { color: var(--quiet); text-align: center; text-wrap: balance; }

@@ -80,6 +80,12 @@ def grade(submission: Path) -> Verdict:
 def main(submission: Path = Path("/submission"), output: Path = Path("/verdict")) -> None:
     verdict = grade(submission)
     (output / "verdict.json").write_text(json.dumps(verdict.to_json(), indent=2), encoding="utf-8")
+    # The answer as it was graded, for the page that shows the attempt.
+    truth = json.loads(TRUTH.read_text(encoding="utf-8"))
+    runs, _ = read_answer(submission / "answer.json")
+    (output / "shown").mkdir(exist_ok=True)
+    answer = {name: runs[name] for name in truth if name in runs}
+    (output / "shown" / "answer.json").write_text(json.dumps(answer, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

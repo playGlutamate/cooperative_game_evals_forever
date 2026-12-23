@@ -79,7 +79,7 @@ def _short_path(root: Path = tasks.REPO, platform: str = sys.platform) -> list[N
 
 def _package(name: str, module: str) -> Need:
     if importlib.util.find_spec(module) is None:
-        return Need(name, ok=False, fix="uv sync --all-extras")
+        return Need(name, ok=False, fix="uv sync --all-extras    (about 160 MB)")
     return Need(name, ok=True, detail=metadata.version(name))
 
 
