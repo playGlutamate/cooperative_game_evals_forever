@@ -5,11 +5,13 @@ get out before the air is gone.
 
 ![A scripted crew slips past the beast](../../../../../docs/media/hush.webp)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/hush/environment/play.py
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. **Watch one first** plays a scripted dive with
+Open <http://127.0.0.1:8000>. **Watch one first** plays a scripted dive with
 everything visible. **Play all four stations** gives you every screen and hides what a crew cannot know. When the dive
 is over, the page can show it again with the beast.
 
