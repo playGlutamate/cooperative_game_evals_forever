@@ -100,8 +100,8 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `round`, `stage` | `stage` is `untrained`, `fight` or `whole game` |
 | `seconds` | Time spent on training so far, without the pauses |
 | `seeds` | The worlds that the members played |
-| `kept`, `best_member` | The numbers of the members that the next round is built on, the best first, and the first of them |
-| `best`, `mean` | The score of the best member, and the mean of all |
+| `kept`, `best_member` | The numbers of the members that the next round is built on, and the first of them. In the training of the whole game that is the one with the best record over several rounds, and the bot of the round |
+| `best`, `mean` | The highest score of a member, and the mean of all |
 | `plan` | Only for the whole game: the list of wishes, the first one first |
 | `numbers` | The bot after the round, by name |
 | `spread` | How widely the next round will search around each number, or how much the kept plans differ in it |

@@ -17,6 +17,7 @@ finished round.
 
 from __future__ import annotations
 
+import math
 import pickle
 import random
 import statistics
@@ -39,7 +40,7 @@ from wishes import LIMITS, STOCKS, WISHES, Wisher, in_order  # noqa: E402
 
 AMOUNTS = tuple(LIMITS)
 NEW_THING = 0.25  # what a kind of thing that it never had before is worth. A milestone is worth 1
-ROUNDS = 12
+ROUNDS = 8
 FAMILY = 6  # plans that begin with the same wishes are a family, and at most three of one are kept
 
 
@@ -241,7 +242,7 @@ class WholeTrainer(Trainer):
         t.numbers = plans[0]
         t.more = {
             "plans": plans,
-            "old": 0,  # how many of them, the first ones, were kept from the round before
+            "records": [],  # of those that were kept from the round before, which are the first plans
             "limit": 600,  # steps in a game. It grows as the plans get further
             "moves": dict.fromkeys(FIGHT, 0.0),
             "spread": dict.fromkeys(FIGHT, 1.0),
@@ -295,7 +296,7 @@ class WholeTrainer(Trainer):
         # A game ends when nothing new has happened for so many steps. Later in the game, things take longer.
         stall = min(1500, max(500, limit // 4))
         seeds = t.rng.sample(TRAINING_SEEDS, 1 + s.worlds)
-        old = more["old"]
+        old = len(more["records"])
         # The new plans have one game to learn from. What they have learned by its end is their plan.
         jobs = [(plan, seeds[0], limit, stall, t.rng.getrandbits(32)) for plan in plans[old:]]
         lessons = self.pool.imap(lesson, jobs)
@@ -320,15 +321,31 @@ class WholeTrainer(Trainer):
             if len(kept) < s.keep and families.count(family) < 3:
                 kept.append(i)
                 families.append(family)
+        records = self.records(best, scores)
+        # The bot of this round is the one with the best record, not the luckiest in these few worlds.
+        kept.sort(key=lambda i: records[i][0] / records[i][1] - 1 / math.sqrt(records[i][1]), reverse=True)
+        more["records"] = [records[i] for i in kept]
         far = sorted(game["progress"] for i in best for game in games[i])
         more["limit"] = min(9000, max(limit, int(2.2 * far[len(far) * 9 // 10])))
         more["since"] += 1
         if more["since"] >= 2 and statistics.fmean(game["below"] for game in games[kept[0]]) > 0.4:
             more["below"], more["since"] = True, 0
         parents = [plans[i] for i in kept]
-        more["old"] = len(parents)
         more["plans"] = parents + [child(t.rng, parents) for _ in range(s.crowd - len(parents))]
         self.close(number, "whole game", seeds, scores, kept, parents[0])
+
+    def records(self, best: Sequence[int], scores: dict[int, float]) -> dict[int, tuple[float, float]]:
+        """How much better than the others each plan was, summed over its worlds, and the number of those.
+
+        Worlds differ, so only plans that played the same ones are compared. Older rounds count less.
+        """
+        worlds, old = self.s.worlds, self.t.more["records"]
+        usual = statistics.fmean(scores[i] for i in (range(len(old)) if old else best))
+        records = {}
+        for i in best:
+            total, count = old[i] if i < len(old) else (0.0, 0.0)
+            records[i] = (0.8 * total + worlds * (scores[i] - usual), 0.8 * count + worlds)
+        return records
 
     @staticmethod
     def head(number: int, stage: str, member: int) -> Line:
@@ -352,7 +369,7 @@ class WholeTrainer(Trainer):
             "seeds": seeds,
             "kept": kept,
             "best_member": kept[0],
-            "best": scores[kept[0]],
+            "best": max(scores.values()),
             "mean": round(statistics.fmean(scores.values()), 4),
             "numbers": now,
             "spread": {name: round(statistics.pstdev(plan[name] for plan in plans), 3) for name in now},
