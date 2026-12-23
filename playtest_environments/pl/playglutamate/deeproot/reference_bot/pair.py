@@ -97,9 +97,14 @@ class Knowing(Bot):
         calm = self.o["strain"] < self.p["hold_early"]
         return not self.o["slipped"] and (head["act"] == "stunned" or calm)
 
-    @staticmethod
-    def speak(act: Act | None, words: str) -> Act | None:
-        return {"name": act["name"], "args": {**act.get("args", {}), "say": words}} if act and words else act
+    last_words = ""
+
+    def speak(self, act: Act | None, words: str) -> Act | None:
+        """Says something new only. The partner keeps seeing what was said last."""
+        if not act or not words or words == self.last_words:
+            return act
+        self.last_words = words
+        return {"name": act["name"], "args": {**act.get("args", {}), "say": words}}
 
     def to_root(self) -> Act | None:
         """The next step to a place from which the heartroot can be held, or None when standing there."""
