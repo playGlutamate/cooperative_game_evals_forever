@@ -5,4 +5,5 @@ description = "One original block-survival game, played from the first log to th
 tasks = [
   "playglutamate/deeproot/build_the_bot",
   "playglutamate/deeproot/fix_the_bot",
+  "playglutamate/deeproot/two_bots_one_world",
 ]
