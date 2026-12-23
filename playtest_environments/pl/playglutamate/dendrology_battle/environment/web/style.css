@@ -134,7 +134,7 @@ kbd { opacity: 0.75; font: inherit; font-size: 0.75rem; font-weight: 400; }
 .help { margin: 1rem 0 0; color: var(--quiet); text-align: center; text-wrap: balance; }
 
 /* On its side. The screen takes what the height and the buttons leave. */
-@media (min-width: 40rem) and (min-aspect-ratio: 1), (max-height: 30rem) and (min-width: 33rem) {
+@media (min-width: 40rem) and (min-aspect-ratio: 5 / 4), (max-height: 30rem) and (min-width: 33rem) {
   .console {
     grid-template: "arrows screen letters" 1fr "arrows screen select" auto "choices choices choices" auto / auto auto auto;
     gap: 0 1.5rem;
@@ -158,6 +158,10 @@ kbd { opacity: 0.75; font: inherit; font-size: 0.75rem; font-weight: 400; }
   .letters { margin: 0.9rem 0 1.5rem; }
   .letters button { font-size: 1.1rem; }
   .help { display: none; }
+  /* The Ginkgo's player has no pad, so the moves take its place beside the screen. */
+  .console:has(.choices:not([hidden])) { grid-template: "screen choices" auto / auto 11rem; }
+  .choices { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin: 0; }
+  .choices button { padding: 0 0.5rem; font-size: 0.9rem; }
 }
 
 /* No keyboard, no key names. */
