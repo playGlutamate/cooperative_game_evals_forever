@@ -1,6 +1,6 @@
 """Wickerwood in the browser. Python owns the rules; the page draws `view()` and sends the number of a pick.
 
-    python3 server.py --port 8000 --seed 7
+python3 server.py --port 8000 --seed 7
 """
 
 from __future__ import annotations
@@ -138,8 +138,9 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port: int = DEFAULT_PORT, seed: int | None = None) -> None:
     try:
         server = WoodServer(port, seed)
-    except OSError as error:
-        sys.exit(f"cannot use port {port}: {error.strerror}. Try another with --port.")
+    except (OSError, OverflowError) as error:
+        why = getattr(error, "strerror", None) or "it must be from 0 to 65535"
+        sys.exit(f"cannot use port {port}: {why}. Try another with --port.")
     with server:
         print(f"Wickerwood is at http://{HOST}:{server.server_port} (Ctrl+C stops it)", flush=True)
         print(f"Seed {server.seed}, which the page does not know", flush=True)
@@ -150,7 +151,9 @@ def serve(port: int = DEFAULT_PORT, seed: int | None = None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--seed", type=int, help="default: any")
     args = parser.parse_args()

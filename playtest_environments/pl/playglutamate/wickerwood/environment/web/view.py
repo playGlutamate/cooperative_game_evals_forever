@@ -1,7 +1,7 @@
 """What the page may know, as plain data: what `describe()` tells a player, and nothing else.
 
-Every field is named here one by one. Nothing is copied from the saved state, which also holds the seed and the
-order of the cards.
+Every field is named here one by one. Nothing is copied from the saved state, which also holds the seed
+and the order of the cards.
 """
 
 from __future__ import annotations

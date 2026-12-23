@@ -5,7 +5,7 @@ title = "Wickerwood"
 description = "A deck-building walk through a wood, played entirely in text: pick a path, win card fights, beat the Feller."
 author = "playGlutamate"
 entrypoint = "wickerwood.env:Wickerwood"
-controls = ["terminal", "api"]
+controls = ["keyboard", "mouse", "terminal", "api"]
 code_license = "Apache-2.0"
 
 [[probe]]

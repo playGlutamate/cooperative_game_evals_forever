@@ -40,18 +40,18 @@ const stick = (points, width, tone) => rod(curve(points), width, tone);
 // Basket patterns, one for each tone. They live once in the page and are used by name.
 function patterns() {
   return Object.entries(WILLOW).map(([name, [dark, mid, light]]) => {
-    const strand = (x, y) => `<path transform="translate(${x} ${y})" d="M-1 3.4C4 -1.4 13 -1.4 18 3.4C13 7.6 4 7.6 -1 3.4Z" fill="${mid}"/><path transform="translate(${x} ${y})" d="M2 2.400Q8 -.2 14 1.700" fill="none" stroke="${light}" stroke-width="1.500" stroke-linecap="round"/>`;
-    return `<pattern id="w-${name}" width="20" height="16" patternUnits="userSpaceOnUse"><rect width="20" height="16" fill="${INK}"/>` +
-      `<rect x="8" width="4" height="16" fill="${dark}"/><rect x="-2" width="4" height="16" fill="${dark}"/><rect x="18" width="4" height="16" fill="${dark}"/>` +
-      `${strand(1.5, 0.8)}${strand(-8.5, 8.8)}${strand(11.5, 8.8)}</pattern>`;
+    const strand = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 3.500C0 .2 3 -.3 8 -.3S16 .2 18 3.500C16 6.800 13 7.300 8 7.300S0 6.800 -2 3.500Z" fill="${mid}" stroke="${INK}" stroke-width=".9"/><path d="M2 2Q8 .8 13 1.800" fill="none" stroke="${light}" stroke-width="1.500" stroke-linecap="round"/></g>`;
+    return `<pattern id="w-${name}" width="24" height="16" patternUnits="userSpaceOnUse"><rect width="24" height="16" fill="${dark}"/>` +
+      [-2.5, 9.5, 21.5].map((x) => `<rect x="${x}" width="5" height="16" fill="${mid}" stroke="${INK}" stroke-width=".9"/><rect x="${x + 1}" width="1.400" height="16" fill="${light}" opacity=".6"/>`).join("") +
+      `${strand(4, 0.5)}${strand(-8, 8.5)}${strand(16, 8.5)}</pattern>`;
   }).join("");
 }
 
 let clips = 0;
 // Basket work inside a closed path: the weave, a shadow on the side away from the light, and a bound rim.
-function weave(d, tone = "gold", rim = 5, turn = 0) {
+function weave(d, tone = "gold", rim = 5) {
   const id = `c${++clips}`;
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path d="${d}" fill="url(#w-${tone})"${turn ? ` style="pattern-transform:none"` : ""}/>` +
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path d="${d}" fill="url(#w-${tone})"/>` +
     `<path d="${d}" fill="none" stroke="${INK}" stroke-opacity=".42" stroke-width="26" transform="translate(9 11)"/></g>${rod(d, rim, tone)}`;
 }
 const oval = (x, y, a, b) => `M${x - a} ${y}A${a} ${b} 0 1 1 ${x + a} ${y}A${a} ${b} 0 1 1 ${x - a} ${y}Z`;

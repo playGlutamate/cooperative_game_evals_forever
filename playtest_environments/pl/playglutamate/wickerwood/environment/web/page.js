@@ -31,7 +31,7 @@ function tell(text) { $("say").textContent = text; $("say").classList.add("on");
 
 async function pick(option) {
   if (busy || !option) return;
-  busy = true; chosen = null;
+  busy = true; chosen = null; $("say").classList.remove("on");
   try {
     const before = now, after = await ask("/api/pick", { number: option.number });
     await act(option, before, after);
@@ -105,7 +105,7 @@ function fightScene() {
   const f = now.fight, end = optionsFor((o) => o.does === "end")[0];
   const stage = el("section", { className: `stage ${f.foes.length > 1 ? "many" : ""}` }, art(wood(f.season, f.night), "wood"),
     el("div", { className: "walker" }, art(body("walker"), "body"), barkBar(now.bark, now.max_bark, f.guard), el("ul", { className: "chips" }, ...["vigour", "roots", "thorns", "damp", "cracked"].map((m) => chip(m, f[m])))),
-    el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` })),
+    el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("p", {}, el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` }))),
     el("div", { className: "foes" }, ...f.foes.map(foe)));
   const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
   const hand = f.hand.flatMap(([key, n]) => Array.from({ length: n }, () => key));
@@ -147,7 +147,7 @@ async function act(option, before, after) {
   }
 }
 function settle(before, after) {
-  if (before.run !== after.run) return;
+  if (before.run !== after.run || after.phase === "won" || after.phase === "lost") return;
   const lost = before.bark - after.bark;
   if (lost > 0) { float(at(".walker") ?? $("self"), `−${lost}`, "hurt"); shake(at(".walker")); } else if (lost < 0) float(at(".walker") ?? $("self"), `+${-lost}`, "heal");
   if (!before.fight || !after.fight) return;
@@ -162,7 +162,7 @@ function settle(before, after) {
 // --- the way through the wood ---
 
 function mapScene() {
-  const wide = 62, tall = 78, X = (f) => 38 + f * wide, Y = (floor, lane) => (now.map[floor].length === 1 ? 1.5 : lane + 0.5) * tall;
+  const wide = Math.max(50, Math.min(58, (Math.min(innerWidth * 0.94, 1180) - 100) / 19)), tall = 78, X = (f) => 38 + f * wide, Y = (floor, lane) => (now.map[floor].length === 1 ? 1.5 : lane + 0.5) * tall;
   const ahead = new Map(optionsFor((o) => o.does === "go").map((o) => [o.place, o]));
   let ways = "";
   now.map.slice(0, -1).forEach((places, f) => places.forEach((p, lane) => p.to.forEach((to) => {
@@ -218,6 +218,7 @@ function draw() {
   $("self").replaceChildren(...(over ? [] : [!fight && barkBar(now.bark, now.max_bark), el("span", { className: "purse", title: "Acorns" }, art(sign("acorn")), String(now.acorns)), el("span", { textContent: now.floor ? `Floor ${now.floor} of ${now.floors}` : "At the edge of the wood" })].filter(Boolean)));
   $("charms").replaceChildren(...now.charms.map((key) => el("li", { title: `${book.charms[key].name}: ${book.charms[key].words}` }, art(sign(key)), el("span", { textContent: book.charms[key].name }))));
   $("main").replaceChildren(...(over ? endScene() : fight ? fightScene() : phase === "map" ? mapScene() : offerScene()));
+  if (!over && !fight) $("main").firstChild.append(el("div", { className: "ground" }, art(wood(season, false), "wood"), art(body("walker"), "body")));
   if (fight) {
     // Turn the wheel the short way on, never back.
     const want = -book.seasons.indexOf(season) * 90; let next = turned;
@@ -244,6 +245,7 @@ async function begin() {
     openBook("How to walk", el("p", { textContent: "In a fight: 1 to 9 pick a card and then a foe, E ends the turn. Elsewhere 1 to 9 pick from the list." }), el("pre", { textContent: book.rules }), fresh);
   });
   addEventListener("keydown", keys);
+  addEventListener("resize", () => { if (now.phase === "map" && !busy) draw(); });
   draw();
   document.documentElement.dataset.ready = "yes";
 }
