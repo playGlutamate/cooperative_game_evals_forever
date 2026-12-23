@@ -146,6 +146,7 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 |---|---|---|---|
 | [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |
 | [`dark_planet`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/dark_planet) | Find an invisible planet from recorded flights, then use its gravity | Not run yet | Not run yet |
+| [`draw_a_heart`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart) | Design a solar system whose gravity makes one comet draw a heart. At most 5 units off passes | Not run yet | Not run yet |
 
 ## HUSH
 
