@@ -57,14 +57,21 @@ You wake beside a dying sapling. Gather, craft, live through the nights, dig dow
 the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
 original, and inspired by METR's Minecraft Bot tasks.
 
-Write the run above as a 3D film in one file, and open it in a browser with WebGL 2:
+Watch the run above in 3D, with no Docker, key or account. The browser needs WebGL 2:
 
 ```bash
-uv run python playtest_environments/pl/playglutamate/deeproot/environment/web/film_page.py playtest_environments/pl/playglutamate/deeproot/environment/films/first_win.json deeproot.local.html
+uv run python -m core.cli replay deeproot
 ```
 
-The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) wins 34 of the worlds with seeds 1 to 60, before any training. **The tasks are still being
-built,** so there are no model results yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) that played it is still being trained. The rules are in the
+[game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+
+| Task | What the agent must do |
+|---|---|
+| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts |
+
+No model has been run on it yet. Two more tasks, about writing and repairing a bot that plays the whole game alone, are still
+being built.
 
 ## Carrot Count Sheep: one game, six evals
 
