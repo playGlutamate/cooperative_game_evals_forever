@@ -56,6 +56,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
+uv run python -m core.cli train deeproot             # train the bot yourself, from the start, in a few minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and

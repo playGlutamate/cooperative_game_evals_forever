@@ -34,7 +34,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "environment"), str(REPOSITORY)]
 from bot import DEFAULTS, Bot  # noqa: E402
 from deeproot.__main__ import write_film  # noqa: E402
 from deeproot.blocks import MILESTONES  # noqa: E402
-from deeproot.engine import Game  # noqa: E402
+from deeproot.engine import MAX_STEPS, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from train import (  # noqa: E402
     CURVE_SEEDS,
@@ -46,6 +46,7 @@ from train import (  # noqa: E402
     Numbers,
     Search,
     boss_damage,
+    play_on,
     whole_game,
 )
 
@@ -95,9 +96,11 @@ def opening(job: tuple[Numbers, int]) -> bytes | None:
     return None
 
 
-def fight(job: tuple[Numbers, bytes]) -> tuple[float, bool, int]:
-    """Score, worm beaten, milestones. The score is that of `train.fight`."""
-    numbers, saved = job
+type Result = tuple[float, bool, float, int]  # score, won, share of the worm's health taken, milestones
+
+
+def fight(numbers: Numbers, saved: bytes) -> Result:
+    """The score is that of `train.fight`."""
     state, bot = pickle.loads(saved)  # made by `opening` a moment ago
     game = Game.from_json(state)
     bot.p.update(numbers)
@@ -105,13 +108,32 @@ def fight(job: tuple[Numbers, bytes]) -> tuple[float, bool, int]:
     while game.status == "playing" and game.step_count < limit and "boss_down" not in game.latched:
         action = bot.act(game.observe())
         game.step(action["name"], action.get("args"))
-    won = "boss_down" in game.latched
-    return boss_damage(game) + won * (1 + 0.5 * game.players[0].health / 20), won, len(game.milestones)
+    won, damage = "boss_down" in game.latched, boss_damage(game)
+    return damage + won * (1 + 0.5 * game.players[0].health / 20), won, damage, len(game.milestones)
 
 
-def game_score(job: tuple[Numbers, int]) -> tuple[float, bool, int]:
-    score, won, reached, _ = whole_game(job)
-    return score, won, reached
+def one_game(numbers: Numbers, seed: int) -> Result:
+    """The score is that of `train.whole_game`."""
+    game, bot = Game(seed), Bot(numbers)
+    play_on(game, bot, MAX_STEPS)
+    won, damage, reached = game.status == "won", boss_damage(game), len(game.milestones)
+    score = reached + (4 - game.galls_left) / 4 + damage + 2 * won - game.step_count / MAX_STEPS
+    return score, won, damage, reached
+
+
+def member(job: tuple[Numbers, Sequence[bytes | int]]) -> Line:
+    """One member of the population, in all the worlds of the round."""
+    numbers, worlds = job
+    results = [one_game(numbers, w) if isinstance(w, int) else fight(numbers, w) for w in worlds]
+    line: Line = {
+        "games": len(results),
+        "wins": sum(won for _, won, _, _ in results),
+        "score": round(statistics.fmean(score for score, _, _, _ in results), 4),
+        "damage": round(statistics.fmean(damage for _, _, damage, _ in results), 3),
+    }
+    if isinstance(worlds[0], int):
+        line["reached"] = [sum(r[3] > i for r in results) for i in range(len(MILESTONES))]
+    return line
 
 
 def film(job: tuple[Numbers, Path]) -> Line:
@@ -125,6 +147,7 @@ def film(job: tuple[Numbers, Path]) -> Line:
     write_film(recorder, path)
     return {
         "file": f"{path.parent.name}/{path.name}",
+        "of": "centre",
         "seed": FILM_SEED,
         "won": game.status == "won",
         "milestones": len(game.milestones),
@@ -173,10 +196,13 @@ class Training:
     def write_lines(self) -> None:
         replace(self.folder / "rounds.jsonl", "".join(json.dumps(line) + "\n" for line in self.lines))
 
-    def save(self, *new: Line) -> None:
-        self.lines += new
+    def add(self, line: Line) -> None:
+        self.lines.append(line)
         with (self.folder / "rounds.jsonl").open("a", encoding="utf-8") as file:
-            file.write("".join(json.dumps(line) + "\n" for line in new))
+            file.write(json.dumps(line) + "\n")
+
+    def save(self) -> None:
+        """All lines up to now count, and the next start goes on from here."""
         replace(self.folder / "numbers.json", json.dumps(self.numbers, indent=1) + "\n")
         state = {
             "schema": SCHEMA,
@@ -195,8 +221,8 @@ class Training:
 
 
 class Trainer:
-    def __init__(self, training: Training, pool: Any) -> None:
-        self.t, self.pool, self.s = training, pool, training.settings
+    def __init__(self, training: Training, pool: Any, rounds: int) -> None:
+        self.t, self.pool, self.s, self.rounds = training, pool, training.settings, rounds
         self.started = time.perf_counter() - training.seconds
 
     def all[J, R](self, work: Callable[[J], R], jobs: Iterable[J], chunk: int = 1) -> list[R]:
@@ -215,7 +241,7 @@ class Trainer:
                 "games": len(seeds),
                 "wins": sum(won for _, won, _, _ in played),
                 "mean_milestones": round(statistics.fmean(n for _, _, n, _ in played), 3),
-                "reached": {name: sum(p[2] > i for p in played) for i, name in enumerate(MILESTONES)},
+                "reached": [sum(p[2] > i for p in played) for i in range(len(MILESTONES))],
             },
             "film": shown.get(timeout=24 * 3600),
         }
@@ -238,16 +264,24 @@ class Trainer:
         t.round = 0
         t.lines = []
         t.write_lines()
-        start = {
+        start: Line = {
             "kind": "start",
             "schema": SCHEMA,
             "settings": asdict(self.s),
             "milestones": list(MILESTONES),
             "fight_rounds": FIGHT_ROUNDS,
+            "check_seeds": [CURVE_SEEDS[0], CURVE_SEEDS[self.s.checks - 1]],
+            "test_seeds": [TEST_SEEDS[0], TEST_SEEDS[self.s.tests - 1]],
+            "film_seed": FILM_SEED,
         }
-        line = {"kind": "round", "round": 0, "stage": "untrained", "seeds": [], "members": []}
-        line |= {"best": None, "mean": None, "numbers": dict(t.numbers), "spread": {}} | self.look()
-        self.finish(start, line)
+        t.add(start | self.plan())
+        line: Line = {"kind": "round", "round": 0, "stage": "untrained", "seeds": [], "kept": []}
+        line |= {"best_member": None, "best": None, "mean": None}
+        self.finish(line | {"numbers": dict(t.numbers), "spread": {}} | self.look())
+
+    def plan(self) -> Line:
+        """What can change between two starts of the same training."""
+        return {"rounds": self.rounds, "cores": os.cpu_count()}
 
     def one_round(self) -> None:
         t, s = self.t, self.s
@@ -257,31 +291,29 @@ class Trainer:
         search = Search({n: t.numbers[n] for n in wide}, wide, t.rng)
         if number not in (1, FIGHT_ROUNDS + 1):
             search.spread = dict(t.spread)
+        stage = "fight" if fights else "whole game"
+        worlds: Sequence[bytes | int]
         if fights:
-            seeds, saved = self.openings()
-            tried = search.ask(s.crowd)
-            results = self.all(fight, [(one, game) for one in tried for game in saved], 4)
+            seeds, worlds = self.openings()
         else:
-            seeds = t.rng.sample(TRAINING_SEEDS, s.games)
-            tried = search.ask(s.crowd)
-            results = self.all(game_score, [(one, seed) for one in tried for seed in seeds], 2)
-        members = [
-            {
-                "score": round(statistics.fmean(r[0] for r in mine), 4),
-                "wins": sum(r[1] for r in mine),
-                "milestones": round(statistics.fmean(r[2] for r in mine), 3),
-            }
-            for mine in (results[i * len(seeds) :][: len(seeds)] for i in range(len(tried)))
-        ]
-        scores = [float(m["score"]) for m in members]
+            seeds = worlds = t.rng.sample(TRAINING_SEEDS, s.games)
+        tried = search.ask(s.crowd)
+        scores: list[float] = []
+        measured = self.pool.imap(member, [(one, worlds) for one in tried])
+        for i in range(s.crowd):
+            line = {"kind": "member", "round": number, "stage": stage, "member": i}
+            t.add(line | measured.next(timeout=24 * 3600))
+            scores.append(t.lines[-1]["score"])
+        kept = sorted(range(s.crowd), key=lambda i: -scores[i])[: s.keep]  # as `tell` does
         search.tell(tried, scores, s.keep)
         t.round, t.numbers, t.spread = number, t.numbers | search.centre, search.spread
         line = {
             "kind": "round",
             "round": number,
-            "stage": "fight" if fights else "whole game",
+            "stage": stage,
             "seeds": seeds,
-            "members": members,
+            "kept": kept,
+            "best_member": kept[0],
             "best": max(scores),
             "mean": round(statistics.fmean(scores), 4),
             "numbers": dict(t.numbers),
@@ -289,11 +321,11 @@ class Trainer:
         }
         self.finish(line | self.look())
 
-    def finish(self, *lines: Line) -> None:
+    def finish(self, line: Line) -> None:
         self.t.seconds = time.perf_counter() - self.started
-        lines[-1]["seconds"] = round(self.t.seconds, 1)
-        self.t.save(*lines)
-        print(told(lines[-1]), flush=True)
+        self.t.add(line | {"seconds": round(self.t.seconds, 1)})
+        self.t.save()
+        print(told(self.t.lines[-1]), flush=True)
 
     def tested(self) -> bool:
         return any(line["kind"] == "test" and line["round"] == self.t.round for line in self.t.lines)
@@ -354,7 +386,7 @@ def told(line: Line) -> str:
     check, film = line["check"], line["film"]
     text = f"{minutes}  Round {line['round']:<2} {line['stage']:<10} "
     text += f"wins {check['wins']:>2} of {check['games']} worlds it does not train on"
-    if line["members"]:
+    if line["kept"]:
         text += f"   score best {line['best']:.2f}, mean {line['mean']:.2f}"
     return text + f"   world {film['seed']}: {'won' if film['won'] else 'lost'}, step {film['steps']}"
 
@@ -365,19 +397,23 @@ def train(folder: Path, rounds: int, settings: Settings) -> bool:
     if training.round >= 0:
         print(f"Going on after round {training.round}, from {folder}", flush=True)
         for line in training.lines:
-            if line["kind"] != "start":
+            if line["kind"] in ("round", "test"):
                 print(told(line), flush=True)
     with Pool(initializer=ignore_ctrl_c) as pool:
         try:
-            trainer = Trainer(training, pool)
+            trainer = Trainer(training, pool, rounds)
             if training.round < 0:
                 trainer.first_look()
+            elif training.round < rounds or not trainer.tested():
+                training.lines[0] |= trainer.plan()
+                training.write_lines()
             while training.round < rounds:
                 trainer.one_round()
             if not trainer.tested():
                 trainer.test()
         except KeyboardInterrupt:
             pool.terminate()
+            training.add({"kind": "stop"})
             print("\nStopped. The same command goes on after the last finished round.", flush=True)
             return False
     print(f"The numbers are in {folder / 'numbers.json'}")

@@ -42,20 +42,30 @@ def whole(tmp_path_factory):
 
 
 def test_the_lines_say_what_training_md_promises(whole):
-    start, *rounds, test = lines(whole)
+    start, *middle, test = lines(whole)
+    rounds = [row for row in middle if row["kind"] == "round"]
+    members = [[r for r in middle if r["kind"] == "member" and r["round"] == n] for n in (0, 1, 2)]
     assert start["kind"] == "start"
     assert start["schema"] == "deeproot-training/1"
     assert start["settings"] == asdict(SMALL)
     assert start["milestones"] == list(MILESTONES)
     assert [(r["round"], r["stage"]) for r in rounds] == [(0, "untrained"), (1, "fight"), (2, "whole game")]
-    assert [len(r["members"]) for r in rounds] == [0, SMALL.crowd, SMALL.crowd]
-    assert min(member["milestones"] for member in rounds[1]["members"]) >= 7
-    assert rounds[1]["best"] == max(member["score"] for member in rounds[1]["members"])
+    assert [[m["member"] for m in some] for some in members] == [
+        [],
+        [*range(SMALL.crowd)],
+        [*range(SMALL.crowd)],
+    ]
+    assert [("reached" in some[0], some[0]["games"]) for some in members[1:]] == [(False, 2), (True, 1)]
+    for row, some in zip(rounds[1:], members[1:], strict=True):
+        best = some[row["best_member"]]
+        assert row["best"] == best["score"] == max(member["score"] for member in some)
+        assert (len(row["kept"]), row["kept"][0]) == (SMALL.keep, row["best_member"])
+    assert (start["rounds"], start["film_seed"], start["check_seeds"]) == (2, 4242, [2000, 2000])
     assert set(rounds[1]["spread"]) == set(train_live.FIGHT)
     assert set(rounds[2]["spread"]) == set(rounds[2]["numbers"]) == set(train_live.DEFAULTS)
     assert (test["kind"], test["round"], test["games"], test["times_tested"]) == ("test", 2, 1, 1)
     told = (HERE / "TRAINING.md").read_text()
-    for row in (start, *rounds, test):
+    for row in (start, *middle, test):
         assert not [field for field in row if field != "kind" and f"`{field}`" not in told]
 
 
@@ -78,6 +88,7 @@ def test_a_stopped_training_ends_where_an_unbroken_one_does(tmp_path):
     assert train_live.train(unbroken, 2, SMALL)
     rows = [row for row in without_clock(lines(broken)) if row["kind"] != "test"]
     assert rows == [row for row in without_clock(lines(unbroken)) if row["kind"] != "test"]
+    assert rows[0]["rounds"] == 2
     assert [row["times_tested"] for row in lines(broken) if row["kind"] == "test"] == [1, 2]
 
 
@@ -103,6 +114,7 @@ def test_ctrl_c_stops_it_cleanly(tmp_path):
     assert "Stopped." in out
     assert "Traceback" not in errors
     assert json.loads(state.read_text())["round"] == 0
+    assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
 
 
 def test_a_new_start_keeps_the_earlier_training(tmp_path):
