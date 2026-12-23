@@ -94,22 +94,25 @@ def test_following_the_hints_leads_to_a_win():
     for wins in [*WINS.values(), *([day(FIRST_DAY + timedelta(n)).win] for n in range(30))]:
         angle, power, steps, last = 20.0, 50.0, {0: 40.0, 1: 16.0}, {0: 0, 1: 0}
         for _ in range(60):
-            word = hint(angle, power, wins).split()[-1]
-            if word == "hair.":
+            said = hint(angle, power, wins)
+            if "very close" in said:
                 break
-            turn, push = changes[word]
+            turn, push = changes[said.split()[-1]]
             axis, sign = (0, turn) if turn else (1, push)
             if last[axis] == -sign:
                 steps[axis] /= 2
             last[axis] = sign
             angle, power = (angle + turn * steps[0]) % 360, min(100, max(0, power + push * steps[1]))
-        assert word == "hair.", wins
+        assert "very close" in said, wins
 
 
 def test_every_known_win_wins():
     for number, wins in WINS.items():
         assert all(fly(LEVELS[number - 1], *win).end is End.CLEARED for win in wins)
-    assert "very close" in hint(*WINS[1][0], WINS[1])
+    angle, power = WINS[3][0]
+    assert hint(angle, power + 1, WINS[3]) == "Hint: very close! Just a hair more gently."
+    assert hint(angle - 2, power, WINS[3]) == "Hint: very close! Just a hair anticlockwise."
+    assert hint(1, 6, [(359, 6)]) == "Hint: very close! Just a hair clockwise."
 
 
 def test_the_page_gets_hints(ask):

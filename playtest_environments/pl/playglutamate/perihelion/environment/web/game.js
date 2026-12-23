@@ -332,6 +332,19 @@ function drawPlanets(seconds) {
   }
 }
 
+// Above or below the comet as you see it, whichever is further from rings and planets, and inside the picture.
+function labelSide() {
+  const [x, y] = view.level.start, turned = upright.matches;
+  const things = [...view.level.rings, ...view.level.bodies.map((b) => [...place(b, 0), b.radius])];
+  const room = (offset) => {
+    const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
+    if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
+    return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
+  };
+  const [below, above] = turned ? [100, -75] : [95, -70];
+  return room(below) >= room(above) ? below : above;
+}
+
 function drawAim(time) {
   const path = preview(view.level, aim, 1.5), gap = 11;
   const drift = calm ? 0 : Math.floor((time / 60) % gap);
@@ -356,7 +369,7 @@ function drawAim(time) {
   pen.font = `600 ${upright.matches ? 46 : 30}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
   pen.textAlign = "center";
   pen.fillStyle = "#ffce6e";
-  pen.fillText("Tap to throw", 0, upright.matches ? 100 : -70);
+  pen.fillText("Tap to throw", 0, labelSide());
   pen.restore();
 }
 

@@ -37,11 +37,11 @@ def hint(angle: float, power: float, wins: Sequence[tuple[float, float]]) -> str
         return radians(turn) * _reach(win[1]), _reach(win[1]) - _reach(power)
 
     turn, push = min((apart(win) for win in wins), key=lambda both: hypot(*both))
+    way = ("anticlockwise" if turn > 0 else "clockwise") if abs(turn) > abs(push) else ""
+    way = way or ("harder" if push > 0 else "more gently")
     if hypot(turn, push) < 25:
-        return "Hint: you are very close. Change the aim by a hair."
-    if abs(turn) > abs(push):
-        return f"Hint: turn your aim {'anticlockwise' if turn > 0 else 'clockwise'}."
-    return f"Hint: throw {'harder' if push > 0 else 'more gently'}."
+        return f"Hint: very close! Just a hair {way}."
+    return f"Hint: turn your aim {way}." if "clockwise" in way else f"Hint: throw {way}."
 
 
 def hint_json(data: JsonObject) -> JsonObject:
