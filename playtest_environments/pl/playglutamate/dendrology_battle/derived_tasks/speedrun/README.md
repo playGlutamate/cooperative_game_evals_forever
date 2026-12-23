@@ -9,7 +9,7 @@ writing down which buttons are held in every frame. 1300 frames pass, and nobody
 
 The verifier switches on its own console, holds the submitted buttons and stops the clock at the first frame after which
 the battle is over. The same buttons always give the same battle. `replay.json` shows the run, one picture every third
-of a second.
+of a second for the first 40 seconds.
 
 The agent has the ROM, the same clock and an emulator that can save and go back. It is not told how the moves work.
 

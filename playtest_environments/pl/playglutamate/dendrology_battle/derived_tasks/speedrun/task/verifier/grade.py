@@ -15,10 +15,11 @@ from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict
 ENVIRONMENT_ID, ENVIRONMENT_VERSION = "playglutamate/dendrology_battle", "1.0.0"
 PASS_FRAMES, FULL_MARKS_FRAMES = 1300, 1000
 PICTURE_EVERY = 20  # frames, a third of a second
+LONG_RUN, LONG_RUN_PICTURE_EVERY = 2400, 200  # a slow run would leave a thousand pictures
 
 
 def film(rom: bytes, held: list[Key], output: Path) -> Result:
-    """Plays the run and saves a picture every third of a second, plus the last one."""
+    """Plays the run and saves a picture every third of a second, fewer in a long run, plus the last one."""
     frames = output / "frames"
     frames.mkdir(exist_ok=True)
     shots: list[int] = []
@@ -30,7 +31,7 @@ def film(rom: bytes, held: list[Key], output: Path) -> Result:
         shots.append(frame)
 
     def after_frame(frame: int, console: Emulator) -> None:
-        if frame % PICTURE_EVERY == 1:
+        if frame % (PICTURE_EVERY if frame <= LONG_RUN else LONG_RUN_PICTURE_EVERY) == 1:
             shoot(frame, console)
         latest.append(console)
         del latest[:-1]

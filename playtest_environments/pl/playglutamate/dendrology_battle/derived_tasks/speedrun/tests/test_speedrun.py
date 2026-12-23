@@ -69,6 +69,12 @@ def test_a_run_without_a_win_scores_nothing(game, tmp_path, text, outcome):
     assert json.loads((tmp_path / "replay.json").read_text())["outcome"] == "lost"
 
 
+def test_the_longest_run_leaves_few_pictures(game, tmp_path):
+    (tmp_path / "run.txt").write_text("20000 -\n")
+    game[1].grade(tmp_path / "run.txt", ROM, tmp_path)
+    assert len(list((tmp_path / "frames").glob("*.png"))) < 220
+
+
 @pytest.mark.parametrize(
     ("data", "why"),
     [
