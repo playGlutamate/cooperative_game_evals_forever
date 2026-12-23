@@ -1,18 +1,9 @@
 // What all four challenges share: the title that opens one, the stamp that ends one, and the outline that marks the pen.
 import { clamp, inOut, lerp, out, outBack, ramp } from "./ease.js";
-import { COLOR, face } from "./theme.js";
-
-/** The largest size up to `most` at which `text` fits `width`. */
-function fit(ctx, text, most, width) {
-  ctx.save();
-  face(ctx, 100);
-  const size = Math.min(most, (100 * width) / ctx.measureText(text).width);
-  ctx.restore();
-  return size;
-}
+import { COLOR, face, fit } from "./theme.js";
 
 /**
- * "Challenge 1" above its title, `t` seconds into its scene. The words rise in at the centre and by 0.75 s they have
+ * "Challenge 1" above its title, `t` seconds into its scene. The words land at the centre and by 0.75 s they have
  * docked at the top left, where they stay. It hides the picture until then, and the picture is clear by 0.8 s: draw it last.
  */
 export function chapter(ctx, t, number, title) {
@@ -23,6 +14,10 @@ export function chapter(ctx, t, number, title) {
     ctx.fillStyle = COLOR.ink;
     ctx.fillRect(0, 0, 1920, 1080);
   }
+  const land = 1 + 0.16 * (1 - out(ramp(t, 0, 0.24)));
+  ctx.translate(960, 540);
+  ctx.scale(land, land);
+  ctx.translate(-960, -540);
   const go = inOut(ramp(t, 0.48, 0.75));
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -34,7 +29,7 @@ export function chapter(ctx, t, number, title) {
     face(ctx, size);
     let x = lerp(centred, 96, go);
     for (const word of text.split(" ")) {
-      const k = ramp(t, count * 0.03, count * 0.03 + 0.22);
+      const k = ramp(t, count * 0.02 - 0.05, count * 0.02 + 0.03);
       count++;
       ctx.globalAlpha = k;
       ctx.fillStyle = color;
@@ -43,7 +38,7 @@ export function chapter(ctx, t, number, title) {
     }
   };
   line(`Challenge ${number}`, 72, 36, 440, 82, COLOR.hot);
-  line(title, fit(ctx, title, 150, 1680), 54, 610, 142, COLOR.paper);
+  line(title, fit(ctx, title, 1680, 150), 54, 610, 142, COLOR.paper);
   ctx.restore();
 }
 
@@ -72,7 +67,7 @@ export function stamp(ctx, t, { x, y, passed, note, scale = 1, from = 1.7 }) {
   ctx.fillStyle = color;
   ctx.fillText(text, 0, note ? 20 : 43);
   if (note) {
-    face(ctx, fit(ctx, note, 50, width - 70));
+    face(ctx, fit(ctx, note, width - 70, 50));
     ctx.fillStyle = COLOR.paper;
     ctx.fillText(note, 0, 88);
   }

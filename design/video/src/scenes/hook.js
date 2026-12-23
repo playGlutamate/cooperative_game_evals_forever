@@ -1,17 +1,24 @@
 import { blend, drawCarrot, drawCell, drawSheep } from "../lib/actors.js";
-import { inOut, lerp, out, ramp } from "../lib/ease.js";
+import { inOut, lerp, out, outBack, ramp } from "../lib/ease.js";
 import { drawLockup, headline } from "../lib/logo.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { COLOR, FONT, fit } from "../lib/theme.js";
 import { BAR, BEAT, HEIGHT, WIDTH } from "../timeline.js";
 
 const TILE = 160;
 const STAGE = { x: 700, y: -20, scale: 1 };
 const SHELF = { x: 96, y: 204, scale: 0.525 };
-const TESTED = 2 * BEAT;
 const PEN = [4, 4];
 const STEPS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+// When "Agents playtest your games" takes over from the opening line.
+const CLAIM = 2 * BEAT;
 const CARD = 2 * BAR;
 const FOUR = CARD + BEAT / 2;
+// The end of the four agents' winning run: the step it is on at each time. Sheep 3, 2 and 1 and then an agent reach the pen
+// on steps 13, 14, 17 and 18, each on the beat or half beat.
+const FINISH = [[0, 10.4], [BEAT, 13], [1.5 * BEAT, 14], [3 * BEAT, 17], [3.5 * BEAT, 18]];
+const PENNED = FINISH.slice(1).map(([time]) => time);
+// The hook opens close on the pen and pulls back.
+const CLOSE = 1.5;
 // When sheep 3, 2 and 1 and then the carrot reach the pen.
 const LANDED = [4.75, 5.625, 6.5, 7.25].map((beat) => beat * BEAT);
 
@@ -30,7 +37,7 @@ function demonstrate(start, moves) {
 
 export default {
   id: "hook",
-  hits: LANDED.map((time) => [time, 0.3]),
+  hits: [...PENNED.map((time, i) => [time, i ? 0.3 : 0.5]), ...LANDED.map((time) => [time, 0.3]), [FOUR, 0.6]],
 
   async load(env) {
     // The game's own title art. It is not in the repository, so without it the name is set in type.
@@ -116,9 +123,38 @@ export default {
   },
 
   announce(ctx, t, env) {
-    this.board(ctx, t, env, blend(this.team, 1.4 + (t / BAR) * 16.4), { tags: ramp(t, 0.1, 0.3) });
-    const lines = [["Open source", COLOR.paper], ["playtest", COLOR.paper], ["framework", COLOR.paper], ["for all gamers", COLOR.hot]];
-    lines.forEach(([text, fill], i) => headline(ctx, text, 92, 430 + i * 112, 92, { fill, align: "left" }));
+    const next = Math.max(1, FINISH.findIndex(([time]) => t < time));
+    const [[from, first], [to, last]] = t < FINISH.at(-1)[0] ? [FINISH[next - 1], FINISH[next]] : [FINISH.at(-1), [BAR, 18]];
+    const step = lerp(first, last, ramp(t, from, to));
+    const zoom = lerp(CLOSE, 1, inOut(ramp(t, 0.12, 0.85)));
+    const pen = PEN.map((at) => (at + 0.5) * TILE);
+    const at = { x: STAGE.x + pen[0] * (1 - zoom), y: STAGE.y + pen[1] * (1 - zoom), scale: zoom };
+    const landed = PENNED.findLast((time) => t >= time - 1e-6);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(STAGE.x, 0, WIDTH - STAGE.x, HEIGHT);
+    ctx.clip();
+    this.board(ctx, t, env, blend(this.team, step), { tags: 1, at, front: () => landed !== undefined && this.ring(ctx, t - landed) });
+    ctx.restore();
+    const second = t >= CLAIM - 1e-6;
+    const lines = second
+      ? [["Agents", 400, COLOR.hot], ["playtest", 556], ["your games", 690]]
+      : [["Open source", 372], ["playtest", 524], ["framework", 656], ["for all gamers", 772, COLOR.hot]];
+    const k = second ? ramp(t, CLAIM - 0.02, CLAIM + 0.18) : 1;
+    ctx.globalAlpha = Math.min(1, 0.3 + k * 2.5);
+    for (const [text, y, fill] of lines) headline(ctx, text, 92, y + 26 * (1 - out(k)), fit(ctx, text, 572), { fill, align: "left" });
+    ctx.globalAlpha = 1;
+  },
+
+  /** The green ring round the pen, `since` seconds after something reached it. */
+  ring(ctx, since) {
+    if (since >= 0.4) return;
+    const k = since / 0.4;
+    ctx.lineWidth = 16 * (1 - k);
+    ctx.strokeStyle = COLOR.win;
+    ctx.beginPath();
+    ctx.arc(...PEN.map((at) => (at + 0.5) * TILE), TILE * (0.6 + 0.6 * out(k)), 0, Math.PI * 2);
+    ctx.stroke();
   },
 
   /** Fractional step of the demonstration: the walk is fast, each arrival in the pen lands on its time. */
@@ -145,14 +181,7 @@ export default {
     const front = () => {
       if (done && done < 4 && since < 0.26)
         drawSheep(ctx, env.sprites, px, py, TILE * 1.12 * (1 + 0.15 * pop) * (1 - ramp(since, 0.14, 0.26) ** 2), { value: 4 - done, squash: 0.2 * pop, frame: Math.floor(t * 9) });
-      if (done && since < 0.4) {
-        const k = since / 0.4;
-        ctx.lineWidth = 16 * (1 - k);
-        ctx.strokeStyle = COLOR.win;
-        ctx.beginPath();
-        ctx.arc(px, py, TILE * (0.6 + 0.6 * out(k)), 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      if (done) this.ring(ctx, since);
     };
     this.board(ctx, t, env, scene, { next: done < 4 ? 3 - done : null, front });
 
@@ -160,19 +189,20 @@ export default {
     ctx.globalAlpha = ramp(local, 0, 0.18);
     if (this.title) {
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.title, 65 * (Math.floor(t * 4) % 2), 0, 65, 52, 152, 192, 455, 364);
+      ctx.drawImage(this.title, 65 * (Math.floor(t * 4) % 2), 0, 65, 52, 152, 178, 455, 364);
     } else headline(ctx, "Carrot Count Sheep", 96, 440, 60, { align: "left" });
     ctx.fillStyle = "#1b202b";
     ctx.strokeStyle = COLOR.paper;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(96, 606, 560, 104, 20);
+    ctx.roundRect(96, 572, 560, 220, 24);
     ctx.fill();
     ctx.stroke();
-    headline(ctx, "Push sheep into the pen", 376, 674, 46);
+    headline(ctx, "Push sheep", 376, 666, 88);
+    headline(ctx, "into the pen", 376, 758, 88);
     ctx.restore();
 
-    const [side, pitch, row] = [116, 148, 815];
+    const [side, pitch, row] = [116, 148, 890];
     ctx.save();
     ctx.globalAlpha = ramp(local, 0.1, 0.25);
     ["3", "2", "1", "carrot"].forEach((what, i) => {
@@ -206,18 +236,45 @@ export default {
     ctx.restore();
   },
 
-  /** The board steps back to its first position: the one level that all four challenges share. */
+  /** The board steps back to its first position, then becomes four: one level, with four challenges set on it. */
   ask(ctx, t, env) {
-    this.board(ctx, t, env, blend(this.demo, 0), { at: SHELF });
+    const start = blend(this.demo, 0);
+    if (t < FOUR - 1e-6) this.board(ctx, t, env, start, { at: SHELF });
+    else [0, 1, 2, 3].forEach((i) => this.challenge(ctx, t, env, start, i));
     const line = (text, at, y, size, fill) => {
-      const k = ramp(t, at, at + 0.22);
+      if (t < at - 1e-6) return;
+      const k = ramp(t, at - 0.02, at + 0.18);
       ctx.save();
-      ctx.globalAlpha = k;
-      headline(ctx, text, 850, y + 30 * (1 - out(k)), size, { fill, align: "left" });
+      ctx.globalAlpha = Math.min(1, 0.3 + k * 2.5);
+      ctx.translate(850, y);
+      const land = 0.8 + 0.2 * outBack(k);
+      ctx.scale(land, land);
+      headline(ctx, text, 0, 0, size, { fill, align: "left" });
       ctx.restore();
     };
-    line("One level,", CARD, 460, 150);
-    line("4 unique", FOUR, 640, 150, COLOR.hot);
-    line("challenges", FOUR + 0.05, 800, 150, COLOR.hot);
+    line("One level,", CARD, 400, 150);
+    line("4 unique", FOUR, 640, fit(ctx, "4 unique", 940), COLOR.hot);
+    line("challenges", FOUR + 0.05, 830, fit(ctx, "challenges", 960), COLOR.hot);
+  },
+
+  /** One of the four boards. They start as quarters of the big one's place and each gets its number in turn. */
+  challenge(ctx, t, env, scene, i) {
+    const [side, gap] = [8 * TILE * SHELF.scale, 20];
+    const small = (side - gap) / 2;
+    const at = { x: SHELF.x + (i % 2) * (small + gap), y: SHELF.y + Math.floor(i / 2) * (small + gap), scale: small / (8 * TILE) };
+    this.board(ctx, t, env, scene, { at });
+    const k = ramp(t, FOUR + i * 0.05, FOUR + i * 0.05 + 0.16);
+    if (k <= 0) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 13, 18, 0.5)";
+    ctx.fillRect(at.x, at.y, small, small);
+    ctx.translate(at.x + small / 2, at.y + small / 2);
+    ctx.scale(outBack(k), outBack(k));
+    ctx.fillStyle = COLOR.hot;
+    ctx.beginPath();
+    ctx.roundRect(-88, -88, 176, 176, 40);
+    ctx.fill();
+    headline(ctx, String(i + 1), 0, 50, 140, { fill: COLOR.ink });
+    ctx.restore();
   },
 };

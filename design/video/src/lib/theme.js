@@ -19,3 +19,12 @@ export function face(ctx, size) {
   ctx.font = `600 ${size}px "${FONT.display}"`;
   ctx.letterSpacing = `${(-0.015 * size).toFixed(2)}px`;
 }
+
+/** The largest size up to `most` at which `text` fits `width`. */
+export function fit(ctx, text, width, most = Infinity) {
+  ctx.save();
+  face(ctx, 100);
+  const size = Math.min(most, (100 * width) / ctx.measureText(text).width);
+  ctx.restore();
+  return size;
+}

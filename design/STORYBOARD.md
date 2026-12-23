@@ -10,12 +10,12 @@ One level carries the whole film. Four unique challenges are set on it, and the 
 
 | Bars | Time | Scene | On screen |
 |---|---|---|---|
-| 2.5 | 0.000-4.688 | `hook` | The logo and the repository's name at the top left. "Open source playtest framework for all gamers" beside four agents at play. At 1.875 the game's logo and its rule: push sheep into the pen, 3, 2, 1, then the carrot walks in. At 3.75 "One level,", at 3.98 "4 unique challenges" |
-| 3 | 4.688-10.313 | `play` | **Challenge 1: Blind playtesting with no rules.** The real Opus 5.6 run. It plans 1, 2, 3 and loses at input 17. The game stays on screen and the music plays on while the plan becomes 3, 2, 1. Solved in 41 inputs |
+| 2.5 | 0.000-4.688 | `hook` | The logo and the repository's name at the top left. "Open source playtest framework for all gamers" beside the end of Opus 5.6's four-agent win: it opens close on the pen, sheep 3 goes in at 0.47, sheep 2 at 0.70, sheep 1 at 1.41 and an agent at 1.64, while the picture pulls back. At 0.94 "Agents playtest your games". At 1.875 the game's logo and its rule: push sheep into the pen, 3, 2, 1, then the carrot walks in. At 3.75 "One level,", at 3.98 "4 unique challenges" as the board becomes four, numbered 1 to 4 |
+| 3 | 4.688-10.313 | `play` | **Challenge 1: Blind playtesting with no rules.** The real Opus 5.6 run. It plans 1, 2, 3 and loses at input 17. The game stays on screen and the music plays on while the plan becomes 3, 2, 1. Solved in 41 inputs, then a line from its playtest report |
 | 2.5 | 10.313-15.000 | `multiview` | **Challenge 2: 3D reconstruction.** The 2D board folds up into 3D, the agent only gets ten photos, it must rebuild the map and find the solution. Passed |
 | 3 | 15.000-20.625 | `multiplayer` | **Challenge 3: Multi-agent coordination.** Haiku 5.5 against Opus 5.6, four agents each, 18 moves. Failed and Passed. "Sorry team..." has its own quiet beat |
 | 2.5 | 20.625-25.313 | `holes` | **Challenge 4: Implement new game mechanic.** An agent writes the code for holes that subtract from sheep, and a sheep falls in. Passed |
-| 2.5 | 25.313-30.000 | `finale` | The logo. At 26.25 "Your level": a level file becomes a board. At 27.19 "Agents playtest it": recorded runs on three boards. From 28.125 the end card: "Author an eval today" and the address |
+| 2.5 | 25.313-30.000 | `finale` | The logo. At 26.25 "Your level": a level file becomes a board. At 27.19 "Agents playtest it": the recorded 20-move run on that board, in fast forward from 26.95, slowing for the last moves. Passed at 27.66. From 28.125 the end card: "Author an eval today" and the address |
 
 ## Taste
 
@@ -23,8 +23,8 @@ The hand-drawn game leads and the sheep are the stars. Failure is shown as plain
 word "AI" appears nowhere in the film; model names stay. A shake, ring or glow marks an event in the story, or it goes.
 No confetti.
 
-The picture is dark. All words are in one calm typeface, in sentence case, with no outline or block shadow, and they rise and
-fade into place. Copy is plain, accurate technical writing.
+The picture is dark. All words are in one calm typeface, in sentence case, with no outline or block shadow, and they land
+or rise quickly into place. Copy is plain, accurate technical writing.
 
 ## Facts the film may state
 

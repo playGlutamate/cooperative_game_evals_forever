@@ -165,9 +165,18 @@ def play(tr: Tracks, bar: float) -> None:
     home = bar + 2
     comp(tr, home, "Bbm9", [(0, 2)])
     comp(tr, home, "Eb9", [(2, 2)])
-    comp(tr, home, "Ab69", [(4, 5), (10, 3)], 1.1)
+    comp(tr, home, "Ab69", [(4, 5), (10, 2)], 1.15)
     walk(tr, home, [(0, 34, 2), (2, 39, 2), (4, 32, 3), (7, 44, 1), (10, 39, 2), (12, 32, 2), (14, 36, 2)])
-    tune(tr, home, [(4 + step, pitch, length) for step, pitch, length in TAG], sparkle=1)
+    # From there it opens up: a kick under the chord, bells on the tune, and a run into the next scene.
+    won = [(4 + step, pitch, length) for step, pitch, length in TAG]
+    tune(tr, home, won, gain=1.05, sparkle=1.2)
+    tune(tr, home, [(13, 82, 1), (14, 84, 2)], gain=0.6, sparkle=0.6)
+    for step, pitch, _ in won:
+        tr.put("bell", chime(pitch, 0.7), home, step, 0.2)
+    tr.kick(home, [4, 12], 0.85)
+    notes = CHORDS["Ab69"]
+    rich = (*notes, *(n + 12 for n in notes))
+    tr.put("pad", pad(rich, 0.75 * BAR, tone=1500, attack=0.02), home, 4, 0.6)
     fill(tr, home, [13, 14, 15], 0.4)
 
 
@@ -304,7 +313,7 @@ ROOM = {
 ECHO = {"mallet": 0.3, "arp": 0.4, "bell": 0.4, "chip": 0.5, "wood": 0.2}
 DRUMS = {"kick", "snare", "hats"}
 VINYL = 0.05
-RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 5.5: 0, 8: 1.5, 11: 0, 13.5: 0.8, 15: 0.5}
+RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 5.5: 0, 8: 1.5, 11: 0, 13.5: 1.2, 15: 0.5}
 """Fader moves, from the bar given. The lifts at bars 2.5 and 13.5 come from the arrangement first."""
 MUFFLE = ((0, 1.5, 2600, 9000), (11, 12, 2600, 7000))
 """(from bar, to bar, from Hz, to Hz): the whole band heard through a door that opens."""
