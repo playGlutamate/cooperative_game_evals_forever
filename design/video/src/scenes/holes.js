@@ -110,7 +110,7 @@ function board(ctx, t, env) {
   ctx.globalAlpha = iris;
   ctx.fillStyle = COLOR.ink;
   ctx.beginPath();
-  ctx.roundRect(68, 58, 1030, 88, 18);
+  ctx.roundRect(68, 58, 668, 88, 18);
   ctx.fill();
   ctx.globalAlpha = 1;
 
@@ -137,7 +137,8 @@ function editor(ctx, t) {
   ctx.beginPath();
   ctx.roundRect(96, 420, 1728, 464, 24);
   ctx.fill();
-  type(ctx, "AN AGENT ADDS A RULE", 96, 330, 118);
+  // It waits until the title has passed on its way to the corner.
+  type(ctx, "AN AGENT ADDS A RULE", 96, 330, 118, { color: alpha(COLOR.paper, ramp(t, 0.7, 0.78)) });
   type(ctx, "engine.py", 136, 490, 40, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
   type(ctx, "code by Claude Opus 5.6", 1784, 490, 40, { font: FONT.body, weight: 700, align: "right", color: alpha(COLOR.paper, 0.75) });
   drawDiff(ctx, code, ramp(t, 0.3, 0.78), { x: 126, y: 530, size: 66, width: 1668 });
