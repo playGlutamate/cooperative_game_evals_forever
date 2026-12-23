@@ -233,6 +233,18 @@ def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
     return show_page(args, player.page(film))
 
 
+def show_learning(args: argparse.Namespace) -> bool:
+    if args.gif or args.model:
+        raise UsageError("--learn opens a page of its own, without --gif and --model")
+    player = players().get(args.path)
+    if player is None or player.learn is None:
+        games = ", ".join(name for name, p in players().items() if p.learn)
+        raise UsageError(
+            f"--learn needs the name of a game with a bot that was trained: {games or 'none yet'}"
+        )
+    return show_page(args, player.learn_page())
+
+
 def show_page(args: argparse.Namespace, page: str) -> bool:
     if args.html:
         args.html.write_text(page, encoding="utf-8")
@@ -242,6 +254,8 @@ def show_page(args: argparse.Namespace, page: str) -> bool:
 
 
 def cmd_replay(args: argparse.Namespace) -> bool:
+    if args.learn:
+        return show_learning(args)
     if found := find_film(args.path):
         return show_film(args, *found)
     path = find_rollout(args.path, args.model)
@@ -284,6 +298,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         help=f"a task, a rollout folder, a replay.json, or a game with films. Default: {FIRST_WATCH}",
     )  # fmt: skip
     replay.add_argument("--model", help="with a task name: any part of the model to watch")
+    replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
     replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
     replay.add_argument("--gif", type=Path, metavar="FILE", help="write an animated GIF")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")

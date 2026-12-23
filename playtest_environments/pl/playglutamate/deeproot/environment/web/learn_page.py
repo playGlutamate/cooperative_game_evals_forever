@@ -10,13 +10,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
-from film_page import assemble, pack, read_film
+WEB = Path(__file__).resolve().parent
+sys.path[:0] = [] if str(WEB) in sys.path else [str(WEB)]
+
+from film_page import assemble, pack, read_film  # noqa: E402
 
 # The names in `reference_bot/evaluate.py`.
 NAMES = {"zero": "from zero", "hand": "today's bot, fight by hand", "trained": "trained"}
+# The recorded runs of `recorded_page`: one world, chosen before anybody had seen it played.
+SEED = 4242
+RECORDED = {"zero": "checkpoint000", "hand": "hand_fight", "trained": "checkpoint015"}
 FIELDS = ("checkpoint", "stage", "games", "wins", "mean_milestones")
 
 
@@ -77,6 +86,30 @@ def build_learn_page(
     facts = json.dumps({"seed": seed, "note": note, **figures(curve, comparison)}).replace("<", "\\u003c")
     tags.append(f'<script type="application/json" id="facts-data">{facts}</script>')
     return assemble("\n".join(tags), page_name="learn.html")
+
+
+def play_again(run: str, folder: Path) -> bytes:
+    """The film of a recorded run, made by playing its actions in the game once more."""
+    game, film = WEB.parent, folder / f"{run}.json"
+    actions = game / "films" / f"seed{SEED}_{run}.actions.json"
+    command = [sys.executable, str(game / "play.py"), "replay", str(actions)]
+    command += ["--seed", str(SEED), "--film", str(film)]
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+    return film.read_bytes()
+
+
+def recorded_page() -> str:
+    """The page of the three recorded runs, with the numbers of the training that made the bot."""
+    training = WEB.parent.parent / "reference_bot" / "training"
+    curve, comparison = (
+        json.loads((training / name).read_text(encoding="utf-8"))
+        for name in ("curve.json", "comparison.json")
+    )
+    if RECORDED["trained"] != f"checkpoint{curve['shipped_checkpoint']:03}":
+        raise ValueError("the recorded run of the trained bot is not by the checkpoint that ships")
+    with tempfile.TemporaryDirectory() as folder:
+        films = {name: play_again(run, Path(folder)) for name, run in RECORDED.items()}
+    return build_learn_page(films, curve, comparison)
 
 
 def main() -> None:

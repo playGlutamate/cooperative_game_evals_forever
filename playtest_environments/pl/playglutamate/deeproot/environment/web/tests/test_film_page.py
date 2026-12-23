@@ -109,6 +109,13 @@ def test_what_is_missing_from_the_learning_page_stays_empty(film):
     assert not re.search(r"<script[^>]*\ssrc=|<link\b", page)
 
 
+def test_the_recorded_runs_become_one_page():
+    page = load("learn_page").recorded_page()
+    told = facts(page)
+    assert (told["seed"], told["curve"]["shipped"]) == (4242, 15)
+    assert page.count('id="film-') == 3
+
+
 def test_the_learning_page_refuses_what_cannot_be_compared(film):
     films, curve, comparison = learn_inputs(film)
     build = load("learn_page").build_learn_page

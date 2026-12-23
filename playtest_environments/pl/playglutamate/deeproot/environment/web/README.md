@@ -57,24 +57,18 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 
 ## Watch it learn
 
+```bash
+uv run python -m core.cli replay deeproot --learn
+```
+
+This plays the three recorded runs of seed 4242 again (`../films/seed4242_*.actions.json`) and opens them side by side, with
+the numbers from `reference_bot/training/`. Add `--html FILE` for one file to share. For other runs:
+
 `learn_page.py` puts up to three runs of one world side by side on one clock, with the learning curve and the last test:
 
 ```bash
 python3 learn_page.py /tmp/learn.html --zero zero.json --hand hand.json --trained trained.json \
     --curve training/curve.json --comparison training/comparison.json
-```
-
-To build it again from the recorded actions, about seed 4242, run this from the repository root:
-
-```bash
-game=playtest_environments/pl/playglutamate/deeproot
-for run in checkpoint000 hand_fight checkpoint015; do
-  python3 $game/environment/play.py replay $game/environment/films/seed4242_$run.actions.json --seed 4242 \
-      --film /tmp/$run.json > /dev/null
-done
-python3 $game/environment/web/learn_page.py /tmp/learn.html \
-    --zero /tmp/checkpoint000.json --hand /tmp/hand_fight.json --trained /tmp/checkpoint015.json \
-    --curve $game/reference_bot/training/curve.json --comparison $game/reference_bot/training/comparison.json
 ```
 
 Every part may be left out. Its place then stays empty and says so. Synthetic films, and films of different worlds, are
