@@ -3,10 +3,13 @@
 A game with such a trainer names it in its `environment.toml`:
 
     [train]
-    script = "../reference_bot/train_live.py"  # writes into --out, and goes on when it is started again
+    script = "../reference_bot/train_whole.py"  # writes into --out, and goes on when it is started again
     page = "web/train_page.py"                 # optional: `page.py FOLDER --port N` serves a page
 
-Both are programs of their own, so Ctrl+C reaches them as it does in the terminal. An agent that
+    [train.parts]                              # optional: what `--only NAME` trains instead
+    fight = "../reference_bot/train_live.py"
+
+All are programs of their own, so Ctrl+C reaches them as it does in the terminal. An agent that
 runs this in the background stops it with a signal to this process alone, which then ends both.
 """
 
@@ -20,20 +23,30 @@ import sys
 import threading
 import tomllib
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 from core import play, tasks
 from core.errors import UsageError, suggest
 
 
-def trainers() -> dict[str, tuple[Path, Path | None]]:
-    """The trainer and the page of every game that has a trainer, by folder name."""
-    found: dict[str, tuple[Path, Path | None]] = {}
+@dataclass(frozen=True, slots=True)
+class Course:
+    script: Path
+    page: Path | None
+    parts: dict[str, Path]
+
+
+def trainers() -> dict[str, Course]:
+    """Every game that has a trainer, by folder name."""
+    found: dict[str, Course] = {}
     for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
         table = tomllib.loads(file.read_text(encoding="utf-8")).get("train")
         if table:
-            page = (file.parent / str(table["page"])).resolve() if "page" in table else None
-            found[file.parent.parent.name] = ((file.parent / str(table["script"])).resolve(), page)
+            home = file.parent
+            page = (home / str(table["page"])).resolve() if "page" in table else None
+            parts = {name: (home / str(path)).resolve() for name, path in table.get("parts", {}).items()}
+            found[home.parent.name] = Course((home / str(table["script"])).resolve(), page, parts)
     return found
 
 
@@ -76,8 +89,15 @@ def cmd_train(args: argparse.Namespace) -> bool:
     found = trainers()
     if args.game not in found:
         raise UsageError(f"no bot can be trained for {args.game!r}. {suggest(args.game, list(found))}")
-    script, page = found[args.game]
-    name = f"{args.game}-training-quick" if args.quick else f"{args.game}-training"
+    course = found[args.game]
+    script, page = course.script, course.page
+    if args.only is not None:
+        if args.only not in course.parts:
+            raise UsageError(
+                f"{args.game} has no part {args.only!r}. {suggest(args.only, list(course.parts))}"
+            )
+        script = course.parts[args.only]
+    name = "-".join([args.game, "training", *([args.only] if args.only else []), *["quick"] * args.quick])
     folder = (args.out or tasks.REPO / "runs" / name).resolve()
     options = ["--out", str(folder), "--seed", str(args.seed)]
     options += ["--rounds", str(args.rounds)] if args.rounds is not None else []
@@ -109,6 +129,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         "train", help="watch a game's bot learn on this machine; needs no Docker, key or account"
     )
     train.add_argument("game", help="for example deeproot")
+    train.add_argument("--only", metavar="PART", help="train one part of the bot, for example fight")
     train.add_argument("--rounds", type=int, help="how many in all; more than before trains further")
     train.add_argument("--quick", action="store_true", help="one tiny round, to see that it works")
     train.add_argument("--new", action="store_true", help="start again, and keep the earlier training")

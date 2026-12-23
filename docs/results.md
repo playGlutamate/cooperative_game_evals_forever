@@ -98,7 +98,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
-uv run python -m core.cli train deeproot             # train the bot yourself, from the start, in a few minutes
+uv run python -m core.cli train deeproot             # train a bot yourself, from nothing, in about 25 minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -117,11 +117,11 @@ With two players, the worm's shell opens only while one holds the glowing root, 
 that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
 before either pair had played it, and each shows a part of its own fight.
 
-Or train the bot yourself, and watch it learn while it does. This took three and a half minutes on four cores, and needs no Docker, key or
-account:
+Or train the fight yourself, and watch the bot learn while it does. This took three and a half minutes on four cores, and needs no Docker,
+key or account:
 
 ```bash
-uv run python -m core.cli train deeproot
+uv run python -m core.cli train deeproot --only fight
 ```
 
 ![Eight rounds of training. 48 small keepers, one for each version of the bot, fight the worm in every round, and in the last one they win most of their fights. Beside them, the same world before training, where the keeper falls, and now, where the tree blooms](media/deeproot_training.webp)

@@ -51,6 +51,7 @@ def test_the_lines_say_what_training_md_promises(whole):
     assert start["kind"] == "start"
     assert start["schema"] == "deeproot-training/1"
     assert start["settings"] == asdict(SMALL)
+    assert "fight" in start["learns"]
     assert start["milestones"] == list(MILESTONES)
     assert [(r["round"], r["stage"]) for r in rounds] == [(0, "untrained"), (1, "fight"), (2, "whole game")]
     assert [[m["member"] for m in some] for some in members] == [
