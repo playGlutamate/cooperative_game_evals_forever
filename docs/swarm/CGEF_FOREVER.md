@@ -31,6 +31,13 @@ newer push. So:
 - Merge main into your branch only for a real conflict or a real dependency. Being behind is fine.
 - Never push only to start CI again. Re-run only the failed jobs, and only after you know why they failed.
 
+## Leave these for newcomers
+
+They are drafted as starter issues and are worth more as somebody's first contribution, so please do not build them:
+Home and End on the replay page; a link to one step of a replay; agents' messages in GIFs; sounds for Carrot Count
+Sheep; a picture of a Perihelion flight; sharing a HUSH dive by link; drawing a Carrot level in the browser.
+Nobody opens the issues before the owner agrees.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
