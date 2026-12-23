@@ -246,8 +246,9 @@ def make_server(port: int, seed: int | None = None, bot: Path | None = None) -> 
 def serve(port: int = DEFAULT_PORT, seed: int | None = None, bot: Path | None = None) -> None:
     try:
         server = make_server(port, seed, bot)
-    except OSError as error:
-        sys.exit(f"cannot use port {port}: {error.strerror}. Try another with --port.")
+    except (OSError, OverflowError) as error:
+        why = getattr(error, "strerror", None) or "it must be from 0 to 65535"
+        sys.exit(f"cannot use port {port}: {why}. Try another with --port.")
     with server:
         print(f"Deeproot is at http://{HOST}:{server.server_port} (Ctrl+C stops it)", flush=True)
         try:
