@@ -65,15 +65,17 @@ Watch this run in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot
 ```
 
-A planner written by hand decides what to do next. How the
-[reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) moves in the fight with the worm is learned, and so are the numbers of its plan. It trained for
-34 minutes on four CPU cores. The final test was 200 worlds that it had not trained on:
+That run is by an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
+under slightly older rules. Its plan is still written by hand, and it has since learned how to move in the fight with the worm. On 200 worlds that it never
+trained on:
 
-| Bot | Worlds won |
+| Bot | Won |
 |---|---|
-| Before training, with no idea of the fight | 50 of 200 |
-| The same bot with a fight written by hand | 111 of 200 |
 | **Trained** | **188 of 200** |
+| The same bot, with its fight written by hand | 111 of 200 |
+| Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
+
+These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 | Task | What the agent must do |
 |---|---|
@@ -82,7 +84,7 @@ A planner written by hand decides what to do next. How the
 | [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds |
 | [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken |
 
-No model has been run on these tasks yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+No model has been run on these tasks yet.
 
 ## Carrot Count Sheep: one game, six evals
 

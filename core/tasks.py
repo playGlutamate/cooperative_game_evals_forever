@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import tomllib
 from collections.abc import Iterable, Sequence
@@ -10,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from core.errors import UsageError
+from core.errors import UsageError, suggest
 from core.models import TOGETHER, VERSUS, seat
 from interfaces import PlayerModel
 from interfaces.serialization import JsonObject
@@ -18,12 +17,6 @@ from interfaces.serialization import JsonObject
 REPO = Path(__file__).resolve().parent.parent
 ENVIRONMENTS = REPO / "playtest_environments"
 TASK_SCHEMA = "cge-task/1"
-
-
-def suggest(name: str, known: Sequence[str]) -> str:
-    """Ends an error message with the names that were probably meant, or with all of them."""
-    near = [k for k in known if name and name in k] or difflib.get_close_matches(name, known, n=3)
-    return f"Did you mean {' or '.join(near)}?" if near else f"There is: {', '.join(known)}."
 
 
 type TaskKind = Literal["session", "workspace"]
@@ -72,7 +65,9 @@ class Task:
         for what, values in (("model", models), ("effort", efforts or ["default"])):
             if len(values) not in (1, self.players):
                 raise UsageError(
-                    f"{self.id} has {self.players} player(s), so give 1 or {self.players} {what}s, "
+                    f"{self.id} is for one player, so give one {what}, not {len(values)}"
+                    if self.players == 1
+                    else f"{self.id} has {self.players} players, so give 1 or {self.players} {what}s, "
                     f"not {len(values)}"
                 )
         seats = range(self.players)

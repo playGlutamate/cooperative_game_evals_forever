@@ -3,7 +3,7 @@ import dataclasses
 
 import pytest
 
-from core.runner import Arena, TurnTaker, model_contestant
+from core.runner import Arena, TurnTaker, model_contestant, oracle
 from interfaces import TextContent, ToolCall, ToolResult
 
 
@@ -92,6 +92,24 @@ def test_an_error_goes_back_without_a_follow_up():
     result = run(TurnTaker(FakeSession()).call(0, "bad", {}))
     assert result.is_error
     assert texts(result) == ["no such move"]
+
+
+def test_caches_from_a_test_run_do_not_reach_the_solution(repo):
+    solution = repo.task.directory / "solution"
+    (solution / "bot" / "__pycache__").mkdir(parents=True)
+    (solution / "solve.sh").write_text("", encoding="utf-8")
+    copied = []
+
+    class Workspace:
+        def copy_in(self, source, target):
+            copied.extend(sorted(p.relative_to(source).as_posix() for p in source.rglob("*")))
+            assert target == "/solution"
+
+        def bash(self, command, timeout):
+            return 0, ""
+
+    run(oracle(repo.task, Arena([], None, None, Workspace())))
+    assert copied == ["bot", "solve.sh"]
 
 
 def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
