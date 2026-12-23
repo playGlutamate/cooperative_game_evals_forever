@@ -9,6 +9,7 @@ import json
 import math
 import mimetypes
 import re
+import tomllib
 import webbrowser
 from collections.abc import Iterator, Sequence
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -16,8 +17,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from core import tasks
 from core.probes import load_environment
-from core.rollouts import environment_directory, load_record, load_replay
+from core.rollouts import BAD_DATA, environment_directory, load_record, load_replay
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 
@@ -106,12 +108,30 @@ def _inline_images(assets: Path) -> dict[str, str]:
     return images
 
 
+def _names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None]:
+    """What people call the game and the task. Falls back to the ids for anything not in this repository."""
+    settings = environment_directory(replay.environment) / "environment.toml"
+    game = replay.environment
+    if settings.is_file():
+        game = str(tomllib.loads(settings.read_text(encoding="utf-8"))["title"])
+    if record is None:
+        return {"game": game, "task": None}
+    # Only this task is read, so that a half-written one elsewhere cannot stop a replay.
+    environment, _, name = record.task.rpartition("/")
+    try:
+        task = tasks.load_task(environment_directory(environment).parent / "derived_tasks" / name)
+    except BAD_DATA:
+        return {"game": game, "task": record.task}
+    return {"game": game, "task": task.title}
+
+
 def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequence[Path] = ()) -> str:
     """One page with everything inside, so it works from a web server or straight from disk."""
     data = {
         "replay": replay.to_json(),
         "record": None if record is None else record.to_json(),
         "seats": seat_labels(replay, record),
+        "names": _names(replay, record),
         "artwork": _artwork(replay, frames),
     }
     # Without "<", nothing in the data can close the script tag it sits in.
