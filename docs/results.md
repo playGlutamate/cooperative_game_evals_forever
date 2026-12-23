@@ -98,7 +98,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
-uv run python -m core.cli train deeproot             # watch a bot learn the game on your machine, starting from dice
+uv run python -m core.cli train deeproot             # train a bot yourself, from nothing, in about 25 minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -122,14 +122,15 @@ do each single thing, such as finding a way or felling a tree, was written by ha
 Docker, key or account:
 
 ```bash
-uv run python -m core.cli train deeproot --rounds 30
+uv run python -m core.cli train deeproot
 ```
 
 ![Six lives of one bot in the same world. Before training it falls in the first night. After round 1 it makes tools and starves, after round 5 it has iron, after round 11 it reaches the Rootworld, after round 17 the worm kills it, and after round 25 it kills the worm and the tree blooms](media/deeproot_training.webp)
 
 *Recorded lives from one real training on seed 0, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
 bright part of the bar is what you see of it. On 200 worlds that it never trained on, this bot won none after 8 rounds and four minutes, and 157
-after 30 rounds. It is one training: another seed may need more or fewer rounds.*
+after 30 rounds. Seeds 1 and 2 ended at 157 and 137. All three went up and down on the way
+([every round](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 

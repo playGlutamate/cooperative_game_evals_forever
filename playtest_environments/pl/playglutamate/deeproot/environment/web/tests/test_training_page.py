@@ -177,7 +177,7 @@ def test_a_page_to_share_does_not_tell_where_it_was_made(folder):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 40)])
+@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 34)])
 def test_the_page_tells_what_the_bot_cannot_do_yet(done, rounds):
     source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
     source = source[source.index("const ENOUGH") : source.index("class Films")]

@@ -65,7 +65,7 @@ Or go straight to one:
 ```bash
 uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
 uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli train deeproot           # train a bot and watch it learn, in about four minutes
+uv run python -m core.cli train deeproot           # watch a bot learn a whole game from nothing, in about 25 minutes
 uv run python -m core.cli new ada/moon_garden      # start your own game, with your GitHub name. It is in the gallery at once
 ```
 

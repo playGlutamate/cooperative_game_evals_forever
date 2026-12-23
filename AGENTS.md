@@ -51,8 +51,8 @@ is stopped**.
 To watch another one, give a task name, and part of a model name if you like:
 `uv run python -m core.cli replay play_visual --model haiku --gif visual.local.gif`
 
-To train a bot and watch it learn, in about four minutes on four cores:
-`uv run python -m core.cli train deeproot`. It opens a page and also **keeps running until it is stopped**. With `--no-page`
+To train a bot for a whole game and watch it learn, in about 25 minutes on four cores:
+`uv run python -m core.cli train deeproot`. Add `--only fight` for a training of about four minutes. It opens a page and also **keeps running until it is stopped**. With `--no-page`
 it only prints, and ends by itself. Success: a line that starts with a time and `Test: won`.
 
 ## 4. Play a game (no Docker, key or account)

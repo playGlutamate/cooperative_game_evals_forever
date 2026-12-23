@@ -40,7 +40,7 @@ from wishes import LIMITS, STOCKS, WISHES, Wisher, in_order  # noqa: E402
 
 AMOUNTS = tuple(LIMITS)
 NEW_THING = 0.25  # what a kind of thing that it never had before is worth. A milestone is worth 1
-ROUNDS = 8
+ROUNDS = 30  # about 25 minutes on four cores, and most milestones within the first five
 FAMILY = 6  # plans that begin with the same wishes are a family, and at most three of one are kept
 
 

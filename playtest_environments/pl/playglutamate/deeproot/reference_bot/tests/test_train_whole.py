@@ -133,3 +133,21 @@ def test_a_wish_in_vain_is_set_aside():
         game.step(action["name"], action.get("args"))
         doing.add(bot.doing)
     assert {"iron_ore", "log"} <= doing
+
+
+RUNS = json.loads((HERE / "training" / "whole_game.json").read_text())["runs"]
+
+
+def test_the_table_is_what_was_measured():
+    told = (HERE / "TRAINING.md").read_text()
+    for run in RUNS:
+        first, second = run["tests"]
+        assert (first["round"], second["round"], first["games"], second["games"]) == (25, 30, 200, 200)
+        assert f"| {run['seed']} | {first['wins']} | {second['wins']} |" in told
+
+
+def test_a_learned_plan_wins_from_the_first_step():
+    """The bot of seed 2 after 25 rounds, in a world that is neither for training nor for the test."""
+    numbers = RUNS[2]["tests"][0]["numbers"]
+    assert train_live.played((numbers, 2)) == (True, 9)
+    assert train_whole.life((train_whole.dice(random.Random(2)), 2, 12000, 1500))["reached"] <= 2

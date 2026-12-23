@@ -83,9 +83,9 @@ QUICK = Settings(crowd=6, keep=2, fights=2, games=1, checks=4, tests=8)
 STUCK = 1500  # a game of a check, of the test or of a film ends when nothing new has happened for so long
 
 
-def bot_for(numbers: Numbers) -> Bot:
+def bot_for(numbers: Numbers | None) -> Bot:
     """The numbers say which bot they are for: the one that wishes, or the one with the plan by hand."""
-    return Wisher(numbers) if "wish.log" in numbers else Bot(numbers)
+    return Wisher(numbers) if numbers and "wish.log" in numbers else Bot(numbers)
 
 
 def moves(numbers: Numbers, seed: int) -> Iterator[Game]:
