@@ -64,7 +64,8 @@ Or go straight to one:
 ```bash
 uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
 uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
+uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to beat a survival game, in 3D
+uv run python -m core.cli train deeproot           # train one yourself and watch it learn, in about four minutes
 ```
 
 Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
