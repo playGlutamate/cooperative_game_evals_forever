@@ -37,6 +37,7 @@ h4 { margin-top: 12px; font-size: 18px; line-height: 1.28; }
 .attempts li { padding-left: 22px; position: relative; } .attempts li::before { position: absolute; left: 0; content: "✓"; color: var(--good); font-weight: 800; } .attempts li.lost::before { content: "✗"; color: var(--bad); }
 .attempts a { display: block; text-decoration: none; } .attempts a b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } .attempts a:hover b { text-decoration-color: var(--gold); }
 .attempts b { font-weight: 600; overflow-wrap: anywhere; } .attempts small { display: block; color: var(--soft); font-size: 14px; }
+.attempts .share { display: inline-block; padding: 4px 0; font-size: 14px; color: var(--gold); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 details { margin-top: 10px; } summary { min-height: 32px; cursor: pointer; font-size: 15px; font-weight: 600; } summary::marker { color: var(--gold); }
 .command { margin-top: 10px; font-size: 15px; } .command p { color: var(--soft); }
 .command > div { display: flex; margin-top: 4px; border-radius: 5px; background: var(--deep); overflow: hidden; }

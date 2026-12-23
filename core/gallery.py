@@ -30,7 +30,7 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
-from core import doctor, films, play, replay, tasks
+from core import cards, doctor, films, play, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts
 from core.probes import UnavailableError
@@ -211,6 +211,12 @@ def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
         if attempt.record.has_replay or replay.find_watcher(attempt.path):
             link = f"/attempt/{attempt.record.run_id}"
             text = f'<a href="{escape(link)}" target="_blank" rel="noopener">{text}</a>'
+        if attempt.record.has_replay and not replay.find_watcher(attempt.path):
+            card = escape(f"/card/{attempt.record.run_id}")
+            text += (
+                f'<a class="share" href="{card}" target="_blank" rel="noopener">Picture to share'
+                f'<span class="unseen">: {escape(words)}</span></a>'
+            )
         rows.append(f'<li class="{mark}">{text}</li>')
     return f'<ul class="attempts">{"".join(rows)}</ul>'
 
@@ -461,6 +467,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "card" and attempt and attempt.record.has_replay:
+            self._card(attempt)
         else:
             self._refuse(HTTPStatus.NOT_FOUND, "There is nothing here.")
 
@@ -505,6 +513,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _picture(self, data: bytes) -> None:
         self._send(HTTPStatus.OK, kind_of(data), data)
+
+    def _card(self, attempt: PostedRollout) -> None:
+        try:
+            data = cards.default_card(attempt.path)
+        except (*BAD_DATA, UnavailableError, NotImplementedError) as error:
+            self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"This cannot be drawn: {error}")
+            return
+        self._picture(data)
 
     def _page(self, build: Callable[[], str]) -> None:
         try:
