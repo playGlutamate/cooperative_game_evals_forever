@@ -57,8 +57,13 @@ DIRECTIONS: dict[str, tuple[int, int, int]] = {  # dx, dz, yaw
     "south": (0, 1, 180),
     "west": (-1, 0, 270),
 }
+# Rules for games with more than one player.
+GRIP_LIMIT = 30  # steps that one player can hold the heartroot before it slips
+GRIP_REACH = 2
+SAY_LIMIT = 60  # characters
 SIDES = (1, -1, ROW, -ROW, LAYER, -LAYER)
 ACTIONS = ("move", "mine", "place", "craft", "attack", "eat", "plant", "wait")
+TOGETHER_ACTIONS = (*ACTIONS, "hold")
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +106,11 @@ class Player:
     progress: int = 0
     worn: list[str] = field(default_factory=list)
     inventory: dict[str, int] = field(default_factory=dict)
+    # Only games for several players use, save and show these.
+    strain: int = 0
+    slipped: bool = False
+    gripped: int = -10  # the last step in which this player held the heartroot
+    said: str = ""
 
 
 @dataclass(slots=True)
@@ -167,6 +177,7 @@ class Game:
             "players": [
                 {n: getattr(p, n) for n in _PLAYER_NUMBERS}
                 | {"worn": list(p.worn), "inventory": dict(p.inventory)}
+                | ({n: getattr(p, n) for n in _TOGETHER_FIELDS} if self.together else {})
                 for p in self.players
             ],
             "mobs": [[m.id, m.kind, m.x, m.y, m.z, m.health, m.yaw, m.act, m.ready] for m in self.mobs],
@@ -208,6 +219,15 @@ class Game:
         return game
 
     # --- Looking ----------------------------------------------------------------------------------------
+
+    @property
+    def together(self) -> bool:
+        return len(self.players) > 1
+
+    @property
+    def shell_open(self) -> bool:
+        """Somebody holds the heartroot, so a partner's sword can hurt the worm."""
+        return self.together and any(p.gripped >= self.step_count - 1 for p in self.players)
 
     @property
     def day(self) -> float:
@@ -258,12 +278,25 @@ class Game:
                 if abs(m.x - p.x) <= 16 and abs(m.z - p.z) <= 16 and abs(m.y - p.y) <= 10
             ],
             "others": [[q.x, q.y, q.z] for q in self.players if q is not p],
+            **(self._partners(p) if self.together else {}),
             "blocks": {
                 "origin": [x0, y0, z0],
                 "size": [wide, y1 - y0, z1 - z0],
                 "cells": b"".join(rows).translate(LETTERS).decode("ascii"),
             },
             "message": self.message,
+        }
+
+    def _partners(self, p: Player) -> JsonObject:
+        return {
+            "player": self.players.index(p),
+            "strain": p.strain,
+            "slipped": p.slipped,
+            "partners": [
+                {"pos": [q.x, q.y, q.z], "health": q.health, "act": q.act, "said": q.said}
+                for q in self.players
+                if q is not p
+            ],
         }
 
     def _top(self, x: int, z: int) -> int:
@@ -301,6 +334,9 @@ class Game:
     def _event(self, kind: str, **details: object) -> None:
         self.events.append({"kind": kind, **details})
 
+    def _who(self, p: Player) -> JsonObject:
+        return {"player": self.players.index(p)} if self.together else {}
+
     def _latch(self, name: str) -> None:
         """Milestones count only in their order: a later one waits until those before it are reached."""
         if name in self.latched:
@@ -330,10 +366,10 @@ class Game:
             amount = max(1, amount - len(p.worn))
         p.health = max(0, p.health - amount)
         p.act = "hurt"
-        self._event("hurt", amount=amount, by=by)
+        self._event("hurt", amount=amount, by=by, **self._who(p))
         if p.health == 0 and self.status == "playing":
             self.status = "lost"
-            self._event("death", by=by)
+            self._event("death", by=by, **self._who(p))
 
     # --- One step ---------------------------------------------------------------------------------------
 
@@ -342,7 +378,7 @@ class Game:
 
         Returns whether the action did anything. An action that cannot be done costs the step all the same.
         """
-        if name not in ACTIONS:
+        if name not in (TOGETHER_ACTIONS if self.together else ACTIONS):
             raise ValueError(f"unknown action {name!r}")
         if not 0 <= player < len(self.players):
             raise ValueError(f"no player {player}")
@@ -355,6 +391,8 @@ class Game:
             return False
         p = self.players[player]
         p.act = "idle"
+        if self.together:
+            self._say(p, args)
         done = _DO[name](self, p, args or {})
         if name != "mine":
             p.target, p.progress = -1, 0
@@ -362,6 +400,43 @@ class Game:
         if player == len(self.players) - 1:
             self._tick()
         return done
+
+    def _say(self, p: Player, args: JsonObject | None) -> None:
+        """Any action can carry a few words, which the partners see from their next observation on."""
+        words = (args or {}).get("say")
+        if words is None:
+            return
+        if not isinstance(words, str) or len(words) > SAY_LIMIT:
+            raise ValueError(f"say must be a text of at most {SAY_LIMIT} characters")
+        p.said = words
+        self._event("say", text=words, **self._who(p))
+
+    def _hold(self, p: Player, args: JsonObject) -> bool:
+        """Grips the heartroot for one step. The worm's shell opens, but only to the sword of a partner."""
+        root = ID["heartroot"]
+        reach = range(-GRIP_REACH, GRIP_REACH + 1)
+        spot = next(
+            (
+                (p.x + dx, p.y + 1 + dy, p.z + dz)
+                for dy in reach
+                for dz in reach
+                for dx in reach
+                if self._inside((p.x + dx, p.y + 1 + dy, p.z + dz))
+                and self.blocks[p.x + dx + ROW * (p.z + dz) + LAYER * (p.y + 1 + dy)] == root
+            ),
+            None,
+        )
+        if spot is None:
+            return self._refuse("no heartroot within reach")
+        if p.slipped:
+            return self._refuse("your hands need rest until the strain is 0")
+        self._aim(p, spot)
+        p.held, p.act, p.gripped = "", "hold", self.step_count
+        p.strain += 1
+        if p.strain >= GRIP_LIMIT:
+            p.slipped = True
+            self._event("grip_lost", **self._who(p))
+        return True
 
     def _refuse(self, why: str) -> bool:
         self.message = why
@@ -472,7 +547,10 @@ class Game:
         if name == "gall":
             self._event("gall", left=self.galls_left)
         if drop:
-            self._give(p, *drop)
+            item, count = drop
+            if self.together and name in {"iron_ore", "coal_ore"}:
+                count *= 2  # one world has to arm everybody
+            self._give(p, item, count)
         elif name in {"leaves", "amber_leaves"} and self.rng.below(12) == 0:
             self._give(p, "berry", 1)
         above = i + LAYER
@@ -505,14 +583,17 @@ class Game:
             for m in self.mobs:
                 if m.x == x and m.z == z and 0 <= y - m.y < KINDS[m.kind].tall:
                     return self._refuse("a creature is in the way")
+            # Players can stand in the same place. A block under their feet then lifts all of them.
+            along = [q for q in self.players if q is not p and (q.x, q.y, q.z) == (p.x, p.y, p.z) == spot]
             for q in self.players:
-                if q is not p and q.x == x and q.z == z and q.y <= y <= q.y + 1:
+                if q is not p and q not in along and q.x == x and q.z == z and q.y <= y <= q.y + 1:
                     return self._refuse("a player is in the way")
             if (x, z) == (p.x, p.z) and p.y <= y <= p.y + 1:
                 if y != p.y or not self._open(x, y + 2, z):
                     return self._refuse("no room")
-                p.y += 1  # jump, and put the block under your own feet
-                p.fallen = 0
+                for q in (p, *along):
+                    q.y += 1  # jump, and put the block under your own feet
+                    q.fallen = 0
         self._take(p, name, 1)
         self._set(i, PLACEABLE[name])
         if PLACEABLE[name] in LIGHTS:
@@ -538,7 +619,7 @@ class Game:
         self._event("craft", item=item)
         if item in ARMOUR:
             p.worn.append(item)
-            if len(p.worn) == len(ARMOUR):
+            if all(len(q.worn) == len(ARMOUR) for q in self.players):
                 self._latch("armour")
             return True
         self._give(p, item, recipe.makes)
@@ -574,7 +655,7 @@ class Game:
 
     def _wound(self, p: Player, m: Mob, damage: int) -> None:
         if m.kind in {"gnaw", "gnaw_segment"}:
-            self._wound_boss(m, damage)
+            self._wound_boss(p, m, damage)
             return
         m.health -= damage
         m.act = "hurt"
@@ -634,6 +715,9 @@ class Game:
                 self._latch("first_night")
                 self._rebloom()
         for p in self.players:
+            if self.together and p.strain and p.gripped < step - 1:
+                p.strain -= 1
+                p.slipped = p.slipped and p.strain > 0
             if step % FOOD_EVERY == 0 and p.food:
                 p.food -= 1
             if step % HEAL_EVERY == 0:
@@ -900,7 +984,7 @@ class Game:
                 m.yaw = (90 if mx > m.x else 270) if mx != m.x else (180 if mz > m.z else 0)
             m.x, m.y, m.z = mx, my, mz
 
-    def _wound_boss(self, m: Mob, damage: int) -> None:
+    def _wound_boss(self, p: Player, m: Mob, damage: int) -> None:
         """Only iron bites. The head takes full damage, twice that when stunned, and the body a third."""
         boss = self.boss
         if boss is None:
@@ -908,6 +992,9 @@ class Game:
         head = next(b for b in self.mobs if b.kind == "gnaw")
         if damage < WEAPONS["iron_sword"]:
             self.message = "the blade slides off its shell: this needs iron"
+            return
+        if self.together and all(q.gripped < self.step_count - 1 for q in self.players if q is not p):
+            self.message = "its shell is closed: a partner must hold the heartroot"
             return
         if m is not head:
             damage //= 3
@@ -995,6 +1082,7 @@ _RING = ((6, 0), (4, 4), (0, 6), (-4, 4), (-6, 0), (-4, -4), (0, -6), (4, -4))
 _PLAYER_NUMBERS = (
     "x", "y", "z", "yaw", "pitch", "health", "food", "held", "act", "fallen", "ready", "target", "progress",
 )  # fmt: skip
+_TOGETHER_FIELDS = ("strain", "slipped", "gripped", "said")
 _DO: dict[str, Callable[[Game, Player, JsonObject], bool]] = {
     "move": Game._move,
     "mine": Game._mine,
@@ -1004,6 +1092,7 @@ _DO: dict[str, Callable[[Game, Player, JsonObject], bool]] = {
     "eat": Game._eat,
     "plant": Game._plant,
     "wait": Game._wait,
+    "hold": Game._hold,
 }
 
-__all__ = ["ACTIONS", "DIRECTIONS", "KINDS", "PALETTE", "Game", "Player"]
+__all__ = ["ACTIONS", "DIRECTIONS", "KINDS", "PALETTE", "TOGETHER_ACTIONS", "Game", "Player"]

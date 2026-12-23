@@ -9,7 +9,7 @@ from __future__ import annotations
 from itertools import groupby
 
 from deeproot.blocks import LAYER, PALETTE, ROW, SX, SY, SZ
-from deeproot.engine import Game
+from deeproot.engine import Game, Player
 from interfaces.serialization import JsonObject
 
 FILM_SCHEMA = "deeproot-film/1"
@@ -22,7 +22,7 @@ class Recorder:
     def __init__(self, game: Game) -> None:
         self._game = game
         self._start = [[block, len(list(run))] for block, run in groupby(game.blocks)]
-        self._carried: dict[str, int] | None = None
+        self._carried: list[dict[str, int] | None] = [None] * len(game.players)
         self._frames: list[JsonObject] = []
         self.frame()
 
@@ -32,15 +32,7 @@ class Recorder:
         frame: JsonObject = {
             "step": game.step_count,
             "day": round(game.day, 4),
-            "player": {
-                "pos": [p.x + 0.5, p.y, p.z + 0.5],
-                "yaw": p.yaw,
-                "pitch": p.pitch,
-                "health": p.health,
-                "food": p.food,
-                "held": p.held,
-                "act": p.act,
-            },
+            "player": self._look(p),
             "mobs": [
                 {
                     "id": m.id,
@@ -51,7 +43,7 @@ class Recorder:
                     "act": m.act,
                 }
                 for m in game.mobs
-                if abs(m.x - p.x) <= FAR and abs(m.z - p.z) <= FAR
+                if any(abs(m.x - q.x) <= FAR and abs(m.z - q.z) <= FAR for q in game.players)
             ],
         }
         if game.changed:
@@ -59,10 +51,31 @@ class Recorder:
             frame["set"] = [[i % ROW, i // LAYER, i // ROW % SZ, block] for i, block in last.items()]
         if game.events:
             frame["events"] = [dict(e) for e in game.events]
-        if p.inventory != self._carried:
-            self._carried = dict(p.inventory)
-            frame["inventory"] = dict(p.inventory)
+        if game.together:
+            frame["players"] = [self._look(q) | {"said": q.said} for q in game.players]
+            if game.shell_open:
+                frame["shell"] = "open"
+        for number, q in enumerate(game.players):
+            if q.inventory == self._carried[number]:
+                continue
+            self._carried[number] = dict(q.inventory)
+            if number == 0:
+                frame["inventory"] = dict(q.inventory)
+            if game.together:
+                frame["players"][number]["inventory"] = dict(q.inventory)
         self._frames.append(frame)
+
+    @staticmethod
+    def _look(p: Player) -> JsonObject:
+        return {
+            "pos": [p.x + 0.5, p.y, p.z + 0.5],
+            "yaw": p.yaw,
+            "pitch": p.pitch,
+            "health": p.health,
+            "food": p.food,
+            "held": p.held,
+            "act": p.act,
+        }
 
     def film(self) -> JsonObject:
         game = self._game
