@@ -85,7 +85,8 @@ such as a level, [the browser is enough](../playtest_environments/pl/playglutama
    Did you clone ours already? Keep it, and point it at your fork instead:
    `git remote set-url origin https://github.com/<your github name>/cooperative_game_evals_forever`
 
-3. Make the change. For the jobs on this page, `uv run ruff check .` and `uv run pytest <the folder you changed>` are enough.
+3. Make the change. For the jobs on this page, `uv run ruff check .` and `uv run pytest tests <the game's folder>` are enough. Leave
+   out the folder if you did not change a game.
    The rest runs when you open the pull request.
 4. Send it:
 
