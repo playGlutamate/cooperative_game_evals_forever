@@ -13,6 +13,8 @@ const JOBS = {
   dyke: ["Raise a dyke", "1 higher"],
   tower: ["Lighthouse stage", "1 timber, 2 stone"],
 };
+// Each job keeps its number on every tile.
+const KEYS = Object.keys(JOBS);
 const ARROWS = {
   "east": "←", "north-east": "↙", "north-west": "↘", "west": "→", "south-west": "↗", "south-east": "↖",
 };
@@ -43,7 +45,7 @@ function resize() {
   const beside = panel.top < 60;
   $("news").style.bottom = beside ? "" : `${innerHeight - panel.top + 10}px`;
   const small = innerWidth <= 860;
-  const top = beside ? 44 : small ? 110 : 30;
+  const top = beside ? 44 : small ? document.querySelector("header").getBoundingClientRect().bottom + 4 : 30;
   const wide = beside ? panel.left : small ? innerWidth : innerWidth - 60;
   const room = (beside ? innerHeight : panel.top) - top - 8;
   const scale = Math.min(wide / WORLD.island[0], room / WORLD.island[1]);
@@ -141,13 +143,13 @@ function showMenu() {
   menu.hidden = !chosen || busy;
   if (menu.hidden) return;
   const [height, ground, built, salt] = view.state.tiles[chosen];
-  const title = make("h3", `${chosen} · ${built || ground} `);
+  const title = make("h3", `${chosen} · ${built === "tower" ? "lighthouse" : built || ground} `);
   title.append(make("span", `height ${height}${salt ? `, salty for ${salt} more` : ""}`));
   menu.replaceChildren(title);
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
-  open.forEach(([job, why], i) => {
-    const button = make("button", `${i + 1}  ${JOBS[job][0]}`);
+  open.forEach(([job, why]) => {
+    const button = make("button", `${KEYS.indexOf(job) + 1}  ${JOBS[job][0]}`);
     button.append(make("small", JOBS[job][1]));
     button.disabled = Boolean(why);
     button.onclick = () => give(job, chosen);
@@ -190,6 +192,7 @@ function refresh() {
   const over = state.status !== "playing";
   const fields = Object.values(state.tiles).filter((t) => t[2] === "field").length;
   $("goal").textContent = over ? "The last morning" : `Day ${state.night + 1} of ${state.nights.length}`;
+  $("next").textContent = view.next && `Next: ${view.next}`;
   const stores = [
     ["People", state.hands, `goal ${goal}, ${beds} beds`],
     ["Food", state.food, `+${fields * 2} −${state.hands} a day`],
@@ -327,13 +330,20 @@ function move(dx, dy) {
   showMenu();
 }
 
+function press(job) {
+  if (!chosen) return tell("Choose a tile first.", 2500);
+  const why = view.jobs[chosen][job];
+  if (why) tell(why.replace("tower costs", "A lighthouse stage costs"), 3500);
+  else give(job, chosen);
+}
+
 addEventListener("pointerdown", () => { skip = true; });
 addEventListener("keydown", (event) => {
   if (busy && !event.repeat) { skip = true; event.preventDefault(); return; }
   if (busy || !view || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) return;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (event.key in arrows) { event.preventDefault(); move(...arrows[event.key]); return; }
-  if (/^[1-6]$/.test(event.key)) { $("menu").querySelectorAll("button")[event.key - 1]?.click(); return; }
+  if (/^[1-6]$/.test(event.key)) { press(KEYS[event.key - 1]); return; }
   const onButton = event.target instanceof HTMLButtonElement;
   if (event.key === " " && !onButton && !$("sleep").disabled) { event.preventDefault(); give("sleep"); }
   if (event.key === "c" && !$("comb").disabled) give("comb");

@@ -4,9 +4,22 @@ One attempt per model on every task run so far, Claude Opus 5.6 at high effort a
 shows that the tasks work, not how the models rank: see [before you compare models](research.md#before-you-compare-models).
 Every attempt, won or lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
-For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
+![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](media/results.svg)
+
+```bash
+uv run python -m core.cli catalog                                       # pass counts, straight from the logs
+uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+```
+
+Making your own needs Docker, a model, and one more install, `uv sync --all-extras`. It uses your own plan, credits or
+server: see [choosing a model](models.md).
 
 ## Carrot Count Sheep, level 1
+
+![Claude Opus 5.6 wins from screenshots, with only a mouse](media/mouse_only.gif)
+
+*`play_visual`: Claude Opus 5.6 wins from screenshots, with only a mouse.*
 
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
@@ -22,6 +35,11 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 
 ## Dendrology Battle
+
+![A patched ROM, where the attack TURBOSMAK wins in one hit](media/turbosmak.gif)
+
+*`patch_turbosmak`: Claude Opus 5.6 changed the ROM without its source. Scrape is now TURBOSMAK, and it ends the battle in
+one hit.*
 
 The extraction tasks give the agent the ROM and a disassembler, but no emulator. Only the built ROM is in the
 repository, not its source.
@@ -127,9 +145,11 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |
+| [`dark_planet`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/dark_planet) | Find an invisible planet from recorded flights, then use its gravity | Not run yet | Not run yet |
 
 ## HUSH
 
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`four_stations`](../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations) | Crew a submarine as a team of four, each with a different screen, and get three divers past the beast | Not run yet | Not run yet |
+| [`lone_captain`](../playtest_environments/pl/playglutamate/hush/derived_tasks/lone_captain) | The same dive alone, with all four screens | Not run yet | Not run yet |

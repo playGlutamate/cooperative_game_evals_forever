@@ -471,28 +471,23 @@ def wickerwood(folder: Path) -> Image.Image:
 
 
 def carrot_count_sheep_level_1(folder: Path) -> Image.Image:
-    """The level, drawn by the game, on its own background."""
-    from core.probes import load_environment
-
-    game = load_environment(GAMES / "carrot_count_sheep_level_1" / "environment")
-    game.reset()
-    (folder / "level.png").write_bytes(game.render_png())
-    level = Image.open(folder / "level.png").convert("RGB")
-    scale = max(1, 600 // level.height)
-    level = level.resize((level.width * scale, level.height * scale), Image.Resampling.NEAREST)
-    sheet = Image.new("RGB", (level.height * 8 // 5, level.height), level.getpixel((2, level.height // 2)))
-    sheet.paste(level, ((sheet.width - level.width) // 2, 0))
-    return sheet
+    """Four agents halfway through the level they won, without the walls above and below."""
+    sys.path.insert(0, str(GAMES / "carrot_count_sheep_level_1" / "environment"))
+    draw = importlib.import_module("carrot_count_sheep.render").draw
+    runs = GAMES / "carrot_count_sheep_level_1" / "derived_tasks" / "multi_agent_4p" / "rollouts"
+    steps = json.loads(next(runs.glob("claude-opus-5-6/*/replay.json")).read_text(encoding="utf-8"))["steps"]
+    board = draw(steps[len(steps) // 2]["state"]).convert("RGB")
+    tile = board.width // 8
+    return board.crop((0, tile, 8 * tile, 6 * tile))
 
 
 def dendrology_battle(folder: Path) -> Image.Image:
-    """The battle in the middle of the match that Opus won with the state in view."""
+    """The last choice of the battle that Opus won with the state in view, without the empty lines below."""
     runs = GAMES / "dendrology_battle" / "derived_tasks" / "play_with_state" / "rollouts" / "claude-opus-5-6"
     frames = sorted(p for p in runs.glob("*/frames/*.png") if "_" not in p.stem)
-    screen = Image.open(frames[len(frames) // 2]).convert("RGB")
+    screen = Image.open(frames[-2]).convert("RGB")
     big = screen.resize((screen.width * 4, screen.height * 4), Image.Resampling.NEAREST)
-    high = big.width * 5 // 8
-    return big.crop((0, big.height - high, big.width, big.height))
+    return big.crop((0, 0, big.width, big.width * 5 // 8))
 
 
 POSTERS = [deeproot, wickerwood, carrot_count_sheep_level_1, dendrology_battle]
