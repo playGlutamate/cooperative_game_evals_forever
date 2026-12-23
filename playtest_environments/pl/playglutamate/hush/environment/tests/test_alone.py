@@ -200,11 +200,11 @@ def test_the_end_says_how_close_it_was():
     dive = Alone("helm")
     dive.room._dive = replace(dive.room._dive, sub=(23, 10), divers=(), rescued=3, air=1)
     dive.go()
-    assert dive.view()["ending"] == "All 3 divers aboard, 6 steps from the way out."
+    assert dive.view()["ending"]["text"] == "All 3 divers aboard, 6 steps from the way out."
     dive = Alone("helm")
     dive.room._dive = replace(dive.room._dive, air=1)
     dive.go()
-    assert dive.view()["ending"].startswith("0 of 3 divers")
+    assert dive.view()["ending"]["text"].startswith("0 of 3 divers")
 
 
 def test_mates_understand_each_other():

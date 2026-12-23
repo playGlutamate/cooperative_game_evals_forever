@@ -109,7 +109,6 @@ article[data-station="chart"] canvas { width: 100%; border-radius: 0.3rem; curso
 #gauges b { font-variant-numeric: tabular-nums; text-align: right; }
 article.is-ready canvas, article.is-ready #gauges { opacity: 0.55; }
 
-#verdict { font-size: 1.3rem; font-weight: 700; text-align: center; }
 #cave { display: block; width: 100%; max-height: 62vh; border-radius: 0.5rem; object-fit: contain; }
 #said { min-height: 4.4em; text-align: center; white-space: pre-line; }
 #over .controls { margin-top: 0.6rem; }

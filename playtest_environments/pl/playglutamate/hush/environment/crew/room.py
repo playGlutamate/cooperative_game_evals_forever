@@ -16,6 +16,7 @@ from hush.env import STATIONS, RefusedError, dive_to_json, order, read_course
 from hush.screens import bearing, felt, screen
 
 from crew.cave import CAVES, THE_LAIR, Cave
+from crew.ending import ending
 from crew.words import only_known_words
 from interfaces.serialization import JsonObject
 
@@ -316,6 +317,7 @@ class Room:
             "mine": [s.value for s in mine],
             "lost_to": self._people[token].lost_to,
             "chat": self._chat,
+            "cave": {"title": self._cave.title, "about": self._cave.about},
         }
         if self._people[token].agent:
             # It works for somebody who may not be in the room. It is sent no names, nothing that was said
@@ -339,6 +341,7 @@ class Room:
             }
         if self._phase == "over":
             view["outcome"] = self._dive.outcome.value
+            view["ending"] = ending([part["state"] for part in self._story])
         return view
 
     def _roared(self) -> bool:
