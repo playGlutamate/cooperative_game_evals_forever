@@ -15,6 +15,7 @@ Each page works on its own, and its code is tested.
 | Help with something small, code or no code | [First contributions](first-contributions.md) |
 | Look up how tasks work, and make one that is hard to fake | [Authoring a task](authoring-tasks.md) |
 | Choose a model, and see which have been tried | [Choosing a model](models.md) |
+| Let Codex, Gemini CLI or another agent of your own play | [Bring your own agent](your-agent.md) |
 | See how the agents did | [Results](results.md) |
 | Hear what the agents thought of the games | [What agents said](playtest-notes.md) |
 | Use the tasks or the attempts in your own research | [For researchers](research.md) |

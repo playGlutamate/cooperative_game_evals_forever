@@ -5,6 +5,7 @@ import dataclasses
 import http.client
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -122,6 +123,19 @@ def test_the_address_is_secret_and_local(repo):
     first, second = asyncio.run(scenario())
     assert first.startswith("http://127.0.0.1:")
     assert first.split("/")[3] != second.split("/")[3] and len(first.split("/")[3]) >= 20
+
+
+def test_the_page_about_agents_agrees_with_what_join_prints(repo):
+    page = (REPO / "docs" / "your-agent.md").read_text("utf-8")
+    commands = [
+        line.strip() for line in outside.welcome(repo.task, "ADDRESS").splitlines() if "mcp add" in line
+    ]
+    assert len(commands) == 2 and all(f"\n{command}\n" in page for command in commands)
+    settings = re.findall(r"^```json\n(.*?)^```", page, re.MULTILINE | re.DOTALL)
+    assert len(settings) == 4
+    for text in settings:
+        [servers] = [value for value in json.loads(text).values() if isinstance(value, dict)]
+        assert servers["game"]["url"] == "ADDRESS"
 
 
 def test_the_tools_say_that_they_are_harmless(repo):

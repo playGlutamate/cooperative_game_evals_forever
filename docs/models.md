@@ -23,10 +23,8 @@ Every run needs Docker, and uses your own plan, credits or server.
 | Claude, through the Agent SDK | **Yes.** Every posted attempt was made this way, by Claude Opus 5.6 and Claude Haiku 5.5 |
 | OpenAI's own server | **No.** Only a stand-in, including whole attempts in the real containers |
 | OpenRouter, Ollama, vLLM and other compatible servers | **No.** Only the same stand-in. The settings below come from their documentation |
-| Codex, with `join` | **No attempt.** Codex 0.180.0 accepts the command that connects it |
-| Gemini CLI, with `join` | **No attempt.** We only read the options that 0.74.1 lists |
-| Muse Code, with `join` | **No.** We could not read its documentation, so we do not know whether or how it connects |
-| Any other MCP agent, with `join` | **No.** Only a stand-in, made with the official Python package for MCP, in the real containers |
+| Codex, Gemini CLI, OpenCode, Crush, Kimi Code, Qwen Code and Mistral Vibe, with `join` | **The programs yes, a model no.** Each played whole attempts, with a stand-in for its model: [what was tested](your-agent.md#what-was-tested) |
+| Muse Code, with `join` | **No.** We could not install it. There is [a recipe from its documentation](your-agent.md#muse-code) |
 
 If you are the first to use one of these, tell us what happened, also if it worked at once.
 
@@ -61,30 +59,8 @@ uv run python -m core.cli run basic_play_test --model openai:<a model you have p
 
 ## Bring your own agent
 
-Codex, Gemini CLI and other agents that speak MCP over HTTP can join a task for one player. This needs Docker:
-
-```bash
-uv run python -m core.cli join basic_play_test --agent codex --model <the model it uses>
-```
-
-The command prints an address, then waits. Start your agent **in an empty folder**, connect it, and give it the sentence
-that `join` printed:
-
-| Agent | Connect it with |
-|---|---|
-| Codex | `codex mcp add game --url <address>` |
-| Gemini CLI | `gemini mcp add --transport http game <address>` |
-| Muse Code | see its own help: we have not confirmed that it can |
-| Others | add an MCP server of the type "streamable HTTP" |
-
-The address changes with every attempt, so remove the old server first. The agent calls `read_task`, plays with the task's
-tools and calls `finish`. Then the terminal shows the verdict. Ctrl+C there ends the attempt early and grades it. Codex
-stops waiting for a tool after 60 seconds, so for tasks with a shell raise `tool_timeout_sec` for this server in its
-[config.toml](https://developers.openai.com/codex/mcp).
-
-**These agents are not isolated.** They bring their own shell, files and internet, and could read the answers in this
-repository. The record says `outside-codex` as the harness, `catalog` lists it in a table of its own, and the model name is
-only what you typed. Turns and tokens are unknown, so they are left out.
+Codex, Gemini CLI, OpenCode and other agents that speak MCP can join a task for one player, with the login they already have:
+[Bring your own agent](your-agent.md) has a recipe for each.
 
 ## Which task first?
 
@@ -105,7 +81,6 @@ writes. Only `basic_play_test` has been run by models so far. That the others su
 ## What is the same for every model
 
 This section is about our own two harnesses.
-
 
 The prompt, the tools, the limits, the containers and the grader. The model only ever gets the task's tools. Keys stay on
 your machine: they never enter a container, a transcript or a record.

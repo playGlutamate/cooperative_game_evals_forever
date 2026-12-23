@@ -194,10 +194,11 @@ def welcome(task: Task, address: str) -> str:
 {task.id} is waiting for your agent at
   {address}
 
-1. Start the agent in an EMPTY folder, not in this repository, which holds the answers.
-2. Connect it to that address as an MCP server called `game`. For example:
+1. Open a second terminal in an EMPTY folder, not in this repository, which holds the answers.
+2. Connect your agent to that address as an MCP server called `game`, then start it. For example:
      codex mcp add game --url {address}
-     gemini mcp add --transport http game {address}
+     gemini mcp add --scope user --trust --transport http game {address}
+   Other agents, and what to do if it does not work: docs/your-agent.md
 3. Tell it: "Use the tools of the MCP server `game`. {HOW_TO}"
 
 The limit is {task.agent_timeout_sec / 60:.0f} minutes from its first call. Ctrl+C here ends the attempt early
