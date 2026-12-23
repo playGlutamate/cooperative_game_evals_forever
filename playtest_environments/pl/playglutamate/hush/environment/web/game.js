@@ -148,6 +148,7 @@ function refresh() {
   const over = state.status !== "playing";
   say("sonar", state.pinged ? screens.sonar.split("\n").at(-1) : screens.sonar);
   say("chart", state.decoys ? `${state.decoys} decoys left. Fire one this round?` : "No decoys left.");
+  $("#decoys").textContent = state.decoys ? `Fire a decoy (${state.decoys})` : "No decoys left";
   say("engine", `${state.air} rounds of air, ${state.battery} battery. ${gear}: up to ${STEPS[gear]} steps.`);
   say("helm", `At (${state.sub.join(",")}). Course: ${course.join(", ") || "stay here"}.`);
   $("#ping").disabled = busy || over || state.pinged;
@@ -164,7 +165,7 @@ function refresh() {
     button.disabled = busy || over || course.length >= STEPS[gear];
   });
   $("#clear").disabled = busy || over || !course.length;
-  const first = "Pick up the three divers, then leave by the light on the right. Three rounds of cruising will not wake it.";
+  const first = "Pick up the three divers, then leave by the light on the right. The red mark is the beast, asleep: three rounds of cruising will not wake it.";
   const all = "Everybody is aboard. Now the way out, on the right.";
   const goal = over ? "" : history.length === 0 ? first : state.divers.length === 0 ? all : "";
   news.textContent = [...felt, goal].join(" ").trim();

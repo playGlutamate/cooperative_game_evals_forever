@@ -64,6 +64,8 @@ article.speaking { border-color: var(--colour); }
 h2 { margin: 0 0 0.25rem; color: var(--colour); font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .says { flex: 1; margin: 0 0 0.5rem; font-size: 0.95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/* On a small screen the arrows of Chart and Helm sit close together, and this tells them apart. */
+#decoys { display: none; }
 .watching .controls, .watching .help { display: none; }
 
 button {
@@ -112,7 +114,8 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
   }
   h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.06em; }
   .says { margin: 0; font-size: 0.85rem; line-height: 1.25; }
-  .controls { flex-wrap: nowrap; }
+  .controls { flex-wrap: nowrap; align-items: center; }
+  #decoys { display: inline; margin-right: 0.3rem; font-size: 0.85rem; }
   body:not(.watching) :is([data-station="chart"], [data-station="engine"]) .says { display: none; }
   :is([data-station="chart"], [data-station="engine"]) .controls { grid-column: 2 / -1; justify-content: end; }
   [data-station="helm"] .says { grid-column: 2 / -1; }
