@@ -34,6 +34,10 @@ each one threaded, but not how. [How the days are made](../page/README.md).
 The **Levels** button shows every level that somebody sent in, with their name. Yours can be next: it is
 [one text file](../community_levels/README.md), and a program helps you to place the rings.
 
+**Make your own**, in the same window, needs no file at all. Move planets and rings until you win, then share a link: the whole
+level is in the address, after `#`, so no server keeps it. A level that comes by link is read as strictly as a file, but nobody has
+looked at it.
+
 ## Controls
 
 | Action | Mouse or touch | Keyboard |
