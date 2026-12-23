@@ -159,6 +159,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   #choice .runs { grid-template-columns: 1fr; gap: 8px; } #choice h1 { font-size: 24px; } #choice th, #choice td { padding: 4px 10px; } #choice td:last-child { width: 26%; }
   #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { right: 14px; left: 14px; width: auto; max-height: 45dvh; }
   body.live #controls { flex-wrap: wrap; } body.live #tools button { padding: 5px 9px; }
+  #craft:not([hidden]) ~ #pad { display: none; }
   #say { bottom: 230px; width: max-content; max-width: 86vw; }
 }
 @media (max-aspect-ratio: 1) {
@@ -170,3 +171,8 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   .duo .vitals i { width: 10px; height: 10px; } .said { font-size: 13px; white-space: normal; width: max-content; max-width: 70vw; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* A phone on its side: the recipes take the height above the buttons, two beside each other, and the arrows make room. */
+@media (max-height: 480px) {
+  #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
+  #craft:not([hidden]) ~ #pad { display: none; }
+}
