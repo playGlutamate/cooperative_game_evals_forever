@@ -20,9 +20,9 @@ from perihelion.render import planet, sky, to_png
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 MAX_BODY = 4096
-# The first throw of a new game is ready to go: it threads two rings and misses the third by a hair, so the
-# next one is hard to resist. The page has its flight at once, on the site even before Python has loaded.
-FIRST_AIM = (338.0, 10.0)
+# The first throw at each level is ready to go. It threads some rings and narrowly misses another, so the next
+# one is hard to resist. The page has its flight at once, on the site even before Python has loaded.
+FIRST_AIMS = {1: (338.0, 10.0), 2: (55.0, 21.0), 3: (326.0, 53.0)}
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -88,9 +88,10 @@ class GameServer(ThreadingHTTPServer):
 
     def view(self) -> JsonObject:
         state = self.env.state()
-        new = state["level"] == 1 and not state["launches"]
-        first = flight_json(1, *FIRST_AIM) if new else None
-        return {"state": state, "level": level_json(state["level"]), "first": first}
+        level = state["level"]
+        untouched = all(launch["level"] != level for launch in state["launches"])
+        first = flight_json(level, *FIRST_AIMS[level]) if untouched else None
+        return {"state": state, "level": level_json(level), "first": first}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -11,13 +11,14 @@ const ENDS = {
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
-// Said after a few misses on one level. Most people throw too hard at first.
+// Said after a few misses on one level, unless only one ring is left: then the aim is nearly right.
 const STUCK = 4;
 const HINTS = {
   1: "Hint: throw gently, with a power under 10. Even away from the planet works.",
-  2: "Hint: a power between 10 and 25 is slow enough to swing round both planets.",
+  2: "Hint: aim wide, past the first planet, with a power between 10 and 25.",
   3: "Hint: this one needs speed. Try a power between 50 and 70.",
 };
+const NEARLY = "One ring short! Keep the angle, and change the power a little.";
 const TAP = 30; // Shorter drags than this are taps.
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
@@ -86,13 +87,18 @@ function open(next) {
   words();
 }
 
+// The most rings that one flight has threaded on this level.
+function best() {
+  const { launches, level } = view.state;
+  return Math.max(0, ...launches.filter((l) => l.level === level).map((l) => l.rings.length));
+}
+
 function words() {
   const { state, level } = view;
   const count = state.launches.filter((l) => l.level === state.level).length;
   const signed = aim.angle > 180 ? aim.angle - 360 : aim.angle;
   $("title").textContent = level.title;
-  const best = Math.max(0, ...state.launches.filter((l) => l.level === state.level).map((l) => l.rings.length));
-  const shown = count && !flying() ? `, best ${best}` : "";
+  const shown = count && !flying() ? `, best ${best()}` : "";
   $("progress").textContent = `Level ${state.level}/${level.count}, launch ${count}${shown}`;
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
@@ -187,7 +193,8 @@ function advance(seconds) {
       shake = calm ? 0 : 1;
     }
     const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
-    const ending = misses >= STUCK && flight.end !== "cleared" ? HINTS[view.state.level] : verdict(whole);
+    const hint = view.level.rings.length - best() === 1 ? NEARLY : HINTS[view.state.level];
+    const ending = misses >= STUCK && flight.end !== "cleared" ? hint : verdict(whole);
     const last = view.state.status === "won" ? "You cleared every level! Restart to beat your launch count." : ending;
     $("message").textContent = last;
     words();
@@ -205,7 +212,7 @@ function verdict(whole) {
 // After a miss, a line from the comet's nearest point to the ring it should have threaded.
 function drawNearMiss() {
   const { miss, step, ring } = flight.near;
-  if (miss > 120) return;
+  if (miss > 400) return;
   const [x, y] = flight.path[step], [rx, ry] = view.level.rings[ring];
   glow(x, y, 26, "255,140,90", 0.8);
   pen.strokeStyle = "rgba(255,140,90,0.9)";
@@ -288,6 +295,31 @@ function drawAim(time) {
   pen.beginPath();
   pen.arc(...view.level.start, 26 + 60 * wave, 0, Math.PI * 2);
   pen.stroke();
+  pen.save();
+  pen.translate(...view.level.start);
+  if (upright.matches) pen.rotate(Math.PI / 2);
+  pen.font = `600 ${upright.matches ? 46 : 30}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
+  pen.textAlign = "center";
+  pen.fillStyle = "#ffce6e";
+  pen.fillText("Tap to throw", 0, upright.matches ? 100 : -70);
+  pen.restore();
+}
+
+// Points to a comet that has left the picture.
+function drawArrow(x, y) {
+  const edge = 34, cx = Math.min(1600 - edge, Math.max(edge, x)), cy = Math.min(900 - edge, Math.max(edge, y));
+  if (x >= 0 && x <= 1600 && y >= 0 && y <= 900) return;
+  glow(cx, cy, 60, "120,180,255", 0.6);
+  pen.save();
+  pen.translate(cx, cy);
+  pen.rotate(Math.atan2(y - cy, x - cx));
+  pen.fillStyle = "#ffffff";
+  pen.beginPath();
+  pen.moveTo(24, 0);
+  pen.lineTo(-12, 17);
+  pen.lineTo(-12, -17);
+  pen.fill();
+  pen.restore();
 }
 
 function drawComet(x, y) {
@@ -336,6 +368,7 @@ function frame(time) {
       drawComet(...view.level.start);
     }
     if (flight && (flying() || view.state.cleared)) drawComet(...flight.path[step]);
+    if (flying()) drawArrow(...flight.path[step]);
     sparks = sparks.filter((s) => (s.life -= seconds * 1.4) > 0);
     for (const s of sparks) {
       s.x += s.vx * seconds;
