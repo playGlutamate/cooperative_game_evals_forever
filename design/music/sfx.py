@@ -3,11 +3,14 @@
 They live in the same room as the song: wood, felt, warm chimes. Nothing is meant to make anyone jump.
 """
 
+import wave
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from drums import hat, thump, wood
+from scipy import signal
 from song import BEAT, CHORDS
 from synth import (
     SR,
@@ -29,6 +32,9 @@ from synth import (
     sweep,
 )
 from voices import chime, keys, mallet
+
+GAME = Path(__file__).resolve().parents[2] / "playtest_environments/pl/playglutamate/dendrology_battle"
+FIRST_SECOND = GAME / "derived_tasks/extract_audio/task/verifier/reference.wav"
 
 Cue = dict[str, float | str]
 
@@ -192,6 +198,14 @@ def fall(pitch: float, drop: float = 2 * BEAT) -> Audio:
     return out + 0.2 * reverb(out, 0.6)
 
 
+def first_second(_: float) -> Audio:
+    """The first second of Dendrology Battle's own music, 32,768 samples of 8 bits."""
+    with wave.open(str(FIRST_SECOND)) as file:
+        raw = np.frombuffer(file.readframes(file.getnframes()), np.uint8)
+        game = signal.resample_poly((raw - 128.0) / 128, SR // 16, file.getframerate() // 16)
+    return np.repeat(game[:, None], 2, axis=1) * np.clip((1 - clock(1.0)) / 0.006, 0, 1)[:, None]
+
+
 @dataclass(frozen=True)
 class Effect:
     make: Callable[..., Audio]
@@ -223,6 +237,7 @@ EFFECTS = {
     "heartbeat": Effect(heartbeat, 0.6, duck=0.8, hold=0.42),
     "fail": Effect(fail, 0.6, duck=0.85, hold=0.4),
     "passed": Effect(passed, 0.6, duck=0.45, hold=0.2),
+    "first_second": Effect(first_second, 1.5),
     "fall": Effect(fall, 0.5, duck=0.4, hold=2 * BEAT, stretches=True),
 }
 
