@@ -1,16 +1,18 @@
 """Anyone can grade a posted attempt again. Here the grader is a function, so no Docker is needed."""
 
 import dataclasses
+import io
 import json
-import subprocess
+import os
+import tarfile
 from argparse import Namespace
 
 import pytest
 
-from core import cli, runner, tasks
+from core import cli, runner, submissions
 from core.errors import UsageError
-from core.rollouts import load_record
-from core.tasks import REPO
+from core.rollouts import check_rollout, load_record, scan_private
+from core.submissions import SUBMISSION, contents, pack, unpack
 from interfaces import PlayerModel, Verdict
 from tests.conftest import play, write_json
 
@@ -49,7 +51,7 @@ def attempt(monkeypatch, tmp_path, task, moves):
 @pytest.mark.parametrize("moves", [1, 3])
 def test_an_honest_record_is_confirmed(repo, grader, monkeypatch, tmp_path, capsys, moves):
     _, folder = attempt(monkeypatch, tmp_path, repo.task, moves)
-    assert (folder / "submission" / "moves.txt").read_bytes() == b"add\r\n" * moves
+    assert dict(contents(folder / SUBMISSION)) == {"moves.txt": b"add\r\n" * moves}
     assert runner.differences(folder) == []
     before = (folder / "rollout.json").read_bytes()
     for given in (folder, folder.parent):
@@ -88,24 +90,102 @@ def test_it_says_why_an_attempt_cannot_be_graded_again(repo, grader, monkeypatch
 
 
 def test_a_huge_submission_is_left_out_and_the_person_is_told(repo, grader, monkeypatch, tmp_path):
-    monkeypatch.setattr(runner, "MAX_POSTED_BYTES", 8)
+    monkeypatch.setattr(submissions, "MAX_BYTES", 8)
     record, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
-    assert not (folder / "submission").exists()
+    assert not (folder / SUBMISSION).exists()
     assert load_record(folder) == record
     assert "nobody else can grade it again" in runner.finish_rollout(repo.task, record, folder, post=False)
 
 
-def test_git_keeps_every_byte_and_every_file_of_a_submission():
-    home = tasks.find_task("basic_play_test").rollouts.relative_to(REPO).as_posix() + "/model/run/submission"
-    names = [
-        f"{home}/{name}"
-        for name in ("a.txt", "__pycache__/b.pyc", ".DS_Store", "runs/c", "x.local.y", "node_modules/d")
-    ]
-    ignored = subprocess.run(
-        ["git", "check-ignore", "--no-index", *names], cwd=REPO, capture_output=True, text=True
-    )
-    assert ignored.stdout == ""
-    text = subprocess.run(
-        ["git", "check-attr", "text", *names], cwd=REPO, capture_output=True, text=True, check=True
-    )
-    assert text.stdout.count("text: unset") == len(names)
+def test_a_submission_survives_with_its_own_git_files(tmp_path):
+    """A folder would not: Git would obey the first two, and post nothing at all because of the third."""
+    folder = tmp_path / "submission"
+    files = {
+        ".gitattributes": b"* text eol=lf\n",
+        ".gitignore": b"*\n",
+        ".git/HEAD": b"ref: refs/heads/main\n",
+        "game/crlf.txt": b"a\r\nb\r\n",
+        "game/ünï.bin": bytes(range(256)),
+    }
+    for name, data in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    (folder / "empty").mkdir()
+    assert pack(folder, tmp_path / SUBMISSION)
+    unpack(tmp_path / SUBMISSION, tmp_path / "back")
+    back = {p.relative_to(tmp_path / "back").as_posix(): p for p in (tmp_path / "back").rglob("*")}
+    assert {name: p.read_bytes() for name, p in back.items() if p.is_file()} == files
+    assert back["empty"].is_dir()
+    os.utime(folder / "game" / "crlf.txt", (1, 1))
+    assert pack(folder, tmp_path / "second.tar")
+    assert (tmp_path / "second.tar").read_bytes() == (tmp_path / SUBMISSION).read_bytes()
+
+
+def hostile(name, **fields):
+    entry = tarfile.TarInfo(name)
+    for field, value in fields.items():
+        setattr(entry, field, value)
+    return entry
+
+
+def test_a_submission_made_to_do_harm_stays_in_its_folder(tmp_path):
+    (tmp_path / "secret").write_text("ours", "utf-8")
+    with tarfile.open(tmp_path / "links.tar", "w") as tar:
+        tar.addfile(hostile("answer", type=tarfile.SYMTYPE, linkname="../secret"))
+        tar.addfile(hostile("hard", type=tarfile.LNKTYPE, linkname="../secret"))
+        tar.addfile(hostile("pipe", type=tarfile.FIFOTYPE))
+    unpack(tmp_path / "links.tar", tmp_path / "a")
+    assert list((tmp_path / "a").iterdir()) == []
+    with tarfile.open(tmp_path / "climbs.tar", "w") as tar:
+        tar.addfile(hostile("../secret", size=6), io.BytesIO(b"theirs"))
+    with pytest.raises(UsageError, match="cannot be unpacked"):
+        unpack(tmp_path / "climbs.tar", tmp_path / "b")
+    assert (tmp_path / "secret").read_text("utf-8") == "ours"
+    # A few bytes that claim to be a very large file.
+    (tmp_path / "bomb.tar").write_bytes(hostile("big", size=10**12).tobuf() + bytes(1024))
+    with pytest.raises(UsageError, match="more than"):
+        unpack(tmp_path / "bomb.tar", tmp_path / "c")
+    (tmp_path / "not.tar").write_bytes(b"hello")
+    with pytest.raises(UsageError, match="cannot be unpacked"):
+        unpack(tmp_path / "not.tar", tmp_path / "d")
+
+
+# Joined at run time so that secret scanners do not trip over this file.
+ADDRESS, HOME = "someone" + "@mail.test", "/home/" + "someone/project"
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "kinds"),
+    [
+        ("a.txt", f"by {ADDRESS}".encode(), ["submission.tar/a.txt:1 email address"]),
+        ("a.out", b"\x7fELF\0" + HOME.encode() + b"\0" + bytes(9), ["submission.tar/a.out home path"]),
+        ("a.out", b"\x7fELF\0" + ADDRESS.encode() + b"\0", ["submission.tar/a.out email address"]),
+        ("a.txt", ADDRESS.encode("utf-16"), ["submission.tar/a.txt email address"]),
+        (f"{ADDRESS}.txt", b"hello", ["the name of a file: email address"]),
+        ("config", b"url = git@github.com:someone/game", []),
+        ("noise.png", b"\0\xffa@b.cd\0", []),
+    ],
+)
+def test_private_data_is_found_inside_a_submission(tmp_path, name, data, kinds):
+    folder, rollout = tmp_path / "submission", tmp_path / "rollout"
+    folder.mkdir()
+    rollout.mkdir()
+    (folder / name).write_bytes(data)
+    assert pack(folder, rollout / SUBMISSION)
+    assert scan_private(rollout) == kinds
+
+
+@pytest.mark.parametrize(("kind", "doubt"), [("session", False), ("workspace", True)])
+def test_a_difference_is_not_an_accusation_if_a_program_was_run(
+    repo, grader, monkeypatch, capsys, kind, doubt
+):
+    monkeypatch.setattr(cli, "differences", lambda folder: ["reward is 0.4, but the record says 0.5"])
+    monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(repo.task, kind=kind))
+    assert not cli.cmd_regrade(Namespace(run_folder=repo.rollout, compare=True))
+    assert ("does not have to mean" in capsys.readouterr().out) is doubt
+
+
+def test_validate_names_a_submission_that_cannot_be_read(repo):
+    (repo.rollout / SUBMISSION).write_bytes(b"hello")
+    [failed] = [c for c in check_rollout(repo.rollout, repo.task) if not c.passed]
+    assert "submission.tar cannot be searched" in failed.detail

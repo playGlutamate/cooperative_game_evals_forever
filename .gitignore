@@ -10,6 +10,3 @@ playtest_environments/**/emulator/build/
 
 node_modules/
 design/**/out/
-
-# What an agent handed in is posted whole, whatever its files are called.
-!playtest_environments/**/rollouts/*/*/submission/**

@@ -150,6 +150,12 @@ def cmd_regrade(args: argparse.Namespace) -> bool:
         doctor.require("check")
         found = differences(posted)
         print("\n".join(found) or "The grader says exactly what the record says.")
+        if found and find_task(rollouts.load_record(posted).task).kind == "workspace":
+            print(
+                "This does not have to mean that the record is wrong. If the grader runs a program that the "
+                "agent wrote, the result can change with the speed of the machine and with chance. "
+                "Grade it a few times."
+            )
         return not found
     if not (args.run_folder / "rollout" / "rollout.json").is_file():
         raise UsageError(f"{args.run_folder} is not a saved run. They are the folders in runs/")

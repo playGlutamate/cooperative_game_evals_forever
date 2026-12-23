@@ -18,6 +18,7 @@ from core.containers import Session, Workspace, build, verify
 from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
 from core.models import harness_label
+from core.submissions import MAX_BYTES, SUBMISSION, pack, unpack
 from core.tasks import REPO, Task, find_task
 from interfaces import (
     AgentUsage,
@@ -52,8 +53,6 @@ VIEW_IMAGE = ToolSpec(
 )
 MAX_COMMAND_BYTES = 120_000
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
-# A larger submission stays out of the repository. Today's tasks take a ROM of 512 kB or a small game.
-MAX_POSTED_BYTES = 10 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
@@ -320,13 +319,8 @@ def record_rollout(
     shown = output / "verdict" / "shown"
     if shown.is_dir():
         shutil.copytree(shown, folder / "shown")
-    if size_of(output / "submission") <= MAX_POSTED_BYTES:
-        shutil.copytree(output / "submission", folder / "submission")
+    pack(output / "submission", folder / SUBMISSION)
     return record, folder
-
-
-def size_of(folder: Path) -> int:
-    return sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
 
 
 def describe_outcome(record: RolloutRecord, task: Task) -> str:
@@ -349,9 +343,9 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             "  NOTE: a model used no tool at all, so this may not be a real attempt. "
             "Its server may not support tool calls: see docs/models.md"
         )
-    if folder.is_dir() and not (folder / "submission").is_dir():
+    if folder.is_dir() and not (folder / SUBMISSION).is_file():
         lines.append(
-            f"  NOTE: what the agent handed in has over {MAX_POSTED_BYTES // 1024**2} MB, so it is not part "
+            f"  NOTE: what the agent handed in has over {MAX_BYTES // 1024**2} MB, so it is not part "
             "of the rollout, and nobody else can grade it again"
         )
     if post:
@@ -366,11 +360,6 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
 
 
 def _grade_again(task: Task, submission: Path, output: Path) -> Verdict:
-    if not submission.is_dir():
-        raise UsageError(
-            f"there is no {submission}, so this attempt cannot be graded again. "
-            "Attempts from before submissions were posted do not have one"
-        )
     verify(build(task, "verifier"), submission, output, task.verifier_timeout_sec)
     return Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
 
@@ -382,11 +371,18 @@ def differences(posted: Path) -> list[str]:
     folder = posted.resolve()
     record = load_record(folder)
     task = find_task(record.task)
+    if not (folder / SUBMISSION).is_file():
+        raise UsageError(
+            f"there is no {SUBMISSION} in {posted}, so this attempt cannot be graded again. "
+            "Attempts from before it was kept do not have one"
+        )
     if record.task_hash != task.hash():
         raise UsageError(f"{task.id} has changed since this attempt, so its grader may not be the same")
     with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
-        output = Path(name).resolve()
-        verdict = _grade_again(task, folder / "submission", output)
+        submission, output = Path(name).resolve() / "submission", Path(name).resolve() / "verdict"
+        unpack(folder / SUBMISSION, submission)
+        output.mkdir()
+        verdict = _grade_again(task, submission, output)
         found = [
             f"{field} is {ours!r}, but the record says {theirs!r}"
             for field in ("passed", "reward", "winner", "summary")

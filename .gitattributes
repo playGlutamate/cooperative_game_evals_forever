@@ -1,3 +1,1 @@
 * text=auto eol=lf
-# What an agent handed in stays as it was, to the byte. Otherwise it could not be graded again.
-playtest_environments/**/rollouts/*/*/submission/** -text

@@ -8,7 +8,7 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
   rollout.json                 task version and hash, model, harness, verdict, token use, final messages
   transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
   replay.json                  only if a game was played: the state after every action
-  submission/                  what the agent handed in, exactly as it was graded, up to 10 MB
+  submission.tar               what the agent handed in, exactly as it was graded, up to 10 MB
 ```
 
 ## Watch a replay
@@ -71,7 +71,10 @@ uv run python -m core.cli regrade --compare <rollout folder>
 ```
 
 It covers what `validate` cannot see, such as a game that did not start at the beginning. It does not prove that a model made
-the attempt. The first 26 attempts have no `submission/`: they were posted before it was kept.
+the attempt. The first 26 attempts have no `submission.tar`: they were posted before it was kept.
+
+A difference does not always mean that the record is wrong. Some graders run a program that the agent wrote, such as a bot,
+and that can do a little better or worse with the speed of the machine and with chance. Grade it a few times.
 
 ## Check rollouts before posting
 
@@ -88,7 +91,9 @@ It prints only what is wrong, then one line with the count. `--all` shows every 
 - claim no more than that replay shows. An attempt that passed has the outcome `won`. In a match `won` means that
   player 1 won and `lost` that player 1 did not, while a match that a player gave up may still be `playing`;
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
-  This is a pattern search, so read a transcript yourself before you post it.
+  This is a pattern search, so read a transcript yourself before you post it. It also looks into `submission.tar`, but not
+  into compressed files in it. If it finds something real there, do not post that attempt: a submission that was edited is
+  no longer the one that was graded.
 
 ### When you change a game that has rollouts
 
