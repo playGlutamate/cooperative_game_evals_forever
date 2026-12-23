@@ -26,7 +26,7 @@ main { flex: 1; display: flex; flex-direction: column; }
 #turning { transform-origin: 100px 100px; transition: transform .8s cubic-bezier(.3, 1.4, .5, 1); }
 .foes { display: flex; justify-content: center; align-items: end; gap: clamp(8px, 3vw, 44px); }
 .foe { position: relative; flex: 0 1 218px; padding: 0; border: 0; background: none; text-align: center; } .foe strong { display: block; margin-top: 5px; color: #fff; font-size: 17px; text-shadow: 0 0 4px var(--ink), 0 1px 3px var(--ink), 0 0 9px var(--ink); }
-.later { display: block; color: #fff; font-size: 13px; line-height: 1.25; text-shadow: 0 0 4px var(--ink), 0 1px 3px var(--ink); }
+.later { display: block; margin-top: 3px; padding: 3px 8px 4px; border-radius: 9px; background: #21303bcc; color: #fff; font-size: 13px; line-height: 1.25; text-shadow: 0 0 4px var(--ink), 0 1px 3px var(--ink); }
 .foe.target { cursor: crosshair; } .foe.target .body { filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 3px #fff); } .foe.target:hover .body { scale: 1.05; }
 .intent { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 9px; margin-bottom: 7px; padding: 3px 12px; border: 2.5px solid var(--ink); border-radius: 15px; background: var(--paper); font-size: 14px; font-weight: 700; }
 .blow { display: inline-flex; align-items: center; gap: 4px; color: #a02c17; font-size: 18px; } .blow > span { width: 21px; }
