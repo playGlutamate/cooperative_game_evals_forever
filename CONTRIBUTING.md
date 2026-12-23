@@ -17,6 +17,9 @@ Be kind: we have a [code of conduct](CODE_OF_CONDUCT.md). Everyone who helps can
 
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
+New here? [Put your first game up](docs/first-game.md) builds a small game and its task from an empty folder, with every
+file on the page. In short:
+
 1. Create `playtest_environments/<first two letters>/<your github name>/<environment>/`.
 2. Add `environment/` with a class that extends `interfaces.GameEnvironment`. Make it deterministic and able to run
    without a display. Copy the Carrot Count Sheep example to start.
