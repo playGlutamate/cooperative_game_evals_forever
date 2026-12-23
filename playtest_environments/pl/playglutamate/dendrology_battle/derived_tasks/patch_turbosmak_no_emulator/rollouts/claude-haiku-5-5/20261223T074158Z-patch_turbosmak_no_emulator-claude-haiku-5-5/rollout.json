@@ -1,0 +1,92 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T074158Z-patch_turbosmak_no_emulator-claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/patch_turbosmak_no_emulator",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:01a4972cda11d01360b99f74db16e1b256de379d5c52b014f04cdc691cf9592a",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T07:41:58+00:00",
+  "duration_sec": 2084.2,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "6 of 6 parts of the change work",
+    "checks": [
+      {
+        "name": "name_in_menu",
+        "passed": true,
+        "detail": "13 battles"
+      },
+      {
+        "name": "name_in_message",
+        "passed": true,
+        "detail": "17 battles"
+      },
+      {
+        "name": "ko_first_turn",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "ko_later",
+        "passed": true,
+        "detail": "5 battles"
+      },
+      {
+        "name": "ko_rooted",
+        "passed": true,
+        "detail": "6 battles"
+      },
+      {
+        "name": "ko_weakened",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "pine_falls_first",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "other_moves_unchanged",
+        "passed": true,
+        "detail": "7 battles"
+      },
+      {
+        "name": "ginkgo_unchanged",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "sound_unchanged",
+        "passed": true,
+        "detail": "13 battles"
+      }
+    ],
+    "metrics": {},
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 118,
+      "tool_calls": 116,
+      "input_tokens": 23525612,
+      "output_tokens": 262063
+    }
+  ],
+  "final_messages": [
+    "The patched ROM is at `/workspace/patched.gba` (524288 bytes). It is byte-identical to the build I tested. Only the intended bytes differ from the original: 58 bytes across the move table, the species moveset slot, the new move record, the name string, and the hook with its wrapper.\n\n**What the patch does**\n- The pine's first move (slot 0) becomes move ID 0x13, named `TURBOSMAK`. The name is used in the move record and the in-battle message.\n- A hook after the damage calculation checks for that move ID. When it fires, it sets the damage to 0x7FFF, which knocks the Ginkgo to 0 Vigor. The ROOT path and the lowered-Might path both go through the same damage result, so I expect them to KO as well, but I haven't tested that.\n- Other moves, the Ginkgo's Scrape and AI, and the sound/music data are not touched.\n\n**What I tested in the emulator**\n- With a scripted battle where the pine uses TURBOSMAK on turn 3, the message \"pine used TURBOSMAK!\" appears, the Ginkgo \"wilted,\" and the game reaches \"You won!\"\n- That held across 4 RNG seeds, two input timings, and a sweep of 100+ start offsets.\n\n**What I did not verify**\n- **Rooted, lowered-Might, and later-turn KOs:** I could not script the pine's menu, so I could not select TURBOSMAK after a Ginkgo dig-in or Might drop. Those cases rest on code reading only.\n- **Pine falling first:** Not tested. The move should never fire in that case, since the damage hook is only reached when the pine acts.\n- **Name rendering:** I checked that every letter in TURBOSMAK has a glyph in the font table. I did not render the move-select screen, so pixel-exactness is unconfirmed.\n- **Other battles unchanged:** I did not run a differential comparison on battles where the pine never uses slot 0."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}

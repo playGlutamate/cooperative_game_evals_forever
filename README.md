@@ -81,8 +81,8 @@ Only the built ROM is here, not its source.
 |---|---|---|
 | `play_with_state` | Won in 14 turns | Lost in 10 turns |
 | `play_from_images` | Won in 13 turns | Lost in 9 turns |
-| `patch_turbosmak` | Passed, 10 of 10 checks, 8 min | Running |
-| `patch_turbosmak_no_emulator` | Running | Running |
+| `patch_turbosmak` | Passed, 10 of 10 checks, 8 min | Passed, 10 of 10 checks, 23 min |
+| `patch_turbosmak_no_emulator` | Running | Passed, 10 of 10 checks, 35 min. It wrote its own emulator |
 | `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
 | `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
 | `extract_sprites` | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
@@ -91,6 +91,8 @@ Only the built ROM is here, not its source.
 For the sound and the first picture, both models wrote their own Game Boy Advance emulator in Python and ran the ROM in it.
 
 ## Reading these results
+
+![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
 This is one attempt per model per task, so it shows that the tasks work, not how the models rank. Every attempt is in
 the repository with its full log, wins and failures alike. Both
@@ -101,6 +103,7 @@ the repository with its full log, wins and failures alike. Both
 ```bash
 uv run python -m core.cli list                                        # every task
 uv run python -m core.cli catalog                                     # the results table
+uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
 uv run python -m core.cli replay <rollout folder>                     # watch an attempt (or --gif, --html)
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your own attempt
 ```

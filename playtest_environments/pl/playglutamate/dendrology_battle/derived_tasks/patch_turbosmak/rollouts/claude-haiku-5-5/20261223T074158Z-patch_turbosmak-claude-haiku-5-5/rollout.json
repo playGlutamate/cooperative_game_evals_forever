@@ -1,0 +1,92 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T074158Z-patch_turbosmak-claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/patch_turbosmak",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:855812554d63633a7f9ab3c948b26698a61909ad3cafc464a1730639439d2ced",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T07:41:58+00:00",
+  "duration_sec": 1394.8,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "6 of 6 parts of the change work",
+    "checks": [
+      {
+        "name": "name_in_menu",
+        "passed": true,
+        "detail": "13 battles"
+      },
+      {
+        "name": "name_in_message",
+        "passed": true,
+        "detail": "17 battles"
+      },
+      {
+        "name": "ko_first_turn",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "ko_later",
+        "passed": true,
+        "detail": "5 battles"
+      },
+      {
+        "name": "ko_rooted",
+        "passed": true,
+        "detail": "6 battles"
+      },
+      {
+        "name": "ko_weakened",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "pine_falls_first",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "other_moves_unchanged",
+        "passed": true,
+        "detail": "7 battles"
+      },
+      {
+        "name": "ginkgo_unchanged",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "sound_unchanged",
+        "passed": true,
+        "detail": "13 battles"
+      }
+    ],
+    "metrics": {},
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 158,
+      "tool_calls": 157,
+      "input_tokens": 29823634,
+      "output_tokens": 265480
+    }
+  ],
+  "final_messages": [
+    "`/workspace/patched.gba` is written. It's the original ROM with a 524,288-byte file, and it runs TURBOSMAK as a knock-out in the situations I could reproduce.\n\n**What the patch changes**\n\n- **Name and slot:** the pine's first move slot (ROM 0x9210) now refers to a new move record, ID 19, stored at 0xB114. Ginkgo's Scrape (ID 2) is untouched. The record is named `TURBOSMAK`, costs nothing, has no priority or effect, and borrows Scrape's animation index.\n- **Knock-out:** the game computes each blow's damage in one place (0x6AC2), then either subtracts it or takes its own knock-out branch when damage is at least the defender's Vigor. A 36-byte stub in unused ROM at 0x70000 checks whether the blow's move ID is 19 and, if so, sets the damage to 0xFFFF. Both the normal and the rooted branches then take the game's own knock-out. The Ginkgo's order, the pine-falls-first case and everything else follow from the game's code.\n\n**What I checked in the emulator**\n\n- TURBOSMAK on the first turn: Ginkgo's Vigor goes to 0, the bar empties, \"Foe Ginkgo wilted!\" follows and \"You won!\" appears.\n- ROOT first, then TURBOSMAK, and the Ginkgo digging in: the messages are \"Eastern white pine used TURBOSMAK!\", then \"Its roots held!\" (the one allowed remark), then \"Foe Ginkgo wilted!\". Ginkgo reaches 0 Vigor.\n- Pine Needle first, then TURBOSMAK, and a Pinecone-ROOT-TURBOSMAK sequence: both end with Ginkgo at 0.\n- Logging every damage blip showed only the move IDs 2, 7, 9, 16, 17 and 18 reach the check, so ID 19 can't trigger it by accident.\n- A Pine Needle turn has the same timing as the original: the menu returns on frame 193 in both ROMs.\n- The menu and the SELECT page show \"TURBOSMAK free\".\n\n**Caveats**\n\n- **Sound:** a 9-letter name draws more text than \"Scrape\", so the audio stream differs from the original wherever the menu or messages are drawn. Music timing is unchanged: the two streams correlate at 1.0 with zero offset in a sampled window, and the menu return frame matches. Whether this passes `sound_unchanged` depends on how the grader compares audio; I could not avoid it while renaming the move.\n- **Other RAM:** besides the pine's move-list byte, RAM differs in text and prediction buffers, and in small timers that count drawn characters. These are expected from the name length and the changed prediction.\n- **Not fully verified:** I could not find how the two-person mode is switched on, so I could not drive the Ginkgo's choices directly. The Ginkgo digging in was reached only when its own AI chose it. Pine-first ordering with TURBOSMAK was not tested directly, though the hook sits on the common damage path that the pine-first Pine Needle uses.\n- **Prediction and SELECT text:** not graded, and they are not an exact match for Scrape's (the page shows \"power 35\" and a short description I wrote)."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}
