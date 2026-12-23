@@ -1,79 +1,17 @@
-// The console in the page itself. It answers what game.js asks of server.py, so the page stays the same.
+// Answers in the page itself what game.js asks of server.py, so the page stays the same. Runs before game.js.
 // Timing and the shortest press are those of live.py.
 import createHost from "./gba_host.mjs";
+import { FRAME, Machine, pack } from "./machine.js";
 import { gameView, isOver } from "./view.js";
 
-const FRAME = 280896 / 16777216; // Seconds.
-const PICTURE = 240 * 160 * 3;
-const STATE = 0x02000000;
-const HOST = 0x02000140;
-const BLOCK = 0x107;
-const BOOT_FRAMES = 120;
 const SHORTEST_PRESS = 4; // Frames.
 const LONGEST_CATCH_UP = 0.1; // Seconds. A page that was away goes on where it was.
 const RESULT_FRAMES = Math.round(3 / FRAME);
+const PATIENCE = 600; // Milliseconds before the bar says that something loads.
 const BITS = { a: 1, b: 2, select: 4, right: 16, left: 32, up: 64, down: 128 };
 
-export class Console {
-  constructor(host, rom) {
-    this.host = host;
-    const data = host._malloc(rom.length);
-    host.HEAPU8.set(rom, data);
-    this.handle = host._gba_open(data, rom.length);
-    host._free(data);
-    if (!this.handle) throw new Error("this is not a Game Boy Advance ROM");
-    this.memory = host._malloc(PICTURE);
-    // As cartridge.py: the ROM's own seed, one player.
-    this.write(HOST, [...new TextEncoder().encode("HOST"), 0, 0, 0, 0, 0, 0]);
-  }
-
-  #copy(size) {
-    return this.host.HEAPU8.slice(this.memory, this.memory + size);
-  }
-
-  write(address, bytes) {
-    this.host.HEAPU8.set(bytes, this.memory);
-    this.host._gba_write(this.handle, address, this.memory, bytes.length);
-  }
-
-  boot() {
-    for (let i = 0; i < BOOT_FRAMES; i++) {
-      this.run(0);
-      if (new TextDecoder().decode(this.block().subarray(0, 4)) === "DNBT") return;
-    }
-    throw new Error("this ROM is not the battle");
-  }
-
-  run(keys) {
-    this.host._gba_set_keys(this.handle, keys);
-    this.host._gba_run(this.handle, 1, 1);
-  }
-
-  block() {
-    this.host._gba_read(this.handle, STATE, this.memory, BLOCK);
-    return this.#copy(BLOCK);
-  }
-
-  picture() {
-    this.host._gba_picture(this.handle, this.memory);
-    return this.#copy(PICTURE);
-  }
-
-  sound() {
-    this.host._gba_sound(this.handle, this.memory);
-    return this.#copy(this.host._gba_sound_ready(this.handle) * 4);
-  }
-}
-
-export function pack(text, picture, sound) {
-  const data = new TextEncoder().encode(text);
-  const packet = new Uint8Array(12 + data.length + picture.length + sound.length);
-  new Uint32Array(packet.buffer, 0, 3).set([data.length, picture.length, sound.length]);
-  packet.set(data, 12);
-  packet.set(picture, 12 + data.length);
-  packet.set(sound, 12 + data.length + picture.length);
-  return packet;
-}
+const seed = Number(new URLSearchParams(location.search).get("seed")) >>> 0;
+const network = window.fetch.bind(window);
 
 let held = 0;
 const lasting = new Map(); // A click can be shorter than a frame, and the game must see it all the same.
@@ -95,18 +33,17 @@ function heldNow() {
 }
 
 async function start() {
-  const file = async (name) => {
-    const response = await fetchFile(new URL(name, import.meta.url));
-    if (!response.ok) throw new Error(`${name} did not load`);
-    return new Uint8Array(await response.arrayBuffer());
-  };
-  const [host, rom] = await Promise.all([createHost(), file("dendrology_battle.gba")]);
-  const machine = new Console(host, rom);
+  const rom = network(new URL("dendrology_battle.gba", import.meta.url)).then((response) => {
+    if (!response.ok) throw new Error("the game did not load");
+    return response.arrayBuffer();
+  });
+  const [host, data] = await Promise.all([createHost(), rom]);
+  const machine = new Machine(host, new Uint8Array(data), seed);
   machine.boot();
   return machine;
 }
 
-/** Browsers stop calling this for a hidden tab, so the battle waits for its player. */
+/** Browsers stop calling `tick` in a hidden tab, so the battle waits for its player. */
 function play(machine, controller) {
   let due = performance.now() / 1000;
   let remaining = RESULT_FRAMES;
@@ -119,18 +56,54 @@ function play(machine, controller) {
       controller.enqueue(pack(JSON.stringify(gameView(block)), machine.picture(), machine.sound()));
       if (isOver(block)) remaining--;
     }
-    if (remaining) requestAnimationFrame(tick);
-    else controller.close();
+    if (remaining) return requestAnimationFrame(tick);
+    controller.close();
+    offerAnother();
   };
   requestAnimationFrame(tick);
 }
 
-const fetchFile = globalThis.fetch.bind(globalThis);
-const machine = start();
-machine.catch(() => {}); // `api/watch` reports it.
+function offerAnother() {
+  const again = Object.assign(document.createElement("button"), {
+    type: "button", className: "again", textContent: "Play again",
+  });
+  again.onclick = () => {
+    location.search = `?seed=${crypto.getRandomValues(new Uint32Array(1))[0]}`;
+  };
+  document.querySelector(".console").append(again);
+  again.focus();
+}
 
-globalThis.fetch = async (request, options) => {
+/** On the site a bar above the game says what loads. Elsewhere there is none. */
+function tellBar(words, broken = false) {
+  let bar;
+  try {
+    bar = ["loading", "invitation"].map((id) => parent.document.getElementById(id));
+  } catch {
+    return; // Another site shows this page in a frame.
+  }
+  const [note, invitation] = bar;
+  if (!note) return;
+  note.hidden = !words;
+  if (invitation) invitation.hidden = Boolean(words);
+  note.textContent = words;
+  if (!broken) return;
+  const again = Object.assign(note.ownerDocument.createElement("button"), { type: "button", textContent: "Try again" });
+  again.onclick = () => location.reload();
+  note.append(again);
+}
+
+const slow = setTimeout(() => tellBar("Loading the battle…"), PATIENCE);
+const machine = start();
+machine.then(
+  () => (clearTimeout(slow), tellBar("")),
+  (error) => (clearTimeout(slow), tellBar(`The game could not start (${error.message}).`, true)),
+);
+
+window.fetch = async (request, options) => {
   if (request === "api/watch") {
+    // game.js has just said that it waits for another player, but there is none here.
+    document.querySelector("#message").textContent = "Loading the battle…";
     const ready = await machine;
     return new Response(new ReadableStream({ start: (controller) => play(ready, controller) }));
   }
@@ -138,5 +111,5 @@ globalThis.fetch = async (request, options) => {
     hold(JSON.parse(options.body).held);
     return new Response("{}");
   }
-  return fetchFile(request, options);
+  return network(request, options);
 };

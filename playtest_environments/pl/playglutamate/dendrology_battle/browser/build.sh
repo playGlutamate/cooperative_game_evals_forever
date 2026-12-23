@@ -52,16 +52,35 @@ for entry in json.load(open(sys.argv[1])):
 	exit 1
 }
 
-cp "$environment"/web/* "$here/console.js" "$here/view.js" "$environment/rom/dendrology_battle.gba" "$folder/"
-# console.js goes first: it answers what the page asks of its server.
-sed 's|<script type="module" src="game.js">|<script type="module" src="console.js"></script>\n    &|' \
-	"$environment/web/index.html" >"$folder/index.html"
-grep -q 'src="console.js"' "$folder/index.html"
+cp "$environment"/web/* "$here"/*.js "$here"/*.css "$environment/rom/dendrology_battle.gba" "$folder/"
+python3 - "$folder/index.html" <<'PYTHON'
+import sys
+from pathlib import Path
+
+page = Path(sys.argv[1])
+text = page.read_text(encoding="utf-8")
+license = """<p class="license">Game: <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank">CC BY-NC 4.0</a>.
+      Emulator: mGBA, MPL 2.0. <a href="LICENSES.txt" target="_blank">All licenses</a></p>"""
+for before, new in (
+    # console.js goes first: it answers what game.js asks of its server.
+    ('<script type="module" src="game.js">', '<script type="module" src="console.js"></script>'),
+    ('<script type="module" src="console.js">', '<link rel="stylesheet" href="browser.css">'),
+    ("</main>", license),
+):
+    assert text.count(before) == 1, before
+    text = text.replace(before, f"{new}\n    {before}")
+page.write_text(text, encoding="utf-8")
+PYTHON
+
+emscripten=$(em-config EMSCRIPTEN_ROOT)
+version=$(tr -d '"' <"$emscripten/emscripten-version.txt")
 {
-	cat "$here/LICENSES.txt"
+	sed "s/@EMSCRIPTEN@/$version/g; s/@MGBA@/$commit/g" "$here/LICENSES.txt"
 	for name in LICENSE src/third-party/blip_buf/license.txt src/third-party/inih/LICENSE.txt; do
 		printf '\n\n===== mGBA, %s =====\n\n' "$name"
 		cat "$work/mgba/$name"
 	done
+	printf '\n\n===== musl, the C library in Emscripten =====\n\n'
+	cat "$emscripten/system/lib/libc/musl/COPYRIGHT"
 } >"$folder/LICENSES.txt"
 echo "built $folder"

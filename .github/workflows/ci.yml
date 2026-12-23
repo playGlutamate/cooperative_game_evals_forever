@@ -28,6 +28,7 @@ jobs:
       slow: ${{ steps.plan.outputs.slow }}
       tasks: ${{ steps.plan.outputs.tasks }}
       systems: ${{ steps.plan.outputs.systems }}
+      browser: ${{ steps.plan.outputs.browser }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,6 +88,24 @@ jobs:
       - run: uv run python -m core.cli replay deeproot --html deeproot.local.html
       - run: uv run pytest -n auto tests
       - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page
+  # Dendrology Battle built for the browser, and every frame of two battles compared with the recorded ones.
+  browser:
+    needs: plan
+    if: needs.plan.outputs.browser == 'true'
+    # The version of Ubuntu decides the version of Emscripten.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GAME: playtest_environments/pl/playglutamate/dendrology_battle
+      DENDROLOGY_BROWSER: browser.local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends emscripten
+      - run: $EMULATOR/build.sh
+      - run: $GAME/browser/build.sh "$DENDROLOGY_BROWSER"
+      - run: uv run pytest "$GAME/browser"
   slow-tests:
     needs: plan
     if: needs.plan.outputs.slow == 'true'
