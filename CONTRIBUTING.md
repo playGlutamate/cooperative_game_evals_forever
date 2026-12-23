@@ -2,6 +2,8 @@
 
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
+New to this? [Your first task](docs/first-task.md) goes through all of it with an example.
+
 1. Run `uv run python -m core.cli new <your github name>/<your game>`. You get a small game that already works in the
    browser, and a task on it that already passes `check`. It prints where they are.
 2. Turn the game into yours. Its class extends `interfaces.GameEnvironment`: keep it deterministic and able to run
