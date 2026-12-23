@@ -23,7 +23,7 @@ from typing import IO
 from urllib.parse import urlsplit
 
 from core.errors import InfraError
-from core.harness import SYSTEM_PROMPT, AgentRun, Handler, call_tool, note_result
+from core.harness import SYSTEM_PROMPT, AgentRun, Handler, call_tool, note_result, refusal
 from core.models import OPENAI_URL, openai_url
 from interfaces import ImageContent, TextContent, ToolResult, ToolSpec
 from interfaces.serialization import JsonObject
@@ -35,14 +35,6 @@ MAX_RETRY_SEC = 60.0
 RETRY_CODES = (408, 409, 429, 500, 502, 503, 504, 529)
 LOCAL = ("127.0.0.1", "localhost", "::1")
 FULL = re.compile(r"context[ _](?:length|window|size)|maximum context|too many tokens", re.IGNORECASE)
-JSON_TYPES: dict[str, type | tuple[type, ...]] = {
-    "string": str,
-    "integer": int,
-    "number": (int, float),
-    "boolean": bool,
-    "array": list,
-    "object": dict,
-}
 
 
 class ContextFullError(Exception):
@@ -172,24 +164,7 @@ def _function(spec: ToolSpec) -> JsonObject:
     }
 
 
-def bad_arguments(spec: ToolSpec, arguments: JsonObject) -> str | None:
-    """What is wrong with a call. Small models often leave an argument out or send the wrong type."""
-    properties: JsonObject = spec.input_schema.get("properties", {})
-    for name in spec.input_schema.get("required", ()):
-        if name not in arguments:
-            return f"`{name}` is missing"
-    for name, value in arguments.items():
-        wanted = properties.get(name, {}).get("type")
-        kind = JSON_TYPES.get(wanted) if isinstance(wanted, str) else None
-        # In Python, True is also an integer.
-        if kind and (not isinstance(value, kind) or (isinstance(value, bool) and wanted != "boolean")):
-            return f"`{name}` must be of type {wanted}"
-    return None
-
-
-async def _answer(
-    run: AgentRun, handler: Handler, specs: dict[str, ToolSpec], call: JsonObject
-) -> ToolResult:
+async def _answer(run: AgentRun, handler: Handler, tools: list[ToolSpec], call: JsonObject) -> ToolResult:
     """Carry out one call. Anything malformed goes back to the model as an error it can correct."""
     function = call.get("function") or {}
     name, raw = str(function.get("name", "")), function.get("arguments")
@@ -204,9 +179,7 @@ async def _answer(
     else:
         problem = "the arguments must be a JSON object"
     run.transcript.append({"role": "assistant", "tool": name, "arguments": arguments})
-    if name not in specs:
-        problem = f"there is no tool called {name!r}. The tools are: {', '.join(specs)}"
-    problem = problem or bad_arguments(specs[name], arguments)
+    problem = refusal(tools, name, None if problem else arguments) or problem
     if problem is None:
         return await call_tool(run, handler, name, arguments)
     run.tool_calls += 1
@@ -245,7 +218,6 @@ async def run_agent(
     max_turns: int,
 ) -> None:  # fmt: skip
     server = Server.from_environment()
-    specs = {t.name: t for t in tools}
     messages: list[JsonObject] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
@@ -277,4 +249,4 @@ async def run_agent(
             # Some servers leave the id out, but the answer has to name one.
             call["id"] = str(call.get("id") or f"call_{run.turns}_{number}")
         messages.append({"role": "assistant", "content": text, "tool_calls": calls})
-        messages += _tool_messages([(c["id"], await _answer(run, handler, specs, c)) for c in calls])
+        messages += _tool_messages([(c["id"], await _answer(run, handler, tools, c)) for c in calls])
