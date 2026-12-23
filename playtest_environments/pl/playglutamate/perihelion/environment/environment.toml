@@ -1,0 +1,21 @@
+schema = "cge-environment/1"
+id = "playglutamate/perihelion"
+version = "1.0.0"
+title = "Perihelion"
+description = "Throw one comet and let gravity carry it through every ring."
+author = "playGlutamate"
+entrypoint = "perihelion.env:PerihelionEnv"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"
+art_license = "Apache-2.0"
+
+[[probe]]
+name = "real launches"
+options = {}
+actions = [
+  {name = "launch", args = {angle = -33.5, power = 6}},
+  {name = "launch", args = {angle = 58.5, power = 19}},
+  {name = "launch", args = {angle = -28, power = 64.5}},
+  {name = "up"},
+  {name = "next"},
+]
