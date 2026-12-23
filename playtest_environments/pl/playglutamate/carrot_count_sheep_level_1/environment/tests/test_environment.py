@@ -156,6 +156,24 @@ def test_server_compares_with_the_posted_attempts(request_page):
     assert (status, shown["shortest"]) == (200, SHORTEST_WIN)
     assert shown["models"]
     assert all(entry["moves"] >= SHORTEST_WIN for entry in shown["models"])
+    for entry in shown["models"]:
+        assert entry["states"][0] == CarrotCountSheepEnv().view()
+        assert entry["states"][-1]["status"] == "won"
+        assert entry["note"]
+
+
+def test_another_level_is_not_compared_with_the_first(tmp_path):
+    file = tmp_path / "level.txt"
+    file.write_text("@.s1..s2..s3P.\n", encoding="utf-8")
+    with GameServer(port=0) as server:
+        server.env = CarrotCountSheepEnv(file)
+        thread = threading.Thread(target=server.handle_request)
+        thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        connection.request("GET", "/api/attempts")
+        assert json.loads(connection.getresponse().read()) == {"shortest": None, "models": []}
+        connection.close()
+        thread.join()
 
 
 def test_comparison_without_posted_attempts(tmp_path):
