@@ -14,7 +14,7 @@ Deeproot's [`build_the_bot`](../../../deeproot/derived_tasks/build_the_bot) and 
 |---|---|
 | Tools | `bash` in a container with the game's rules and Python 3.12 |
 | Collected | The folder `planner/` |
-| Pass | 10 people or more on the last morning, on average over the 12 hidden islands |
+| Pass | 10 people or more on the last morning, on average over the 12 hidden islands, and one island with 12, which wins its game |
 | Reward | That average, out of 20 |
 | Verdict | People, nights, ships and skipped orders for each island, and the best game as a replay |
 

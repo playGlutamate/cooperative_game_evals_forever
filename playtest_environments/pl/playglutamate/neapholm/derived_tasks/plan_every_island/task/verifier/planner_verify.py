@@ -82,6 +82,8 @@ def carry_out(seed: int, printed: Printed) -> Kept:
 
 def summarise(kept: list[Kept]) -> Verdict:
     average = sum(k.people for k in kept) / len(kept)
+    # The replay shows the best island, and a passing verdict must not come with a lost game.
+    won = sum(k.people >= GOAL for k in kept)
     islands: list[JsonObject] = [
         {"people": k.people, "nights": k.nights, "ships": k.ships, "skipped": k.skipped, "problem": k.problem}
         for k in kept
@@ -91,13 +93,16 @@ def summarise(kept: list[Kept]) -> Verdict:
     if problems:
         summary += f"; no plan for {len(problems)} of them, for the first because {problems[0]}"
     return Verdict(
-        passed=average >= PEOPLE_NEEDED,
+        passed=average >= PEOPLE_NEEDED and won > 0,
         reward=round(min(1.0, average / FULL_REWARD), 4),
         summary=summary,
-        checks=tuple(Check(f"{mark:g} people: {what}", average >= mark) for mark, what in MARKS.items()),
+        checks=(
+            *(Check(f"{mark:g} people: {what}", average >= mark) for mark, what in MARKS.items()),
+            Check(f"one island wins, with {GOAL} people", won > 0),
+        ),
         metrics={
             "average_people": round(average, 3),
-            "islands_with_the_goal": sum(k.people >= GOAL for k in kept),
+            "islands_with_the_goal": won,
             "islands": islands,
         },
     )

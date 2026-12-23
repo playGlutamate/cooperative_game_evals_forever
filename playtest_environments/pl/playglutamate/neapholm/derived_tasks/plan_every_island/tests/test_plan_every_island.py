@@ -121,3 +121,13 @@ def test_the_example_program_answers():
 def test_the_hidden_islands_stay_hidden():
     dockerfile = (TASK / "workspace" / "Dockerfile").read_text(encoding="utf-8")
     assert "verifier" not in dockerfile and "solution" not in dockerfile and "baselines" not in dockerfile
+
+
+def test_a_pass_never_comes_with_a_lost_game(verify):
+    def kept(people):
+        return verify.Kept(people, 24, 0, 0, "", ())
+
+    verdict = verify.summarise([kept(11)] * 12)
+    assert not verdict.passed and not verdict.checks[-1].passed
+    assert verify.summarise([kept(12), *[kept(11)] * 11]).passed
+    assert not verify.summarise([kept(20), *[kept(0)] * 11]).passed
