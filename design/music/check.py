@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import sys
 import wave
 from pathlib import Path
@@ -86,11 +87,12 @@ def report(path: Path, film: Film, hits: list[float], tolerance: float) -> list[
     phone = highpass(x, 300, 4)
     print(f"through a phone speaker (300 Hz up): {loudness(phone):.1f} LUFS")
     print("LUFS by beat")
-    for bar in range(round(film.score.length / samples(BAR))):
+    for bar in range(math.ceil(film.score.length / samples(BAR))):
         beats = []
         for beat in range(4):
             at = samples(bar * BAR + beat * BEAT)
-            beats.append(loudness(x[at : at + samples(BEAT)]))
+            if at < film.score.length:  # A film may end on half a bar.
+                beats.append(loudness(x[at : at + samples(BEAT)]))
         whole = loudness(x[samples(bar * BAR) : samples((bar + 1) * BAR)])
         print(f"  {bar + 1:2} {whole:6.1f} | " + " ".join(f"{v:6.1f}" for v in beats))
     errors = {time: onset_error(x, time) for time in hits}

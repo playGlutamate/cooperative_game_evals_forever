@@ -11,7 +11,7 @@ uv run --with numpy --with scipy python design/music/check.py     # measure them
 ```
 
 Add `--film dendrology` to both for the other trailer: `out/dendrology.wav` and `out/dendrology_theme.wav`. That theme
-is in D minor and 22.5 bars long, for the same band. It stops for one second so that the game's own music can be heard,
+is in F major and 25.5 bars long, for the same band. It stops once, for the second in which the game's own music plays,
 which is the one sound here that is not synthesised: it comes from the ROM and is CC BY-NC 4.0.
 
 It needs Node to read the timeline. Both files are 48 kHz, 24-bit stereo at -15 LUFS with true peak under -1.5 dBTP.
