@@ -9,8 +9,8 @@ the attempt lasts. Give them a long time limit, or run them in the background. D
 If you see `No module named 'core'`, you are in the wrong folder: go to the one that holds this file.
 
 On Windows, every command here works in PowerShell if you type it as one line. The repository needs a short folder, such as
-`C:\src`, and `git clone -c core.longpaths=true`. To set a variable, write `$env:OPENAI_API_KEY = "..."`. This has been
-tried on Linux only, not yet on Windows or macOS.
+`C:\src`, and `git clone -c core.longpaths=true`. To set a variable, write `$env:OPENAI_API_KEY = "..."`. Our
+automatic checks run the first steps on Windows and macOS too, but nobody has followed this page there by hand yet.
 
 ## 1. Set up
 
@@ -32,6 +32,7 @@ https://docs.astral.sh/uv/ first.
 | Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
 | Have Codex, Gemini CLI or another agent attempt a task | [docs/your-agent.md](docs/your-agent.md). It uses the person's plan: ask them first |
+| Beat a record, such as the best heart drawn with gravity | [docs/records.md](docs/records.md). No Docker, key or account |
 | Write a bot for a game | [docs/first-bot.md](docs/first-bot.md), seven small steps. No Docker, key or account |
 | Change or add something | Step 7 |
 
@@ -61,8 +62,8 @@ uv run python -m core.cli play --moves URR
 Success: one line of JSON that contains `"status": "playing", "moves": 3`. Every call starts a new game, so send all your
 moves each time.
 
-For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` and
-`play deeproot` open the other games. They all **keep running until they are stopped**.
+For a person, `uv run python -m core.cli play` opens the game in the browser, and a name opens another one, such as
+`play wickerwood`. They all **keep running until they are stopped**.
 
 ## 5. Test a task (needs Docker)
 

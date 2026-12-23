@@ -8,7 +8,7 @@ import threading
 import pytest
 from perihelion.env import LEVELS, ROOT, PerihelionEnv, clean_aim, flight
 from perihelion.physics import Body, End, Level, Ring, fly, launch_velocity, places_at, unit_vector
-from perihelion.server import GameServer
+from perihelion.server import FIRST_AIMS, GameServer
 
 from interfaces.environment import Action, Status
 
@@ -68,6 +68,15 @@ def test_every_level_can_be_cleared_and_not_by_accident():
     lazy = [(angle, power) for angle in range(0, 360, 45) for power in (0, 50, 100)]
     for number in range(len(LEVELS)):
         assert all(flight(number, *aim).end is not End.CLEARED for aim in lazy)
+
+
+@pytest.mark.parametrize("number", range(1, len(LEVELS) + 1))
+def test_the_first_throw_of_every_level_falls_just_short(number):
+    first, rings = flight(number - 1, *FIRST_AIMS[number]), LEVELS[number - 1].rings
+    left = [ring for i, ring in enumerate(rings) if i not in {done for done, _ in first.rings}]
+    misses = [min(math.dist(place, (r.x, r.y)) for place in first.path) - r.radius for r in left]
+    assert len(first.rings) >= 2 and 0 < min(misses) < 30
+    assert first.rings[0][1] < 4 * 120
 
 
 def test_flights_are_pinned():
@@ -158,18 +167,28 @@ def ask():
         server.shutdown()
 
 
+def test_a_new_game_brings_its_first_flight(ask):
+    first = ask("GET", "/api/state")[1]["first"]
+    aim = {"angle": first["angle"], "power": first["power"]}
+    status, result = ask("POST", "/api/step", json.dumps({"name": "launch", "args": aim}))
+    assert status == 200 and result["flight"] == first
+
+
 def test_server_plays_the_game(ask):
     aim = {"angle": WINS[0][0], "power": WINS[0][1]}
     status, result = ask("POST", "/api/step", json.dumps({"name": "launch", "args": aim}))
     assert status == 200 and result["state"]["cleared"]
     assert [number for number, _ in result["flight"]["rings"]] == [0, 1, 2]
-    assert ask("POST", "/api/step", '{"name": "next"}')[1]["level"]["title"] == "Figure eight"
+    assert result["first"] is None
+    second = ask("POST", "/api/step", '{"name": "next"}')[1]
+    assert second["level"]["title"] == "Figure eight" and second["first"]["angle"] == FIRST_AIMS[2][0]
     assert ask("POST", "/api/reset")[1] == ask("GET", "/api/state")[1]
     assert ask("GET", "/api/frame.png")[1].startswith(b"\x89PNG")
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/game.js", "/sound.js", "/clip.js", "/style.css", "/planet/ember.png", "/sky/1.png"]
+    "path",
+    ["/", "/game.js", "/sound.js", "/clip.js", "/fall.js", "/style.css", "/planet/ember.png", "/sky/1.png"],
 )
 def test_server_sends_the_page(ask, path):
     assert ask("GET", path)[0] == 200

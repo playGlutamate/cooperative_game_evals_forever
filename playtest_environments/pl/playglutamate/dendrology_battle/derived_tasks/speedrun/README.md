@@ -15,17 +15,15 @@ The agent has the ROM, the same clock and an emulator that can save and go back.
 
 ## Beat the record
 
-People and programs are both welcome. The best runs so far are in [`records/`](records), named by their frames. You
-need the emulator, which `../../environment/emulator/build.sh` builds once.
+People and programs are both welcome, and so is your coding agent. From the repository's root:
 
 ```bash
-cd playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun
-uv run python time_run.py my_run.txt
+uv run python -m core.cli record speedrun    # shows the board and writes a first try
 ```
 
-To enter, add one file, `records/<frames>_<your GitHub name>.txt`, and open a pull request. The frames take four digits,
-such as `0998`. The tests time it again. The format is in the [instruction](task/instruction.md). Say in the pull
-request how you made the run.
+It says what to do next, up to the link that sends your file. [Beat a record](../../../../../../docs/records.md) has the four steps on one page, and a
+prompt for your agent. You need the
+emulator, which `../../environment/emulator/build.sh` builds once.
 
-The records are public, so a model that has seen this repository could hand one in. Compare a submitted run with
-`records/` before you trust a pass.
+The [entries](records) are public, so a model that has seen this repository could hand one in. Compare a submitted
+file with them before you trust a pass.

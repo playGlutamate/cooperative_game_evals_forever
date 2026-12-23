@@ -20,6 +20,9 @@ from perihelion.render import planet, sky, to_png
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 MAX_BODY = 4096
+# The first throw at each level is ready to go. It threads some rings and narrowly misses another, so the next
+# one is hard to resist. The page has its flight at once, on the site even before Python has loaded.
+FIRST_AIMS = {1: (338.0, 10.0), 2: (55.0, 21.0), 3: (326.0, 53.0)}
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -45,7 +48,7 @@ def level_json(number: int) -> JsonObject:
         place: JsonObject = {"x": body.x, "y": body.y}
         if o := body.orbit:
             place = {"orbit": {"x": o.x, "y": o.y, "radius": o.radius, "phase": o.phase, "period": o.period}}
-        bodies.append({**place, "radius": body.radius, "look": body.look})
+        bodies.append({**place, "radius": body.radius, "mass": body.mass, "look": body.look})
     return {
         "title": level.title,
         "count": len(LEVELS),
@@ -55,9 +58,11 @@ def level_json(number: int) -> JsonObject:
     }
 
 
-def flight_json(launch: JsonObject) -> JsonObject:
-    result = flight(launch["level"] - 1, launch["angle"], launch["power"])
+def flight_json(level: int, angle: float, power: float) -> JsonObject:
+    result = flight(level - 1, angle, power)
     return {
+        "angle": angle,
+        "power": power,
         "path": [[round(x, 1), round(y, 1)] for x, y in result.path],
         "rings": [list(pair) for pair in result.rings],
         "end": result.end.value,
@@ -83,7 +88,10 @@ class GameServer(ThreadingHTTPServer):
 
     def view(self) -> JsonObject:
         state = self.env.state()
-        return {"state": state, "level": level_json(state["level"])}
+        level = state["level"]
+        untouched = all(launch["level"] != level for launch in state["launches"])
+        first = flight_json(level, *FIRST_AIMS[level]) if untouched else None
+        return {"state": state, "level": level_json(level), "first": first}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -136,9 +144,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             self._send_error(HTTPStatus.BAD_REQUEST, str(error))
             return
-        flown = (
-            flight_json(result.state["launches"][-1]) if action.name == "launch" and result.changed else None
-        )
+        flown = None
+        if action.name == "launch" and result.changed:
+            last = result.state["launches"][-1]
+            flown = flight_json(last["level"], last["angle"], last["power"])
         self._send_json({**view, "changed": result.changed, "message": result.message, "flight": flown})
 
     def _is_local(self) -> bool:
