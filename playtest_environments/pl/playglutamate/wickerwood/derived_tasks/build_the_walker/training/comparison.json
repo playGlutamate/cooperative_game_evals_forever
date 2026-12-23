@@ -1,0 +1,33 @@
+{
+ "seeds": [
+  1001,
+  1200
+ ],
+ "bots": {
+  "random": {
+   "woods": 200,
+   "wins": 0,
+   "mean_floors": 2.78
+  },
+  "greedy": {
+   "woods": 200,
+   "wins": 0,
+   "mean_floors": 8.04
+  },
+  "search": {
+   "woods": 200,
+   "wins": 66,
+   "mean_floors": 16.55
+  },
+  "untrained": {
+   "woods": 200,
+   "wins": 55,
+   "mean_floors": 17.29
+  },
+  "trained": {
+   "woods": 200,
+   "wins": 170,
+   "mean_floors": 19.13
+  }
+ }
+}
