@@ -85,11 +85,12 @@ function showCrew() {
   $("#crew").replaceChildren(...Object.entries(STATIONS).map(([station, [name]]) => {
     const holder = person(view.seats[station]);
     const ready = view.ready.includes(station);
-    const box = element("div", `${name}: ${holder.number === view.you ? "you" : holder.name}`, { "data-station": station });
+    const box = element("div", "", { "data-station": station });
+    box.append(element("span", `${name}: ${holder.number === view.you ? "you" : holder.name}`));
     box.className = holder.away ? "is-away" : ready ? "is-ready" : "";
     box.title = ready ? "Ready" : "Not ready";
     if (holder.away && holder.number !== view.you) {
-      box.append(" ", element("button", "Take over", { type: "button" }));
+      box.append(element("button", "Take over", { type: "button" }));
       box.lastChild.onclick = () => act("sit", { station });
     }
     return box;

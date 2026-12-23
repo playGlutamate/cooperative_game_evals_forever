@@ -11,6 +11,7 @@ import posixpath
 import subprocess
 from collections.abc import Iterable, Sequence
 from fnmatch import fnmatchcase
+from pathlib import Path
 
 from core import tasks
 from core.errors import UsageError
@@ -67,6 +68,15 @@ def _touches(source: str, file: str) -> bool:
     pattern = posixpath.normpath(source.strip("/")).split("/")
     parts = file.split("/")
     return all(fnmatchcase(part, wanted) for part, wanted in zip(parts, pattern, strict=False))
+
+
+def changed_attempts(changed: Iterable[str]) -> list[Path]:
+    """The posted attempts that a change adds or edits."""
+    # playtest_environments/<ab>/<owner>/<game>/derived_tasks/<task>/rollouts/<model>/<run>/<file>
+    parts = [file.split("/") for file in changed if file.startswith("playtest_environments/")]
+    names = {"/".join(p[:9]) for p in parts if len(p) > 9 and (p[4], p[6]) == ("derived_tasks", "rollouts")}
+    folders = [tasks.ENVIRONMENTS.parent / name for name in sorted(names)]
+    return [folder for folder in folders if (folder / "rollout.json").is_file()]
 
 
 def is_harmless(file: str) -> bool:

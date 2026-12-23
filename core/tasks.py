@@ -87,15 +87,20 @@ class Task:
 
     def hash(self) -> str:
         """Covers every file in `task/`, so a rollout is tied to the exact task it attempted."""
-        digest = hashlib.sha256()
-        files = (p for p in self.directory.rglob("*") if p.is_file())
-        # By parts. Windows sorts whole paths without regard to capitals, which would change the hash there.
-        for file in sorted(files, key=lambda p: p.relative_to(self.directory).parts):
-            if "__pycache__" in file.parts or file.name == ".DS_Store":
-                continue
-            digest.update(file.relative_to(self.directory).as_posix().encode() + b"\0")
-            digest.update(hashlib.sha256(file.read_bytes()).digest())
-        return "sha256:" + digest.hexdigest()
+        return folder_hash(self.directory)
+
+
+def folder_hash(folder: Path) -> str:
+    """Covers the name and content of every file in it."""
+    digest = hashlib.sha256()
+    files = (p for p in folder.rglob("*") if p.is_file())
+    # By parts. Windows sorts whole paths without regard to capitals, which would change the hash there.
+    for file in sorted(files, key=lambda p: p.relative_to(folder).parts):
+        if "__pycache__" in file.parts or file.name == ".DS_Store":
+            continue
+        digest.update(file.relative_to(folder).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(file.read_bytes()).digest())
+    return "sha256:" + digest.hexdigest()
 
 
 def _read_toml(path: Path) -> JsonObject:
