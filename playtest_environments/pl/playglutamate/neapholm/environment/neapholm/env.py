@@ -71,6 +71,8 @@ class Neapholm(GameEnvironment):
             job = Job(action.name)
             tile = action.args.get("tile")
             at = NAMES.get(tile.upper()) if isinstance(tile, str) else None
+            if tile is not None and (at is None or job in (Job.COMB, Job.SLEEP)):
+                raise OrderError(f"{job} takes no tile." if at else "There is no such tile.")
             order(self.island, job, at)
         except OrderError as error:
             return StepResult(self.state(), self.status(), changed=False, message=str(error))

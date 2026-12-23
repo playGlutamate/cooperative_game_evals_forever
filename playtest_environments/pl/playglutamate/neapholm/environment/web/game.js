@@ -21,6 +21,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let view = null;
 let scene = null;
 let busy = false;
+let skip = false;
 let hover = null;
 let chosen = null;
 let peek = null;
@@ -222,10 +223,13 @@ function tell(text, stay = 6000) {
 async function give(name, tile) {
   if (busy) return;
   busy = true;
+  skip = false;
   refresh();
+  if (name === "sleep" && !calm) tell("Click or press a key to skip the night.", 2500);
   try {
     const reply = await send("/api/order", tile ? { name, tile } : { name });
     for (const frame of calm ? [] : reply.frames) {
+      if (skip) break;
       scene = frame;
       await new Promise((done) => setTimeout(done, FRAME_MS));
     }
@@ -295,7 +299,9 @@ function move(dx, dy) {
   showMenu();
 }
 
+addEventListener("pointerdown", () => { skip = true; });
 addEventListener("keydown", (event) => {
+  if (busy && !event.repeat) { skip = true; event.preventDefault(); return; }
   if (busy || !view || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) return;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (event.key in arrows) { event.preventDefault(); move(...arrows[event.key]); return; }

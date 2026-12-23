@@ -113,12 +113,13 @@ def test_dry_shallows_become_land():
     island = flat(height=3)
     put(island, "E5", height=0, ground=Ground.SHALLOWS, built=Built.NOTHING)
     order(island, Job.SLEEP)
-    assert island.tiles[MIDDLE] == Tile(0, Ground.GRASS, salt=3)
+    assert island.tiles[MIDDLE] == Tile(0, Ground.GRASS, salt=2)
 
 
 @pytest.mark.parametrize(
     ("job", "tile"),
-    [("fell", "E6"), ("quarry", "E6"), ("house", "E6"), ("tower", "E6"), ("dyke", "E5"), ("field", "E5"),
+    [("comb", "E6"), ("sleep", "E6"), ("sleep", "\ud800"), ("comb", 5),
+     ("fell", "E6"), ("quarry", "E6"), ("house", "E6"), ("tower", "E6"), ("dyke", "E5"), ("field", "E5"),
      ("field", None), ("dance", "E6"), ("field", "Z9"), ("", None)],
 )  # fmt: skip
 def test_impossible_orders_change_nothing(job, tile):

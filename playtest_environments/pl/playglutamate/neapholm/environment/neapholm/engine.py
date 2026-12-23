@@ -295,7 +295,8 @@ def _sleep(island: Island) -> None:
         if at in wet:
             continue
         if tile.ground is Ground.SHALLOWS:
-            tiles[at] = Tile(tile.height, Ground.GRASS, salt=SALT_NIGHTS)
+            # This was the first dry night.
+            tiles[at] = Tile(tile.height, Ground.GRASS, salt=SALT_NIGHTS - 1)
             news.append(f"{name_of(at)} stayed dry and is land now.")
         elif tile.salt:
             tiles[at] = replace(tile, salt=tile.salt - 1)

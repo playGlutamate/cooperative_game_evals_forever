@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from island_rules import ISLAND_SEED, MAX_ORDERS
-from neapholm.engine import GOAL, NIGHTS
+from neapholm.engine import GOAL, NAMES, NIGHTS
 from neapholm.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION, Neapholm
 
 from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict, canonical_json
@@ -43,8 +43,10 @@ def read_order(order: object) -> Action:
     args = order.get("args") if isinstance(order, dict) else None
     if not isinstance(order, dict) or not isinstance(order.get("name"), str) or not isinstance(args, dict):
         raise InvalidLogError("the log holds something that is not an order")
-    if not set(args) <= {"tile"} or not all(isinstance(value, str) for value in args.values()):
-        raise InvalidLogError("an order has arguments that no order takes")
+    if not set(args) <= {"tile"} or any(
+        not isinstance(tile, str) or tile not in NAMES for tile in args.values()
+    ):
+        raise InvalidLogError("an order has an argument that is not a tile")
     return Action(order["name"], args=args)
 
 

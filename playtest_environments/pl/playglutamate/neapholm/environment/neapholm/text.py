@@ -22,7 +22,8 @@ BY DAY every person does one job:
   field TILE   on empty grass without salt, for {e.FIELD_TIMBER} timber. +{e.FIELD_FOOD} food every morning
   house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}
   dyke TILE    raise a tile by 1, up to {e.TOP}, for nothing but the work. It must have no wood and
-               no building. Nothing else can be built on a dyke. You can start one in the shallows
+               no building. Nothing else can be built on a dyke, and a rock with a dyke
+               on it gives no more stone. You can start a dyke in the shallows
   tower TILE   add one stage to the lighthouse, for {e.STAGE_TIMBER} timber and {e.STAGE_STONE} stone.
                There is only one lighthouse, on empty grass or bare rock, with {e.MAX_STAGES} stages at most
   sleep        end the day, even if some people are idle
@@ -37,7 +38,8 @@ BY NIGHT, in this order:
      from gets 1 lower. Beyond the edge of the map is water.
   3. The lamp burns 1 timber if the lighthouse has {e.STAGES_PER_SHIP} stages or more and stands dry. Every
      {e.STAGES_PER_SHIP} stages bring 1 ship home that night.
-  4. Shallows that stayed dry become salty grass.
+     Without timber the lamp is out and no ship comes.
+  4. Shallows that stayed dry become salty grass. That night is the first of the {e.SALT_NIGHTS} dry ones.
 IN THE MORNING:
   5. Fields give food. People without a bed leave. Everyone eats 1 food, and people without food leave.
   6. One person from each ship stays, if there is a bed and 1 more food left over for each of them.
