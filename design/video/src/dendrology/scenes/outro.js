@@ -1,60 +1,71 @@
-import { arrive, caption } from "../../lib/cursor.js";
-import { ramp } from "../../lib/ease.js";
-import { drawLogo, slab } from "../../lib/logo.js";
+// What a designer gets back, in the models' own words, and then the end card.
+import { inOut, ramp, out } from "../../lib/ease.js";
+import { drawLogo } from "../../lib/logo.js";
 import { COLOR, FONT } from "../../lib/theme.js";
-import finale from "../../scenes/finale.js";
+import { backdrop, fade, measure, quote, say } from "../../lib/type.js";
 import { BEAT } from "../../timeline.js";
 import { check, pace, run, screen, transcript } from "../game.js";
 
-const FUN = 2 * BEAT;
-const NOT = 5 * BEAT;
-const CALL = 8 * BEAT;
-const VIEW = { x: 1000, y: 330, width: 840 };
+const CALL = 6 * BEAT;
+const REPO = "github.com/playGlutamate/cooperative_game_evals_forever";
+// Hard spaces keep a line from ending on one lone word. Each note, and the moment of that model's battle that it is about.
 const NOTES = [
-  { lines: ["\u201c...blocking the big hit", "and then answering", "with Pinecone", "felt great\u201d"], by: "OPUS 5.6" },
-  { lines: ["\u201cMoves that were", "unaffordable", "looked selectable.\u201d"], by: "HAIKU 5.5" },
+  { start: 0.1, x: 200, run: "images_opus", model: "claude-opus-5-6", label: "Fun, says Opus 5.6", text: "\u201c...blocking the big hit...\u00a0felt\u00a0great\u201d" },
+  { start: 2 * BEAT, x: 1000, run: "images_haiku", model: "claude-haiku-5-5", label: "Confusing, says Haiku 5.5", text: "\u201cMoves that were unaffordable looked selectable.\u201d" },
 ];
 
 export default {
   id: "outro",
 
   async load() {
-    const [opus, haiku] = await Promise.all([run("images_opus"), run("images_haiku")]);
-    // What each note is about: ROOT, then Pinecone; and the greyed-out Pinecone that Haiku 5.5 pressed A on.
-    this.reels = [
-      { ...opus, reel: pace([[FUN, opus.at(17, 262)], [FUN + 0.45, opus.at(17, 330)], [FUN + 0.46, opus.at(20, 236)], [NOT, opus.at(20, 287)]]) },
-      { ...haiku, reel: pace([[NOT, haiku.at(1, 0)], [NOT + 0.35, haiku.at(2, 0)], [CALL, haiku.at(3, -1)]]) },
-    ];
-    for (const one of this.reels) await one.need(CALL, one.reel);
-    const runs = ["claude-opus-5-6", "claude-haiku-5-5"];
-    for (const [i, model] of runs.entries()) {
-      const said = await transcript(`play_from_images/rollouts/${model}`, `20261223T071136Z-play_from_images-${model}`);
-      check(NOTES[i].lines.join(" ").replace(/[\u201c\u201d]/g, ""), said.at(-1).text);
-    }
+    await Promise.all(NOTES.map(async (note) => {
+      note.one = await run(note.run);
+      const { at } = note.one;
+      // Opus 5.6 takes ROOT under Gold Leaves, and it holds. Haiku 5.5 presses A on a Pinecone that it cannot pay for.
+      note.reel = note.run === "images_opus"
+        ? pace([[0, at(17, 112)], [0.7, at(17, 190)], [1.3, at(17, 300)], [CALL, at(17, 340)]])
+        : pace([[0, at(1, 0)], [note.start + 0.3, at(1, 0)], [note.start + 0.5, at(1, 12)], [CALL, at(3, -1)]]);
+      await note.one.need(CALL + 0.3, note.reel);
+      const said = await transcript(`play_from_images/rollouts/${note.model}`, `20261223T071136Z-play_from_images-${note.model}`);
+      check(note.text.replace(/[\u201c\u201d]/g, "").replaceAll("\u00a0", " "), said.at(-1).text);
+    }));
   },
 
   draw(ctx, t, env) {
-    finale.field(ctx);
-    const spin = 0.02 + t * 0.09;
-    if (t < FUN - 1e-6) drawLogo(ctx, { x: 960, y: 542, progress: ramp(t, -0.1, 0.36), sprites: env.sprites, spin });
-    else if (t < CALL - 1e-6) this.note(ctx, t);
-    // The end card of the Carrot trailer, so that both films ask for the same thing in the same words.
-    else finale.call(ctx, env, spin);
+    backdrop(ctx, t);
+    fade(ctx, 1 - ramp(t, CALL - 0.2, CALL), (layer) => this.notes(layer, t));
+    if (t >= CALL - 1e-6) this.call(ctx, t - CALL, t, env);
   },
 
-  note(ctx, t) {
-    const second = t >= NOT - 1e-6;
-    const { lines, by } = NOTES[second ? 1 : 0];
-    const one = this.reels[second ? 1 : 0];
-    if (second) slab(ctx, "AND WHAT WASN'T.", 96, 210, 1300, { align: "left", side: "#4a4c58" });
-    else slab(ctx, "THEY TELL YOU WHAT WAS FUN.", 96, 210, 1728, { align: "left", fill: COLOR.hot, side: "#7d1f04" });
-    screen(ctx, one.picture(one.reel, t), VIEW.x, VIEW.y, VIEW.width);
+  notes(ctx, t) {
+    say(ctx, t + 0.1, ["Playtest notes *for the designer*"], { y: 150, size: 84, stagger: 0.05 });
+    for (const { start, x, one, reel, label, text } of NOTES) {
+      fade(ctx, ramp(t, start, start + 0.25), (layer) => {
+        layer.translate(0, 40 * (1 - out(ramp(t, start, start + 0.5))));
+        screen(layer, one.picture(reel, t), x, 226, 720);
+      });
+      quote(ctx, t - start - 0.15, { x: x - 12, y: 746, width: 744, label, text, size: 42 });
+    }
+  },
+
+  /** The end card, `k` seconds after it starts. Everything has landed by 0.8 s, and only the runners move after that. */
+  call(ctx, k, t, env) {
+    drawLogo(ctx, { x: 960, y: 318, scale: 0.5, progress: ramp(k, -0.15, 0.5), sprites: env.sprites, spin: 0.02 + t * 0.05 });
+    say(ctx, k - 0.1, ["Author an eval today"], { y: 736, size: 132, stagger: 0.05 });
+    say(ctx, k - 0.2, ["Make a level. See if agents can beat it."], { y: 822, size: 54, weight: 500, color: COLOR.quiet, stagger: 0.03 });
+    const show = ramp(k, 0.35, 0.6);
+    const width = measure(ctx, REPO, 48) + 110;
     ctx.save();
-    arrive(ctx, t, (second ? NOT : FUN) + 0.08);
-    ctx.fillStyle = COLOR.paper;
-    ctx.font = `700 78px "${FONT.body}"`;
-    lines.forEach((line, i) => ctx.fillText(line, 96 + (i ? 32 : 0), 420 + i * 98));
-    caption(ctx, [[`${by}'S PLAYTEST NOTE`, COLOR.gold]], 96, 870, 46);
+    ctx.globalAlpha *= show;
+    ctx.translate(960, 934 + 18 * (1 - inOut(show)));
+    ctx.fillStyle = COLOR.hot;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, -48, width, 96, 48);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `600 48px "${FONT.display}"`;
+    ctx.textAlign = "center";
+    ctx.fillText(REPO, 0, 16);
     ctx.restore();
   },
 };
