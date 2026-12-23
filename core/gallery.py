@@ -314,6 +314,18 @@ def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
 </article>"""
 
 
+def _more_levels(game: GameCard) -> str:
+    """The levels that people sent in, for a game that takes them: `community_levels/<xx>/<name>/*.txt`."""
+    levels = list(game.home.glob("community_levels/*/*/*.txt"))
+    if not levels:
+        return ""
+    makers = len({level.parent for level in levels})
+    count = "1 more level" if len(levels) == 1 else f"{len(levels)} more levels"
+    who = f" by {makers} players" if makers > 1 else ""
+    yours = "Yours can be next: see <code>community_levels</code>."
+    return f'<p class="note"><b>{count}{who}</b> to play. {yours}</p>'
+
+
 def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str]) -> str:
     count = len(cards)
     heading = "1 task" if count == 1 else f"{count} tasks"
@@ -329,7 +341,7 @@ def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str]) -> st
 <img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
 <h2 id="{escape(game.name)}">{escape(game.title)}</h2>
 <p>{escape(game.about)}</p>
-{_actions(game, attempts)}
+{_more_levels(game)}{_actions(game, attempts)}
 </div>
 <div class="below">{below}</div>
 </section>"""

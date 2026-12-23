@@ -230,3 +230,14 @@ def test_good_first_tasks_lead_and_long_lists_can_be_opened():
         first = ["Good first task" in card for card in cards]
         assert first == sorted(first, reverse=True)
         assert ('<details class="more">' in section) == (len(cards) > gallery.SHOWN)
+
+
+def test_levels_that_players_sent_in_are_counted(repo):
+    assert "more level" not in gallery.Gallery().html()
+    for maker, level in (("ann", "one"), ("ann", "two"), ("bob", "three")):
+        folder = repo.environment.parent / "community_levels" / maker[:2] / maker
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{level}.txt").write_text("", encoding="utf-8")
+        page = gallery.Gallery().html()
+        assert ("by 2 players" in page) == (maker == "bob"), "one maker alone is not a crowd"
+    assert "3 more levels by 2 players" in page
