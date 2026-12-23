@@ -137,3 +137,16 @@ def test_the_page_plays_the_game_and_refuses_strangers(empty):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_every_answer_waits_for_the_whole_request(empty, answers_too_early):
+    folder, _ = scaffold.create("someone/patient_page")
+    server = page.PageServer(load_environment(folder.parent.parent / "environment"), "Patience", 0)
+    server.game.reset()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    cases = [("/api/reset", None), ("/nothing", None), ("/api/reset", "evil.test")]
+    try:
+        assert [c for c in cases if answers_too_early(server.server_port, *c)] == []
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -197,3 +197,8 @@ def test_a_port_that_somebody_else_uses_is_passed_over(monkeypatch):
             assert str(other.getsockname()[1]) not in table.start(game)
         finally:
             table.close()
+
+
+@pytest.mark.parametrize("host", [None, "evil.example"])
+def test_every_answer_waits_for_the_whole_request(server, answers_too_early, host):
+    assert not answers_too_early(server.server_port, "/play", host)

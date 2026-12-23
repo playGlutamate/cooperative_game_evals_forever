@@ -473,11 +473,15 @@ class Handler(BaseHTTPRequestHandler):
             self._refuse(HTTPStatus.NOT_FOUND, "There is nothing here.")
 
     def do_POST(self) -> None:
-        self.close_connection = True  # The body may be left unread.
+        self.close_connection = True  # A body that is too long is left unread.
+        # Read first, whatever the answer. Windows drops the answer if a body is still coming when we hang up.
+        stated = self.headers.get("Content-Length", "")
+        length = int(stated) if stated.isdecimal() else 0
+        body = self.rfile.read(min(length, MAX_BODY))
         if not self._is_local():
             return
         try:
-            game = self.server.gallery.games.get(str(self._read_json().get("game")))
+            game = self.server.gallery.games.get(str(self._json(body, length).get("game")))
         except ValueError as error:
             self._refuse(HTTPStatus.BAD_REQUEST, str(error))
             return
@@ -500,13 +504,12 @@ class Handler(BaseHTTPRequestHandler):
         self._refuse(HTTPStatus.FORBIDDEN, "Only this machine's own page may use this server.")
         return False
 
-    def _read_json(self) -> JsonObject:
+    def _json(self, body: bytes, length: int) -> JsonObject:
         if self.headers.get("Content-Type") != "application/json":
             raise ValueError("expected JSON")
-        length = int(self.headers.get("Content-Length", 0))
         if not 0 < length <= MAX_BODY:
             raise ValueError(f"expected a JSON body of at most {MAX_BODY} bytes")
-        data = json.loads(self.rfile.read(length))
+        data = json.loads(body)
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
         return data
