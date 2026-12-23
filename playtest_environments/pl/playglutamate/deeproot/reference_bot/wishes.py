@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from bot import DEFAULTS, MEALS, SIDES, SIX, TALL, Act, Bot, Y, cell, far, place
+from bot import DEFAULTS, HOSTILE, MEALS, SIDES, SIX, TALL, Act, Bot, Observation, Y, cell, far, place
 
 # Things to keep a stock of, and the largest amount worth trying.
 STOCKS = {
@@ -40,6 +40,7 @@ LIMITS |= {
     "take_along": (-3.0, 3.0),  # above 0 it takes the workbench and the furnace along
 }
 FIGHT = tuple(name for name in DEFAULTS if "." in name)
+PICKS_AND_AXES = ("iron_pick", "stone_pick", "wood_pick", "stone_axe", "wood_axe")
 PATIENCE, VAIN, SET_ASIDE = 8, 250, 300  # steps
 
 
@@ -56,11 +57,56 @@ class Wisher(Bot):
         self.aside: dict[str, int] = {}  # wishes that could not be done, and until when they wait
         self.tries: dict[str, int] = {}
         self.was_below = False
+        self.view: Any = None
+        self.tools: list[bool] = []
+        self.air = 0
+        self.places: dict[str, list[int]] = {}  # where each kind of block is, until the map changes
         self.gains: dict[str, tuple[int, int]] = {}  # stock: how much, and steps since there was more
         self.refusals: dict[str, dict[str, int]] = {}  # wish: what the game said was missing, and how much
         self.searched: tuple[str, int] = ("", 0)
         self.search_again = 0
         self.looked_at = 0  # places, in all searches so far
+
+    # --- The same as in `bot.py`, but faster --------------------------------------------------------------
+
+    def look(self, o: Observation) -> None:
+        """Most steps show the same as the step before, and then the map does not change."""
+        view, tools = o["blocks"], [n in o["inventory"] for n in PICKS_AND_AXES]
+        if view != self.view or tools != self.tools:
+            self.view, self.tools = view, tools
+            super().look(o)
+            self.air = self.map.count(b".")
+            self.places.clear()
+            return
+        self.o, self.inv, self.me, self.y, self.step = (
+            o,
+            o["inventory"],
+            cell(*o["pos"]),
+            o["pos"][1],
+            o["step"],
+        )
+        self.enemies = [m for m in o["mobs"] if m["kind"] in HOSTILE]
+        spot = (o["pos"][0] // 6, self.y // 8, o["pos"][2] // 6)
+        self.seen[spot] = self.seen.get(spot, 0) + 1
+
+    def act(self, observation: Observation) -> Act:
+        self.look(observation)
+        now = (self.me, self.air, len(self.inv), sum(self.inv.values()))
+        self.stuck = self.stuck + 1 if now == self.before else 0
+        self.before = now
+        act = self.survive() or self.plan()
+        if self.stuck >= 30 and self.doing != "bloom" and not self.hiding:
+            return self.shake()
+        return act or {"name": "wait"}
+
+    def everywhere(self, letter: str) -> list[int]:
+        if letter not in self.places:
+            found, i = [], self.map.find(letter.encode())
+            while i >= 0:
+                found.append(i)
+                i = self.map.find(letter.encode(), i + 1)
+            self.places[letter] = found
+        return self.places[letter]
 
     # --- The plan ---------------------------------------------------------------------------------------
 
@@ -68,6 +114,8 @@ class Wisher(Bot):
         if self.planted:
             return self.say("bloom", self.watch())
         self.was_below = self.was_below or self.y < 14
+        if self.o["food"] == 0:
+            self.refusals["to live"] = {"food": 1}
         for wish in self.order:
             if self.aside.get(wish, 0) > self.step or self.fulfilled(wish):
                 continue
@@ -91,6 +139,8 @@ class Wisher(Bot):
         if worked < VAIN:
             return False
         self.gains[stock] = (have, 0)
+        if stock in ("coal", "iron_ore"):
+            self.refusals.setdefault(stock, {})["mine_depth"] = 1  # nothing there
         return True
 
     def give_up(self, wish: str) -> None:
@@ -184,7 +234,11 @@ class Wisher(Bot):
     def find(self, letters: str, low: int = 1, high: int = TALL - 1) -> list[int]:
         """Stone is everywhere, so only what is near is looked at."""
         if letters != "s":
-            return super().find(letters, low, high)
+            start, stop = low * Y, (high + 1) * Y
+            known = [c for letter in letters for c in self.everywhere(letter) if start <= c < stop]
+            known = [c for c in known if self.avoid.get(c, 0) <= self.step]
+            known.sort(key=lambda c: far(c, self.me))
+            return known
         x, z = self.me & 63, self.me >> 6 & 63
         left, wide, found = max(0, x - 5), min(63, x + 5) - max(0, x - 5) + 1, []
         for y in range(max(low, self.y - 5), min(high, self.y + 6) + 1):

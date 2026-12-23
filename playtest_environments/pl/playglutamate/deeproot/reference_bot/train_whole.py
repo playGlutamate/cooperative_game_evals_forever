@@ -2,8 +2,11 @@
 
 `wishes.py` says what is learned and what is written by hand. A plan is a list of wishes with some amounts.
 The average of two good lists is often a bad list, so plans are bred: every round keeps the best, and makes
-new ones from them by adding a wish, moving one, dropping one or changing an amount. One change in three
-follows from what the game refused: after "ingot needs 1 coal", a new plan may wish for coal.
+new ones from them by adding a wish, moving one, dropping one or changing an amount with dice.
+
+A new plan first has one life to learn from. Whenever its bot gives up a wish, it heeds what the game said:
+after "ingot needs 1 coal" it wishes for coal before the ingot. The plan that it ends with is then tested in
+other worlds, where it stays as it is.
 
 How to move in the fight is shared by all plans. It is learned with the method of `train_live.py`, in rounds
 of its own, once the plans wake the worm.
@@ -27,13 +30,12 @@ REPOSITORY = next(p for p in HERE.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(HERE), str(HERE.parent / "environment"), str(REPOSITORY)]
 
 import train_live  # noqa: E402
+from bot import Act  # noqa: E402
 from deeproot.blocks import MILESTONES  # noqa: E402
 from deeproot.engine import MAX_STEPS, Game  # noqa: E402
 from train import FIGHT, TRAINING_SEEDS, Numbers, Search, boss_damage  # noqa: E402
 from train_live import Line, Trainer  # noqa: E402
 from wishes import LIMITS, STOCKS, WISHES, Wisher, in_order  # noqa: E402
-
-type Refusals = dict[str, dict[str, int]]
 
 AMOUNTS = tuple(LIMITS)
 NEW_THING = 0.25  # what a kind of thing that it never had before is worth. A milestone is worth 1
@@ -45,16 +47,18 @@ FAMILY = 6  # plans that begin with the same wishes are a family, and at most th
 class Settings:
     seed: int = 0
     crowd: int = 128  # plans in a round
-    keep: int = 14  # plans that the next round is made from
-    again: int = 20  # the best plans of a round play more worlds, because one world says little
-    worlds: int = 6  # how many more
+    keep: int = 12  # plans that the next round is made from
+    again: int = (
+        16  # the best new plans of a round play more worlds, because one says little. So do the kept ones
+    )
+    worlds: int = 5  # how many more
     fighters: int = 48  # in a round of fights
     fights: int = 10  # for each of them
     checks: int = 24
     tests: int = 200
 
 
-QUICK = Settings(crowd=6, keep=2, again=3, worlds=1, fighters=3, fights=1, checks=2, tests=4)
+QUICK = Settings(crowd=6, keep=2, again=2, worlds=1, fighters=3, fights=1, checks=2, tests=4)
 
 
 # --- Plans ------------------------------------------------------------------------------------------------
@@ -74,18 +78,14 @@ def dice(rng: random.Random) -> Numbers:
     return with_wishes(amounts | dict.fromkeys(FIGHT, 0.0), order)
 
 
-def child(rng: random.Random, parents: Sequence[Numbers], refusals: Sequence[Refusals]) -> Numbers:
-    """A changed copy of a good plan. One change in three comes from what the game refused its parent."""
-    chosen = min(rng.randrange(len(parents)), rng.randrange(len(parents)))
-    new, refused = dict(parents[chosen]), refusals[chosen]
+def child(rng: random.Random, parents: Sequence[Numbers]) -> Numbers:
+    """A copy of a good plan with a few changes made with dice."""
+    new = dict(parents[min(rng.randrange(len(parents)), rng.randrange(len(parents)))])
     if rng.random() < 0.25:
         other = rng.choice(parents)
         new |= {n: other[n] for n in AMOUNTS if rng.random() < 0.5}
     order = in_order(new)
     for _ in range(rng.choice((1, 1, 2, 3, 5))):
-        if refused and rng.random() < 0.35:
-            order = heed(rng, new, order, refused)
-            continue
         dice, missing = rng.random(), [w for w in WISHES if w not in order]
         if dice < 0.3 and missing:
             at = len(order) if rng.random() < 0.5 else rng.randint(0, len(order))
@@ -103,29 +103,71 @@ def child(rng: random.Random, parents: Sequence[Numbers], refusals: Sequence[Ref
     return with_wishes(new, order)
 
 
-def heed(rng: random.Random, plan: Numbers, order: list[str], refused: Refusals) -> list[str]:
-    """The game said "ingot needs 1 coal". So wish for coal next to the ingot, or for more coal."""
-    wish = rng.choice(sorted(refused))
-    thing = rng.choice(sorted(refused[wish]))
-    if thing not in WISHES or wish not in order:
-        return order
-    if thing in STOCKS and rng.random() < 0.5:
-        low, high = LIMITS[f"much.{thing}"]
-        wanted = refused[wish][thing] * rng.uniform(1, 6)
-        plan[f"much.{thing}"] = round(min(high, max(low, wanted, plan[f"much.{thing}"])), 2)
-    if thing not in order or rng.random() < 0.5:
-        order = [w for w in order if w != thing]
-        order.insert(order.index(wish) + rng.randint(0, 1), thing)
-    return order
+def heed(rng: random.Random, plan: Numbers, wish: str, missing: dict[str, int]) -> Numbers:
+    """Learns from a wish given up. "ingot needs 1 coal": wish for coal before the ingot, or for more."""
+    order, new = in_order(plan), dict(plan)
+    thing = rng.choice(sorted(missing))
+    if thing == "food":  # it ran out of food: wish for it somewhere, for more of it, or eat sooner
+        name = rng.choice(("wish", "much.food", "eat_at"))
+        if name == "wish" or "food" not in order:
+            order = [w for w in order if w != "food"]
+            order.insert(rng.randint(0, len(order)), "food")
+        else:
+            new[name] = round(rng.uniform(plan[name], LIMITS[name][1]), 2)
+    elif thing == "mine_depth":  # a long search in vain: look at another depth
+        new[thing] = round(rng.uniform(*LIMITS[thing]), 2)
+    elif thing in WISHES and wish in order:
+        if thing not in order or order.index(thing) > order.index(wish):
+            order = [w for w in order if w != thing]
+            order.insert(order.index(wish), thing)
+        elif thing in STOCKS:
+            low, high = LIMITS[f"much.{thing}"]
+            wanted = max(plan[f"much.{thing}"], missing[thing] * rng.uniform(1, 6))
+            new[f"much.{thing}"] = round(min(high, max(low, wanted)), 2)
+    return with_wishes(new, order)
+
+
+class Learner(Wisher):
+    """Changes its plan while it lives, whenever it has to give up a wish."""
+
+    def __init__(self, plan: Numbers, rng: random.Random) -> None:
+        super().__init__(plan)
+        self.rng, self.hungry = rng, 0
+
+    def heed(self, wish: str) -> None:
+        self.p = heed(self.rng, self.p, wish, self.refusals.pop(wish))
+        self.order = in_order(self.p)
+
+    def give_up(self, wish: str) -> None:
+        super().give_up(wish)
+        if wish in self.refusals:
+            self.heed(wish)
+
+    def plan(self) -> Act | None:
+        if self.o["food"] == 0 and self.step >= self.hungry:
+            self.refusals["to live"], self.hungry = {"food": 1}, self.step + 100
+            self.heed("to live")
+        return super().plan()
 
 
 # --- What the other processes do --------------------------------------------------------------------------
 
 
 def life(job: tuple[Numbers, int, int, int]) -> Line:
-    """One game. It ends early when nothing new has happened for `stall` steps."""
+    """One game with a plan as it is. It ends early when nothing new has happened for `stall` steps."""
     plan, seed, limit, stall = job
-    game, bot = Game(seed), Wisher(plan)
+    return live(Wisher(plan), seed, limit, stall)
+
+
+def lesson(job: tuple[Numbers, int, int, int, int]) -> tuple[Line, Numbers]:
+    """One game in which the bot may change its plan, and the plan that it ends with."""
+    plan, seed, limit, stall, chance = job
+    bot = Learner(plan, random.Random(chance))
+    return live(bot, seed, limit, stall), {name: bot.p[name] for name in plan}
+
+
+def live(bot: Wisher, seed: int, limit: int, stall: int) -> Line:
+    game = Game(seed)
     had: set[str] = set()
     before, progress = None, 0
     while game.status == "playing" and game.step_count < limit and game.step_count - progress <= stall:
@@ -137,7 +179,7 @@ def life(job: tuple[Numbers, int, int, int]) -> Line:
             before, progress = now, game.step_count
     won, damage, reached = game.status == "won", boss_damage(game), len(game.milestones)
     score = reached + NEW_THING * len(had) + (4 - game.galls_left) / 4 + damage + 2 * won
-    score -= progress / MAX_STEPS + 0.5 * (game.status == "lost")
+    score -= progress / MAX_STEPS + (game.status == "lost")
     return {
         "score": score,
         "won": won,
@@ -145,7 +187,6 @@ def life(job: tuple[Numbers, int, int, int]) -> Line:
         "damage": damage,
         "progress": progress,
         "below": "rootworld" in game.milestones,
-        "refusals": bot.refusals,
     }
 
 
@@ -200,6 +241,7 @@ class WholeTrainer(Trainer):
         t.numbers = plans[0]
         t.more = {
             "plans": plans,
+            "old": 0,  # how many of them, the first ones, were kept from the round before
             "limit": 600,  # steps in a game. It grows as the plans get further
             "moves": dict.fromkeys(FIGHT, 0.0),
             "spread": dict.fromkeys(FIGHT, 1.0),
@@ -245,7 +287,7 @@ class WholeTrainer(Trainer):
             more["plans"] = [plan | search.centre for plan in more["plans"]]
         else:  # nobody hurt the worm, so there was nothing to learn. Try again much later
             more["since"] = -6
-        self.close(number, "fight", seeds, scores, kept, t.numbers | more["moves"])
+        self.close(number, "fight", seeds, dict(enumerate(scores)), kept, t.numbers | more["moves"])
 
     def round_of_games(self) -> None:
         t, s, more, number = self.t, self.s, self.t.more, self.t.round + 1
@@ -253,22 +295,28 @@ class WholeTrainer(Trainer):
         # A game ends when nothing new has happened for so many steps. Later in the game, things take longer.
         stall = min(1500, max(500, limit // 4))
         seeds = t.rng.sample(TRAINING_SEEDS, 1 + s.worlds)
-        measured = self.pool.imap(life, [(plan, seeds[0], limit, stall) for plan in plans])
-        games: list[list[Line]] = []
-        for i in range(len(plans)):
-            games.append([measured.next(timeout=24 * 3600)])
-            t.add(self.head(number, "whole game", i) | summary(games[i]))
-        # One world says little, so the best play the others too. Only these can be kept.
-        best = sorted(range(len(plans)), key=lambda i: -games[i][0]["score"])[: s.again]
+        old = more["old"]
+        # The new plans have one game to learn from. What they have learned by its end is their plan.
+        jobs = [(plan, seeds[0], limit, stall, t.rng.getrandbits(32)) for plan in plans[old:]]
+        lessons = self.pool.imap(lesson, jobs)
+        first: dict[int, float] = {}
+        for i in range(old, len(plans)):
+            game, plans[i] = lessons.next(timeout=24 * 3600)
+            t.add(self.head(number, "whole game", i) | summary([game]))
+            first[i] = game["score"]
+        # The best of them, and the old ones, now play the same other worlds, with plans that stay as they are.
+        best = [*range(old), *sorted(first, key=lambda i: -first[i])[: s.again]]
         measured = self.pool.imap(life, [(plans[i], seed, limit, stall) for i in best for seed in seeds[1:]])
+        games: dict[int, list[Line]] = {}
         for i in best:
-            games[i] += [measured.next(timeout=24 * 3600) for _ in seeds[1:]]
+            games[i] = [measured.next(timeout=24 * 3600) for _ in seeds[1:]]
             t.add(self.head(number, "whole game", i) | summary(games[i]))
-        scores = [float(summary(some)["score"]) for some in games]
+        scores = first | {i: float(summary(games[i])["score"]) for i in best}
         kept: list[int] = []
         families: list[list[str]] = []
-        for i in sorted(best, key=lambda i: -scores[i]):
+        for i in sorted(best, key=lambda i: (-round(scores[i], 1), -i)):
             family = in_order(plans[i])[:FAMILY]
+            # Among equals the newest is kept: a wish that is no use yet may be the way to the next one.
             if len(kept) < s.keep and families.count(family) < 3:
                 kept.append(i)
                 families.append(family)
@@ -278,11 +326,8 @@ class WholeTrainer(Trainer):
         if more["since"] >= 2 and statistics.fmean(game["below"] for game in games[kept[0]]) > 0.4:
             more["below"], more["since"] = True, 0
         parents = [plans[i] for i in kept]
-        refusals = [
-            {wish: what for game in games[i] for wish, what in game["refusals"].items()} for i in kept
-        ]
-        new = [child(t.rng, parents, refusals) for _ in range(s.crowd - len(parents))]
-        more["plans"] = parents + new
+        more["old"] = len(parents)
+        more["plans"] = parents + [child(t.rng, parents) for _ in range(s.crowd - len(parents))]
         self.close(number, "whole game", seeds, scores, kept, parents[0])
 
     @staticmethod
@@ -290,7 +335,13 @@ class WholeTrainer(Trainer):
         return {"kind": "member", "round": number, "stage": stage, "member": member}
 
     def close(
-        self, number: int, stage: str, seeds: list[int], scores: list[float], kept: list[int], now: Numbers
+        self,
+        number: int,
+        stage: str,
+        seeds: list[int],
+        scores: dict[int, float],
+        kept: list[int],
+        now: Numbers,
     ) -> None:
         self.t.round, self.t.numbers = number, now
         plans = self.t.more["plans"][: self.s.keep]
@@ -302,7 +353,7 @@ class WholeTrainer(Trainer):
             "kept": kept,
             "best_member": kept[0],
             "best": scores[kept[0]],
-            "mean": round(statistics.fmean(scores), 4),
+            "mean": round(statistics.fmean(scores.values()), 4),
             "numbers": now,
             "spread": {name: round(statistics.pstdev(plan[name] for plan in plans), 3) for name in now},
             "plan": in_order(now),
