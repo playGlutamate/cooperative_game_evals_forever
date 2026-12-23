@@ -22,6 +22,8 @@ from core.errors import UsageError, suggest
 
 SEAL = "seal.json"
 type Seals = dict[str, dict[str, str]]  # version, then task, then digest
+# The other kind, bind, shows the repository to a command. It is also what Docker takes if no type is named.
+SAFE_MOUNT = re.compile(r"(?:^|,)type=(?:cache|tmpfs|secret|ssh)(?:,|$)")
 IGNORED = {"__pycache__", ".DS_Store", "rollouts"}  # as in .dockerignore
 
 
@@ -31,7 +33,7 @@ def _instructions(text: str) -> list[str]:
     return re.sub(r"\\[ \t]*\n", " ", "\n".join(kept)).splitlines()
 
 
-def _sources(dockerfile: Path) -> list[str]:
+def sources(dockerfile: Path) -> list[str]:
     """What it copies out of the repository, as paths from the root.
 
     Refuses every form that it does not read, since a file that it overlooked could change unseen.
@@ -45,7 +47,7 @@ def _sources(dockerfile: Path) -> list[str]:
             unread = "ONBUILD"
         elif name in ("COPY", "ADD", "RUN") and "<<" in rest:
             unread = "a here-document"
-        elif name == "RUN" and re.search(r"--mount=\S*type=bind", rest):
+        elif name == "RUN" and any(not SAFE_MOUNT.search(m) for m in re.findall(r"--mount=(\S*)", rest)):
             unread = "a bind mount"
         elif name in ("COPY", "ADD"):
             words = rest.split()
@@ -74,7 +76,7 @@ def copied_files(task: Path, environment: Path) -> set[Path]:
     root = tasks.ENVIRONMENTS.parent
     files: set[Path] = set()
     for dockerfile in sorted((task / "task").rglob("Dockerfile")):
-        for source in _sources(dockerfile):
+        for source in sources(dockerfile):
             pattern = source.strip("/")
             for path in root.glob(pattern) if pattern else ():
                 inside = path.rglob("*") if path.is_dir() else (path,)

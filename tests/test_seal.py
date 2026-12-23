@@ -120,6 +120,9 @@ def test_validate_and_the_catalog_say_so(game):
         "ADD ./ /app",
         "ONBUILD COPY a b",
         "RUN --mount=type=bind,source=a,target=/a cat /a",
+        "RUN --mount=source=a,target=/a cat /a",  # bind is what Docker takes if no type is named
+        "RUN --mount=target=/a cat /a",
+        "RUN --mount=type=cache,target=/c --mount=target=/a cat /a",
         "RUN <<EOF\nCOPY a b\nEOF",
         "COPY <<EOF /b\ntext\nEOF",
     ],
@@ -129,14 +132,15 @@ def test_a_form_that_is_not_read_is_refused(tmp_path, text):
     file.parent.mkdir(parents=True)
     file.write_text(f"FROM x\n{text}\n", "utf-8")
     with pytest.raises(UsageError, match=r"some_task: .* session/Dockerfile copies"):
-        seal._sources(file)
+        seal.sources(file)
 
 
 def test_comments_flags_and_long_lines_are_read(tmp_path):
     file = tmp_path / "Dockerfile"
     file.write_text(
         "FROM x AS y\n# COPY no /no\nCOPY --from=y [weird] $THING /b\nADD --checksum=1 https://a.b/c /c\n"
-        "Copy --link one \\\n  # a comment inside\n  two/ \\\n  three*.txt /app/$TO/\nRUN echo $HOME\n",
+        "Copy --link one \\\n  # a comment inside\n  two/ \\\n  three*.txt /app/$TO/\nRUN echo $HOME\n"
+        "RUN --mount=type=cache,target=/c --mount=target=/t,type=tmpfs true\n",
         "utf-8",
     )
-    assert seal._sources(file) == ["one", "two/", "three*.txt"]
+    assert seal.sources(file) == ["one", "two/", "three*.txt"]

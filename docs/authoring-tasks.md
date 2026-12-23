@@ -139,6 +139,9 @@ uv run python -m core.cli check <task>
 
 The reference solution must pass and an empty attempt must fail.
 
+If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
+affect. CI does the same for a pull request, and checks all tasks once it is on main.
+
 ## After it is released
 
 Once a task has rollouts, `validate` and the tests fail if anything in `task/` changes, or any file that the task copies from the
