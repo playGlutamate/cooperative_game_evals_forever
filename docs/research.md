@@ -7,7 +7,7 @@ played. You can study all of it without running a model.
 
 - **The settings differ.** In the first attempts, of 23 December 2026, Claude Opus 5.6 ran at `high` effort and Claude
   Haiku 5.5 at its `default`. Each record holds its `effort`.
-- **One attempt per model per task.** That shows that a task works. It cannot tell a better model from a lucky one.
+- **One attempt per model per task**, apart from the two matches of `head_to_head`. That shows that a task works. It cannot tell a better model from a lucky one.
 - **The tasks are public**, solutions included. A model trained after a task was posted may have seen it. Compare models
   released close together, and keep a private level of your own to check against.
 - **Minutes are wall-clock time** and include waiting for the API. They are not a measure of effort.
@@ -16,13 +16,16 @@ played. You can study all of it without running a model.
 
 ## How far you can trust a result
 
-- **Recorded moves: you can replay them.** `uv run python -m core.cli validate --all` plays the recorded moves again and
-  compares every recorded state. That covers 14 of the first 26 attempts. It does not prove where the game started, that the
-  task's limits were kept, or who played. Dendrology Battle needs its emulator built first.
-- **Files that an agent handed in: not yet.** The other 12 attempts were graded on files, such as a picture or a patched ROM.
-  You can read the log and the verdict, but the files are not posted, so you cannot grade them again. Where such an attempt
-  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed. `multi_view` is in
-  between: its winning moves can be replayed, but the map it handed in, 92% or 100% right, cannot be checked.
+- **New attempts: grade them again.** Each comes with `submission.tar`, what the agent handed in, or with a note
+  that this is over 10 MB. With Docker, `uv run python -m core.cli regrade --compare <rollout folder>` runs the task's own
+  grader on it and says where the record claims something else. A program that an agent wrote can do a little better or worse each time.
+- **The first 26 attempts came before that.** For 14 of them, `uv run python -m core.cli validate --all` plays the recorded
+  moves again and compares every recorded state. That does not prove where the game started or that the task's limits were kept.
+  Dendrology Battle needs its emulator built first.
+- **The other 12 of those were graded on files**, such as a picture or a patched ROM. You can read the log and the verdict, but
+  the files are not posted. Where such an attempt has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts
+  it apart. `multi_view` is in between: its winning moves can be replayed, but the map it handed in cannot be checked.
+- **Nothing here proves who played.** A record names its model, and you have to take that on trust.
 - **The grader does not listen to the agent.** It runs in a container of its own and works from the moves or files alone.
   [Architecture](architecture.md#one-attempt) has the details, and `probe` tests the limits on your machine.
 - **Some of the setup is not recorded:** the version of the package that ran the agent, and the commit of this repository.

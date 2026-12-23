@@ -1,0 +1,21 @@
+schema = "cge-record/1"
+title = "The fastest battle"
+goal = "The fewest frames from switching the console on to winning."
+make = "the buttons for every frame of a Game Boy Advance battle"
+programs = ["choice-search"]  # entries by programs of ours, not by people
+unit = "frames"
+better = "less"
+mark = 1300.0
+digits = "04.0f"
+suffix = ".txt"
+measure = "time_run.py"
+key = "frames"
+start = """
+# Each line: a number of frames, and the buttons held during them. - is none.
+# The battle appears after 100 frames. A chooses, and holding B hurries what is playing.
+100 -
+2 A
+1 -
+2 A
+30 B
+"""
