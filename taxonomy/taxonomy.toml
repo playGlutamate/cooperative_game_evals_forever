@@ -33,10 +33,13 @@ description = "Understand, extract from or change a compiled program without its
 title = "Competitive multi-agent play"
 description = "Separate agents play against each other, each reading and outguessing the other."
 
+<<<<<<< HEAD
 [capabilities.simulation_from_written_rules]
 title = "Simulation from written rules"
 description = "Follow a written description of a system step by step and say what it does, without running it."
 
+=======
+>>>>>>> origin/claude/deeproot-world
 [capabilities.long_horizon_bot_building]
 title = "Long-horizon bot building"
 description = "Build a program that plays a whole long game alone, without being given a way to measure progress."
