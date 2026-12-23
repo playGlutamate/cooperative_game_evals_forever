@@ -45,7 +45,9 @@ def replay_log(launches: list[tuple[object, object]]) -> Replay:
     for angle, power in launches:
         if env.status() is Status.WON:
             raise InvalidLogError("the log continues after the game was won")
-        move_on(env)
+        # Opening the next level is a step of its own, so that the environment can play the replay back.
+        if move_on(env):
+            steps.append(ReplayStep(Action("next"), env.state()))
         try:
             result = play(env, angle, power)
         except ValueError as error:

@@ -15,7 +15,9 @@ for folder in (ENVIRONMENT, TASK / "shared", TASK / "session", TASK / "verifier"
 from by_eye_rules import LAUNCH_BUDGET  # noqa: E402
 from by_eye_session import ByEyeSession  # noqa: E402
 from by_eye_verify import grade  # noqa: E402
+from perihelion.env import PerihelionEnv  # noqa: E402
 
+from core.rollouts import resimulate  # noqa: E402
 from interfaces import ImageContent, ToolCall  # noqa: E402
 
 SOLUTION = json.loads((TASK / "solution" / "actions.json").read_text(encoding="utf-8"))
@@ -46,7 +48,9 @@ def test_solution_wins_and_nothing_is_logged_after_it(tmp_path):
     assert len(session.export()["launches"]) == len(WIN)
     verdict, replay = graded(tmp_path, session.export())
     assert verdict.passed and verdict.reward == 1.0
-    assert replay is not None and len(replay.steps) == len(WIN)
+    assert replay is not None
+    assert [step.action.name for step in replay.steps] == ["launch", "next", "launch", "next", "launch"]
+    assert resimulate(PerihelionEnv(), replay) is None
 
 
 def test_session_enforces_the_budget(tmp_path, monkeypatch):
