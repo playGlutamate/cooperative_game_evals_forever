@@ -236,7 +236,7 @@ function controls(station) {
   }
   if (station === "engine") {
     return Object.keys(GEARS).map((name, i) => button(capital(name), () => ask("gear", name), {
-      pressed: orders.gear === name, disabled: GEARS[name][2] > orders.battery, key: i + 1,
+      pressed: orders.gear === name, disabled: !orders.gears.includes(name), key: i + 1,
     }));
   }
   if (post === "helm") return arrows();
@@ -358,7 +358,7 @@ function press(event) {
   else if (event.key === "Backspace") undo();
   else if (event.key === "Enter") go();
   else if (event.key.toLowerCase() === "p" && !view.orders.pinged) ask("ping");
-  else if (gear && GEARS[gear][2] <= view.orders.battery) ask("gear", gear);
+  else if (gear && view.orders.gears.includes(gear)) ask("gear", gear);
   else return;
   event.preventDefault();
 }

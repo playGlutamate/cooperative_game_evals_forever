@@ -66,6 +66,8 @@ class PageHandler(Handler):
         }
         if what not in orders:
             raise RoomError("There is no such order.")
+        if what != "start" and not alone.diving:
+            raise RoomError("There is no dive now.")
         orders[what]()
         return alone.view()
 

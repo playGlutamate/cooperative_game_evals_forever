@@ -79,6 +79,7 @@ def test_a_player_gets_no_screen_but_their_own():
         view = Alone(station).view()
         assert list(view["screens"]) == [station.value]
         assert ("notes" in view) == (station is Station.CHART)
+        assert "battery" not in view["orders"]
 
 
 def test_chart_knows_only_what_it_was_told():
@@ -248,6 +249,8 @@ def test_the_server_keeps_the_cave_until_the_dive_is_over(ask):
     assert ask("/api/reset")["state"]["station"] == "sonar"  # the game for one is still there
     for _ in range(12):
         view = ask("/api/mates/go")
+    for order in ("ping", "decoy", "gear", "stay", "go"):
+        assert refused(f"/api/mates/{order}", "cruise") == 400
     assert view["outcome"] == "sunk" and len(ask("/api/mates/story")["story"]) == 13
 
 

@@ -78,7 +78,7 @@ class Alone:
         for place, key in self._keys.items():
             self.room.ready(key, place.value, is_ready=True)
         self._stay = False
-        if self.room.view(self._keys[self.mine])["phase"] == "dive":
+        if self.diving:
             self._brief()
 
     def _call(self, course: object) -> None:
@@ -90,6 +90,10 @@ class Alone:
         self._steer()
 
     # What the player sees
+
+    @property
+    def diving(self) -> bool:
+        return bool(self.room.view(self._keys[self.mine])["phase"] == "dive")
 
     def view(self) -> JsonObject:
         seen = self.room.view(self._keys[self.mine])
@@ -121,7 +125,8 @@ class Alone:
             "decoy": chart["decoy"],
             "decoys": chart["decoys"],
             "gear": engine["gear"],
-            "battery": engine["battery"],
+            # Which buttons work, and not the number behind it: that is for Engine to say.
+            "gears": [g["name"] for g in engine["gears"] if g["battery"] <= engine["battery"]],
             "stay": self._stay,
         }
 
