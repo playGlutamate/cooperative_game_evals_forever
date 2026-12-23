@@ -85,6 +85,8 @@ class BrowserGame:
     asks: tuple[str, ...]
     folders: tuple[str, ...] = ("environment",)
     data: tuple[str, ...] = ()
+    invitation: str = "Add your own game"
+    add: str = "CONTRIBUTING.md"
 
     @property
     def home(self) -> Path:
@@ -96,9 +98,11 @@ GAMES = (
         "carrot_count_sheep_level_1",
         "carrot_page",
         "PageServer",
-        ("api/state", "api/attempts", "api/level"),
+        ("api/state", "api/attempts", "api/level", "api/levels"),
         ("page", "environment"),
-        ("derived_tasks/basic_play_test/rollouts",),
+        ("community_levels", "derived_tasks/basic_play_test/rollouts"),
+        "Add your own level",
+        "playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md",
     ),
     BrowserGame("hush", "hush.server", "GameServer", ("api/state",)),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
@@ -156,7 +160,8 @@ def pages(game: BrowserGame) -> dict[str, bytes]:
         "title"
     ]
     frame = (PAGE / "frame.html").read_text(encoding="utf-8")
-    index = frame.format(title=escape(title), repository=REPOSITORY)
+    add = f"{REPOSITORY}/blob/main/{game.add}"
+    index = frame.format(title=escape(title), add=add, invitation=game.invitation)
     return {**found, "index.html": index.encode(), "game.html": html.encode(), "game.zip": _pack(game)}
 
 

@@ -9,11 +9,11 @@
   let progress = 0;
   let broken = "";
   let note;
+  setTimeout(tell, 600); // Nothing to say if Python is here already.
 
   function tell() {
     if (!document.body) return;
-    const wanted = broken || (!ready && waiting.size);
-    if (!wanted) {
+    if (ready && !broken) {
       note?.remove();
       note = undefined;
       return;
@@ -22,16 +22,23 @@
       note = document.createElement("div");
       note.setAttribute("role", "status");
       note.style.cssText =
-        "position:fixed;z-index:9999;left:50%;bottom:1.25rem;transform:translateX(-50%);max-width:90vw;" +
+        "position:fixed;z-index:9999;left:50%;bottom:1.25rem;transform:translateX(-50%);width:max-content;max-width:92vw;box-sizing:border-box;" +
         "padding:.7rem 1.1rem;border-radius:.6rem;background:#111827;color:#fff;border:1px solid #ffffff55;" +
         "font:600 1rem/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 .5rem 2rem #0008";
       document.body.append(note);
     }
-    note.textContent = broken || `Loading Python, once, about 6 MB: ${progress}%`;
+    if (!broken) {
+      note.textContent = progress < 90 ? `Loading the first game, 6 MB, only once: ${progress}%` : "Starting the game…";
+      return;
+    }
+    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Try again" });
+    again.style.cssText = "margin-left:.75rem;padding:.5rem .9rem;border:0;border-radius:.4rem;font:inherit;cursor:pointer";
+    again.onclick = () => location.reload();
+    note.replaceChildren(broken, again);
   }
 
   function fail(why) {
-    broken = `This browser could not start the game (${why}). It also runs on your own machine.`;
+    broken = `The game could not start (${why}).`;
     if (!document.body) addEventListener("DOMContentLoaded", tell);
     for (const { refuse } of waiting.values()) refuse(new Error(why));
     waiting.clear();
@@ -48,10 +55,13 @@
   }
   worker.onerror = (event) => fail(event.message || "the download failed");
   worker.onmessage = ({ data }) => {
-    if ("progress" in data) progress = data.progress;
-    else if (data.ready) ready = true;
+    if ("progress" in data) {
+      progress = data.progress;
+      if (!note) return;
+    }
+    if (data.ready) ready = true;
     else if (data.broken) return fail(data.broken);
-    else {
+    else if ("id" in data) {
       const { answer } = waiting.get(data.id);
       waiting.delete(data.id);
       answer(new Response(data.body, { status: data.status, headers: { "Content-Type": data.type } }));
@@ -73,7 +83,6 @@
     return new Promise((answer, refuse) => {
       waiting.set(++count, { answer, refuse });
       worker.postMessage({ id: count, method, path: `/${path}`, body: options.body ?? "" });
-      setTimeout(tell, 250); // no flicker when the answer is quick
     });
   };
 

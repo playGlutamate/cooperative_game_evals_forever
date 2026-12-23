@@ -11,6 +11,7 @@ import pytest
 from core import browser
 from core.browser import GAMES, BrowserGame
 from core.errors import UsageError
+from core.tasks import REPO
 
 PLAY = """
 import json, sys
@@ -49,6 +50,13 @@ def test_a_failed_download_leaves_nothing_behind(tmp_path, monkeypatch, arrives)
     with pytest.raises(UsageError, match="--no-games"):
         browser.write(tmp_path / "site")
     assert not (tmp_path / "site").exists()
+
+
+@pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
+def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
+    page = (site[0] / game.name / "index.html").read_text("utf-8")
+    assert f'href="{browser.REPOSITORY}/blob/main/{game.add}">{game.invitation}</a>' in page
+    assert (REPO / game.add).is_file()
 
 
 def test_the_licenses_are_told(site):
