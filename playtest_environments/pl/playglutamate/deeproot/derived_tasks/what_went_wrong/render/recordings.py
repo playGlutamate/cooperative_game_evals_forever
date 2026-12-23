@@ -1,6 +1,6 @@
 """The recorded runs behind the pictures: plays the bots once, then only their recorded actions.
 
-uv run python runs.py    # records the runs once more; only needed when RUNS changes
+uv run python recordings.py    # records the runs once more; only needed when RUNS changes
 """
 
 from __future__ import annotations

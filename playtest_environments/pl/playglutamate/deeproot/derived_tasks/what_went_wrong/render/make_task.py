@@ -17,8 +17,7 @@ from typing import Any
 
 from choose import LETTERS, choose, ending
 from PIL import Image
-
-from runs import GAME, RUNS, film_of
+from recordings import GAME, RUNS, film_of
 
 TASK = Path(__file__).resolve().parent.parent / "task"
 WIDTH, HEIGHT = 576, 360
