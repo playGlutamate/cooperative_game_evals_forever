@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit
 
+from carrot_count_sheep.attempts import comparison
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
 from interfaces.environment import Action
 from interfaces.serialization import JsonObject
@@ -64,6 +65,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 state = self.server.env.view()
             self._send_json(state)
+        elif path == "/api/attempts":
+            self._send_json(comparison())
         elif path == "/api/frame.png":
             with self.server.lock:
                 frame = self.server.env.render_png()
