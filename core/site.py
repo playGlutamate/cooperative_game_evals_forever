@@ -28,7 +28,6 @@ ADD = f"{REPOSITORY}/blob/main/docs/first-task.md"
 YOURS = f"""<article class="tile yours">
 <a href="{ADD}"><span class="plus" aria-hidden="true">+</span><strong>Your game here</strong></a>
 <p>Small steps, starting from a game that already works.</p></article>"""
-FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
 SOCIAL_SIZE = (1280, 640)
 TITLE = re.compile(r"<title>.*?</title>")
@@ -51,7 +50,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         name: dataclasses.replace(
             game, fix="", web=f"play/{playable[game.name]}" if game.name in playable else ""
         )
-        for name, game in sorted(shown.games.items(), key=lambda item: _rank(item[1], playable))
+        for name, game in sorted(shown.games.items(), key=lambda item: item[1].name not in playable)
     }
     shown.last_tile = YOURS
     shown.source = f"{REPOSITORY}/tree/main"
@@ -87,11 +86,6 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(make())
     return sum(file.is_file() for file in folder.rglob("*"))
-
-
-def _rank(game: gallery.GameCard, playable: dict[str, str]) -> tuple[bool, bool]:
-    """Games that can be played right there come first, and the rest keeps its order."""
-    return game.name not in playable, game.name != FIRST
 
 
 def _opening(words: str) -> str:

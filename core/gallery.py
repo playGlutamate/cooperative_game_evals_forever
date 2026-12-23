@@ -47,6 +47,8 @@ HOST = "127.0.0.1"
 MAX_BODY = 1024
 START_SEC = 30
 TRIES = 3
+# What a stranger should meet first: fun within one tap, then the quickest way to make something.
+LEAD = ("perihelion", "carrot_count_sheep_level_1")
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
@@ -102,8 +104,13 @@ def games() -> list[GameCard]:
                 problems.get(home.name, ""), players.get(home.name),
             )
         )  # fmt: skip
-    # Games with a film to watch come first, then those with the most tasks.
-    return sorted(found, key=lambda g: (g.player is None, -len(list(g.home.glob("derived_tasks/*/task")))))
+    return sorted(found, key=_place)
+
+
+def _place(game: GameCard) -> tuple[int, bool, int]:
+    """The best first games lead. Then come games with a film to watch, and those with the most tasks."""
+    lead = LEAD.index(game.name) if game.name in LEAD else len(LEAD)
+    return lead, game.player is None, -len(list(game.home.glob("derived_tasks/*/task")))
 
 
 # --- pictures ---
