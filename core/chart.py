@@ -53,7 +53,7 @@ def draw(catalog: Catalog, models: Sequence[str]) -> str:
         ' role="img" aria-label="Results of every task by model, with the time each attempt took">',
         f'<rect width="100%" height="100%" fill="{SURFACE}"/>',
         _text(LEFT, 34, "Results so far", size=20, weight=600),
-        _text(LEFT, 56, _subtitle(cells.values()), fill=QUIET),
+        _text(LEFT, 56, f"{_subtitle(cells.values())} {_efforts(catalog, models)}".strip(), fill=QUIET),
         _text(plot_x, 88, "Minutes per attempt", fill=QUIET),
     ]
     for i, model in enumerate(models):
@@ -97,6 +97,20 @@ def _subtitle(cells: Iterable[Cell]) -> str:
     return (
         "One attempt per model per task." if most <= 1 else "Passes of all attempts, and their median time."
     )
+
+
+def _efforts(catalog: Catalog, models: Sequence[str]) -> str:
+    """The setting each model ran at. Without it, the chart invites an unfair comparison."""
+    found: list[str] = []
+    for model in models:
+        efforts: set[str] = set()
+        for record in (r.record for r in catalog.rollouts if r.current):
+            efforts |= {p.effort for p in record.players if p.model == model}
+            if not record.players and record.model == model:
+                efforts.add(record.effort)
+        if efforts:
+            found.append(f"{_short(model)} {' and '.join(sorted(efforts))}")
+    return f"Effort: {', '.join(found)}." if found else ""
 
 
 def _short(model: str) -> str:
