@@ -85,7 +85,7 @@ export default {
       card(layer, x - RIM, y - RIM, width + 2 * RIM, height + 2 * RIM, () => {
         fade(layer, 1 - ramp(t, FILE - 0.1, FILE + 0.08), (inner) => this.title(inner, box));
         fade(layer, ramp(t, FILE + 0.08, FILE + 0.28) * (1 - ramp(t, PLAY - 0.2, PLAY)), (inner) => this.bytes(inner, box));
-      }, { radius: 24 });
+      }, { radius: 24, fill: COLOR.shelf });
       fade(layer, ramp(t, PLAY - 0.05, PLAY + 0.15), (inner) => screen(inner, this.opus.picture(this.reel, t), x, y, width));
     });
     // The file's name is on the file, and then under the game it runs. It fades between the two, so it never crosses the edge.
@@ -184,6 +184,6 @@ export default {
         ctx.roundRect(cx - 8, cy - 50, 16, 100, 8);
         ctx.fill();
       }
-    }, { radius: 24 });
+    }, { radius: 24, fill: i === 4 || i === 5 ? COLOR.shelf : COLOR.panel });
   },
 };

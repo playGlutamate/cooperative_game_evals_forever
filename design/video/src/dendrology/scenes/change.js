@@ -64,7 +64,7 @@ export default {
     });
     fade(ctx, 1 - ramp(t, PLAY - 0.2, PLAY), (all) => this.patch(all, t));
     this.checks(ctx, t);
-    stamp(ctx, t - PASSED, { x: 400, y: 935, passed: true, note: "Both models, 10 of 10 checks", scale: 0.92 });
+    stamp(ctx, t - PASSED, { x: 346, y: 888, passed: true, note: "Both models, 10 of 10 checks", scale: 0.84 });
     say(ctx, t - IN, ["Shown: Opus 5.6"], { x: 1824, y: 88, size: 34, align: "right", color: COLOR.quiet });
     chapter(ctx, t, 7, "Patch the ROM directly with a new move");
   },
@@ -109,7 +109,7 @@ export default {
     CHECKS.forEach(([text], i) => {
       const k = ramp(t, TICKS[i], TICKS[i] + 0.2);
       if (k <= 0) return;
-      const y = 412 + i * 92;
+      const y = 404 + i * 78;
       ctx.save();
       ctx.globalAlpha *= k;
       ctx.translate(0, 14 * (1 - out(k)));

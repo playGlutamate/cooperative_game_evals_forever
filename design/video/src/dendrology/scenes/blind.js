@@ -63,7 +63,7 @@ export default {
     say(ctx, t - IN - 0.2, ["No rules, *no picture*"], { x: 96, y: 930, size: 64, align: "left", stagger: 0.04, leave: THINK - IN - 0.4 });
     fade(ctx, 1 - ramp(t, HIT, HIT + 0.2), (all) =>
       quote(all, t - THINK, { x: 96, y: 846, width: 840, label: "Opus 5.6 picks ROOT, the block", text: QUOTE, size: 46 }));
-    stamp(ctx, t - WON, { x: 960, y: 940, passed: true, note: "Won in 14 turns", scale: 0.8 });
+    stamp(ctx, t - WON, { x: 960, y: 922, passed: true, note: "Won in 14 turns", scale: 0.6 });
     chapter(ctx, t, 1, "Blind playtesting from data alone");
   },
 

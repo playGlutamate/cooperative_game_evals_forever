@@ -38,7 +38,7 @@ export default {
     const whole = this.sprites.filter((_, n) => t >= turn(n, 63)).length;
     const text = `${whole} of 4 sprites${t >= RIGHT - 1e-6 ? ", all exact" : ""}`;
     fade(ctx, ramp(t, OPEN + 0.2, OPEN + 0.45), (layer) => say(layer, 9, [text], { x: 96, y: 966, size: 76, align: "left" }));
-    stamp(ctx, t - RIGHT, { x: 1560, y: 958, passed: true, note: "Both models", scale: 0.8 });
+    stamp(ctx, t - RIGHT, { x: 1640, y: 934, passed: true, note: "Both models", scale: 0.55 });
     chapter(ctx, t, 5, "Extract game sprites without an emulator");
   },
 
@@ -46,7 +46,7 @@ export default {
   show(ctx, t, { tiles, art, bytes }, n) {
     const x = 108 + n * (SIZE + 56);
     card(ctx, x - 12, TOP - 12, SIZE + 24, SIZE + 24, null, { radius: 24 });
-    ctx.fillStyle = "#1c212c";
+    ctx.fillStyle = COLOR.shelf;
     ctx.fillRect(x, TOP, SIZE, SIZE);
     ctx.imageSmoothingEnabled = false;
     ctx.textAlign = "center";

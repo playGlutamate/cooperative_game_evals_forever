@@ -1,19 +1,27 @@
 // This film's words and surfaces, on the dark look and the one typeface that it shares with the Carrot Count Sheep trailer.
 // Words rise a little and fade in, one after another, and settle without a bounce.
+import { stamp as land } from "../lib/chapter.js";
 import { lerp, out, ramp } from "../lib/ease.js";
 import { COLOR as SHARED, FONT, face } from "../lib/theme.js";
 
-export { chapter, stamp } from "../lib/chapter.js";
+export { chapter } from "../lib/chapter.js";
 export { FONT };
+
+/** Less glow and shade than the other trailer: here the pixels themselves are the subject. No flash on a cut. */
+export const FINISH = { bloom: 0.1, flash: 0, vignette: 0.15 };
 export const COLOR = {
   ...SHARED,
   text: SHARED.paper,
   quiet: "#a9adba", // Small print and labels.
   panel: "#151821",
+  shelf: "#2b3550", // Behind bare sprites, whose outlines are nearly black.
   edge: "#39415a",
   code: "#8fd0ff",
-  faint: "#5b6378",
+  faint: "#7c89ab",
 };
+
+/** The result of a challenge. It settles into place instead of slamming down. */
+export const stamp = (ctx, t, options) => land(ctx, t, { from: 1.15, ...options });
 
 /** The width of `text` at `size`. */
 export function measure(ctx, text, size) {

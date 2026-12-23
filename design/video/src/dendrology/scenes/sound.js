@@ -44,7 +44,7 @@ export default {
       const text = `${shown} samples${t >= RIGHT - 1e-6 ? ", all exact" : ""}`;
       fade(ctx, ramp(t, ...SWAP), (layer) => say(layer, 9, [text], { x: 96, y: 966, size: 76, align: "left" }));
     }
-    stamp(ctx, t - RIGHT, { x: 1560, y: 958, passed: true, note: "Both models", scale: 0.8 });
+    stamp(ctx, t - RIGHT, { x: 1640, y: 934, passed: true, note: "Both models", scale: 0.55 });
     chapter(ctx, t, 3, "Reconstruct game audio without an emulator");
   },
 

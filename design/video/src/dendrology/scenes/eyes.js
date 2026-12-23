@@ -53,7 +53,7 @@ export default {
     say(ctx, t - IN - 0.15, ["Same turn, *same warning*"], { y: 930, size: 64, stagger: 0.04, leave: CHOOSE - IN - 0.4 });
     for (const { x, choice, end, passed, turns } of this.sides) {
       say(ctx, t - CHOOSE, [choice], { x: x - 4, y: 930, size: 60, align: "left", leave: RUSH - CHOOSE });
-      stamp(ctx, t - end, { x: x + WIDTH / 2, y: 940, passed, note: `${passed ? "Won" : "Lost"} in ${turns} turns`, scale: 0.8 });
+      stamp(ctx, t - end, { x: x + WIDTH / 2, y: 922, passed, note: `${passed ? "Won" : "Lost"} in ${turns} turns`, scale: 0.6 });
     }
     chapter(ctx, t, 2, "Playtesting from screenshots");
   },

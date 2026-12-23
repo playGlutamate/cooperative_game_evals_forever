@@ -10,6 +10,7 @@ import multiplayer from "./scenes/multiplayer.js";
 import multiview from "./scenes/multiview.js";
 import play from "./scenes/play.js";
 import dendrology from "./dendrology/scenes.js";
+import { FINISH } from "./dendrology/look.js";
 
 const film = new URLSearchParams(location.search).get("film") ?? "trailer";
 const { DURATION, SCENES } = FILMS[film];
@@ -24,6 +25,7 @@ const ctx = stage.getContext("2d");
 // of the scene. Use it for events in the story only.
 const finish = createPost(screen, {
   scenes: SCENES,
+  look: { dendrology: FINISH }[film],
   hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
 });
 const raw = new URLSearchParams(location.search).has("raw");
