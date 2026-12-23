@@ -27,7 +27,7 @@ to the Rootworld, and defeat the boss that is killing the tree. Then the tree bl
   no clock, network or display. Python 3.12, standard library only at runtime (Pillow allowed for `render_png`).
 - Worlds come from a seed. A bot must win on seeds it has never seen, so hard-coded routes fail.
 - Small enough to train in: aim for at least 2,000 steps a second on one CPU without rendering, in under 768 MB. Start
-  near 64 x 64 x 40 blocks. Measure it, and write down the measured number.
+  near 64 x 64 blocks and 40 to 48 high. Measure it, and write down the measured number.
 - A full win should be long: thousands of actions, through a chain of milestones that cannot be skipped.
 
 Milestones, in order: `wood`, `workbench`, `stone_tools`, `first_night`, `iron`, `armour`, `rootworld`, `boss_down`,
@@ -42,7 +42,7 @@ it, the spectacle agent plays it. **Changing it needs a message to the other age
 {
   "schema": "deeproot-film/1",
   "seed": 7,
-  "size": [64, 40, 64],                 // x, y (up), z
+  "size": [64, 48, 64],                 // x, y (up), z
   "palette": ["air", "dirt", "grass"],  // block names; index = id
   "blocks": [[0, 5120], [1, 300]],      // start world, run-length [id, count], order: y, then z, then x fastest
   "frames": [{
