@@ -112,8 +112,8 @@ GAMES = (
     ),
     BrowserGame(
         "hush",
-        "hush.server",
-        "GameServer",
+        "crew.page",
+        "PageServer",
         ("api/state",),
         invitation="Help build dive links",
         add="docs/first-contributions.md#a-little-code-a-game",
