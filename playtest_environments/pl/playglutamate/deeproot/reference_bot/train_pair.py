@@ -95,6 +95,9 @@ def train(strategy: str) -> None:
             means = [statistics.fmean(scores[i * FIGHTS :][:FIGHTS]) for i in range(CROWD)]
             search.tell(tried, means, KEEP)
             numbers |= search.centre
+            print(strategy, number, f"best {max(means):.2f} mean {statistics.fmean(means):.2f}", flush=True)
+            if number % 3:
+                continue
             row = {"round": number, **measure(pool, strategy, numbers, CURVE_SEEDS)}
             if (row["wins"], row["mean_milestones"]) >= max((r["wins"], r["mean_milestones"]) for r in rows):
                 (folder / f"{strategy}.json").write_text(
@@ -105,7 +108,7 @@ def train(strategy: str) -> None:
             (folder / f"{strategy}_curve.json").write_text(
                 json.dumps(curve, indent=1) + "\n", encoding="utf-8"
             )
-            print(strategy, row, f"best {max(means):.2f} mean {statistics.fmean(means):.2f}", flush=True)
+            print(strategy, row, flush=True)
 
 
 def main() -> None:

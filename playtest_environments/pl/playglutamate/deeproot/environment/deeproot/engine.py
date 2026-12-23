@@ -545,7 +545,7 @@ class Game:
     def _break(self, p: Player, i: int, name: str) -> None:
         drop = BLOCKS[ID[name]].drop
         self._set(i, ID["bare_bush"] if name == "berry_bush" else AIR)
-        self._event("break", block=name)
+        self._event("break", block=name, **self._who(p))
         if name == "gall":
             self._event("gall", left=self.galls_left)
         if drop:
@@ -618,7 +618,7 @@ class Game:
         for name, n in recipe.needs:
             self._take(p, name, n)
         p.held, p.act = item, "craft"
-        self._event("craft", item=item)
+        self._event("craft", item=item, **self._who(p))
         if item in ARMOUR:
             p.worn.append(item)
             if all(len(q.worn) == len(ARMOUR) for q in self.players):
@@ -998,6 +998,8 @@ class Game:
         if self.together and all(q.gripped < self.step_count - 1 for q in self.players if q is not p):
             self.message = "its shell is closed: a partner must hold the heartroot"
             return
+        if self.together:
+            damage *= 2  # the open shell bares the flesh
         if m is not head:
             damage //= 3
         elif boss.phase == "stunned":

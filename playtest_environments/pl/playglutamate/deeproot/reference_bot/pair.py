@@ -33,7 +33,7 @@ class Knowing(Bot):
         reached = self.o["milestones"]
         if "boss_down" in reached:
             return self.rest()
-        if "rootworld" not in reached or self.o["galls_left"] or self.y >= 14:
+        if "rootworld" not in reached or self.o["galls_left"]:
             return super().descend()
         return self.share()
 
@@ -172,7 +172,7 @@ class Agreeing(Knowing):
             self.map[int(heard[1])] = ord("H")
         roots = self.find("H")
         here = f"root {roots[0]}" if roots else ""
-        if "rootworld" in self.o["milestones"] and self.o["galls_left"] == 1 and self.y < 14:
+        if "rootworld" in self.o["milestones"] and self.o["galls_left"] == 1:
             if roots and (not self.gathered() or self.holding()):
                 return self.speak(self.to_root() or {"name": "wait"}, here)
         return self.speak(super().descend(), here) if self.o["galls_left"] else super().descend()
