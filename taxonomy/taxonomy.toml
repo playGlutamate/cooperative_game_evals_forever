@@ -33,6 +33,10 @@ description = "Understand, extract from or change a compiled program without its
 title = "Competitive multi-agent play"
 description = "Separate agents play against each other, each reading and outguessing the other."
 
+[capabilities.physical_intuition]
+title = "Physical intuition"
+description = "Predict how things move under forces, and correct the prediction from what actually happens."
+
 [capabilities.open_ended_level_design]
 title = "Open-ended level design"
 description = "Design a level that scores as high as possible on an exact measure with no known best answer."

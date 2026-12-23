@@ -63,6 +63,8 @@ Open a pull request with your text file. Levels here are for fun, so say in a se
 `uv run python level.py gif <level> my_level.gif` films a shortest win. Leave the film out of the commit: it gives the
 answer away.
 
+Is yours meant to be as long as possible? Then [beat the record](../derived_tasks/cruel_level/README.md#beat-the-record).
+
 By sharing a level you put its text under the repository's [Apache-2.0 license](../../../../../LICENSE). The sprites
 in pictures and films of it stay under [CC BY-NC 4.0](../environment/assets/LICENSE.md): no commercial use.
 

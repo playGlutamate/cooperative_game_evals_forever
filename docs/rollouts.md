@@ -16,8 +16,9 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
 uv run python -m core.cli replay <rollout folder or replay.json>
 ```
 
-This opens a page on your own machine with play and pause, single steps, a scrubber, speeds, the moves and, for
-teams, what the players said. Space plays; the left and right arrow keys step.
+This opens a page on your own machine that plays the game back, with every move and what the players said to each
+other. Below it are the agent's own closing words, such as its note on what was fun and what was confusing, and how the
+attempt was graded. Space plays; the left and right arrow keys step.
 
 | Option | Result |
 |---|---|

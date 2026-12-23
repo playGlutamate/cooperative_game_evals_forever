@@ -63,12 +63,17 @@ function hold(source, button) {
   if (held.get(source) === button) return;
   if (button) held.set(source, button);
   else held.delete(source);
-  const body = { held: [...new Set(held.values())] };
+  const pressed = new Set(held.values());
+  for (const element of document.querySelectorAll("[data-button]")) {
+    element.classList.toggle("held", pressed.has(element.dataset.button));
+  }
+  const body = { held: [...pressed] };
   sending = sending.then(() => post("keys", body)).catch(() => {});
 }
 
 function listenAsPine() {
   $("#pad").hidden = false;
+  $("#help").classList.add("keys");
   $("#help").textContent = "Arrow keys or WASD move, X or Enter is A, Z or Backspace is B, Shift is Select.";
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

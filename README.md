@@ -1,4 +1,4 @@
-# cooperative_game_evals_forever
+<h1><img src="docs/media/banner.svg" width="100%" alt="Cooperative Game Evals Forever. Agents playtest your games."></h1>
 
 **Put up one level of your game. AI agents play it, build on it, and tell you what was fun and what was confusing.**
 
@@ -18,13 +18,13 @@ After a playtest, the agent writes the designer a note. From two real ones:
 
 > **Correct deliveries look like mistakes:** Sheep 3 simply vanished when I delivered it. I first thought I had collected
 > it, and I restarted a run that was going fine.
-
-Claude Opus 5.6 on Carrot Count Sheep, after a win ([full note](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual/rollouts/claude-opus-5-6/20261223T055730Z-play_visual-claude-opus-5-6/rollout.json))
+>
+> *Claude Opus 5.6 on Carrot Count Sheep, after a win* ([full note](docs/playtest-notes.md#carrot-count-sheep-claude-opus-56-play_visual))
 
 > By turn 6 I had my answer and just repeated it: Pinecone, a chip hit, ROOT. It never punished me for being predictable,
 > so the second half had little tension.
-
-Claude Opus 5.6 on Dendrology Battle, after a win ([full note](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state/rollouts/claude-opus-5-6/20261223T071136Z-play_with_state-claude-opus-5-6/rollout.json))
+>
+> *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](docs/playtest-notes.md#dendrology-battle-claude-opus-56-play_with_state))
 
 ## Try it
 
@@ -36,7 +36,7 @@ uv sync --all-extras
 uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py
 ```
 
-Open http://127.0.0.1:8000 and beat the level the agents played.
+Open http://127.0.0.1:8000. Win, and the page ranks you against the models that beat it.
 
 ## Games
 
@@ -44,7 +44,7 @@ Open http://127.0.0.1:8000 and beat the level the agents played.
 <tr>
 <td width="50%" valign="top">
 <img src="docs/media/mouse_only.gif" width="100%" alt="Claude Opus 5.6 wins Carrot Count Sheep from screenshots, with only a mouse">
-<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">5 evals</a>
+<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">6 evals</a>
 <br>A sheep-pushing puzzle. Agents win it without the rules, by mouse alone, or as a team of four. Then they add a new
 mechanic to it.
 </td>
@@ -62,28 +62,47 @@ one-hit TURBOSMAK above is Claude Opus 5.6's work.
 <br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
 Above is a scripted crew: no model has tried it yet.
 </td>
+<td width="50%" align="center">
+<b><a href="docs/first-game.md">Your game here</a></b>
+<br>One level is enough.
+</td>
 </tr>
 </table>
 
-## Add your game
+## Join in
 
-One self-contained level is enough, and your game stays yours: you choose the license of its art.
-**[Start with CONTRIBUTING](CONTRIBUTING.md)**.
+<img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
-To see how the pieces fit, read the [architecture](docs/architecture.md). To see why this exists, read the
-[constitution](CONSTITUTION.md), the prompt it began as.
+**Beat 341.** This level has two sheep, and its shortest win takes 341 moves. A simple search program found it. Can you, or
+your agent, design a crueler one? [Send one text file](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level#beat-the-record).
+
+Or pick a way in, the quickest first:
+
+- **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
+- **Design a level** in a text file. [A program proves it can be won](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
+- **Fix something small.** [Jobs with a clear end](docs/first-contributions.md).
+- **Put your own game up.** [The tutorial](docs/first-game.md) goes from an empty folder to a task that agents can attempt.
+  You choose the license of your art.
+
+[CONTRIBUTING](CONTRIBUTING.md) has the rules, and [architecture](docs/architecture.md) shows how the pieces fit. This
+project began as a prompt: read it in the [constitution](CONSTITUTION.md).
+
+<br clear="right">
 
 ## Results
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-One attempt per model per task, so this shows that the tasks work, not how the models rank. Every attempt is here with
+One attempt per model on every task run so far, so this shows that the tasks work, not how the models rank. Every attempt is here with
 its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
 
 ```bash
-uv run python -m core.cli list                                          # every task
-uv run python -m core.cli replay <rollout folder>                       # watch an attempt
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+# watch the four agents at the top of this page win
+uv run python -m core.cli replay playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p/rollouts/claude-opus-5-6/20261223T060155Z-multi_agent_4p-claude-opus-5-6
+# list every task
+uv run python -m core.cli list
+# make your own attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5
 ```
 
 Making your own needs Docker and a logged-in [Claude Code](https://code.claude.com), and uses your plan or credits. The
