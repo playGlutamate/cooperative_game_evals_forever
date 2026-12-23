@@ -53,8 +53,8 @@ uv run python -m core.cli play --moves URR
 Success: one line of JSON that contains `"status": "playing", "moves": 3`. Every call starts a new game, so send all your
 moves each time.
 
-For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` waits for typed numbers in the
-terminal. Both **keep running until they are stopped**.
+For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` and
+`play deeproot` open the other games. They all **keep running until they are stopped**.
 
 ## 5. Test a task (needs Docker)
 
