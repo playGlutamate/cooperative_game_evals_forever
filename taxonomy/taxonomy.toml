@@ -88,3 +88,7 @@ description = "Design a level that scores as high as possible on an exact measur
 [capabilities.scientific_discovery]
 title = "Scientific discovery"
 description = "Infer something that cannot be observed directly from measurements, then prove it with a prediction."
+
+[capabilities.tool_assisted_speedrunning]
+title = "Tool-assisted speedrunning"
+description = "Win a game in the least time by choosing the input of every frame, with as many tries as needed."
