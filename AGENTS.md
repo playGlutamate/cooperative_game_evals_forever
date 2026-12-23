@@ -32,6 +32,7 @@ https://docs.astral.sh/uv/ first.
 | Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
 | Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
+| Beat a record, such as the best heart drawn with gravity | [docs/records.md](docs/records.md). No Docker, key or account |
 | Write a bot for a game | [docs/first-bot.md](docs/first-bot.md), seven small steps. No Docker, key or account |
 | Change or add something | Step 7 |
 
