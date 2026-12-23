@@ -156,6 +156,7 @@ run on its tasks yet.
 | [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
 | [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
 | [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it |
+| [`build_the_walker`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | Write a program that plays the whole game, with no score to go by. It must win 18 of 30 hidden woods. The search program wins too few, and our trained one wins 170 of the 200 above |
 
 ## Reading these results
 
@@ -168,7 +169,7 @@ the repository with its full log, wins and failures alike. Both
 ## Watch, run and add
 
 ```bash
-uv run python -m core.cli list                                        # every task
+uv run python -m core.cli list                                        # every task: how long, what it needs, who tried it
 uv run python -m core.cli catalog                                     # the results table
 uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
 uv run python -m core.cli replay play_visual --model haiku            # watch an attempt (or --gif, --html)

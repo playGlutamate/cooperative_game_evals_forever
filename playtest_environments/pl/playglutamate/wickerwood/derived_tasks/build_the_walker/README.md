@@ -1,0 +1,74 @@
+# Build the walker
+
+An agent gets the source and the rules of [Wickerwood](../../environment), a deck-building roguelike, and a bot that does nothing
+useful. It has to write one that crosses woods it has never seen and beats the Feller at the end.
+
+**Measures:** long-horizon bot building, in a game of chance. Nothing in the workspace says how well a bot plays, and one
+walk says little: a good bot loses some woods and a bad one wins some. The agent has to decide what to measure and on how
+many woods, and find out which of about 150 choices lost a walk.
+
+| | |
+|---|---|
+| Tools | `bash` in a container with the game's rules and Python 3.12 |
+| Collected | The folder `bot/` |
+| Pass | The bot beats the Feller in at least 18 of 30 hidden woods |
+| Reward | The share of all floors cleared across the 30 woods |
+| Metrics | Wins, how many walks ended on each floor, and every walk's floors, picks and problems |
+
+It is the sibling of Deeproot's [Build the bot](../../../deeproot/derived_tasks/build_the_bot). There a bot has to find its way in
+space through thousands of steps. Here there are few steps, every one is a decision, and luck hides how good it was.
+
+## Why 18 of 30
+
+All of these were measured on the same 200 woods, seeds 1001 to 1200, which were never used for training or tuning:
+
+| Player | Won | Chance to pass, if it wins that often |
+|---|---|---|
+| `random` and `greedy` from the [baselines](../../baselines) | 0 of 200 | none |
+| The solution before training, with numbers set by hand | 55 of 200 | 0.02% |
+| `search` from the baselines | 66 of 200 | 0.2% |
+| A bot that wins 6 of 10 | not a real bot | 58% |
+| **The solution, trained** | **170 of 200** | 99.98% |
+
+So a sensible program written once is not enough, and there is room above the mark. In the hidden woods the
+solution wins 23 of 30. These are programs; no model has been run on this task yet.
+
+## The solution
+
+It plays each turn out in six imagined futures, and otherwise goes by numbers: what each card, charm and place is worth.
+`training/train.py` tuned those numbers with the cross-entropy method, 25 rounds in 27 minutes on four CPU cores.
+
+- `training/curve.jsonl` has the numbers after every round and the wins on 400 woods of their own: 99 at the start, 323 at the
+  end. The shipped numbers are the last round's, which has the highest score on the curve.
+- To be quick, training plays with one imagined future for each turn, so its wins are not those of the table above.
+- The change is in the numbers alone. The code of the first and the last bot is the same.
+
+```bash
+uv run python playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/training/evaluate.py
+```
+
+**Spoiler:** `task/solution/` and `training/` hold a winning bot. No agent's container contains them.
+
+## How it is graded safely
+
+The game runs in the verifier. The bot runs in its own process for each wood, as a throwaway user in a second root filesystem,
+and gets only what `observe()` returns. A test swaps the hidden cards and the luck to come at every step of many walks, and
+the observation must stay the same. The seeds have 63 bits, so no bot can find them by making woods until one looks the same.
+`jail.py` and `play_bot.py` are copies of those in Deeproot's Build the bot.
+
+We ran hostile bots in the real grader. They tried to read the seeds, the game and the verdict, write files, start processes
+and threads, open the network, become root, send answers before being asked, flood the grader, never answer, use too much memory,
+and submit links to the grader's own files. None got anything.
+
+**Weak spot:** the seeds are fixed and this repository is public. An agent with access to the network could prepare for these
+thirty woods; the workspace has none.
+
+## Watch the best walk
+
+The replay has every pick of the walk that came furthest. `core.cli replay build_the_walker` shows it on the game's own page,
+once an attempt has been posted.
+
+```bash
+uv run python -m core.cli check build_the_walker
+uv run python -m core.cli run build_the_walker --model <model>
+```

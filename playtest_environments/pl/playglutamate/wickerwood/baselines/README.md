@@ -12,7 +12,8 @@ Players of rising skill on the same 200 woods, seeds 1001 to 1200. The game and 
 
 - The players see only what a person would. `search` shuffles the unknown cards anew before it looks ahead.
 - Fighting well and building well are each worth about the same, and neither is enough alone.
-- `search` is not the limit of the game. Its judgement of cards was written by hand and never trained. Looking at four times
+- `search` is not the limit of the game. Its judgement of cards was written by hand and never trained. A bot like it, with
+  trained numbers, wins 170 of the same 200 woods: see [Build the walker](../derived_tasks/build_the_walker). Looking at four times
   as many futures did not help it: 31 wins against 34 on seeds 1 to 100.
 - `search` makes 148 picks in the middle run and 166 in the middle win. Moves with only one option count too.
 
