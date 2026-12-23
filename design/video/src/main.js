@@ -9,10 +9,11 @@ import hook from "./scenes/hook.js";
 import multiplayer from "./scenes/multiplayer.js";
 import multiview from "./scenes/multiview.js";
 import play from "./scenes/play.js";
+import dendrology from "./dendrology/scenes.js";
 
 const film = new URLSearchParams(location.search).get("film") ?? "trailer";
 const { DURATION, SCENES } = FILMS[film];
-const cast = { trailer: [hook, play, multiview, multiplayer, holes, finale] };
+const cast = { trailer: [hook, play, multiview, multiplayer, holes, finale], dendrology };
 const scenes = Object.fromEntries(cast[film].map((s) => [s.id, s]));
 const screen = document.querySelector("canvas");
 const stage = document.createElement("canvas");

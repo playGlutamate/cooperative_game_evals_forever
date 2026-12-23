@@ -20,6 +20,21 @@ It needs Node, ffmpeg and Google Chrome or a Playwright Chromium. Chrome runs he
 Nothing captures the screen. Open `http://127.0.0.1:8123/design/video/` while `node render.mjs --serve` runs to
 scrub the film by hand.
 
+## The Dendrology Battle trailer
+
+It shows recorded battles frame by frame, so press them again in the game's emulator first. From the repository root:
+
+```bash
+playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh  # once: git, CMake, C++
+uv run python design/video/src/dendrology/record.py                                     # ten seconds, 60 MB in out/
+uv run --with numpy --with scipy python design/music/compose.py --film dendrology
+cd design/video && npm install && node render.mjs --film dendrology                     # out/dendrology.mp4
+```
+
+`--film dendrology` goes with every option above. Its scenes are in `src/dendrology/scenes/`. `src/dendrology/game.js`
+plays the recorded frames, decodes sprites from the ROM's bytes, and refuses to load a quote that is not in its
+transcript.
+
 ## How a scene works
 
 Each file in `src/scenes/` exports `{ id, load(env), draw(ctx, t, env) }`. `draw` paints the 1920x1080 frame at `t`
@@ -37,4 +52,5 @@ from its own start: `hits: [[0.94, 0.8]]` is a shake and glow at 0.94 s with pow
 
 `src/lib/chapter.js` holds what the four challenges share: the "CHALLENGE 1" title, the PASSED / FAILED stamp and the pen's outline.
 
-Game art is by PlayGlutamate under CC BY-NC 4.0. Code is Apache-2.0.
+Game art, the Dendrology Battle ROM and its music are by PlayGlutamate under CC BY-NC 4.0. That covers the pictures and
+the one second of sound in the films. Code is Apache-2.0.
