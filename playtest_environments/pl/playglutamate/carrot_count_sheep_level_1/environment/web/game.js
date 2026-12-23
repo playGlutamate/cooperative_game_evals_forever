@@ -265,6 +265,16 @@ function act(name) {
   queue = queue.then(() => perform(name)).finally(() => (waiting -= 1));
 }
 
+/** Say whose level this is, and which sheep it wants. A file without a title line keeps the page's own. */
+function introduce({ title, by }) {
+  if (title) {
+    document.title = `${title}, Carrot Count Sheep`;
+    document.querySelector("#title").textContent = by ? `${title}, by ${by}` : title;
+  }
+  const order = Array.from({ length: state.countdown }, (_, i) => state.countdown - i);
+  document.querySelector("#order").textContent = order.join(", ");
+}
+
 function resize() {
   const [columns, rows] = [state.grid[0].length, state.grid.length];
   // Beside the text the board has the whole height. Upright it gets what the text above and the buttons below leave.
@@ -328,6 +338,7 @@ function listen() {
 try {
   [sprites, state] = await Promise.all([loadSprites("assets/"), api("state")]);
   attempts = await api("attempts").catch(() => null);
+  introduce(await api("level"));
   showText();
   resize();
   showResult();
