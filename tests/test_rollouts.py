@@ -249,6 +249,8 @@ def test_a_lost_game_cannot_be_posted_as_a_pass(repo):
         (Status.WON, 0, True),
         (Status.LOST, 1, True),
         (Status.PLAYING, None, True),
+        (Status.PLAYING, 0, True),
+        (Status.PLAYING, 1, True),
         (Status.LOST, 0, False),
         (Status.WON, 1, False),
         (Status.WON, None, False),

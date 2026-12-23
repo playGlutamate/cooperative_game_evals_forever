@@ -350,7 +350,8 @@ def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Che
     if not verdict.passed:
         fits, claim = True, "failed"  # A game can be won and still break another rule of the task.
     elif competitive:
-        fits = won == (verdict.winner == 0)
+        # A match that ends because a player stopped has a winner, but its game is still being played.
+        fits = verdict.winner == 0 if won else replay.outcome is Status.PLAYING or verdict.winner != 0
         claim = "a draw" if verdict.winner is None else f"player {verdict.winner + 1} won"
     else:
         fits, claim = won, "passed"
