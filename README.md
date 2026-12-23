@@ -135,6 +135,7 @@ run on its tasks yet.
 |---|---|
 | [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
 | [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
+| [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it |
 
 ## Reading these results
 
