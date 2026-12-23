@@ -19,8 +19,11 @@ if (!navigator.connection?.saveData) {
     else addEventListener("load", start);
   } else {
     // A phone may pay for its data, so it waits for a finger on a Play button.
-    const touched = (event) => {
-      if (!event.target.closest?.('a[href^="play/"][href$=".html"]')) return;
+    const touched = async (event) => {
+      const link = event.target.closest?.('a[href^="play/"][href$=".html"]');
+      if (!link) return;
+      const { without } = await about;
+      if (without.includes(link.getAttribute("href").split("/")[1])) return; // This game needs no Python.
       removeEventListener("pointerdown", touched);
       start();
     };

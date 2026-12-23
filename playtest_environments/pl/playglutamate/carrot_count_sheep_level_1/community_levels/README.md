@@ -33,7 +33,7 @@ uv run python level.py play pl/playglutamate/six_ones.txt
    ```
 
 2. Play it: `uv run python level.py play yo/yourname/first_steps.txt`. After a change, reload the page and click your level under the
-   board. If something is wrong with the file, its card says what.
+   board. If something is wrong with the file or its folder, its card says what.
 3. Check it: `uv run python level.py check yo/yourname/first_steps.txt`
 
 Your level is already in the game: look under the board, where it stands beside the others with your name on it. Once your pull
