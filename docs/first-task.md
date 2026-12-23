@@ -13,7 +13,7 @@ A test follows this page to the letter, so what it says works.
 Run this in the root of the repository:
 
 ```bash
-uv sync --all-extras
+uv sync
 uv run python -m core.cli doctor check
 ```
 
@@ -156,6 +156,7 @@ Nothing is published unless you do it. To share an attempt, add `--post` to the 
 ```bash
 uv run ruff format .
 uv run ruff check .
+uv sync --all-extras    # mypy also reads the code that runs models
 uv run mypy
 uv run python -m core.cli probe candle_walk
 ```
