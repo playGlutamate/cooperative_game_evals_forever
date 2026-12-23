@@ -289,7 +289,7 @@ class Renderer {
     const shared = {
       ...light, uView: view, uInverse: inverse, uShadowMat: this.shadowMatrix, uEye: eye, uTime: scene.time, uNoise: this.noise,
       uVolume: [world.W, world.H, world.D], uWorld: [world.X, world.Y, world.Z], uHeart: scene.heart, uWave: scene.wave, uWind: scene.wind, uTiles: this.tileMap, uGlow: this.glowMap,
-      uLightA: this.lightA, uLightB: this.lightB, uShadow: this.shadow.depth, uCrack: scene.crack, uToShadow: false,
+      uLightA: this.lightA, uLightB: this.lightB, uShadow: this.shadow.depth, uCrack: scene.crack, uKeeper: scene.keeper, uCaveFill: scene.underground, uToShadow: false,
       uScene: t.copy.colour, uDepth: t.copy.depth,
     };
     for (const [mesh, boxes] of [[this.actorMesh, this.actors], [this.dustMesh, this.dust]]) {

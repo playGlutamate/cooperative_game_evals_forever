@@ -2,6 +2,7 @@ import gzip
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,11 +11,16 @@ WEB = Path(__file__).resolve().parent.parent
 MILESTONES = "wood workbench stone_tools first_night iron armour rootworld boss_down bloom".split()
 
 
-def load(name):
-    spec = importlib.util.spec_from_file_location(f"deeproot_{name}", WEB / f"{name}.py")
+def load_file(path):
+    spec = importlib.util.spec_from_file_location(f"deeproot_web_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up
     spec.loader.exec_module(module)
     return module
+
+
+def load(name):
+    return load_file(WEB / f"{name}.py")
 
 
 @pytest.fixture(scope="module")
@@ -46,6 +52,35 @@ def test_the_page_needs_no_other_file(film, pack):
     assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
     assert page.count("<script>") == len(list((WEB / "src").glob("*.js")))
     assert "Content-Security-Policy" in page
+
+
+def test_a_real_run_becomes_a_page():
+    recorded = WEB.parent / "films" / "first_win.json"
+    assert "synthetic" not in json.loads(recorded.read_bytes())
+    page = load("film_page").build_page(recorded.read_bytes(), 'Played by "a bot" <b>')
+    assert 'data-note="Played by &quot;a bot&quot; &lt;b&gt;"' in page
+
+
+def names_in(source, table):
+    body = source.split(f"const {table} = {{\n", 1)[1].split("\n};", 1)[0]
+    return set(re.findall(r"(?:^|, )\s*(\w+): ", body, re.MULTILINE))
+
+
+def test_every_name_in_the_game_has_a_look_of_its_own():
+    """Unknown names still show something, but a new block, item or creature deserves a drawing."""
+    game = WEB.parent / "deeproot"
+    blocks = load_file(game / "blocks.py")
+    art, actors = ((WEB / "src" / name).read_text() for name in ("art.js", "actors.js"))
+    drawn = names_in(art, "BLOCKS")
+    assert set(blocks.PALETTE) <= drawn
+    made = {drop for block in blocks.BLOCKS if block.drop for drop in block.drop[:1]}
+    items = made | set(blocks.RECIPES) | set(blocks.TOOLS) | set(blocks.WEAPONS) | set(blocks.ARMOUR)
+    items |= set(blocks.FOOD) | set(blocks.PLACEABLE) | {"heartseed"}
+    assert items <= names_in(art, "ITEMS") | drawn
+    table = (game / "engine.py").read_text().split("KINDS: dict[str, Kind] = {", 1)[1].split("}", 1)[0]
+    creatures = set(re.findall(r'"(\w+)": Kind', table))
+    assert creatures
+    assert creatures == names_in(actors, "CREATURES")
 
 
 def test_other_files_are_refused():
