@@ -8,10 +8,10 @@ host built on [mGBA](https://mgba.io).
 From the repository root, once:
 
 ```bash
-playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/setup.sh
 ```
 
-It needs git, CMake and a C and C++ compiler, and downloads mGBA's source. Then:
+It needs git, CMake and a C and C++ compiler, and downloads mGBA's source. It says how to get what is missing. Then:
 
 ```bash
 uv run python playtest_environments/pl/playglutamate/dendrology_battle/environment/play.py
