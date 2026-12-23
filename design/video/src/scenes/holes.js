@@ -110,7 +110,7 @@ function board(ctx, t, env) {
   ctx.globalAlpha = iris;
   ctx.fillStyle = COLOR.ink;
   ctx.beginPath();
-  ctx.roundRect(68, 58, 830, 88, 18);
+  ctx.roundRect(68, 58, 1030, 88, 18);
   ctx.fill();
   ctx.globalAlpha = 1;
 
