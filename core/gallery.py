@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -80,6 +81,11 @@ class GameCard:
     @property
     def name(self) -> str:
         return self.home.name
+
+    @property
+    def short(self) -> str:
+        """For a small card: `Some Game, level 1` is just `Some Game`."""
+        return re.sub(r", level \d+$", "", self.title)
 
 
 def games() -> list[GameCard]:
@@ -336,8 +342,8 @@ def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
     more = "How agents did" if attempts else "Challenges"
     return f"""<article class="tile front">
 {link}<img src="/thumb/{escape(game.id)}" alt="" width="800" height="500">
-<strong>{escape(game.title)}</strong></a>
-<div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}{more}<span class="unseen">
+<strong>{escape(game.short)}</strong></a>
+<div class="buttons">{button}{link.replace("<a ", '<a class="button more-of" ')}{more}<span class="unseen">
 in {escape(game.title)}</span></a></div><p class="state" role="status"></p>
 </article>"""
 

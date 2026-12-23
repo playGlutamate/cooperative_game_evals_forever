@@ -30,6 +30,7 @@ YOURS = f"""<article class="tile yours">
 <p>Small steps, starting from a game that already works.</p></article>"""
 FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
+SOCIAL_SIZE = (1280, 640)
 TITLE = re.compile(r"<title>.*?</title>")
 SUFFIXES = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg"}
 
@@ -106,16 +107,21 @@ def _head(words: str, address: str) -> str:
     tags += '<link rel="icon" href="logo.svg">'
     if not address:
         return tags
-    preview = _preview(NAME, words, f"{address.rstrip('/')}/", f"{address.rstrip('/')}/social_card.png")
+    preview = _preview(
+        NAME, words, f"{address.rstrip('/')}/", f"{address.rstrip('/')}/social_card.png", SOCIAL_SIZE
+    )
     return f"{tags}\n{preview}"
 
 
-def _preview(title: str, words: str, page: str, picture: str) -> str:
+def _preview(title: str, words: str, page: str, picture: str, size: tuple[int, int]) -> str:
     """What chats and social sites show for a link. They need the full address of the picture."""
     tags = {
         "og:title": title,
         "og:description": words,
         "og:image": picture,
+        "og:image:width": str(size[0]),
+        "og:image:height": str(size[1]),
+        "og:image:alt": title,
         "og:url": page,
         "og:type": "website",
         "twitter:card": "summary_large_image",
@@ -157,6 +163,7 @@ def _attempt(shown: Gallery, name: str, address: str) -> str:
         replay.attempt_note(attempt.record),
         f"{top}/replays/{name}.html",
         f"{top}/cards/{name}.png",
+        cards.SIZE,
     )
     return page.replace("<title>", f"{words}<title>", 1)
 

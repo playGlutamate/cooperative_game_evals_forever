@@ -54,7 +54,7 @@ details { margin-top: 10px; } summary { min-height: 32px; cursor: pointer; font-
 @media (max-width: 860px) { .game { grid-template-columns: 1fr; } .game .front { position: static; } }
 @media (max-width: 560px) {
   .game .poster { display: none; } .game h2 { margin-top: 0; }
-  .tiles { grid-template-columns: 1fr 1fr; gap: 20px 14px; } .tile strong { font-size: 17px; } .tile .button { width: 100%; justify-content: center; padding-inline: 8px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 20px 14px; } .tile strong { font-size: 17px; } .tile .button { width: 100%; justify-content: center; padding-inline: 8px; } .tile .button + .more-of { width: auto; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 5px; }
   .tasks { gap: 24px; } .task { display: grid; grid-template-columns: 116px 1fr; column-gap: 14px; align-items: start; } .task > * { grid-column: 2; } .task > img { grid-column: 1; grid-row: 1 / span 6; } .task h4 { margin-top: 0; font-size: 17px; } .task details { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

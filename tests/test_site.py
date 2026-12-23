@@ -3,6 +3,7 @@ import re
 from urllib.parse import unquote
 
 import pytest
+from PIL import Image
 
 from core import scaffold, site
 from core.errors import UsageError
@@ -105,3 +106,8 @@ def test_a_visitor_gets_links_where_the_local_page_has_commands(repo, tmp_path, 
     assert where in found and "Give it to a model" not in page
     [play] = set(re.findall(r'<a class="button play"[^>]*>', page))
     assert "target" not in play, "Back should lead to the gallery"
+
+
+def test_previews_state_the_true_size_of_their_picture():
+    with Image.open(site.MEDIA / "social_card.png") as card:
+        assert card.size == site.SOCIAL_SIZE
