@@ -101,7 +101,7 @@ export function drawHole(ctx, art, x, y, size, depth) {
   ctx.restore();
 }
 
-/** The hole that the fourth test gives the agent, and white digits to read on it. */
+/** The hole that the fourth challenge gives the agent, and white digits to read on it. */
 export async function loadHoleArt(env) {
   const hole = await env.image(`${env.LEVEL}/derived_tasks/add_hole_mechanic/task/workspace/art/hole.png`);
   const digits = document.createElement("canvas");
