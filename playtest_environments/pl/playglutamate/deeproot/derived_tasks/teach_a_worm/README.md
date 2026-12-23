@@ -41,8 +41,14 @@ How the plain search gets there, in bites on 300 other lives. These happen to be
 | Two processes, 3 searches | 0.87–0.98 | 1.04–1.13 | 1.15–1.27 | 1.24–1.34 | 1.34–1.36 | 1.44–1.45 |
 | One CPU in the task's container, 4 searches | 0.12–0.13 | 0.17–0.85 | 0.95–1.11 | 1.15–1.22 | 1.21–1.28 | 1.27–1.36 |
 
-So a search that works needs about 20 of the 120 minutes, and there is time for one that fails. All searches use one method, by one
-author. **No model has attempted the task yet.**
+So a search that works needs about 20 of the 120 minutes, and there is time for one that fails. They all use one method, by one
+author.
+
+[Another way to search](training/second_search.py), an evolution strategy by another agent, who had read only the instruction and
+this page, worked at its first attempt. On the 1,000 open lives its worm took 1.38 bites after 9 minutes with one process, and
+another worm 1.44 after 8.5 minutes with four, on a faster machine than the task's container may be.
+
+**No model has attempted the task yet.**
 
 ## Sit in the agent's place
 
