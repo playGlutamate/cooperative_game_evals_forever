@@ -46,6 +46,8 @@ ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
 RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
 # How the detail of a check starts when this machine cannot run the game. It says nothing about the rollout.
 NOT_PLAYED = "NOT PLAYED BACK"
+SKIPPED = "SKIPPED"
+PLAYBACK = "replay plays back identically"
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -389,19 +391,24 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
     checks = [
         Check("replay environment matches", replay.environment == environment_id, replay.environment),
     ]
-    name = "replay plays back identically"
     directory = environment_directory(environment_id)
     if replay.meta.get("resimulate") is False:
-        return [*checks, Check(name, passed=True, detail="SKIPPED: the replay sets meta.resimulate = false")]
+        return [
+            *checks,
+            Check(PLAYBACK, passed=True, detail=f"{SKIPPED}: the replay sets meta.resimulate = false"),
+        ]
     if not (directory / "environment.toml").is_file():
-        return [*checks, Check(name, passed=True, detail="SKIPPED: this environment cannot be loaded here")]
+        return [
+            *checks,
+            Check(PLAYBACK, passed=True, detail=f"{SKIPPED}: this environment cannot be loaded here"),
+        ]
     try:
         problem = resimulate(load_environment(directory), replay)
     except UnavailableError as error:
-        return [*checks, Check(name, passed=False, detail=f"{NOT_PLAYED}: {error}")]
+        return [*checks, Check(PLAYBACK, passed=False, detail=f"{NOT_PLAYED}: {error}")]
     except BAD_DATA as error:
         problem = f"playback stopped with {error!r}"
-    return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
+    return [*checks, Check(PLAYBACK, problem is None, problem or f"{len(replay.steps)} steps")]
 
 
 def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Check:
@@ -505,10 +512,14 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
 
 def cmd_validate(args: argparse.Namespace) -> bool:
     """Fails also when a game could not run, because a check that did not happen must not look like one."""
-    total = failed = 0
+    total = failed = played = skipped = 0
     not_played: Counter[str] = Counter()
     for name, checks in validate():
         total += 1
+        for check in checks:
+            if check.name == PLAYBACK and not check.detail.startswith(NOT_PLAYED):
+                skipped += check.detail.startswith(SKIPPED)
+                played += not check.detail.startswith(SKIPPED)
         waiting = [c for c in checks if c.detail.startswith(NOT_PLAYED)]
         if waiting and not args.all:
             not_played[Path(name).parts[3]] += 1
@@ -519,7 +530,9 @@ def cmd_validate(args: argparse.Namespace) -> bool:
             print(name)
         for item in shown:
             print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
-    print(f"{total} checked, {failed} failed")
+    print(f"{total} checked, {failed} failed. {played} replays were played again, move by move")
+    if skipped:
+        print(f"{skipped} replays cannot be played again, so their moves were not compared")
     for game, count in not_played.items():
         print(f"{count} replays of {game} were not played back: this machine cannot run that game yet.")
     if not_played:

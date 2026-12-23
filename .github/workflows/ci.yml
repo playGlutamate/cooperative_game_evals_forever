@@ -130,3 +130,6 @@ jobs:
       - run: uv run python -m core.cli probe
       # The two that are left out run in slow-tests, one after the other.
       - run: uv run python -m core.cli check all --parallel 3 $SCOPE --without patch_turbosmak --without patch_turbosmak_no_emulator
+      # The graders look again at each attempt that a pull request posts or edits.
+      - if: github.event_name == 'pull_request'
+        run: uv run python -m core.cli regrade --compare --changed-since HEAD^1

@@ -13,7 +13,8 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from core import tasks
-from core.affected import affected, changed_files, is_harmless, reaches_every_task
+from core.affected import affected, changed_attempts, changed_files, is_harmless, reaches_every_task
+from core.submissions import SUBMISSION
 
 GAMES = "playtest_environments/"
 # The job `slow-tests` has the grader tests of this game, and checks these two tasks alone on a machine.
@@ -61,13 +62,15 @@ def make_plan(changed: Iterable[str]) -> Plan:
     if not test_all:
         names = {here[game].name for game in touched}
         touched |= {path for path, game in here.items() if any(_mentions(game, name) for name in names)}
+    # That job also grades posted attempts again.
+    graded = [folder for folder in changed_attempts(files) if (folder / SUBMISSION).is_file()]
     names = {game.rsplit("/", 1)[-1] for game in touched}
     tests = " ".join(["tests", *sorted(touched)])
     return Plan(
         tests="" if test_all or not PLAIN.fullmatch(tests.replace(" ", "")) else tests,
         games=test_all or bool(touched),
         slow=check_all or SLOW_GAME in names or any(t.path.name in SLOW_TASKS for t in chosen),
-        tasks=any(t.path.name not in SLOW_TASKS for t in chosen),
+        tasks=any(t.path.name not in SLOW_TASKS for t in chosen) or bool(graded),
         systems=test_all or any(f.startswith("tests/") for f in files) or bool(names & set(PORTABLE_GAMES)),
     )
 

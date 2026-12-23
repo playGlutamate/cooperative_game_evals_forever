@@ -6,14 +6,16 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import tarfile
 from argparse import Namespace
 
 import pytest
 
-from core import cli, runner, submissions
+from core import cli, runner, submissions, tasks
 from core.containers import keep_plain_files
 from core.errors import UsageError
+from core.plan import make_plan
 from core.rollouts import check_rollout, load_record, scan_private
 from core.submissions import SUBMISSION, contents, is_as_packed, pack, unpack
 from interfaces import PlayerModel, Verdict
@@ -58,7 +60,7 @@ def test_an_honest_record_is_confirmed(repo, grader, monkeypatch, tmp_path, caps
     assert runner.differences(folder) == []
     before = (folder / "rollout.json").read_bytes()
     for given in (folder, folder.parent):
-        assert cli.cmd_regrade(Namespace(run_folder=given, compare=True))
+        assert cli.cmd_regrade(Namespace(run_folder=given, compare=True, changed_since=None))
         assert "exactly what the record says" in capsys.readouterr().out
     assert (folder / "rollout.json").read_bytes() == before
 
@@ -67,7 +69,7 @@ def test_a_forged_verdict_is_found(repo, grader, monkeypatch, tmp_path, capsys):
     record, folder = attempt(monkeypatch, tmp_path, repo.task, 1)
     forged = Verdict(passed=True, reward=1.0, summary="3 moves")
     write_json(folder / "rollout.json", dataclasses.replace(record, verdict=forged))
-    assert not cli.cmd_regrade(Namespace(run_folder=folder, compare=True))
+    assert not cli.cmd_regrade(Namespace(run_folder=folder, compare=True, changed_since=None))
     assert "passed is False, but the record says True" in capsys.readouterr().out
 
 
@@ -89,7 +91,7 @@ def test_it_says_why_an_attempt_cannot_be_graded_again(repo, grader, monkeypatch
     with pytest.raises(UsageError, match="has changed since"):
         runner.differences(folder)
     with pytest.raises(UsageError, match=r"no rollout\.json"):
-        cli.cmd_regrade(Namespace(run_folder=tmp_path, compare=True))
+        cli.cmd_regrade(Namespace(run_folder=tmp_path, compare=True, changed_since=None))
 
 
 def test_a_huge_submission_is_left_out_and_the_person_is_told(repo, grader, monkeypatch, tmp_path):
@@ -184,7 +186,7 @@ def test_a_difference_is_not_an_accusation_if_a_program_was_run(
 ):
     monkeypatch.setattr(cli, "differences", lambda folder: ["reward is 0.4, but the record says 0.5"])
     monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(repo.task, kind=kind))
-    assert not cli.cmd_regrade(Namespace(run_folder=repo.rollout, compare=True))
+    assert not cli.cmd_regrade(Namespace(run_folder=repo.rollout, compare=True, changed_since=None))
     assert ("does not have to mean" in capsys.readouterr().out) is doubt
 
 
@@ -279,3 +281,64 @@ def test_hard_links_programs_and_empty_files_survive(tmp_path):
         "one": b"same", "two": b"same", "empty": b"", "run.sh": b"#!/bin/sh\n",
     }  # fmt: skip
     assert (tmp_path / "back" / "run.sh").stat().st_mode == (folder / "run.sh").stat().st_mode
+
+
+@pytest.fixture
+def posted(repo, grader, monkeypatch, tmp_path):
+    """An attempt in the repository, and what git would call its files."""
+    record, made = attempt(monkeypatch, tmp_path, repo.task, 3)
+    folder = repo.task.path / "rollouts" / record.model / record.run_id
+    shutil.copytree(made, folder)
+    names = [f.relative_to(tasks.ENVIRONMENTS.parent).as_posix() for f in folder.iterdir()]
+    monkeypatch.setattr(cli, "changed_files", lambda since: names)
+    return folder
+
+
+def grade_changed(**other):
+    return cli.cmd_regrade(
+        Namespace(**{"run_folder": None, "compare": True, "changed_since": "main"} | other)
+    )
+
+
+def test_a_pull_request_with_an_honest_attempt_passes(posted, capsys):
+    assert grade_changed()
+    said = capsys.readouterr().out
+    assert "1 posted attempts changed, and 1 of them" in said and f"ok   {posted.parent.name}/" in said
+
+
+def test_a_pull_request_with_a_forged_attempt_fails(posted, monkeypatch, capsys):
+    record = load_record(posted)
+    write_json(
+        posted / "rollout.json",
+        dataclasses.replace(record, verdict=Verdict(passed=True, reward=1.0, summary="9 moves")),
+    )
+    assert not grade_changed()
+    assert "summary is '3 moves', but the record says '9 moves'" in capsys.readouterr().out
+    # The grader of such a task runs the agent's program, which can do better one time than another.
+    find = cli.find_task
+    monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(find(name), kind="workspace"))
+    assert grade_changed()
+    assert "look " in capsys.readouterr().out
+
+
+def test_an_attempt_without_what_was_handed_in_needs_no_docker(posted, monkeypatch, capsys):
+    (posted / SUBMISSION).unlink()
+    monkeypatch.setattr(cli.doctor, "require", lambda what: pytest.fail("asked for Docker"))
+    assert grade_changed()
+    assert "1 posted attempts changed, and 0 of them" in capsys.readouterr().out
+    shutil.rmtree(posted)
+    assert grade_changed()
+    assert "0 posted attempts changed" in capsys.readouterr().out
+
+
+def test_changed_since_goes_only_with_compare(posted):
+    for wrong in ({"compare": False}, {"run_folder": posted}, {"changed_since": None}):
+        with pytest.raises(UsageError):
+            grade_changed(**wrong)
+
+
+def test_a_posted_attempt_gets_the_job_that_grades_it(posted):
+    file = (posted / "rollout.json").relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+    assert make_plan([file]).tasks
+    (posted / SUBMISSION).unlink()
+    assert not make_plan([file]).tasks

@@ -90,13 +90,17 @@ the attempt. The first 26 attempts have no `submission.tar`: they were posted be
 A difference does not always mean that the record is wrong. Some graders run a program that the agent wrote, such as a bot,
 and that can do a little better or worse with the speed of the machine and with chance. Grade it a few times.
 
+A pull request that posts or edits attempts gets this check too. A difference fails it, unless the grader may run the agent's
+program (tasks of kind `workspace`): then a person must look.
+
 ## Check rollouts before posting
 
 ```bash
 uv run python -m core.cli validate
 ```
 
-It prints only what is wrong, then one line with the count. `--all` shows every check. Every posted rollout must:
+It prints only what is wrong, then how many it checked and how many replays it played again. `--all` shows every
+check. Every posted rollout must:
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;

@@ -23,7 +23,7 @@ def run_command(*words):
 
 def test_only_problems_are_shown_unless_asked(repo, capsys):
     assert run_command("validate")
-    assert capsys.readouterr().out == "1 checked, 0 failed\n"
+    assert capsys.readouterr().out == "1 checked, 0 failed. 1 replays were played again, move by move\n"
     write_json(repo.rollout / "rollout.json", make_record(repo.task, has_replay=False))
     assert not run_command("validate")
     out = capsys.readouterr().out
@@ -99,7 +99,9 @@ def test_playback_can_start_anywhere_or_be_skipped(repo, capsys):
     modified = dataclasses.replace(later, outcome=Status.WON, meta={"resimulate": False})
     write_json(repo.rollout / "replay.json", modified)
     assert run_command("validate", "--all")
-    assert "SKIPPED" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "SKIPPED" in said
+    assert "0 replays were played again, move by move\n1 replays cannot be played again" in said
 
 
 # Joined at run time so that secret scanners do not trip over this file.
@@ -251,7 +253,8 @@ def test_a_game_that_cannot_run_here_is_one_line_and_not_a_broken_rollout(repo, 
     monkeypatch.setattr(rollouts, "load_environment", unavailable)
     assert not run_command("validate"), "a check that did not happen is not a pass"
     said = capsys.readouterr().out
-    assert "1 checked, 0 failed\n1 replays of counter were not played back" in said
+    assert "1 checked, 0 failed. 0 replays were played again" in said
+    assert "\n1 replays of counter were not played back" in said
     assert "library" not in said
     run_command("validate", "--all")
     assert "the library is not there" in capsys.readouterr().out

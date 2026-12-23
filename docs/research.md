@@ -21,7 +21,7 @@ played. You can study all of it without running a model.
   task's limits were kept, or who played. Dendrology Battle needs its emulator built first.
 - **Files that an agent handed in: not yet.** The other 12 attempts were graded on files, such as a picture or a patched ROM.
   You can read the log and the verdict, but the files are not posted, so you cannot grade them again. Where such an attempt
-  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed. `multi_view` is in
+  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts these apart. `multi_view` is in
   between: its winning moves can be replayed, but the map it handed in, 92% or 100% right, cannot be checked.
 - **The grader does not listen to the agent.** It runs in a container of its own and works from the moves or files alone.
   [Architecture](architecture.md#one-attempt) has the details, and `probe` tests the limits on your machine.
