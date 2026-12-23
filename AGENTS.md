@@ -15,7 +15,7 @@ tried on Linux only, not yet on Windows or macOS.
 ## 1. Set up
 
 ```bash
-uv sync --all-extras
+uv sync
 uv run python -m core.cli doctor
 ```
 
@@ -81,6 +81,7 @@ players it has, and which models have tried it. The name above a task's title is
 
 ```bash
 uv run python -m core.cli doctor run
+uv sync --all-extras    # once: adds the Claude runner, about 160 MB
 uv run python -m core.cli run predict_the_board --model claude-haiku-5-5
 ```
 
@@ -113,6 +114,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/authoring-tasks.md](docs/auth
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+uv sync --all-extras    # mypy also reads the code that runs models
 uv run mypy
 uv run pytest -n auto
 ```

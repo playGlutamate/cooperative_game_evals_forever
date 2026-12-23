@@ -47,7 +47,7 @@ jobs:
       - run: uv run python -m core.cli replay --gif four_carrots.local.gif
       - run: uv run python -m core.cli replay deeproot --html deeproot.local.html
       - run: uv run pytest -n auto tests
-      - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment
+      - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page
   slow-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20

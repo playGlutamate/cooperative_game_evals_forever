@@ -1,6 +1,6 @@
 """What is particular to this task."""
 
-# Too large to be found by generating worlds until one looks the same.
+# Drawn at random. Do not choose others because of a score.
 SEEDS = (
     105_541_839_487_358, 116_325_253_823_810, 269_521_459_779_038, 162_260_360_080_089, 218_435_921_131_416,
     64_865_297_943_520, 96_319_113_181_756, 31_623_032_285_290, 93_997_194_679_604, 116_241_703_942_191,

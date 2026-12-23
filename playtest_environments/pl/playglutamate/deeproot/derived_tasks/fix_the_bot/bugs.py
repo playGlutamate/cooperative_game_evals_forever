@@ -1,8 +1,14 @@
-"""The five faults of the broken bot. Run this file to write it again after the reference bot has changed."""
+"""The five faults of the broken bot. Run this file to write it again after the reference bot has changed.
+
+With `--measure` it plays the reference bot with only one of the faults, on 200 open worlds, instead.
+"""
 
 from __future__ import annotations
 
+import sys
+from multiprocessing import Pool
 from pathlib import Path
+from types import ModuleType
 
 HERE = Path(__file__).resolve().parent
 REFERENCE = HERE.parents[1] / "reference_bot" / "bot.py"
@@ -42,6 +48,37 @@ def break_it(source: str, names: tuple[str, ...] = tuple(name for name, _, _ in 
     return source
 
 
+def wins(job: tuple[str, int]) -> bool:
+    name, seed = job
+    sys.path[:0] = [str(REFERENCE.parent)]
+    from bot import trained
+    from train import MAX_STEPS, Game
+
+    module = ModuleType("broken")
+    sys.modules["broken"] = module
+    module.__file__ = str(REFERENCE)
+    exec(compile(break_it(REFERENCE.read_text(encoding="utf-8"), (name,)), name, "exec"), module.__dict__)
+    game, bot = Game(seed), module.Bot(trained())
+    while game.status == "playing" and game.step_count < MAX_STEPS:
+        action = bot.act(game.observe())
+        try:
+            game.step(action["name"], action.get("args"))
+        except ValueError:
+            game.step("wait")
+    return game.status == "won"
+
+
+def measure() -> None:
+    seeds = range(3000, 3200)
+    with Pool() as pool:
+        for name, _, _ in BUGS:
+            won = sum(pool.map(wins, [(name, seed) for seed in seeds], chunksize=4))
+            print(f"{name}: {won} of {len(seeds)}", flush=True)
+
+
 if __name__ == "__main__":
+    if "--measure" in sys.argv:
+        measure()
+        sys.exit()
     BROKEN.write_text(break_it(REFERENCE.read_text(encoding="utf-8")), encoding="utf-8")
     print(f"wrote {BROKEN}")
