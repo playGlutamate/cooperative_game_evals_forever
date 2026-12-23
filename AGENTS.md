@@ -3,6 +3,9 @@
 You are in a repository of games, tasks built on them, and recorded attempts ("rollouts"). Run every command from the
 repository root, the folder that holds this file. Do the steps in order and compare what you see with what is written.
 
+Two commands are silent for a long time, and that is normal: `check` for some minutes the first time, and `run` for as long as
+the attempt lasts. Give them a long time limit, or run them in the background. Do not stop them because nothing is printed.
+
 ## 1. Set up
 
 ```bash
@@ -48,13 +51,14 @@ uv run python -m core.cli play --moves URR
 Success: one line of JSON that contains `"status": "playing", "moves": 3`. Every call starts a new game, so send all your
 moves each time.
 
-For a person, `uv run python -m core.cli play` opens the game in the browser. It also **keeps running until it is stopped**.
+For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` waits for typed numbers in the
+terminal. Both **keep running until they are stopped**.
 
 ## 5. Test a task (needs Docker)
 
 ```bash
 uv run python -m core.cli list
-uv run python -m core.cli check basic_play_test
+uv run python -m core.cli check predict_the_board
 ```
 
 Success: `list` prints one task per line, and `check` prints two lines that start with `ok`. The last part of a task's id
@@ -66,8 +70,11 @@ is enough as its name.
 
 ```bash
 uv run python -m core.cli doctor run
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5
+uv run python -m core.cli run predict_the_board --model claude-haiku-5-5
 ```
+
+`predict_the_board` is short and suits a small model. `run starter` runs a list of such tasks, and
+[docs/models.md](docs/models.md) says how much each one shows the model.
 
 Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
 that the attempt could not be made: read the message, fix that and run it again.
@@ -78,7 +85,8 @@ a key into the chat, and never write one into a file.
 
 ## 7. Change something
 
-To add a game, start with the command below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
+To add a game, [docs/first-task.md](docs/first-task.md) leads you through it in eight small steps. It starts with the commands
+below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
 
 ```bash
 uv run python -m core.cli new newcomer/pebbles
@@ -97,6 +105,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 
 Success: `All checks passed!`, `... files already formatted`, `Success: no issues found`, and a last line with `passed`
 and without `failed`. Tests of a game that `doctor` lists as `skipped` count as `skipped` here too.
+The tests take one to six minutes. To be quicker while you work, name a folder: `uv run pytest <folder>`.
 
 ## Never do this
 

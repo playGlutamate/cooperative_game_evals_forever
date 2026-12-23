@@ -25,6 +25,9 @@ is at `y - 1`, and your head is at `y + 1`. You reach about 4 blocks.
 A block can be mined only if one of its sides is open. If you mine the block under your feet, you fall into the hole. You
 can step up one block, but not two. Falling more than 3 blocks hurts.
 
+For example, you stand at `34, 29, 33`. The ground under you is `34, 28, 33`. The place beside your feet to the east is
+`35, 29, 33`. If the ground there, `35, 28, 33`, is solid, you can put a block on it.
+
 ## Things to make
 
 | Item | Needs | Where |

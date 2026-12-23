@@ -73,10 +73,18 @@ in the real containers, and not yet with a real agent.
 
 ## Which task first?
 
-`predict_the_board` suits a small model. It needs no pictures, gives its rules in writing, and grades ten questions that
-climb from easy to hard, so the verdict shows how far the model got. `first_night` is the next step: a game with simple
-tools, explained rules and four goals that each count. The play tasks also give partial credit, but expect
-the model to find out the rules by itself.
+`uv run python -m core.cli run starter --model <model>` runs four tasks for small models, one after the other. All give credit
+for each part that is solved. The list is in `benchmarks/starter.toml`.
+
+| Task | The prompt | What a solution shows the model in all | Note |
+|---|---|---|---|
+| `predict_the_board` | 3,000 characters | 1,800 for the questions, and its own work | Ten questions from easy to hard, each counts |
+| `first_night` | 2,400 | 6,100, and 1,300 for each look around | Simple tools, explained rules, and four goals that each count |
+| `basic_play_test` | 1,400 | 3,200 | The model has to find out the rules by itself, so expect much more |
+| `through_the_wood` | 2,300 | 150,000 for a whole won run | Every floor counts. A small context fills up long before the end |
+
+As a rough guide, four characters are one token. The numbers were measured on our own solutions, without what the model itself
+writes. Only `basic_play_test` has been run by models so far. That the others suit small models is what we expect, not a result.
 
 ## What is the same for every model
 
