@@ -41,5 +41,14 @@ uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/eval
 uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/train.py --quick
 ```
 
+## Two bots in one world
+
+`pair.py` has four ways of sharing the fight when the worm can only be hurt together, `train_pair.py` trains each
+with the same budget, and `evaluate_pair.py` compares them on 200 worlds: 0 wins for two that ignore each other, 35
+for a coin toss, 61 for fixed parts without words, and 111 for the pair that talks. On the curve's 40 seeds that pair
+won 29, so the choice of the best round flattered it. Data: `training/pair/`. Seed 4242, chosen before it was played:
+`run_pair.py agreeing --seed 4242` wins and `knowing` loses, both recorded in `environment/films/`.
+
 **Spoiler:** this folder holds a solution to the tasks that ask for a bot. No agent's container contains it, except
-for the damaged copy in [Fix the bot](../derived_tasks/fix_the_bot).
+for the damaged copy in [Fix the bot](../derived_tasks/fix_the_bot) and the single bot in
+[Two bots, one world](../derived_tasks/two_bots_one_world).
