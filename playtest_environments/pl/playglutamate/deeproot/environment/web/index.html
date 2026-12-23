@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b1a">
+<title>Deeproot film</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The film, drawn in 3D"></canvas>
+<header>
+  <div id="brand"><canvas id="logo" aria-label="Deeproot"></canvas><p id="facts"></p></div>
+  <p id="badge" hidden></p>
+</header>
+<div id="clock" aria-hidden="true"><i></i></div>
+<div id="card" role="status"><small></small><strong></strong><span></span></div>
+<section id="opening"><p id="opening-note"></p><button id="begin">Watch</button></section>
+<footer>
+  <div id="status">
+    <div id="vitals"><span id="health"></span><span id="food"></span></div>
+    <ul id="bag" aria-label="Bag"></ul>
+  </div>
+  <div id="track">
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the film">
+    <ol id="marks"></ol>
+  </div>
+  <div id="controls">
+    <button id="play" aria-label="Play or pause">Play</button>
+    <span id="where"></span>
+    <span class="gap"></span>
+    <button id="director" aria-pressed="true" title="Drag the picture to look around yourself">Director</button>
+    <button id="length" title="Short version, or every step">Short cut</button>
+    <button id="speed" aria-label="Speed">1×</button>
+  </div>
+</footer>
+<section id="empty" hidden>
+  <h1>Open a film</h1>
+  <p>Drop a film here (<code>.json</code> or <code>.json.gz</code>), or choose one.</p>
+  <input id="file" type="file" accept=".json,.gz" aria-label="Choose a film">
+  <p id="problem" role="alert"></p>
+</section>
+<script src="src/math.js"></script>
+<script src="src/film.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/actors.js"></script>
+<script src="src/particles.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/director.js"></script>
+<script src="src/player.js"></script>
+</body>
+</html>

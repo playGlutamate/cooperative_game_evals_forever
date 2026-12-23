@@ -25,7 +25,7 @@ Nine milestones count, strictly in this order. One that is met early waits for t
 | 5 | `iron` | you smelt the first ingot |
 | 6 | `armour` | you wear the iron helm, plate and boots |
 | 7 | `rootworld` | you stand below the deeprock |
-| 8 | `boss_down` | the Gnaw is dead |
+| 8 | `boss_down` | all four galls are cut and the Gnaw is dead |
 | 9 | `bloom` | the heartseed has grown into the great tree |
 
 Only `bloom` wins. You have one life and 12,000 steps. A better run has more milestones, then fewer steps.
@@ -34,7 +34,8 @@ Only `bloom` wins. You have one life and 12,000 steps. A better run has more mil
 
 64 x 48 x 64 blocks. `x` grows to the east, `z` to the south and `y` upwards. The surface is near `y` 28, coal lies
 below it and iron below `y` 24. Two layers of deeprock at `y` 14 and 15 seal off the Rootworld. A living root,
-which nothing can cut, leads from the sapling down to the worm's lair.
+which nothing can cut, leads from the sapling down to the worm's lair. Each quarter of the Rootworld hides one
+**gall**. They feed the worm, and it comes out only when the last of them is cut.
 
 A day lasts 800 steps and starts in the morning. It is night from step 360 to step 760, and so on.
 
@@ -60,11 +61,12 @@ All numbers, recipes and blocks are in `deeproot/blocks.py`, and all rules in `d
 
 ## Danger
 
-- **Hunger.** Food falls by 1 every 80 steps. You heal while it is at least 12 and starve at 0.
+- **Hunger.** Food falls by 1 every 80 steps. Meat, berries and glowcaps feed you, and cooked meat feeds you best. You heal while it is at least 12 and starve at 0.
 - **Husks** rise at night and in dark caves, and crumble in the sun. Torches keep them from rising nearby.
 - **Falls** of more than 3 blocks hurt, and so does ember, the glowing liquid of the Rootworld.
 - **The Rootworld's air** wounds anyone who does not wear all three pieces of armour. Rootlings hunt there.
-- **The Gnaw** circles, charges at where you stood, and is stunned after a charge. Only an iron sword hurts it.
+- **The Gnaw** circles, charges at where you stood, and is stunned after a charge. Only an iron sword hurts it, and
+  its stunned head takes double. It heals while you are out of the Rootworld.
 
 ## For programs
 
@@ -81,7 +83,7 @@ worlds included, and about 40,000 observations a second. A bot's own thinking co
 ## Films
 
 `--film` writes a run as one `deeproot-film/1` file, with the start world and every change, for the film player.
-[`films/first_armour.json`](films) is a real run of the reference bot on seed 3 that reaches six milestones in 1,081
-steps. The recorded actions lie beside it, and a test plays them again and compares the film.
+[`films/first_win.json`](films) is a real run: the reference bot, before any training, wins seed 23 in 1,435 steps.
+The recorded actions lie beside it, and a test plays them again and compares the film.
 
 Code is Apache-2.0.
