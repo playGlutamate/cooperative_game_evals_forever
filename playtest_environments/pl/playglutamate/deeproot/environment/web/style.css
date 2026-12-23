@@ -146,6 +146,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #pad button { padding: 0; font-size: 18px; touch-action: none; user-select: none; }
 .touch { display: none; }
 @media (pointer: coarse) { #pad { display: grid; } .touch { display: block; } }
+@media (max-height: 480px) { #pad { bottom: 62px; grid-template-rows: 44px 44px; } #help { max-height: calc(100dvh - 12px); padding: 8px 14px; } #help h2 { margin-bottom: 4px; font-size: 15px; } #help dl { margin-bottom: 6px; gap: 2px 14px; font-size: 13px; } }
 @media (max-width: 640px) {
   header { left: 14px; right: 70px; } #clock { right: 14px; }
   #logo { height: 26px; }
