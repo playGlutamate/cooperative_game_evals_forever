@@ -24,9 +24,9 @@ body:
     attributes:
       label: Do you want to build it?
       options:
-        - Yes
-        - Yes, with some help
-        - No, anyone may take it
+        - "Yes"
+        - "Yes, with some help"
+        - "No, anyone may take it"
     validations:
       required: true
   - type: checkboxes
