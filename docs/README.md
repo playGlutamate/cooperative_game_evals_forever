@@ -10,6 +10,7 @@ in nine steps with pictures.
 | Look up how tasks work, and make one that is hard to fake | [Authoring a task](authoring-tasks.md) |
 | See how the agents did | [Results](results.md) |
 | Hear what the agents thought of the games | [What agents said](playtest-notes.md) |
+| Use the tasks or the attempts in your own research | [For researchers](research.md) |
 | Watch, check or search recorded attempts | [Rollouts](rollouts.md) |
 | Understand how the repository fits together | [Architecture](architecture.md) |
 
