@@ -27,7 +27,8 @@ MEMORY = 512 * 1024 * 1024
 MAX_FILES = 200
 MAX_BYTES = 20 * 1024 * 1024
 MAX_ANSWER = 64 * 1024
-ERRORS_KEPT = 64 * 1024
+# What a bot may print. Beyond it, printing raises an error in the bot.
+MOST_PRINTED = 64 * 1024 * 1024
 ENVIRONMENT = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
 # The kernel counts processes per user across containers, so runs side by side need different users.
 USER = random.SystemRandom().randrange(100_000, 2_000_000)
@@ -69,7 +70,7 @@ def _enter() -> None:
     os.chdir("/bot")
     for limit, value in (
         (resource.RLIMIT_AS, MEMORY),
-        (resource.RLIMIT_FSIZE, ERRORS_KEPT),
+        (resource.RLIMIT_FSIZE, MOST_PRINTED),
         (resource.RLIMIT_NPROC, 1),
         (resource.RLIMIT_CORE, 0),
     ):

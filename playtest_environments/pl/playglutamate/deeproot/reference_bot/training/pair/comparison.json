@@ -24,5 +24,27 @@
    "wins": 111,
    "mean_milestones": 7.525
   }
+ },
+ "untrained": {
+  "knowing": {
+   "games": 200,
+   "wins": 0,
+   "mean_milestones": 6.36
+  },
+  "guessing": {
+   "games": 200,
+   "wins": 35,
+   "mean_milestones": 6.77
+  },
+  "silent": {
+   "games": 200,
+   "wins": 17,
+   "mean_milestones": 6.54
+  },
+  "agreeing": {
+   "games": 200,
+   "wins": 92,
+   "mean_milestones": 7.44
+  }
  }
 }

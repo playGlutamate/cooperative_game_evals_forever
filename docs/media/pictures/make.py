@@ -1,4 +1,4 @@
-"""Draw a small picture for each task of Deeproot and Wickerwood, and a poster for each game.
+"""Draw a small picture for tasks that have no picture from an attempt, and a poster for each game.
 
 uv run python docs/media/pictures/make.py [name ...]    # needs Node with Playwright
 
@@ -17,10 +17,11 @@ import random
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[2]
@@ -292,6 +293,103 @@ def twelve_wells(folder: Path) -> Image.Image:
     return Image.open(shoot(film_page(film), folder / "wells.png", "still&sharp&motion&bare", script))
 
 
+def strange_worms(folder: Path) -> Image.Image:
+    """Four fights against four worms, with the same sensible tactics. None of them is a hidden worm."""
+    strange = module(ROOT / "derived_tasks" / "strange_worms" / "task" / "shared", "strange")
+    recorder = module(ROOT / "environment", "deeproot.film").Recorder
+    films: list[Json] = []
+
+    class Watched(strange.StrangeGame):  # type: ignore[misc, name-defined]
+        def ready(self, worm: Any, luck: random.Random) -> None:
+            super().ready(worm, luck)
+            self.seen = recorder(self)
+
+        def step(self, *action: Any) -> Any:
+            done = super().step(*action)
+            self.seen.frame()
+            films[-1:] = [self.seen.film()]
+            return done
+
+    game, strange.StrangeGame = strange.StrangeGame, Watched
+    files = []
+    try:
+        for n, seed in enumerate((1, 2, 3, 4)):
+            films.append({})
+            strange.fight(strange.Worm.random(random.Random(seed)), strange.Tactics(2, 4, 1, 0, 0, 1), n + 5)
+            frames = films[-1]["frames"]
+            near = [k for k, frame in enumerate(frames) if frame["player"]["act"] == "attack"]
+            place = folder / str(n)
+            place.mkdir()
+            files.append(moment(films[-1], near[len(near) // 2] if near else len(frames) // 2, place))
+    finally:
+        strange.StrangeGame = game
+    return grid(files, 2)
+
+
+def predict_the_board(folder: Path) -> Image.Image:
+    """Four of the ten boards as they are at the start, drawn with the pictures of the game."""
+    task = GAMES / "carrot_count_sheep_level_1" / "derived_tasks" / "predict_the_board" / "task"
+    draw = module(GAMES / "carrot_count_sheep_level_1" / "environment", "carrot_count_sheep.render").draw
+    questions = json.loads((task / "shared" / "questions.json").read_text("utf-8"))
+    sheet = Image.new("RGB", (960, 600), (18, 16, 30))
+    for n, question in enumerate(questions[-4:]):
+        rows = question["board"]
+        cells = [(x, y, letter) for y, row in enumerate(rows) for x, letter in enumerate(row)]
+        state = {
+            "grid": ["".join("." if c in "@123456789" else c for c in row) for row in rows],
+            "players": [[x, y] for x, y, c in cells if c == "@"],
+            "sheep": [[x, y, int(c)] for x, y, c in cells if c.isdigit()],
+        }
+        board = draw(state).convert("RGB")
+        scale = min(470 / board.width, 290 / board.height)
+        size = (round(board.width * scale), round(board.height * scale))
+        left, top = n % 2 * 485 + (475 - size[0]) // 2, n // 2 * 305 + (295 - size[1]) // 2
+        sheet.paste(board.resize(size, Image.Resampling.LANCZOS), (left, top))
+    return sheet
+
+
+def rom_task(name: str) -> Path:
+    return GAMES / "dendrology_battle" / "derived_tasks" / name / "task" / "verifier"
+
+
+def extract_first_frame(folder: Path) -> Image.Image:
+    """The first picture of the ROM, which the task asks for."""
+    screen = Image.open(rom_task("extract_first_frame") / "first_frame.png").convert("RGB")
+    return screen.resize((960, 640), Image.Resampling.NEAREST).crop((0, 20, 960, 620))
+
+
+def extract_sprites(folder: Path) -> Image.Image:
+    """The four sprites that the task asks for."""
+    sheet = Image.new("RGB", (960, 600), (44, 74, 66))
+    for n, file in enumerate(sorted((rom_task("extract_sprites") / "sprites").glob("*.png"))):
+        sprite = Image.open(file).convert("RGBA")
+        scale = 280 // max(sprite.size)
+        sprite = sprite.resize((sprite.width * scale, sprite.height * scale), Image.Resampling.NEAREST)
+        left, top = 240 + n % 2 * 480 - sprite.width // 2, 150 + n // 2 * 300 - sprite.height // 2
+        sheet.paste(sprite, (left, top), sprite)
+    return sheet
+
+
+def extract_audio(folder: Path) -> Image.Image:
+    """The second of sound that the task asks for, as its wave."""
+    with wave.open(str(rom_task("extract_audio") / "reference.wav")) as sound:
+        width, channels = sound.getsampwidth(), sound.getnchannels()
+        data = sound.readframes(sound.getnframes())
+    step = width * channels
+    samples = [
+        int.from_bytes(data[n : n + width], "little", signed=width > 1) for n in range(0, len(data), step)
+    ]
+    middle = 0 if width > 1 else 128
+    most = max(abs(sample - middle) for sample in samples) or 1
+    sheet = Image.new("RGB", (960, 600), (18, 40, 42))
+    pen = ImageDraw.Draw(sheet)
+    for x in range(0, 960, 6):
+        part = samples[len(samples) * x // 960 : max(1, len(samples) * (x + 6) // 960)]
+        high = max(abs(sample - middle) for sample in part) * 270 // most
+        pen.rectangle((x, 300 - high - 2, x + 3, 300 + high + 2), fill=(255, 200, 87))
+    return sheet
+
+
 def wood_page(game: Any) -> str:
     film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
             "picks": [], "result": game.phase if game.phase in ("won", "lost") else "playing"}  # fmt: skip
@@ -351,7 +449,8 @@ def two_walkers(folder: Path) -> Image.Image:
 
 
 TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
-         down_to_the_roots, two_bots_one_world, twelve_wells,
+         down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
+         extract_first_frame, extract_sprites, extract_audio,
          through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
 
 
