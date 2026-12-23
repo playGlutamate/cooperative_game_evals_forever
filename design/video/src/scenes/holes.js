@@ -6,7 +6,7 @@ import { alpha, chips, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
 const beat = (n) => n * BEAT;
-const IRIS = beat(3.55);
+const IRIS = beat(3.6);
 const PUNCH = beat(4);
 const PUSH = beat(5);
 const DROP = PUSH + 0.13;
@@ -137,10 +137,10 @@ function editor(ctx, t) {
   ctx.beginPath();
   ctx.roundRect(96, 420, 1728, 464, 24);
   ctx.fill();
-  type(ctx, "AI WRITES A NEW RULE", 96, 330, 118);
+  type(ctx, "AN AGENT ADDS A RULE", 96, 330, 118);
   type(ctx, "engine.py", 136, 490, 40, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
   type(ctx, "code by Claude Opus 5.6", 1784, 490, 40, { font: FONT.body, weight: 700, align: "right", color: alpha(COLOR.paper, 0.75) });
-  drawDiff(ctx, code, ramp(t, 0.55, 1.15), { x: 126, y: 530, size: 66, width: 1668 });
+  drawDiff(ctx, code, ramp(t, 0.3, 0.78), { x: 126, y: 530, size: 66, width: 1668 });
 }
 
 export default {
