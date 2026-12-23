@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'">
 <title>Replay</title>
 <style>
-:root { --ground: #12312d; --deep: #0c2421; --raised: #1a3d38; --line: #f6efdc2e; --ink: #f6efdc; --soft: #b9cbbf; --gold: #ffc857; --good: #8fdc9a; --bad: #ff9d85; color-scheme: dark; }
+:root { --ground: #0b0d12; --deep: #181b23; --raised: #191d27; --line: #fbf8ef33; --ink: #fbf8ef; --soft: #b5b8c2; --gold: #ffd23f; --good: #46e08a; --bad: #ff6b79; color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0 auto; padding: clamp(16px, 2.4vw, 32px); max-width: 1320px; background: var(--ground); color: var(--ink); font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 h1, h2, h3, p, ul, ol { margin: 0; }
@@ -15,7 +15,7 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 h1 { font-size: clamp(26px, 3vw, 38px); line-height: 1.12; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
 h2 { font-size: 18px; line-height: 1.3; }
 #facts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 12px; color: var(--soft); overflow-wrap: anywhere; }
-#facts b { padding: 1px 12px; border-radius: 5px; background: var(--good); color: #0c2421; }
+#facts b { padding: 1px 12px; border-radius: 5px; background: var(--good); color: #0b0d12; }
 #facts b.bad { background: var(--bad); }
 #facts strong { color: var(--ink); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 20px clamp(20px, 2.5vw, 36px); margin-top: 20px; }
@@ -23,7 +23,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px)
 canvas { display: block; max-width: 100%; max-height: 54vh; margin: 0 auto; border-radius: 6px; }
 #start { position: absolute; inset: 0; margin: auto; width: 88px; height: 88px; border: 0; border-radius: 50%; background: var(--gold); box-shadow: 0 6px 24px #0008; cursor: pointer; }
 #start::before { content: ""; display: block; margin: 0 0 0 34px; border: solid transparent; border-width: 17px 0 17px 28px; border-left-color: #2b2005; }
-#start:hover { background: #ffdc8f; }
+#start:hover { background: #ffe07a; }
 #seats { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: center; margin-bottom: 10px; font-weight: 600; }
 #caption { height: 7.3em; margin-top: 12px; padding: 10px 16px; border-radius: 6px; background: var(--raised); overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 #caption .who, #caption .end { display: block; font-weight: 700; }
