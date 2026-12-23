@@ -167,3 +167,5 @@ Then write down in the two `README.md` files what your game is and what the task
 which license. If you like, add two pictures for `core.cli gallery`: `poster.jpg` in your game's folder, and `picture.jpg` beside
 the task's `README.md`, never inside `task/`. [CONTRIBUTING](../CONTRIBUTING.md) has the rules for a pull request, and
 [authoring tasks](authoring-tasks.md) explains teams, opponents, tasks with a shell, and graders.
+
+To see how every file works, build one by hand: [Put your first game up](first-game.md).
