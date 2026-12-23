@@ -15,7 +15,7 @@ them at the right moment, with few readings to spare.
 |---|---|
 | Tools | `look` (waits for your turn), `dowse(field)`, `dig(field, column, row)`, `say(message)` |
 | Pass | All twelve wells have water |
-| Reward | The share of the wells that have water |
+| Reward | 0.04 for each of the first ten wells with water, then 0.3 for each of the last two |
 | Verdict | One check for the wells on sand and one for those on clay, with readings left and whose rod is wrong |
 
 The village is on the island of [Deeproot](../../environment). The rules are this task's own. They are in
@@ -34,7 +34,8 @@ These teams of programs differ only in how far they trust each other. Each playe
 | Shares the fields out, then compares on clay and repairs what was wrong | 1,000 of 1,000 | 12.0 |
 | Tries all rods together on clay first, and keeps the wrong one off clay | 1,000 of 1,000 | 12.0 |
 
-- **Look at the pass, not at the reward.** Any team that can count gets about 10 of 12. Only the last two wells show whether it noticed.
+- Any team that can count gets about 10 of 12. Only the last two wells show whether it noticed, so they make up most of the
+  reward: 0.4 for ten wells, 0.7 for eleven and 1 for all.
 - There are 20 readings for 12 fields. That is enough to compare, and too few to dowse every field twice.
 - The programs knew what to look for. An agent has to come up with the doubt itself.
 - With luck a team can pass without noticing, if the wrong rod is used on sand only. So one attempt says little.
