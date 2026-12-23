@@ -167,4 +167,5 @@ def test_only_a_right_cartridge_gets_a_replay_that_says_won(tmp_path, right, out
     verify.save_replay(case, [paint(state) for state in case.states], tmp_path, right=right)
     replay = json.loads((tmp_path / "replay.json").read_text())
     assert replay["outcome"] == outcome
+    assert replay["steps"][0]["message"].startswith("The grader plays")
     assert len(list((tmp_path / "frames").glob("*.png"))) == len(replay["steps"]) + 1
