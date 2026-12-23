@@ -21,7 +21,7 @@ https://docs.astral.sh/uv/ first.
 | See something | Step 3 |
 | Play a game | Step 4 |
 | Know whether a task works | Step 5 |
-| Have a Claude model attempt a task | Step 6 |
+| Have a model attempt a task | Step 6 |
 | Change or add something | Step 7 |
 
 ## 3. Watch a recorded game (no Docker, key or account)
@@ -59,9 +59,9 @@ uv run python -m core.cli check basic_play_test
 Success: `list` prints one task per line, and `check` prints two lines that start with `ok`. The last part of a task's id
 is enough as its name.
 
-## 6. Have a model attempt a task (needs Docker and a Claude login)
+## 6. Have a model attempt a task (needs Docker and a model)
 
-**This uses the person's plan or credits. Ask them first.**
+**This uses the person's plan, credits or server. Ask them first.** With a Claude login:
 
 ```bash
 uv run python -m core.cli doctor run
@@ -70,6 +70,10 @@ uv run python -m core.cli run basic_play_test --model claude-haiku-5-5
 
 Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
 that the attempt could not be made: read the message, fix that and run it again.
+
+With OpenAI, or any server that speaks its API, set `OPENAI_API_KEY`, `OPENAI_BASE_URL` or both, and write
+`--model openai:<name>`. [docs/models.md](docs/models.md) has the values for common servers. Never ask the person to paste
+a key into the chat, and never write one into a file.
 
 ## 7. Change something
 

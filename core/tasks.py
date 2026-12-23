@@ -4,26 +4,20 @@ from __future__ import annotations
 
 import difflib
 import hashlib
-import re
 import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from core.errors import UsageError
+from core.models import TOGETHER, VERSUS, seat
 from interfaces import PlayerModel
 from interfaces.serialization import JsonObject
 
 REPO = Path(__file__).resolve().parent.parent
 ENVIRONMENTS = REPO / "playtest_environments"
 TASK_SCHEMA = "cge-task/1"
-
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")
-VERSUS, TOGETHER = "_vs_", "_and_"
-
-
-class UsageError(ValueError):
-    """Something the person typed. The command line shows the message without a traceback."""
 
 
 def suggest(name: str, known: Sequence[str]) -> str:
@@ -81,13 +75,10 @@ class Task:
                     f"{self.id} has {self.players} player(s), so give 1 or {self.players} {what}s, "
                     f"not {len(values)}"
                 )
-        for model in models:
-            if not MODEL_NAME.fullmatch(model) or VERSUS in model or TOGETHER in model:
-                raise UsageError(f"{model!r} cannot be used as a folder name")
         seats = range(self.players)
         everyone = [models[i % len(models)] for i in seats]
         levels = [efforts[i % len(efforts)] if efforts else "default" for i in seats]
-        return tuple(PlayerModel(m, e) for m, e in zip(everyone, levels, strict=True))
+        return tuple(seat(m, e) for m, e in zip(everyone, levels, strict=True))
 
     def matchup(self, names: Iterable[str]) -> str:
         """One name for the whole lineup. A match always names both sides, even when they are the same."""

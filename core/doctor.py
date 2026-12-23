@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import importlib.util
 import json
 import os
@@ -10,15 +11,21 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
-from dataclasses import dataclass
+import urllib.error
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, replace
 from importlib import metadata
 from pathlib import Path
 from typing import Literal, get_args
 
 from core import tasks
-from core.containers import InfraError, docker
+from core.containers import docker
+from core.errors import InfraError
+from core.models import OPENAI_HARNESS, openai_url
+from core.openai_agent import Server
 from core.probes import UnavailableError, load_environment
+from interfaces import CLAUDE_HARNESS
+from interfaces.serialization import JsonObject
 
 type Goal = Literal["play", "check", "run"]
 GOALS: tuple[Goal, ...] = get_args(Goal.__value__)
@@ -27,12 +34,12 @@ CLI = "uv run python -m core.cli"
 TITLES: dict[Goal, str] = {
     "play": "Play and watch games",
     "check": "Test tasks",
-    "run": "Have a Claude model attempt a task",
+    "run": "Have a model attempt a task",
 }
 NEXT: dict[Goal, str] = {
     "play": f"{CLI} replay",
     "check": f"{CLI} check basic_play_test",
-    "run": f"{CLI} run basic_play_test --model claude-haiku-5-5",
+    "run": f"{CLI} run basic_play_test --model <model>",
 }
 WAIT_SEC = 20
 
@@ -141,8 +148,47 @@ def _play_needs() -> list[Need]:
     return [*base, *_games()] if all(n.ok for n in base) else base
 
 
+def _model_count(reply: JsonObject) -> str:
+    models = reply.get("data")
+    return f"answers, {len(models)} model(s)" if isinstance(models, list) else "answers"
+
+
+def _openai() -> Need:
+    """Asks the server for its list of models, which is free."""
+    name = "OpenAI-compatible server"
+    if not os.environ.get("OPENAI_API_KEY") and not os.environ.get("OPENAI_BASE_URL"):
+        fix = "set OPENAI_API_KEY, or OPENAI_BASE_URL for a server of your own: see docs/models.md"
+        return Need(name, ok=False, detail="none chosen", fix=fix)
+    try:
+        detail = _model_count(Server.from_environment().request("/models", timeout=WAIT_SEC))
+    except InfraError as error:
+        return Need(name, ok=False, detail=str(error), fix="see docs/models.md")
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return Need(name, ok=False, detail="refused the key", fix="set OPENAI_API_KEY to a valid key")
+        # Not every server lists its models.
+        return Need(name, ok=True, detail=f"answers, but has no list of models ({error.code})")
+    except (OSError, http.client.HTTPException):
+        fix = "start the server, or correct OPENAI_BASE_URL"
+        return Need(name, ok=False, detail=f"nothing answers at {openai_url()}", fix=fix)
+    except ValueError:
+        fix = "correct OPENAI_BASE_URL: it usually ends in /v1"
+        return Need(name, ok=False, detail=f"{openai_url()} is not such a server", fix=fix)
+    return Need(name, ok=True, detail=detail)
+
+
+RUNNERS: dict[str, Callable[[], list[Need]]] = {
+    CLAUDE_HARNESS: lambda: [_package("claude-agent-sdk", "claude_agent_sdk"), _login()],
+    OPENAI_HARNESS: lambda: [_openai()],
+}
+
+
 def _run_needs() -> list[Need]:
-    return [_package("claude-agent-sdk", "claude_agent_sdk"), _login()]
+    """One way of running a model is enough, so the others are then only optional."""
+    ways = [needs() for needs in RUNNERS.values()]
+    if any(ready(way) for way in ways):
+        return [replace(need, optional=True) for way in ways for need in way]
+    return [need for way in ways for need in way]
 
 
 NEEDS: dict[Goal, Callable[[], list[Need]]] = {
@@ -161,9 +207,12 @@ def ready(needs: list[Need]) -> bool:
     return all(n.ok or n.optional for n in needs)
 
 
-def require(goal: Goal) -> None:
-    """Stop before slow work starts if something it needs is missing."""
-    missing = [n for step in _through(goal) if step != "play" for n in NEEDS[step]() if not n.ok]
+def require(goal: Goal, harnesses: Collection[str] = ()) -> None:
+    """Stop before slow work starts if something it needs is missing. A run needs only its own harnesses."""
+    needs = [] if goal == "play" else NEEDS["check"]()
+    if goal == "run":
+        needs += [need for harness in sorted(harnesses) for need in RUNNERS[harness]()]
+    missing = [n for n in needs if not n.ok]
     if missing:
         lines = "\n".join(line for need in missing for line in need.lines())
         raise InfraError(f"this machine is not ready for that yet\n{lines}\nFor the whole list: {CLI} doctor")
@@ -183,7 +232,9 @@ def cmd_doctor(args: argparse.Namespace) -> bool:
     if reachable:
         print("Try now:")
         for goal in reachable:
-            print(f"  {NEXT[goal]}" + ("    (uses your Claude plan or credits)" if goal == "run" else ""))
+            print(f"  {NEXT[goal]}")
+        if "run" in reachable:
+            print("The last one uses your own plan, credits or server. docs/models.md lists the models.")
     else:
         print(f"Fix what is MISSING, then run this again: {CLI} doctor")
     return (args.goal or "play") in reachable

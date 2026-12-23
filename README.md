@@ -119,8 +119,9 @@ uv run python -m core.cli check basic_play_test                       # test a t
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your own attempt
 ```
 
-`check` needs Docker. `run` also needs a [Claude Code](https://code.claude.com) login on your own account, and uses your
-plan or credits. The agent runner only supports Claude models so far.
+`check` needs Docker. `run` also needs a model: a [Claude Code](https://code.claude.com) login, or any OpenAI-compatible
+server with `--model openai:<name>`, including one on your own machine. It uses your own plan, credits or server. The
+OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
 
 To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).

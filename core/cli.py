@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core import chart, doctor, play, replay, rollouts
-from core.containers import InfraError
+from core.errors import InfraError, UsageError
+from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
 from core.runner import check, record_rollout, regrade
-from core.tasks import ENVIRONMENTS, REPO, Task, UsageError, all_tasks, benchmark_tasks, find_task
+from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check, RolloutRecord
 
 START = f"""New here? None of these need Docker, a key or an account:
@@ -81,7 +83,8 @@ def cmd_run(args: argparse.Namespace) -> bool:
     """Exit code says whether every run finished cleanly, not whether the model won."""
     chosen = _select(args.task)
     lineups = {task.id: task.lineup(args.model, args.effort) for task in chosen}
-    doctor.require("run")
+    refuse_unknown_family(args.model)
+    doctor.require("run", {p.harness for lineup in lineups.values() for p in lineup})
 
     def one(task: Task) -> bool:
         try:
@@ -178,6 +181,10 @@ def main() -> int:
     except (UsageError, InfraError, UnavailableError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
+    except BrokenPipeError:
+        # The reader left early, as `head` does. Python would complain again while closing stdout.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
 
 
 if __name__ == "__main__":

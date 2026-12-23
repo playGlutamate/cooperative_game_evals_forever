@@ -163,3 +163,10 @@ def test_a_taken_port_is_avoided(monkeypatch):
         busy.listen()
         monkeypatch.setattr(play, "PORT", busy.getsockname()[1])
         assert play.free_port() != play.PORT
+
+
+def test_output_can_be_cut_short():
+    script = f"{sys.executable} -u -m core.cli list | head -n 1"
+    done = subprocess.run(["bash", "-c", script], cwd=REPO, capture_output=True, text=True)
+    assert done.stdout.count("\n") == 1
+    assert done.stderr == ""

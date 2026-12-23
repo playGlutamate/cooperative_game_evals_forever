@@ -143,9 +143,9 @@ def test_the_catalog_opens_replays_and_transcripts(repo):
 def test_the_leaderboard_counts_only_the_current_task(repo, capsys):
     assert run_command("catalog")
     assert capsys.readouterr().out.splitlines() == [
-        "| Model | count_together | count_up | Total |",
-        "|---|---|---|---|",
-        f"| {MODEL} | - | 1/1 | 1/1 |",
+        "| Model | Harness | count_together | count_up | Total |",
+        "|---|---|---|---|---|",
+        f"| {MODEL} | claude-agent-sdk | - | 1/1 | 1/1 |",
     ]
     (repo.task.directory / "instruction.md").write_text("Changed.", encoding="utf-8")
     assert MODEL not in rollouts.load_catalog().leaderboard()
@@ -188,16 +188,16 @@ def test_matches_are_counted_as_wins_and_never_as_solved_tasks(repo, capsys):
     assert failures() == []
     assert run_command("catalog")
     assert capsys.readouterr().out.splitlines() == [
-        "| Model | count_up | Total |",
-        "|---|---|---|",
-        f"| {MODEL} | 1/1 | 1/1 |",
+        "| Model | Harness | count_up | Total |",
+        "|---|---|---|---|",
+        f"| {MODEL} | claude-agent-sdk | 1/1 | 1/1 |",
         "",
-        "| Match | Model | Seat | Wins | Losses | Draws | Not finished |",
-        "|---|---|---|---|---|---|---|",
-        "| count_together | a | player 1 | 1 | 0 | 0 | 1 |",
-        "| count_together | a | player 2 | 0 | 0 | 1 | 1 |",
-        "| count_together | b | player 1 | 0 | 0 | 1 | 0 |",
-        "| count_together | b | player 2 | 0 | 1 | 0 | 0 |",
+        "| Match | Model | Harness | Seat | Wins | Losses | Draws | Not finished |",
+        "|---|---|---|---|---|---|---|---|",
+        "| count_together | a | claude-agent-sdk | player 1 | 1 | 0 | 0 | 1 |",
+        "| count_together | a | claude-agent-sdk | player 2 | 0 | 0 | 1 | 1 |",
+        "| count_together | b | claude-agent-sdk | player 1 | 0 | 0 | 1 | 0 |",
+        "| count_together | b | claude-agent-sdk | player 2 | 0 | 1 | 0 | 0 |",
     ]
 
 

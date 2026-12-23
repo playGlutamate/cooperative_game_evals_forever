@@ -16,9 +16,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from core.errors import UsageError
 from core.probes import load_environment
 from core.rollouts import PostedRollout, environment_directory, load_catalog, load_record, load_replay
-from core.tasks import UsageError, find_task
+from core.tasks import find_task
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
+from core.errors import InfraError
 from core.tasks import REPO, Task
 from interfaces import ToolCall, ToolResult, ToolSpec
 from interfaces.serialization import JsonObject, canonical_json
@@ -18,10 +19,6 @@ from interfaces.serialization import JsonObject, canonical_json
 LIMITS = ("--network", "none", "--memory", "768m", "--cpus", "1", "--pids-limit", "256", "--label", "cge=1")
 MAX_LINE = 32 * 1024 * 1024
 OUTPUT_LIMIT = 16_000
-
-
-class InfraError(RuntimeError):
-    """The harness failed, not the agent. Such runs are never scored."""
 
 
 def docker(*args: str, timeout: float = 120) -> subprocess.CompletedProcess[bytes]:

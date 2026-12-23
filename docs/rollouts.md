@@ -5,7 +5,7 @@ A rollout is one recorded attempt at a task by one model. Runs are written to `r
 
 ```
 derived_tasks/<task>/rollouts/<model>/<run_id>/
-  rollout.json                 task version and hash, model, verdict, token use, final messages
+  rollout.json                 task version and hash, model, harness, verdict, token use, final messages
   transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
   replay.json                  only if a game was played: the state after every action
 ```
