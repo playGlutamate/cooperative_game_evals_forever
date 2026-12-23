@@ -51,6 +51,7 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 | Request | Answer |
 |---|---|
 | `GET /api/state` | The whole film so far, the rules the page needs, and the news |
+| `GET /api/film` | The page of the film so far, the same as `/film` |
 | `POST /api/step` with `{"name": "move", "args": {"dir": "east"}}` | The new frame, and the news |
 | `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
 | `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
