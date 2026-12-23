@@ -295,7 +295,8 @@ class Live extends Player {
 
   manualView(player) {
     const view = super.manualView(player);
-    if (!this.cutOpen) return { ...view, shot: this.manual, throughLeaves: true };
+    // Come closer rather than look through leaves, unless they are so near that the keeper would fill the picture.
+    if (!this.cutOpen) return { ...view, shot: this.manual, throughLeaves: this.world.reach(view.target, view.eye) < 3 };
     // Cut on the side that the camera looks from, right in front of the keeper.
     const { turn } = this.manual, across = Math.abs(Math.sin(turn)) > Math.abs(Math.cos(turn)), axis = across ? 0 : 2;
     return { ...view, shot: this.manual, free: true, slice: { axis, side: Math.sign(across ? Math.sin(turn) : Math.cos(turn)), at: Math.floor(player.pos[axis]) } };

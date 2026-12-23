@@ -16,6 +16,10 @@ learn = "web/learn_page.py"
 pair = "web/pair_page.py"
 note = "The reference bot, with numbers set by hand, before any training."
 
+[train]
+script = "../reference_bot/train_live.py"
+page = "web/training_page.py"
+
 [[probe]]
 name = "choices with arguments"
 options = {}

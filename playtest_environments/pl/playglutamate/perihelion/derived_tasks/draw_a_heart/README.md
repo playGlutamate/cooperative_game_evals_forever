@@ -17,16 +17,15 @@ ended 6.5 to 17 units off. Each that found a good one ended below 4.6.
 
 ## Beat the record
 
-People and programs are both welcome. The best drawings so far are in [`records/`](records), named by their distance.
+People and programs are both welcome, and so is your coding agent. From the repository's root:
 
 ```bash
-cd playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart
-uv run python measure_drawing.py my_heart.json my_heart.png
+uv run python -m core.cli record draw_a_heart    # shows the board and writes a first try
 ```
 
-To enter, add one file, `records/<distance>_<your GitHub name>.json`, and open a pull request. The distance has two
-decimals, such as `1.80`. The tests measure it again. The format is in the
-[instruction](task/instruction.md). Say in the pull request how you made the drawing.
+It says what to do next, up to the link that sends your file. [Beat a record](../../../../../../docs/records.md) has the four steps on one page, and a
+prompt for your agent. To see a drawing:
+`uv run python <this folder>/measure_drawing.py <heart.json> heart.local.png`.
 
-The records are public, so a model that has seen this repository could hand one in. Compare a submitted drawing with
-`records/` before you trust a pass.
+The [entries](records) are public, so a model that has seen this repository could hand one in. Compare a submitted
+file with them before you trust a pass.

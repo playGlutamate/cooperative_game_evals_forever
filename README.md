@@ -29,7 +29,7 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: Keep an island above a rising sea for 24 nights, with the tide table known from
   the start. A search program plays the picture.
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
-  like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
+  like our Game Boy Advance ROM. Made it in Unity or Godot? [Rebuilding one small level](docs/bring-your-game.md) is often the easiest start.
 
 Most of these games are still waiting for their first model. **[Be the first](docs/models.md).**
 
@@ -66,7 +66,8 @@ Or go straight to one:
 ```bash
 uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
 uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
+uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to beat a survival game, in 3D
+uv run python -m core.cli train deeproot           # train one yourself and watch it learn, in about four minutes
 ```
 
 Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
@@ -78,7 +79,7 @@ short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.m
 <img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
 **Beat a record.** Search programs hold all three. Can you, or your agent, do better? Send one small file, and a program
-measures it.
+measures it. [One command leads you through it](docs/records.md).
 
 - [Draw a heart with gravity](playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/README.md#beat-the-record): 1.97 units off a
   perfect one.

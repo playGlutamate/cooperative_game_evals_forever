@@ -79,7 +79,7 @@ const optionsFor = (test) => now.options.filter(test);
 // --- the fight ---
 
 // On a narrow screen the cards of a hand overlap. The first tap lifts one to be read, and the second plays it.
-const narrow = matchMedia("(max-width: 760px)");
+const narrow = matchMedia("(max-width: 760px), (max-height: 480px)");
 function lift(e) { for (const c of document.querySelectorAll(".hand .card")) c.classList.toggle("lifted", c === e && !c.classList.contains("lifted")); }
 function choose(key, e) {
   if (watching || busy) return;
@@ -186,6 +186,9 @@ function mapScene() {
     board.append(node);
   }));
   const scroll = el("div", { className: "scroll", tabIndex: 0, ariaLabel: "Map" }, board);
+  // An edge that fades says that the map goes on there.
+  const edges = () => { scroll.classList.toggle("before", scroll.scrollLeft > 4); scroll.classList.toggle("after", scroll.scrollLeft < scroll.scrollWidth - scroll.clientWidth - 4); };
+  scroll.addEventListener("scroll", edges, { passive: true }); new ResizeObserver(edges).observe(scroll);
   requestAnimationFrame(() => { scroll.scrollLeft = X(now.floor) - scroll.clientWidth * 0.35; });
   const choices = el("div", { className: "choices" }, ...[...ahead.values()].map((o) => choice(o, now.map[now.floor][o.place].kind)));
   return [el("section", { className: "sheet" }, el("h2", { textContent: now.floor ? `Floor ${now.floor} is behind you. Where to?` : "Twenty floors of willow, and the Feller at the end" }), scroll, choices, bundle())];
