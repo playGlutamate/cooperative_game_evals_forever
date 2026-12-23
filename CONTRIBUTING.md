@@ -1,5 +1,20 @@
 # Contributing
 
+Pick the way in that suits you:
+
+| You want to | Start here |
+|---|---|
+| Play, and say what confused you | [Playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code |
+| Design a level in a text file | [Community levels](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), no code |
+| Do something small | [First contributions](docs/first-contributions.md) |
+| Report a problem | [Bug report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) |
+| Test an idea before you build it | [Propose a game or a task](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml) |
+| Add your game | The next section |
+
+Be kind: we have a [code of conduct](CODE_OF_CONDUCT.md). Everyone who helps can be in [CONTRIBUTORS](CONTRIBUTORS.md).
+
+## Add your game
+
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
 1. Create `playtest_environments/<first two letters>/<your github name>/<environment>/`.
@@ -10,10 +25,16 @@ You do not need to post your whole game. One self-contained level that you want 
 
 ```bash
 uv sync --all-extras
-uv run ruff check . && uv run mypy && uv run pytest
-uv run python -m core.cli probe
-uv run python -m core.cli check <your task>
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest -n auto
+uv run python -m core.cli probe --no-docker    # leave out --no-docker if you have Docker
+uv run python -m core.cli check <your task>    # needs Docker
 ```
+
+No Docker? Open the pull request anyway and say so. The same checks run there.
+If `probe` says that another game cannot be loaded, that game needs a setup step of its own. Yours is fine.
 
 ## Rules
 
