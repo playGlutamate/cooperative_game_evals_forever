@@ -77,7 +77,8 @@ MARKS = {
     GOAL: "an island that held",
     32: "an island they will sing about",
 }
-RISING, STANDING, FALLING = 20, 10, 14
+# Pictures of one night: short enough to see twenty-four of them.
+RISING, STANDING, FALLING = 12, 6, 8
 
 
 def picture_of(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 0) -> JsonObject:
