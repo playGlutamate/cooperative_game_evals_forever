@@ -132,13 +132,13 @@ function showResult() {
   if (!opening) return;
   const models = attempts?.models ?? [];
   const beaten = models.filter((entry) => state.moves < entry.moves).length;
-  const perfect = attempts && state.moves <= attempts.shortest;
+  const perfect = attempts?.shortest && state.moves <= attempts.shortest;
   let title = `You won in ${state.moves} moves!`;
   if (perfect) title = `${state.moves} moves: nobody can do better!`;
   else if (beaten) title = beaten === models.length ? "You beat every model!" : `You beat ${beaten} of ${models.length} models!`;
   document.querySelector("#result-title").textContent = title;
   const rows = [{ name: "You", moves: state.moves, you: true }];
-  if (attempts) rows.push({ name: "Shortest possible", moves: attempts.shortest });
+  if (attempts?.shortest) rows.push({ name: "Shortest possible", moves: attempts.shortest });
   rows.push(...models.map((entry) => ({ name: entry.model, moves: entry.moves, attempt: entry })));
   rows.sort((a, b) => a.moves - b.moves); // You are first in the list, so you win ties.
   const most = Math.max(...rows.map((row) => row.moves));
