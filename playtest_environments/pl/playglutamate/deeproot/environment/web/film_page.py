@@ -37,8 +37,8 @@ def _assemble(data: str, policy: str) -> str:
 def build_page(film: bytes, note: str = "") -> str:
     """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
 
-    `note` is shown under the title: say who played. Without it the film's own `by` is shown, and a film that has
-    neither says so on the page.
+    `note` is shown under the title: say who played. Without it the film's own `by` is shown. A film
+    that has neither says so on the page.
     """
     raw = gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film
     schema = json.loads(raw).get("schema")

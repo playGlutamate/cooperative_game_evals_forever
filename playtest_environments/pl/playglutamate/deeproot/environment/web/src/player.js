@@ -141,6 +141,18 @@ class Player {
     this.hud(whole, player, film.dayAt(f));
   }
 
+  // A picture of the world alone, for tasks: no keeper, no creatures, nothing in the air, and a level camera.
+  // `yaw` counts clockwise from north, as in the film.
+  photo({ eye, yaw, fov, day }, width, height) {
+    const a = (yaw * Math.PI) / 180;
+    this.renderer.refresh();
+    this.renderer.actors.clear(); this.renderer.dust.clear();
+    this.renderer.resize(width, height);
+    this.renderer.draw({ eye, target: add3(eye, [Math.sin(a), 0, -Math.cos(a)]), fov, shot: eye }, {
+      shot: eye, keeper: eye, day, time: 40, wave: -1, heart: this.film.heart, wind: 0, underground: 0, crack: [0, 0, 0, 0], fade: 1,
+    });
+  }
+
   // Live games draw extra marks here.
   decorate() {}
 
