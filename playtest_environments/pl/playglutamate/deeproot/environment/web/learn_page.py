@@ -1,7 +1,7 @@
 """Watch it learn: up to three runs in the same world, side by side, and what training did to the bot.
 
     python3 learn_page.py page.html --zero zero.json --hand hand.json --trained trained.json \\
-        --curve training/curve.json --comparison training/comparison.json --note "Seed 4242, chosen beforehand"
+        --curve training/curve.json --comparison training/comparison.json --note "Who, when"
 
 Whatever is missing stays an empty place that says so. The page never fills it with something else.
 """
@@ -42,6 +42,10 @@ def figures(curve: dict[str, Any] | None, comparison: dict[str, Any] | None) -> 
         if len({row["games"] for row in rows}) != 1:
             raise ValueError("every point of the curve must stand for the same number of games")
         told["curve"] = {"seeds": curve["curve_seeds"], "rows": rows, "hand": None}
+        shipped = curve.get("shipped_checkpoint")
+        if shipped is not None and shipped not in [row["checkpoint"] for row in rows]:
+            raise ValueError("the shipped checkpoint is not on the curve")
+        told["curve"]["shipped"] = shipped
         same = groups.get("curve")
         if same and same["seeds"] == curve["curve_seeds"]:
             by_hand = same["bots"][NAMES["hand"]]

@@ -5,7 +5,7 @@
 const BOTS = {
   zero: { name: "From zero", what: "The trained bot's own program, with every number that steers the fight at 0." },
   hand: { name: "Hand-written", what: "The same program, with a fight written by hand instead." },
-  trained: { name: "Trained", what: "The same program, with the numbers that training found." },
+  trained: { name: "Trained", what: "The same program, with the numbers that training found for the fight and the plan." },
 };
 const NINE = Object.keys(TITLES);
 const make = (tag, props = {}, ...kids) => {
@@ -27,7 +27,8 @@ class Runner extends Player {
 }
 
 class Race {
-  constructor(films) {
+  constructor(films, test) {
+    this.test = test;
     // The clock slows down for whatever matters in any of the runs.
     const all = Object.values(films), longest = Math.max(...all.map((f) => f.count));
     const events = all.flatMap((f) => [...f.events, ...(f.json.result?.status === "lost" ? [{ kind: "kill", name: "", frame: f.count - 1 }] : [])]);
@@ -50,7 +51,8 @@ class Race {
     const canvas = make("canvas", { role: "img", ariaLabel: `The ${name.toLowerCase()} bot's run` }), end = make("p", { className: "end", hidden: true });
     const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] })));
     const now = make("p", { className: "now" });
-    box.append(make("div", { className: "picture" }, canvas, end), head, words, pips, now);
+    const tally = this.test?.bots[key];
+    box.append(...[make("div", { className: "picture" }, canvas, end), head, words, pips, now, tally && make("p", { className: "tally" }, "Last test: ", make("b", { textContent: `${tally.wins} of ${tally.games}` }), " worlds won")].filter(Boolean));
     const player = new Runner(film, { canvas, clock: this.clock });
     player.renderer.setQuality({ ...player.renderer.quality, shadow: 1024, shadowEvery: 2 });
     const { status, steps } = film.json.result, by = film.events.findLast((e) => e.kind === "death")?.name;
@@ -61,10 +63,13 @@ class Race {
   // Up to which step do the bots do exactly the same? Worked out from the films.
   #alike() {
     if (this.live.length < 2) return;
-    const [first, ...others] = this.live.map((r) => r.film.frames), same = (f) => { const a = JSON.stringify(first[f]?.player); return others.every((o) => JSON.stringify(o[f]?.player) === a); };
-    let f = 0;
-    while (f < first.length && same(f)) f++;
-    $("alike").textContent = f > 1 ? `${this.live.map((r) => BOTS[r.key].name).join(" and ")} play step for step alike until step ${f}.` : "";
+    const [first, ...others] = this.live, name = (r) => BOTS[r.key].name.replace("From", "from").replace("Hand", "hand").replace("Trained", "trained");
+    $("alike").textContent = others.map((r) => {
+      const a = first.film.frames, b = r.film.frames;
+      let f = 0;
+      while (f < a.length && f < b.length && JSON.stringify(a[f].player) === JSON.stringify(b[f].player)) f++;
+      return `The ${name(r)} bot and the one ${name(first)} play step for step alike until step ${f}.`;
+    }).join(" ");
   }
 
   seek(second) {
@@ -129,10 +134,12 @@ const NS = "http://www.w3.org/2000/svg";
 const shape = (tag, attributes, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...kids); return e; };
 const waiting = (text) => make("div", { className: "waiting" }, make("strong", { textContent: "Not measured yet" }), make("span", { textContent: text }));
 
-function curveChart({ rows, hand, seeds }) {
+function curveChart({ rows, hand, seeds, shipped }) {
+  // The bot in the film is one of these rounds, and not always the last.
+  const kept = shipped === null || shipped === undefined ? rows.length - 1 : rows.findIndex((r) => r.checkpoint === shipped);
   const games = rows[0].games, box = make("div", { className: "chart" }), tip = make("div", { className: "tip", hidden: true });
   const draw = () => {
-    const wide = Math.max(280, box.clientWidth), high = 270, left = 34, right = wide < 520 ? 14 : 138, top = 30, bottom = 40, last = rows.length - 1;
+    const wide = Math.max(280, box.clientWidth), high = 270, left = 34, right = wide < 520 ? 14 : 132, top = 30, bottom = 40, last = rows.length - 1;
     const x = (i) => left + (last ? i / last : 0.5) * (wide - left - right), y = (w) => high - bottom - (w / games) * (high - top - bottom);
     const svg = shape("svg", { width: wide, height: high, viewBox: `0 0 ${wide} ${high}`, tabindex: 0, role: "img", "aria-label": `Games won out of ${games} after each round of training. The table below has every number.` });
     for (let k = 0; k <= 4; k++) { const w = Math.round((games * k) / 4); svg.append(shape("line", { class: "grid", x1: left, x2: wide - right, y1: y(w), y2: y(w) }), shape("text", { class: "tick", x: left - 7, y: y(w) + 4, "text-anchor": "end" }, String(w))); }
@@ -142,14 +149,14 @@ function curveChart({ rows, hand, seeds }) {
     // Where the first stage, the fight alone, hands over to whole games.
     const swap = rows.findIndex((r) => r.stage === "whole game");
     if (swap > 0) { const at = (x(swap) + x(swap - 1)) / 2; svg.append(shape("line", { class: "swap", x1: at, x2: at, y1: top, y2: high - bottom }), shape("text", { class: "tick", x: at - 6, y: 14, "text-anchor": "end" }, "trains the fight"), at + 86 < wide ? shape("text", { class: "tick", x: at + 6, y: 14 }, "whole games") : ""); }
-    const near = hand !== null && Math.abs(y(hand) - y(rows[last].wins)) < 17;
+    const near = hand !== null && Math.abs(y(hand) - y(rows[kept].wins)) < 17;
     if (hand !== null) {
       svg.append(shape("line", { class: "hand", x1: left, x2: wide - right, y1: y(hand), y2: y(hand) }));
-      if (wide >= 520) svg.append(shape("text", { class: "label", x: wide - right + 10, y: y(hand) + 4 + (near ? (rows[last].wins >= hand ? 10 : -10) : 0) }, `Hand-written ${hand}`));
+      if (wide >= 520) svg.append(shape("text", { class: "label", x: wide - right + 10, y: y(hand) + 4 + (near ? (rows[kept].wins >= hand ? 10 : -10) : 0) }, `Hand-written ${hand}`));
     }
     svg.append(shape("polyline", { class: "trained", points: rows.map((r, i) => `${x(i)},${y(r.wins)}`).join(" ") }));
-    rows.forEach((r, i) => svg.append(shape("circle", { class: i ? "dot" : "dot first", cx: x(i), cy: y(r.wins), r: 4 })));
-    if (wide >= 520) svg.append(shape("text", { class: "label", x: wide - right + 10, y: y(rows[last].wins) + 4 - (near ? (rows[last].wins >= hand ? 8 : -8) : 0) }, `Last round ${rows[last].wins}`));
+    rows.forEach((r, i) => svg.append(shape("circle", { class: i === kept ? "dot kept" : i ? "dot" : "dot first", cx: x(i), cy: y(r.wins), r: i === kept ? 7 : 4 })));
+    if (wide >= 520) svg.append(shape("text", { class: "label", x: wide - right + 10, y: y(rows[kept].wins) + 4 - (near ? (rows[kept].wins >= hand ? 8 : -8) : 0) }, `Round ${rows[kept].checkpoint}: ${rows[kept].wins}`));
     const hair = shape("line", { class: "hair", y1: top, y2: high - bottom, visibility: "hidden" }); svg.append(hair);
     let at = last;
     const point = (i) => {
@@ -164,7 +171,7 @@ function curveChart({ rows, hand, seeds }) {
     svg.addEventListener("keydown", (e) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); point(at + by); } });
     box.replaceChildren(svg, tip);
   };
-  const legend = make("p", { className: "legend" }, make("span", {}, make("i", { data: { bot: "trained" } }), "In training"), hand !== null && make("span", {}, make("i", { data: { bot: "hand" } }), "Hand-written, on the same worlds"));
+  const legend = make("p", { className: "legend" }, make("span", {}, make("i", { data: { bot: "trained" } }), "In training"), make("span", {}, make("i", { className: "round", data: { bot: "trained" } }), `Round ${rows[kept].checkpoint}, the bot in the film`), make("span", {}, make("i", { className: "round", data: { bot: "zero" } }), "From zero"), hand !== null && make("span", {}, make("i", { data: { bot: "hand" } }), "Hand-written, on the same worlds"));
   const table = make("details", {}, make("summary", { textContent: "Every number" }), make("div", { className: "scroll" }, make("table", {}, make("thead", {}, make("tr", {}, ...["Round", "Stage", "Won", "Milestones, mean"].map((t) => make("th", { textContent: t })))),
     make("tbody", {}, ...rows.map((r) => make("tr", {}, ...[r.checkpoint, r.stage, `${r.wins} of ${r.games}`, r.mean_milestones].map((t) => make("td", { textContent: t }))))))));
   new ResizeObserver(draw).observe(box);
@@ -189,7 +196,7 @@ async function beginLearning() {
   $("numbers").replaceChildren(
     make("article", {}, make("h2", { textContent: "The learning curve" }), ...(curve ? curveChart(curve) : [waiting("The curve appears here when training has finished.")])),
     make("article", {}, make("h2", { textContent: "The last test" }), ...(test ? testBars(test) : [waiting("All three bots will play the same worlds, which nobody has looked at before.")])));
-  const race = new Race(films);
+  const race = new Race(films, test);
   window.race = race;
   if (options.has("at")) race.seek(Number(options.get("at"))); else race.seek(0);
   if (!options.has("still")) { race.run(); if (options.has("play")) race.play(true); }

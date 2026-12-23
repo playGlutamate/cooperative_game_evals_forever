@@ -86,3 +86,5 @@ added by the player. They are not in the film and mean nothing in the game.
 No libraries and no image files. Code and the art it draws are Apache-2.0.
 
 `docs/media/deeproot_*` shows that real run: seed 23, the reference bot with numbers set by hand, before any training.
+`deeproot_learning.webp` shows three real runs on seed 4242, which was fixed before anybody had seen it played. It cuts from
+the two lost fights to the trained bot's later win.
