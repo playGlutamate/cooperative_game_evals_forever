@@ -329,7 +329,7 @@ SILENCES = (
     (2.5 * BAR - STEP, 2.5 * BAR),
     (2.5 * BAR + LOSES * STEP, 2.5 * BAR + THINKS * STEP),
     (18.727, 10.5 * BAR),
-    (22.16, 11.5 * BAR + 13.5 * STEP),
+    (22.16, 23.11),
     (13 * BAR - STEP, 13 * BAR),
 )
 """Seconds between which the band is off, tails included, and only the vinyl keeps turning: before each
