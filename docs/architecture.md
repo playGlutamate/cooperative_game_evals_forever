@@ -11,6 +11,11 @@
 `<shard>` is the first two letters of the GitHub username in lowercase, so no folder grows with the whole
 community and contributors do not edit the same files.
 
+A **harness** is what runs the model: `core/agent.py` or `core/openai_agent.py`. `core/harness.py` says what a new one
+must do. Agents
+from outside join through `core/outside.py`. They are not isolated, so their harness starts with `outside-` and their
+results have a table of their own. Every record names its harness, and results from different ones are never added up. See [models](models.md).
+
 ## Environments, tasks, benchmarks
 
 An **environment** is a playable game. A **task** is one challenge derived from it, with its own prompt, containers
@@ -23,11 +28,12 @@ many benchmarks.
 
 *A session task. In a workspace task, a container with a shell takes the place of the game.*
 
-1. The model runs on the host with only the task's tools. Built-in tools, settings and plugins are off.
+1. The model runs on the host with only the task's tools. In the Claude harness, built-in tools, settings and plugins
+   are off. In the OpenAI-compatible one there are none: it sends the task's tools and refuses any other name.
 2. The game or workspace runs in a container with no network.
 3. The grader runs in a third container after the attempt, and replays the actions itself.
 
-Model logins never enter a container. `python -m core.cli probe` checks that these limits still hold.
+Model logins and keys never enter a container. `python -m core.cli probe` checks that these limits still hold.
 It also plays every environment twice and compares the results. An environment with more than one mode lists the
 others in `[[probe]]` tables in its `environment.toml`.
 

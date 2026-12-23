@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/down_to_the_roots"
+version = "1.0.0"
+title = "Play Deeproot from the second day to the end"
+kind = "session"
+capabilities = ["planning_with_given_rules"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 5400
+
+[verifier]
+timeout_sec = 120
