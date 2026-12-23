@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/wickerwood/through_the_wood"
+version = "1.0.0"
+title = "Cross the wood in a deck-building roguelike"
+kind = "session"
+capabilities = ["long_horizon_strategy"]
+
+[agent]
+players = 1
+max_turns = 500
+timeout_sec = 5400
+
+[verifier]
+timeout_sec = 120

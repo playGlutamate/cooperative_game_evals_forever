@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/build_the_bot"
+version = "1.0.0"
+title = "Build a bot that wins a whole survival game on worlds it has never seen"
+kind = "workspace"
+capabilities = ["long_horizon_bot_building"]
+
+[agent]
+players = 1
+max_turns = 400
+timeout_sec = 14400
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 1500

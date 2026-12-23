@@ -1,0 +1,28 @@
+schema = "cge-environment/1"
+id = "playglutamate/wickerwood"
+version = "0.1.0"
+title = "Wickerwood"
+description = "A deck-building walk through a wood, played entirely in text: pick a path, win card fights, beat the Feller."
+author = "playGlutamate"
+entrypoint = "wickerwood.env:Wickerwood"
+controls = ["keyboard", "mouse", "terminal", "api"]
+code_license = "Apache-2.0"
+
+[film]
+schema = "wickerwood-walk/1"
+player = "web/walk_page.py"
+first = "films/first_walk.json.gz"
+from_replay = "wickerwood/walk.py"
+learn = "web/learn_page.py"
+note = "The search program on seed 3013. No model played this."
+
+[[probe]]
+name = "picks"
+options = {}
+actions = [
+  { name = "pick", args = { number = 1 } },
+  { name = "pick", args = { number = 1 } },
+  { name = "pick", args = { number = 2 } },
+  { name = "pick", args = { number = 3 } },
+  { name = "pick", args = { number = 5 } },
+]

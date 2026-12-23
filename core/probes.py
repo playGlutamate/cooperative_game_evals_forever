@@ -89,16 +89,21 @@ def _probe(directory: Path, options: JsonObject, choices: Sequence[JsonObject]) 
     return checks
 
 
+# The limits are in one place with version 2 of control groups and in another with version 1.
 SANDBOX_SCRIPT = """
 import os, socket
+def limit(*places):
+    for place in ('/sys/fs/cgroup/' + p for p in places):
+        if os.path.exists(place):
+            return open(place).read().strip()
 routes = open('/proc/net/route').read().strip().splitlines()[1:]
 print('network', not routes)
 try:
     socket.create_connection(('1.1.1.1', 53), 2); print('outbound', False)
 except OSError:
     print('outbound', True)
-print('memory', open('/sys/fs/cgroup/memory.max').read().strip() == str(768 * 1024 * 1024))
-print('pids', open('/sys/fs/cgroup/pids.max').read().strip() == '256')
+print('memory', limit('memory.max', 'memory/memory.limit_in_bytes') == str(768 * 1024 * 1024))
+print('pids', limit('pids.max', 'pids/pids.max') == '256')
 print('secrets', not any('TOKEN' in k or 'API_KEY' in k for k in os.environ))
 print('socket', not os.path.exists('/var/run/docker.sock'))
 """
