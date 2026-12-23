@@ -301,7 +301,7 @@ from interfaces import Action, Replay, ReplayStep, Status  # noqa: E402
 PAGE = """<!doctype html><meta charset="utf-8"><title>Ice Fox</title>
 <style>
   body { background: #0b1428; color: #dce8ff; font: 18px system-ui; text-align: center }
-  img { width: min(94vw, 1000px); border-radius: 14px }
+  img { height: min(74vh, 62vw); border-radius: 14px }
 </style>
 <h1>Ice Fox</h1><img src="/picture"><p id="say">Arrow keys to slide, R to start over.</p>
 <script>
