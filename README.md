@@ -19,7 +19,8 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A Game Boy Advance duel between trees. Here Claude Opus 5.6 (pine) beats Claude Haiku 5.5
   (ginkgo). Agents also hack the ROM.
 - **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted.
-- **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours.
+- **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours,
+  and falls on the last floor.
 - **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet and let gravity carry it through every ring. This flight is scripted.
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
   like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.

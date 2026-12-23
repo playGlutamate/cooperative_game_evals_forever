@@ -27,16 +27,18 @@ class Tile(NamedTuple):
     recording: str
     part: tuple[int, int, int, int]  # left, top, right, bottom
     pixel_art: bool = False  # keeps hard edges and exact colours
+    first: int = 0  # the first and last picture of the recording to use
+    last: int | None = None
     every: int = 1  # 2 drops every other picture, for a long recording
 
 
 TILES = {
-    "carrot_count_sheep": Tile("Carrot Count Sheep", "four_carrots.gif", (0, 64, 384, 320), pixel_art=True),
+    "carrot_count_sheep": Tile("Carrot Count Sheep", "four_carrots.gif", (0, 48, 384, 304), pixel_art=True),
     "dendrology_battle": Tile("Dendrology Battle", "pine_vs_ginkgo.gif", (0, 0, 480, 320), pixel_art=True),
     "deeproot": Tile("Deeproot", "deeproot_win.webp", (0, 0, 540, 360), every=2),
     "hush": Tile("HUSH", "hush.webp", (0, 0, 720, 480)),
     "perihelion": Tile("Perihelion", "perihelion.gif", (0, -33, 640, 394)),
-    "wickerwood": Tile("Wickerwood", "wickerwood_learning.webp", (402, 4, 798, 268)),
+    "wickerwood": Tile("Wickerwood", "wickerwood_learning.webp", (422, 40, 734, 248), first=20, last=37),
 }
 
 
@@ -48,11 +50,12 @@ def make(name: str) -> None:
     pictures: list[Image.Image] = []
     times: list[int] = []
     with Image.open(MEDIA / tile.recording) as recording:
-        for number in range(getattr(recording, "n_frames", 1)):
+        last = getattr(recording, "n_frames", 1) - 1 if tile.last is None else tile.last
+        for number in range(tile.first, last + 1):
             recording.seek(number)
             frame = recording.convert("RGB")  # also loads the frame, and only then is its duration known
             time = int(recording.info["duration"])
-            if number % tile.every:
+            if (number - tile.first) % tile.every:
                 times[-1] += time
                 continue
             part = Image.new("RGB", (right - left, bottom - top), BAND)
