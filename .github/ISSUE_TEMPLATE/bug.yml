@@ -1,0 +1,31 @@
+name: Something is broken
+description: A command, a page, a task or a grader does the wrong thing.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you run or click?
+      description: The full command, if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the error if there is one. Take out keys, email addresses and personal paths first. Issues are public.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS 15, Windows 11, Ubuntu 24.04...
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: What `git rev-parse --short HEAD` prints.

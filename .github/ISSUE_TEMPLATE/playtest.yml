@@ -1,0 +1,37 @@
+name: Playtest report
+description: You played a game here. Tell its maker what was fun and what was confusing.
+title: "Playtest: "
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Which game?
+      placeholder: Carrot Count Sheep, level 1
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it end?
+      options:
+        - I won
+        - I lost
+        - I stopped before the end
+        - It would not start
+    validations:
+      required: true
+  - type: textarea
+    id: confusing
+    attributes:
+      label: Where did you get stuck or confused?
+      description: The exact moment helps most, and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: fun
+    attributes:
+      label: What was the best moment?
+  - type: textarea
+    id: change
+    attributes:
+      label: If you could change one thing, what would it be?
