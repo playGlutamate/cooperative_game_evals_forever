@@ -165,5 +165,7 @@ def test_every_game_of_the_repository_is_on_the_page():
     shown = gallery.Gallery()
     page = shown.html()
     assert not shown.problem
+    assert "Good first task" in page and "the model must see images" in page
+    assert all(shown.known(task) for task in tasks.all_tasks())
     assert all(f"<h4>{t.title}</h4>" in page or "&" in t.title or "'" in t.title for t in tasks.all_tasks())
     assert all(gallery.kind_of(gallery.poster(game)) for game in shown.games.values())
