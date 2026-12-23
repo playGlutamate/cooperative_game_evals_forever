@@ -1,6 +1,10 @@
 # Bring a game you already have
 
 You have a small game in Python, and it is not made for this repository. This page puts it in, up to a task that passes `check`.
+Is it made in Unity, Godot or anything else? Then rebuild one small level in Python first, which is often enough to learn what is
+fun. Or drive the real program from Python, as
+[Dendrology Battle](../playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md) does with its Game Boy Advance ROM.
+
 The example is a tray with two marbles: tilt it until both lie in cups. The person is called `ada`; put your own GitHub name
 and game name in their place.
 
