@@ -150,6 +150,16 @@ def test_the_first_things_to_try_exist():
     assert play.find_game(play.FIRST_GAME).is_file()
 
 
+def test_a_game_without_a_page_says_so(repo):
+    script = repo.environment / "play.py"
+    script.write_text("", encoding="utf-8")
+    with pytest.raises(UsageError, match="no page to play it on"):
+        play.find_game("counter")
+    with (repo.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('controls = ["keyboard"]')
+    assert play.find_game("counter") == script
+
+
 def test_a_game_is_played_from_the_terminal():
     words = [sys.executable, "-m", "core.cli", "play", "--moves", "URR"]
     done = subprocess.run(words, cwd=REPO, capture_output=True, text=True)

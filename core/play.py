@@ -8,6 +8,7 @@ import socket
 import sys
 import threading
 import time
+import tomllib
 import webbrowser
 from pathlib import Path
 
@@ -26,8 +27,18 @@ def games() -> dict[str, Path]:
     return {p.parent.parent.name: p for p in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/play.py"))}
 
 
+def _by_hand(script: Path) -> bool:
+    """`controls` in environment.toml names the keyboard or mouse once a game has a page for people."""
+    settings = tomllib.loads((script.parent / "environment.toml").read_text(encoding="utf-8"))
+    return bool({"keyboard", "mouse"} & set(settings.get("controls", ())))
+
+
 def find_game(name: str) -> Path:
     found = games()
+    if name in found and not _by_hand(found[name]):
+        readme = (found[name].parent / "README.md").relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+        raise UsageError(f"{name} has no page to play it on yet. See {readme} for what it can do.")
+    found = {n: p for n, p in found.items() if _by_hand(p)}
     if name not in found:
         raise UsageError(f"there is no game called {name!r}. {suggest(name, list(found))}")
     return found[name]
