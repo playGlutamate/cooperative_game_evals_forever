@@ -124,6 +124,12 @@ Only the built ROM is here, not its source.
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
+## Wickerwood: a deck-builder in plain text
+
+A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a
+season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
+([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). **Its tasks are still being built.**
+
 ## Reading these results
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
