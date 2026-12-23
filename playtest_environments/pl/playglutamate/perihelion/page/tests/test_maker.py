@@ -135,7 +135,7 @@ def test_a_link_brings_the_same_text_back():
 )
 def test_a_broken_link_says_so(link):
     said = in_node("try { return m.unpack(given); } catch (error) { return error.message; }", link)
-    assert said == "This link is not whole. Ask for it once more."
+    assert said == "This link holds no level that the game can open. Ask for it once more."
 
 
 def test_the_server_plays_a_level_from_its_text(ask):

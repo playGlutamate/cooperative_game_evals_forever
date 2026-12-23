@@ -7,6 +7,7 @@ const LONGEST = 2000; // Letters in a level's text. The server has the same limi
 const PULL = 3250; // As in shared_levels.py: the pull of a planet for its size.
 const LOOKS = ["ember", "tide", "rose", "gold", "moss", "frost"];
 const MOST_BODIES = 6, MOST_RINGS = 8;
+export const BROKEN = "This link holds no level that the game can open. Ask for it once more.";
 const between = (low, value, high) => Math.min(high, Math.max(low, value));
 const whole = (value) => Math.round(value * 100) / 100;
 
@@ -158,5 +159,5 @@ export function unpack(hash) {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     if (text.length <= LONGEST) return { text, launches: Number(launches) || null };
   } catch { /* Cut off, or not one of ours. */ }
-  throw new Error("This link is not whole. Ask for it once more.");
+  throw new Error(BROKEN);
 }

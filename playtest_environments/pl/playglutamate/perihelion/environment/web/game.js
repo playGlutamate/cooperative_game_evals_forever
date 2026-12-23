@@ -171,7 +171,8 @@ const which = ({ id, text }) => (id ? { id } : { text });
 
 // A level that somebody made on the page and sent as a link. Nobody but the server's reader has looked at it.
 async function openMade(hash) {
-  const { text, launches } = maker.unpack(hash), found = await ask("/api/made", { text });
+  const { text, launches } = maker.unpack(hash);
+  const found = await ask("/api/made", { text }).catch(() => { throw new Error(maker.BROKEN); });
   remember(hash);
   const shared = { id: null, text, hash, by: found.by, proven: found.proven, toBeat: launches, number: 1, played: { launches: [], won: null } };
   open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
