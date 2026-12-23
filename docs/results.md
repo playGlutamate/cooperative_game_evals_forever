@@ -34,6 +34,7 @@ repository, not its source.
 | [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
 | [`extract_sprites`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
 | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) | Beat another agent, both choosing in secret | Won both matches | Lost both matches |
+| [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun) | Win in as few frames as possible, choosing the buttons of every frame. 1300 frames pass | Not run yet | Not run yet |
 
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
