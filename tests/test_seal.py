@@ -69,11 +69,12 @@ def test_only_the_files_that_a_task_copies_count(game):
     assert "the change, or raise" in seal.problem(environment)
 
 
-def test_files_of_another_game_count_too(game):
+@pytest.mark.parametrize("folder", ["environment/counter", "derived_tasks/other/task/verifier"])
+def test_files_of_another_game_or_task_count_too(game, folder):
     environment = game.environment
     seal.seal(environment)
     before = seal.digest(game.task.path, environment)
-    other = environment.parent.parent / "other_game" / "environment" / "counter"
+    other = environment.parent.parent / "other_game" / folder
     other.mkdir(parents=True)
     (other / "rules.py").write_text("ONE = 1\n", "utf-8")
     assert seal.digest(game.task.path, environment) == before  # not copied yet
@@ -84,7 +85,7 @@ def test_files_of_another_game_count_too(game):
     first = seal.digest(game.task.path, environment)
     (other / "rules.py").write_text("ONE = 2\n", "utf-8")
     assert len({before, first, seal.digest(game.task.path, environment)}) == 3
-    assert "of this game or another" in seal.problem(environment)
+    assert "from another task" in seal.problem(environment)
 
 
 def test_a_change_needs_a_new_version_and_ends_the_old_rollouts(game):
