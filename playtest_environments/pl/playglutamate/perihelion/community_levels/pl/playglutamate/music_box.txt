@@ -1,0 +1,16 @@
+title=Music Box
+by=playGlutamate
+
+start x=150 y=720
+planet gold x=820 y=450 size=80
+moon frost x=820 y=450 distance=250 size=30 phase=0 period=11
+moon rose x=820 y=450 distance=250 size=30 phase=180 period=11
+
+ring x=76 y=384
+ring x=276 y=245
+ring x=885 y=316
+ring x=402 y=650
+ring x=454 y=414
+
+; Spoiler: this throw wins.
+win angle=150 power=8.5

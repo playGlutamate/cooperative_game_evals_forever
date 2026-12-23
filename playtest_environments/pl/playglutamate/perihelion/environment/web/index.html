@@ -23,7 +23,14 @@
     <button id="restart">Restart</button>
     <button id="sound" aria-pressed="true">Sound</button>
     <button id="daily" hidden>Daily</button>
+    <button id="levels" hidden>Levels</button>
   </nav>
+  <dialog id="shelf" aria-label="Levels">
+    <form method="dialog"><button aria-label="Close">✕</button></form>
+    <div id="own"></div>
+    <h2>Levels by players</h2>
+    <ul></ul>
+  </dialog>
 </main>
 <script type="module" src="game.js"></script>
 </html>

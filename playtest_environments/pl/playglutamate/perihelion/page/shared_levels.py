@@ -1,0 +1,169 @@
+"""Levels by players, one text file each. The page and `community_levels/level.py` read them here."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from daily import LOOKS, RING_RADIUS
+from perihelion.env import clean_aim
+from perihelion.physics import HEIGHT, WIDTH, Body, End, Level, Orbit, Ring, fly, places_at
+
+HERE = Path(__file__).resolve().parent.parent / "community_levels"
+GITHUB_NAME = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}")
+LONGEST_TITLE = 30
+MOST_BODIES, MOST_RINGS = 6, 8
+# The pull of a planet for its size, about as in the game's own levels. `weight=2` doubles it.
+PULL = 3250.0
+
+ACROSS, DOWN = (0.0, WIDTH), (0.0, HEIGHT)
+AIM = {"angle": (-360.0, 360.0), "power": (0.0, 100.0)}
+PLANET = {"x": ACROSS, "y": DOWN, "size": (15.0, 120.0), "weight": (0.2, 3.0)}
+MOON = {**PLANET, "distance": (30.0, 700.0), "period": (-60.0, 60.0), "phase": (-360.0, 360.0)}
+# What each line may say, and between which numbers. What is in USUAL can be left out.
+LINES = {
+    "start": {"x": ACROSS, "y": DOWN},
+    "planet": PLANET,
+    "moon": MOON,
+    "ring": {"x": ACROSS, "y": DOWN, "size": (30.0, 80.0)},
+    "win": AIM,
+}
+USUAL = {"planet": {"weight": 1.0}, "moon": {"weight": 1.0, "phase": 0.0}, "ring": {"size": RING_RADIUS}}
+
+
+class LevelError(ValueError):
+    """Something the author of a level can fix."""
+
+
+@dataclass(frozen=True, slots=True)
+class Shared:
+    """`win` is a throw that the author says wins. `ring_lines` has the line in the file of each ring."""
+
+    by: str
+    level: Level
+    win: tuple[float, float] | None
+    ring_lines: tuple[int, ...]
+
+    @property
+    def proven(self) -> bool:
+        return self.win is not None and fly(self.level, *self.win).end is End.CLEARED
+
+
+def _numbers(kind: str, words: list[str]) -> dict[str, float]:
+    allowed, found = LINES[kind], dict(USUAL.get(kind, {}))
+    given = set()
+    for word in words:
+        name, equals, text = word.partition("=")
+        if not equals or name not in allowed:
+            raise LevelError(f"`{word}` is not something a {kind} has. It has {', '.join(allowed)}")
+        if name in given:
+            raise LevelError(f"{name} is there twice")
+        given.add(name)
+        try:
+            value = float(text)
+        except ValueError:
+            raise LevelError(f"{name} must be a number, and this is `{text}`") from None
+        low, high = allowed[name]
+        if not low <= value <= high:
+            raise LevelError(f"{name} must be between {low:g} and {high:g}")
+        found[name] = value
+    if missing := [name for name in allowed if name not in found]:
+        raise LevelError(f"this {kind} still needs {' and '.join(f'{name}=' for name in missing)}")
+    return found
+
+
+def _body(kind: str, words: list[str]) -> Body:
+    if not words or words[0] not in LOOKS:
+        raise LevelError(f"after `{kind}` comes how it looks: {', '.join(LOOKS)}")
+    n = _numbers(kind, words[1:])
+    mass = PULL * n["size"] * n["size"] * n["weight"]
+    if kind == "planet":
+        return Body(n["x"], n["y"], n["size"], mass, words[0])
+    if abs(n["period"]) < 4:
+        raise LevelError("a moon needs 4 seconds or more for a round. A minus sign turns it clockwise")
+    orbit = Orbit(n["x"], n["y"], n["distance"], n["phase"], n["period"])
+    return Body(0.0, 0.0, n["size"], mass, words[0], orbit)
+
+
+def read_level(text: str, *, need_rings: bool = True) -> Shared:
+    about: dict[str, str] = {}
+    bodies: list[Body] = []
+    rings: list[tuple[int, Ring]] = []
+    points: dict[str, tuple[float, float]] = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line[0] in ";#":
+            continue
+        name, equals, value = (part.strip() for part in line.partition("="))
+        if equals and name in ("title", "by"):
+            about[name] = value
+            continue
+        kind, *words = line.split()
+        try:
+            if kind in ("planet", "moon"):
+                bodies.append(_body(kind, words))
+            elif kind == "ring":
+                n = _numbers(kind, words)
+                rings.append((number, Ring(n["x"], n["y"], n["size"])))
+            elif kind in ("start", "win"):
+                if kind in points:
+                    raise LevelError(f"there is already a `{kind}` line")
+                n = _numbers(kind, words)
+                points[kind] = (n["x"], n["y"]) if kind == "start" else clean_aim(n["angle"], n["power"])
+            else:
+                raise LevelError(f"`{kind}` is unknown. A line begins with title=, by=, {', '.join(LINES)}")
+        except LevelError as error:
+            raise LevelError(f"line {number}: {error}") from None
+    for name in ("title", "by"):
+        if not about.get(name):
+            raise LevelError(f"add a line `{name}=...` at the top")
+    if len(about["title"]) > LONGEST_TITLE or not about["title"].isprintable():
+        raise LevelError(f"a title has at most {LONGEST_TITLE} letters")
+    if not GITHUB_NAME.fullmatch(about["by"]):
+        raise LevelError("`by=` takes your GitHub name, without the @")
+    if "start" not in points:
+        raise LevelError("add where the comet waits: `start x=150 y=450`")
+    if not 1 <= len(bodies) <= MOST_BODIES:
+        raise LevelError(f"a level has 1 to {MOST_BODIES} planets and moons, and this has {len(bodies)}")
+    if not rings and need_rings:
+        raise LevelError("it has no ring yet. `level.py rings` finds good places for some")
+    if len(rings) > MOST_RINGS:
+        raise LevelError(f"a level has at most {MOST_RINGS} rings, and this has {len(rings)}")
+    x, y = points["start"]
+    for body, (bx, by) in zip(bodies, places_at(tuple(bodies), 0), strict=True):
+        if (bx - x) ** 2 + (by - y) ** 2 <= (body.radius + 20) ** 2:
+            raise LevelError(f"the comet starts inside the {body.look} planet, or touches it")
+    level = Level("shared", about["title"], (x, y), tuple(bodies), tuple(ring for _, ring in rings))
+    return Shared(about["by"], level, points.get("win"), tuple(line for line, _ in rings))
+
+
+def open_level(file: Path, *, need_rings: bool = True) -> Shared:
+    try:
+        text = file.read_text(encoding="utf-8-sig")
+    except FileNotFoundError as error:
+        raise LevelError(f"there is no file at {file}") from error
+    except UnicodeDecodeError as error:
+        raise LevelError("save the file as plain text, in UTF-8") from error
+    return _read(text) if need_rings else read_level(text, need_rings=False)
+
+
+_read = lru_cache(maxsize=64)(read_level)
+
+
+def home(by: str) -> Path:
+    return HERE / by[:2].lower() / by.lower()
+
+
+def shelf() -> dict[str, Path]:
+    """Every level, by the name that the page asks for it with, such as `pl/playglutamate/snowball`."""
+    return {f.relative_to(HERE).with_suffix("").as_posix(): f for f in sorted(HERE.glob("*/*/*.txt"))}
+
+
+def find(name: object) -> Shared:
+    # Looked up, never joined onto a path.
+    file = shelf().get(name) if isinstance(name, str) else None
+    if file is None:
+        raise LevelError("there is no such level")
+    return open_level(file)

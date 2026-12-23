@@ -1,6 +1,6 @@
 # The page people play on
 
-`play.py` starts the same game as `../environment/play.py`, and adds a level each day. This folder can change at any time:
+`play.py` starts the same game as `../environment/play.py`, and adds a level each day and [levels by players](../community_levels). This folder can change at any time:
 the tasks copy the game's rules from `environment/`, and nothing from here.
 
 ## How a day is made
@@ -25,4 +25,4 @@ uv run --with numpy python <this folder>/find_days.py --after <last seed + 1> --
 ## What is kept, and where
 
 The page keeps the launches of each day and the streak in the player's own browser. The server is asked only for the level of
-a date and for the flight of a launch. It stores nothing, and there is no scoreboard, so nobody has to be stopped from cheating.
+a date and for the flight of a launch. The fewest launches for each level by a player are kept in the same way. It stores nothing, and there is no scoreboard, so nobody has to be stopped from cheating.
