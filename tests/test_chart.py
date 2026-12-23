@@ -12,6 +12,15 @@ def test_the_chart_is_valid_and_names_every_task():
     assert {t.path.name for t in catalog.tasks} <= words
 
 
+def test_the_chart_says_at_which_effort_each_model_ran():
+    catalog = load_catalog()
+    ran_at = {r.record.effort for r in catalog.rollouts if r.record.model == "claude-opus-5-6"}
+    words = [e.text or "" for e in ElementTree.fromstring(draw(catalog, ["claude-opus-5-6"])).iter()]
+    [said] = [w for w in words if "Effort: Opus 5.6" in w]
+    assert ran_at
+    assert all(effort in said for effort in ran_at)
+
+
 def test_it_draws_at_most_three_models():
     with pytest.raises(ValueError, match="1 to 3"):
         draw(load_catalog(), ["a", "b", "c", "d"])

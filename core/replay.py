@@ -152,21 +152,28 @@ def _inline_images(assets: Path) -> dict[str, str]:
     return images
 
 
-def _names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None]:
-    """What people call the game and the task. Falls back to the ids for anything not in this repository."""
+def display_names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None]:
+    """What people call the game and the task, and who made the art. A shared replay has to carry that credit.
+
+    Falls back to the ids for anything not in this repository.
+    """
     settings = environment_directory(replay.environment) / "environment.toml"
-    game = replay.environment
+    game, art = replay.environment, None
     if settings.is_file():
-        game = str(tomllib.loads(settings.read_text(encoding="utf-8"))["title"])
+        about = tomllib.loads(settings.read_text(encoding="utf-8"))
+        game = str(about["title"])
+        if "author" in about and "art_license" in about:
+            license_name = re.sub(r"^CC-(.+)-([\d.]+)$", r"CC \1 \2", str(about["art_license"]))
+            art = f"Art by {about['author']}, {license_name}"
     if record is None:
-        return {"game": game, "task": None}
+        return {"game": game, "task": None, "art": art}
     # Only this task is read, so that a half-written one elsewhere cannot stop a replay.
     environment, _, name = record.task.rpartition("/")
     try:
         task = tasks.load_task(environment_directory(environment).parent / "derived_tasks" / name)
     except BAD_DATA:
-        return {"game": game, "task": record.task}
-    return {"game": game, "task": task.title}
+        return {"game": game, "task": record.task, "art": art}
+    return {"game": game, "task": task.title, "art": art}
 
 
 def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequence[Path] = ()) -> str:
@@ -175,7 +182,7 @@ def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequ
         "replay": replay.to_json(),
         "record": None if record is None else record.to_json(),
         "seats": seat_labels(replay, record),
-        "names": _names(replay, record),
+        "names": display_names(replay, record),
         "artwork": _artwork(replay, frames),
     }
     # Without "<", nothing in the data can close the script tag it sits in.

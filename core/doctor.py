@@ -126,10 +126,16 @@ def _docker() -> Need:
     if shutil.which("docker") is None:
         return Need("Docker", ok=False, detail="not installed", fix="https://docs.docker.com/get-docker/")
     try:
-        version = docker("version", "--format", "{{.Server.Version}}", timeout=WAIT_SEC)
+        version = docker("version", "--format", "{{.Server.Os}} {{.Server.Version}}", timeout=WAIT_SEC)
     except InfraError as error:
         return Need("Docker", ok=False, detail="installed, but not answering", fix=docker_fix(str(error)))
-    return Need("Docker", ok=True, detail=version.stdout.decode().strip())
+    system, _, number = version.stdout.decode().strip().partition(" ")
+    if system != "linux":
+        return Need(
+            "Docker", ok=False, detail=f"runs {system} containers, and ours are for Linux",
+            fix="right-click Docker's icon in the taskbar and choose: Switch to Linux containers",
+        )  # fmt: skip
+    return Need("Docker", ok=True, detail=number)
 
 
 def _claude() -> str | None:

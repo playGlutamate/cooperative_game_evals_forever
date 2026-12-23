@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/port_to_gba"
+version = "1.0.0"
+title = "Port a Python puzzle to a Game Boy Advance cartridge"
+kind = "workspace"
+capabilities = ["playable_multi_mechanic_game_development"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/carrot.gba"]
+image_tool = true
+
+[verifier]
+timeout_sec = 400
