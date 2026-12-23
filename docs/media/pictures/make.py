@@ -159,6 +159,13 @@ def what_went_wrong(folder: Path) -> Image.Image:
     return grid([files / "run_6" / f"{letter}.jpg" for letter in "BCEF"], 2)
 
 
+def draw_the_world(folder: Path) -> Image.Image:
+    """Four of the example pictures that the agent gets."""
+    files = ROOT / "derived_tasks" / "draw_the_world" / "task" / "workspace" / "examples"
+    return grid([files / "world_a" / "picture_1.png", files / "world_b" / "picture_2.png",
+                 files / "world_a" / "picture_4.png", files / "world_b" / "picture_3.png"], 2)  # fmt: skip
+
+
 def wood_page(game: Any) -> str:
     film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
             "picks": [], "result": "playing"}  # fmt: skip
@@ -195,8 +202,8 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
-TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, through_the_wood,
-         best_line, two_walkers]  # fmt: skip
+TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
+         through_the_wood, best_line, two_walkers]  # fmt: skip
 
 
 def deeproot(folder: Path) -> Image.Image:
