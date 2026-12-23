@@ -24,7 +24,7 @@ uv run python -m core.cli record draw_a_heart draw_a_heart.local.json --enter ne
 ```
 
 The last one puts the file on the board under your GitHub name, here `newcomer`, and prints a link that sends it without
-git. You do not have to beat the best: every file that reaches the mark may enter. Say in the pull request how you made it.
+git. You do not have to beat the best: every file that reaches the mark may enter, except a tie. Say in the pull request how you made it.
 
 ## With your coding agent
 
