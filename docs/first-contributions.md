@@ -9,13 +9,13 @@ and for `mypy`. You can leave `mypy` to our automatic checks.
 
 ## No code
 
-**Playtest a game.** Play one [from the README](../README.md#games) before you read anything else about it, then fill in a
+**Playtest a game.** Run `uv run python -m core.cli gallery`, pick a game and play it before you read about it. Then fill in a
 [playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml). The
 moment you got confused is the most useful part.
 
-**Escape from HUSH.** [Take the submarine yourself](../playtest_environments/pl/playglutamate/hush/environment/README.md) and get
-all three divers out without a bite. Our scripted crew needs 17 rounds. 16 is possible, and nobody can do better. Put your number
-of rounds in a playtest report, with a picture of the end.
+**Escape from HUSH.** Run `uv run python -m core.cli play hush`, take the submarine yourself, and get all three divers out
+without a bite. Our scripted crew needs 17 rounds. 16 is possible, and nobody can do better. Put your number of rounds in a
+playtest report, with a picture of the end.
 
 **Design a level.** Draw it in a text file, and a program proves that it can be won.
 [Here is how](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), with a puzzle to beat first.
@@ -28,6 +28,11 @@ Measuring a level needs a C++ compiler.
 followed the README by hand. Follow the README on your machine, then
 [report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) the first thing that
 fails, or fix the sentence that misled you.
+
+## A little code: a bot
+
+**Write one that plays.** [Your first bot](first-bot.md) goes in seven small steps from a bot that does nothing to one that beats
+our `greedy` player at a card game. No Docker, key or account.
 
 ## A little code: the games
 
@@ -52,7 +57,7 @@ picture.
 For all three, open a recorded game to work on. It needs no Docker, key or account:
 
 ```bash
-uv run python -m core.cli replay playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p/rollouts/claude-opus-5-6/20261223T060155Z-multi_agent_4p-claude-opus-5-6
+uv run python -m core.cli replay multi_agent_4p --model opus
 ```
 
 **Jump to the start or end of a replay.** The arrow keys move one step and Space plays, but Home and End do nothing.
