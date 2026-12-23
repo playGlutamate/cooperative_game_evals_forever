@@ -169,7 +169,11 @@ async def oracle(task: Task, arena: Arena) -> Attempt:
     """Apply the task's own reference solution. It must always pass."""
     workspace = arena.workspace
     if workspace is not None:
-        workspace.copy_in(task.directory / "solution", "/solution")
+        with tempfile.TemporaryDirectory(prefix="cge-solution-") as name:
+            # Running the tests leaves caches there, which are not a part of the task.
+            clean = Path(name).resolve() / "solution"
+            shutil.copytree(task.directory / "solution", clean, ignore=shutil.ignore_patterns("__pycache__"))
+            workspace.copy_in(clean, "/solution")
         code, output = workspace.bash("bash /solution/solve.sh", 600)
         if code != 0:
             raise InfraError(f"reference solution failed: {output}")
