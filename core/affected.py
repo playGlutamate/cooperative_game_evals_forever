@@ -36,6 +36,7 @@ SHOWING = (
     "listing",
     "page",
     "play",
+    "records",
     "replay",
     "replay_viewer",
 )

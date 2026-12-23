@@ -25,7 +25,10 @@ def main() -> None:
     except (OSError, ValueError, emulator.EmulatorError) as error:
         sys.exit(f"cannot play this: {error}")
     seconds = round(result.frames / clock.FRAME_RATE, 2)
-    print(json.dumps({"outcome": result.outcome, "frames": result.frames, "seconds": seconds}))
+    answer = {"outcome": result.outcome, "frames": result.frames, "seconds": seconds}
+    if result.outcome != "won":
+        answer["problem"] = "the pine lost" if result.outcome == "lost" else "the battle was not over"
+    print(json.dumps(answer))
 
 
 if __name__ == "__main__":
