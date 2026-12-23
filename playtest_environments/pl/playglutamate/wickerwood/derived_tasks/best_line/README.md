@@ -1,7 +1,9 @@
 # The best line
 
 Six fights from [Wickerwood](../../environment), with nothing hidden: the agent gets every rule, what each foe will do and the
-order of its cards. It has to find the line that wins in time and keeps the most bark. It cannot try anything out.
+order of its cards. It has to find the line that wins in time and keeps the most bark. The game itself is not there.
+With a shell, the usual way is to turn the written rules into an exact simulator and to search it. An agent of ours did that and
+found all six lines at its first try, so this measures careful reading as much as planning.
 
 **Measures:** exact planning. [`through_the_wood`](../through_the_wood) asks for good judgement over a long run under chance.
 This one has a single right answer, up to four turns ahead.

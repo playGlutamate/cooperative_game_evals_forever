@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 SUBMISSION = Path("/submission/lines.json")
 OUTPUT = Path("/verdict")
 MAX_BYTES = 100_000
+LONGEST_LINE, LONGEST_PLAY = 200, 60
 # What a fight is worth when it is won, but with less bark than possible.
 WON = 0.5
 KEY = {card.name: key for key, card in CARDS.items()}
@@ -76,9 +77,10 @@ def bark_kept(fight: JsonObject, line: object) -> int:
     """The bark at the end of a fight won in time. Raises BadLine for any other line."""
     if line is None:
         raise BadLine("no line")
-    if not isinstance(line, list) or len(line) > 200:
+    if not isinstance(line, list) or len(line) > LONGEST_LINE:
         raise BadLine("the line is not a list of plays")
     game = set_up(fight)
+    # What comes after the play that wins is not looked at, as the prompt says.
     for number, play in enumerate(line, 1):
         try:
             option = read(game, fight, play)
@@ -88,8 +90,6 @@ def bark_kept(fight: JsonObject, line: object) -> int:
         if game.phase == "lost":
             raise BadLine(f"you fall at play {number}")
         if game.fight is None:
-            if number < len(line):
-                raise BadLine(f"goes on after the fight is won at play {number}")
             return game.bark
         if game.fight.turn > fight["turns"]:
             raise BadLine(f"the foes still stand after turn {fight['turns']}")
@@ -105,6 +105,19 @@ def read_lines(path: Path) -> JsonObject:
     except (ValueError, RecursionError):
         return {}
     return lines if isinstance(lines, dict) else {}
+
+
+def shown(lines: JsonObject, fights: list[JsonObject]) -> str:
+    """The lines as they were read, for the page that shows an attempt. Only what can be a line is kept."""
+    kept = {
+        fight["id"]: line
+        for fight in fights
+        if isinstance(line := lines.get(fight["id"]), list)
+        and len(line) <= LONGEST_LINE
+        and all(isinstance(play, str) and len(play) <= LONGEST_PLAY for play in line)
+    }
+    # ASCII only, so that no broken letter can stop it.
+    return json.dumps(kept)
 
 
 def grade(path: Path, fights: list[JsonObject], best: dict[str, int]) -> Verdict:
@@ -137,6 +150,8 @@ def main() -> None:
     fights = json.loads((HERE / "fights.json").read_text(encoding="utf-8"))["fights"]
     best = json.loads((HERE / "best.json").read_text(encoding="utf-8"))
     verdict = grade(SUBMISSION, fights, best)
+    (OUTPUT / "shown").mkdir()
+    (OUTPUT / "shown" / "lines.json").write_text(shown(read_lines(SUBMISSION), fights), encoding="utf-8")
     (OUTPUT / "verdict.json").write_text(canonical_json(verdict.to_json()), encoding="utf-8")
 
 

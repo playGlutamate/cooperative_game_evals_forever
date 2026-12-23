@@ -10,7 +10,7 @@ ENVIRONMENT = TASK.parents[2] / "environment"
 sys.path[:0] = [str(p) for p in (ENVIRONMENT, TASK / "verifier", TASK / "solution")]
 sys.setrecursionlimit(10_000)
 
-from line_verify import BadLine, bark_kept, grade, set_up  # noqa: E402
+from line_verify import BadLine, bark_kept, grade, set_up, shown  # noqa: E402
 from plan import Planner  # noqa: E402
 from wickerwood.cards import CARDS, FOES  # noqa: E402
 
@@ -138,12 +138,31 @@ def _wins(planner):
         (["Old Growth > Fog Weasel", "Bark Up"], "without enough sap"),
         (["end", "end"], "still stand"),
         (["end"] * 201, "not a list"),
-        ([*LINES["1"], "end"], "after the fight is won"),
     ],
 )
 def test_a_wrong_line_is_explained(line, problem):
     with pytest.raises(BadLine, match=problem):
         bark_kept(FIGHTS["1"], line)
+
+
+@pytest.mark.parametrize("more", [["end"], ["Sunlash > Nobody"], [None, 7]])
+def test_what_comes_after_the_win_is_ignored(graded, more):
+    assert graded({key: [*line, *more] for key, line in LINES.items()}).passed
+
+
+def test_the_lines_are_kept_for_the_page_without_breaking_on_bad_ones():
+    fights = DATA["fights"]
+    broken = {
+        **LINES,
+        "2": ["\ud800"],
+        "3": "end",
+        "4": [7],
+        "5": ["x" * 61],
+        "6": ["end"] * 201,
+        "7": ["end"],
+    }
+    kept = json.loads(shown(broken, fights).encode())
+    assert kept == {"1": LINES["1"], "2": ["\ud800"]}
 
 
 def test_falling_is_a_loss():

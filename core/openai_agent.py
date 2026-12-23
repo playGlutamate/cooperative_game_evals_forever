@@ -196,7 +196,7 @@ async def _answer(run: AgentRun, handler: Handler, tools: list[ToolSpec], call: 
     problem: str | None = None
     try:
         parsed = json.loads(raw) if isinstance(raw, str) and raw.strip() else raw or {}
-    except ValueError:
+    except (ValueError, RecursionError):
         parsed, problem = {}, "the arguments are not valid JSON"
     if isinstance(parsed, dict):
         arguments = parsed
