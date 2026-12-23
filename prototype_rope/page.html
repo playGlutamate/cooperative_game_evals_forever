@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Two on a Rope, rough test</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161b; color: #d9dce3; font: 16px/1.45 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; margin: auto; touch-action: none; display: block; }
+  #menu { position: fixed; inset: 0; display: grid; place-content: center; gap: 0.9rem; padding: 1.2rem; background: #14161be6; text-align: center; }
+  #menu[hidden] { display: none; }
+  h1 { margin: 0; font-size: 1.7rem; }
+  p { margin: 0 auto; max-width: 27rem; }
+  button { padding: 0.75rem 1.2rem; border: 0; border-radius: 0.6rem; background: #ffb35c; color: #201400; font: 600 1.05rem system-ui; }
+  #menu button { width: min(21rem, 86vw); margin: 0 auto; }
+  button.two { background: #6cc8ff; color: #04202f; }
+  small { color: #9aa0ad; }
+  #pads { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 8px 22px; }
+  #pads[hidden] { display: none; }
+  #pads.alone { grid-template-columns: 1fr 1fr; }
+  #pads.alone button[data-i="1"] { display: none; }
+  #pads button { height: 92px; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; opacity: 0.8; }
+  #pads button[data-i="1"] { background: #6cc8ff; }
+  #pads button[data-what="go"] { background: #2b2f38; color: #ffb35c; border: 3px solid #ffb35c; }
+  #pads button[data-what="go"][data-i="1"] { color: #6cc8ff; border-color: #6cc8ff; }
+  #pads button.down { opacity: 1; filter: brightness(1.35); }
+  #bar { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+  #bar button { pointer-events: auto; background: #2b2f38; color: #d9dce3; padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+</style>
+<canvas id="c"></canvas>
+<div id="bar"><span id="say"></span><button id="back">Menu</button></div>
+<div id="pads" hidden>
+  <button data-i="0" data-what="pull">Pull<br>Kick</button><button data-i="0" data-what="go">Let go</button><button data-i="1" data-what="go">Let go</button><button data-i="1" data-what="pull">Pull<br>Kick</button>
+</div>
+<div id="menu">
+  <h1 id="head">Two on a Rope</h1>
+  <p id="how">Climb to the top lantern together. One holds on, the other swings up to the next hold. Then you swap.</p>
+  <p><b>You hold:</b> pull while the rope glows, then ease off.<br><b>You have the ring:</b> let go, and kick to swing higher.<br><b>The last gap:</b> you both have to fly. Whoever holds lets go when the dots reach the lantern.</p>
+  <button id="one">One player, with a script</button>
+  <button id="two" class="two">Two players, one screen</button>
+  <small id="keys"></small>
+</div>
+<script>
+/*SIM*/
+/*BOT*/
+const $ = (id) => document.getElementById(id), c = $("c"), g = c.getContext("2d"), keys = new Set();
+const COLOUR = ["#ffb35c", "#6cc8ff"], NAME = ["Orange", "Blue"];
+const KEYS = [{ pull: ["KeyW"], go: ["KeyS"] }, { pull: ["ArrowUp"], go: ["ArrowDown"] }];
+const touch = matchMedia("(pointer: coarse)").matches;
+$("keys").textContent = touch
+  ? "Two buttons each: Pull or kick, and Let go."
+  : "Orange: W pulls and kicks, S lets go. Blue: arrow up pulls and kicks, arrow down lets go. Alone, use either pair.";
+const rope = window.rope = { s: start(), auto: [false, true], act: [null, null], paused: true, level, bot, step, look: () => JSON.parse(JSON.stringify(rope.s)),
+  run(seconds, acts) { rope.paused = true; for (let n = Math.round(seconds / DT); n > 0; n--) step(rope.s, [0, 1].map((i) => acts?.[i] ?? (rope.auto[i] ? bot(rope.s, i) : { hold: true, lean: 0, reel: 0 }))); return rope.look(); } };
+const held = [{ pull: 0, go: 0 }, { pull: 0, go: 0 }];
+for (const b of document.querySelectorAll("#pads button")) {
+  const i = Number(b.dataset.i), what = b.dataset.what, set = (on) => { held[i][what] = on; b.classList.toggle("down", Boolean(on)); };
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(1); });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(end, () => set(0));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+function input(i) {
+  if (rope.auto[i]) return bot(rope.s, i);
+  if (rope.act[i]) return rope.act[i];
+  const mine = rope.auto[1 - i] ? [0, 1] : [i], on = (n) => mine.some((k) => held[k][n] || KEYS[k][n].some((key) => keys.has(key)));
+  const pull = on("pull"), q = rope.s.p[i];
+  return { hold: !on("go"), reel: pull ? 1 : 0, lean: pull ? (q.vx > 0 ? 1 : -1) : 0 };
+}
+function play(auto) { rope.s = start(); rope.auto = auto; rope.paused = false; $("menu").hidden = true; $("pads").hidden = !touch; $("pads").classList.toggle("alone", auto[1]); document.activeElement.blur(); }
+$("one").onclick = () => play([false, true]); $("two").onclick = () => play([false, false]);
+$("back").onclick = () => { rope.paused = true; $("head").textContent = "Two on a Rope"; $("menu").hidden = false; };
+addEventListener("keydown", (e) => { keys.add(e.code); if (/Arrow|Space/.test(e.code) && $("menu").hidden) e.preventDefault(); });
+addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
+let past = performance.now(), rest = 0, eye = 300, tall = 900, unit = 1;
+function fit() { const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1); unit = Math.min(w / 900, h / 620); tall = h / unit; c.style.width = 900 * unit + "px"; c.style.height = h + "px"; c.width = 900 * unit * d; c.height = h * d; g.setTransform(unit * d, 0, 0, unit * d, 0, 0); }
+addEventListener("resize", fit); fit();
+let hot = 0, sparks = [];
+function frame(t) {
+  rest = Math.min(0.05, rest + (t - past) / 1000); past = t;
+  while (rest >= DT) { rest -= DT; if (!rope.paused) step(rope.s, [input(0), input(1)]); }
+  const s = rope.s, [a, b] = s.p; eye += ((a.y + b.y) / 2 + (touch ? -20 : 50) - eye) * 0.07;
+  const Y = (y) => tall / 2 - (y - eye);
+  g.fillStyle = "#1d2027"; g.fillRect(0, 0, 900, tall);
+  level.holds.forEach((h, k) => {
+    const shake = s.wear[k] > 0 ? (Math.random() - 0.5) * 2.5 * s.wear[k] : 0;
+    g.globalAlpha = s.gone[k] > 0 ? 0.15 : 1; g.fillStyle = h.kind === "lantern" ? (k <= s.lit ? "#ffe9a0" : "#7d7450") : h.kind === "crack" ? "#a8644a" : "#858b96";
+    g.beginPath(); g.arc(h.x + shake, Y(h.y), h.kind === "lantern" ? 20 : 14, 0, 7); g.fill();
+    if (s.wear[k] > 0) { g.strokeStyle = "#ff7050"; g.lineWidth = 5; g.beginPath(); g.arc(h.x, Y(h.y), 27, -1.57, -1.57 + 6.28 * (1 - s.wear[k] / CRUMBLE)); g.stroke(); }
+    g.globalAlpha = 1;
+  });
+  // The last gap: where the one who flies would go, if both let go a moment from now.
+  if (!s.won && gap(s)) {
+    const { path, lands } = arc(s);
+    path.forEach(([x, y], n) => { g.globalAlpha = (lands ? 1 : 0.55) * (1 - n / (path.length + 6)); g.fillStyle = lands ? "#ffe04d" : "#cfd6e6"; g.beginPath(); g.arc(x, Y(y), lands ? 8 : 5, 0, 7); g.fill(); });
+    g.globalAlpha = 1;
+    if (lands) { const h = level.holds[level.top]; g.strokeStyle = "#ffe04d"; g.lineWidth = 6; g.beginPath(); g.arc(h.x, Y(h.y), 42, 0, 7); g.stroke(); }
+  }
+  // The rope is bright while a pull adds speed: the partner passes below, and fast.
+  hot += (glow(s) - hot) * 0.45;
+  const far = Math.hypot(a.x - b.x, a.y - b.y), slack = Math.sqrt(Math.max(0, s.rope ** 2 - far ** 2)) * 0.8;
+  const line = () => { g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke(); };
+  if (hot > 0.05) { g.strokeStyle = `rgba(255,214,90,${hot * 0.35})`; g.lineWidth = 10 + 16 * hot; line(); }
+  g.strokeStyle = `rgb(${110 + 145 * hot},${114 + 110 * hot},${124 - 10 * hot})`; g.lineWidth = 4 + 3 * hot; line();
+  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(q.x, Y(q.y), q.on === null ? 17 : 22, 0, 7); g.fill(); });
+  // Both hold: a ring around the lower one, whose turn it is.
+  if (a.on !== null && b.on !== null && a.on !== b.on && !s.won) { const i = a.y < b.y ? 0 : 1, q = s.p[i]; g.strokeStyle = COLOUR[i]; g.lineWidth = 3; g.globalAlpha = 0.5 + 0.5 * Math.sin(t / 160); g.beginPath(); g.arc(q.x, Y(q.y), 34, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  $("say").textContent = `${s.time.toFixed(0)} s, falls ${s.falls}`;
+  if (s.won && !rope.paused) { rope.paused = true; $("head").textContent = `Up in ${s.time.toFixed(0)} seconds, ${s.falls} ${s.falls === 1 ? "fall" : "falls"}!`; $("menu").hidden = false; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>

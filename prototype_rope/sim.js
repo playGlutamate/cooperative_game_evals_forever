@@ -1,18 +1,24 @@
 // Two climbers on one rope. y grows upwards. Only + - * / and sqrt, so Python can do the very same sums.
 // `now` can be changed while we look for the right speed. Speeds follow the square root of the gravity.
-export const DT = 1 / 120, LONG = 210, SHORT = 70, HAND = 100, REACH = 36, CRUMBLE = 7, REGROW = 3;
-export const now = {};
-export function tune(G, arms = 9) { const q = Math.sqrt(G / 1300); Object.assign(now, { G, REEL: 330 * q, LEAN: 200 * q * q, ARMS: arms * G, q }); }
+export const DT = 1 / 120, LONG = 210, SHORT = 70, HAND = 100, CRUMBLE = 7, REGROW = 3;
+export const now = { REACH: 55, WIDE: 1.8, LEAD: 0.2, AIR: 0.03, SPARE: 70 };
+export function tune(G, arms = 9) { const q = Math.sqrt(G / 1300); Object.assign(now, { G, REEL: 330 * q, LEAN: 200 * q * q, LEGS: (now.KICK ?? 600) * q, OUT: now.OUT ?? 0.7, ARMS: arms * G, q }); }
 tune(900);
 export const level = {
   // kind: "lantern" is safe and is where you come back to, "crack" crumbles while somebody hangs on it.
   holds: [
     [450, 120, "lantern"],
-    [330, 205, "rock"], [455, 290, "rock"], [335, 380, "rock"], [215, 465, "rock"],
-    [330, 555, "lantern"],
-    [460, 630, "crack"], [585, 715, "rock"], [465, 800, "crack"], [340, 885, "rock"],
-    [450, 975, "lantern"],
-    [760, 990, "lantern"],
+    [310, 240, "rock"],
+    [460, 350, "rock"],
+    [330, 480, "rock"],
+    [200, 610, "rock"],
+    [330, 740, "lantern"],
+    [470, 860, "crack"],
+    [610, 980, "rock"],
+    [480, 1110, "crack"],
+    [340, 1230, "rock"],
+    [460, 1370, "lantern"],
+    [780, 1385, "lantern"],
   ].map(([x, y, kind]) => ({ x, y, kind })),
   top: 11,
 };
@@ -23,6 +29,14 @@ export function start(from = 0) {
     wear: h.map(() => 0), gone: h.map(() => 0),
     p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from, best: from, left: 0 }, { x: h[side].x, y: h[side].y, vx: 0, vy: 0, on: side, best: side, left: 0 }],
   };
+}
+// How much a pull is worth right now, 0 to 1: the page colours the rope with it. Only while the partner passes below.
+export const LOW = { part: 0.7 };
+export function glow(s) {
+  const i = s.p[0].on !== null ? 0 : 1, me = s.p[i], o = s.p[1 - i];
+  if (me.on === null || o.on !== null || !s.taut || s.rope < SHORT + 8) return 0;
+  const dx = o.x - me.x, dy = o.y - me.y, d = Math.sqrt(dx * dx + dy * dy);
+  return dy > -LOW.part * d ? 0 : Math.max(0, Math.min(1, (s.pull / now.G - 0.4) / 1.6));
 }
 export const copy = (s) => ({ ...s, wear: [...s.wear], gone: [...s.gone], p: s.p.map((q) => ({ ...q })) });
 // input: [{ hold: bool, lean: -1..1, reel: -1 out, 0, 1 in }, ...]
@@ -36,25 +50,24 @@ export function step(s, input) {
   });
   s.gone.forEach((t, i) => { if (t > 0) s.gone[i] = Math.max(0, t - DT); });
   s.wear.forEach((t, i) => { if (t > 0 && a.on !== i && b.on !== i) s.wear[i] = Math.max(0, t - DT); });
-  // Whoever holds works the rope.
-  let reel = 0;
-  s.p.forEach((q, i) => { if (q.on !== null) reel += input[i].reel; });
-  reel = Math.max(-1, Math.min(1, reel));
-  // Arms are only so strong. When a partner whirls too fast, the rope slips out by itself.
+  // Whoever holds can pull. Otherwise the rope runs out by itself, and also when a partner whirls too fast for their arms.
   const pivot = a.on !== null ? a : b, away = pivot === a ? b : a;
   s.pull = away.on === null && s.taut ? (away.vx * away.vx + away.vy * away.vy) / s.rope : 0;
-  if (s.pull > now.ARMS) reel = -1;
+  const pulls = pivot.on !== null && input[pivot === a ? 0 : 1].reel > 0 && s.pull <= now.ARMS;
+  const reel = pivot.on === null || away.on !== null ? 0 : pulls ? 1 : -now.OUT;
   const before = s.rope;
   s.rope = Math.max(Math.min(SHORT, s.rope), Math.min(LONG, s.rope - reel * now.REEL * DT));
   s.p.forEach((q, i) => {
     if (q.on !== null) { q.vx = q.vy = 0; return; }
     q.vy -= now.G * DT;
-    q.vx += input[i].lean * now.LEAN * DT;
+    const air = 1 - now.AIR * DT; q.vx *= air; q.vy *= air; // So that a whirl dies down.
+    // Legs cannot make a fast swing faster. Only the partner's arms can.
+    if (q.vx * q.vx + q.vy * q.vy < now.LEGS * now.LEGS) q.vx += input[i].lean * now.LEAN * DT;
   });
   for (const q of s.p) if (q.on === null) { q.x += q.vx * DT; q.y += q.vy * DT; }
   const dx = b.x - a.x, dy = b.y - a.y, far = Math.sqrt(dx * dx + dy * dy);
   const wa = a.on === null ? 1 : 0, wb = b.on === null ? 1 : 0;
-  s.taut = far >= s.rope - 0.5;
+  s.taut = far >= s.rope - 14;
   if (wa + wb === 0) s.rope = Math.max(s.rope, Math.min(LONG, far)); // It cannot be shorter than the gap.
   else if (far > s.rope) {
     // Back onto the rope, and no speed left along it, except the speed of the hands that pull.
@@ -75,7 +88,8 @@ export function step(s, input) {
       // While your partner holds, only what is above them: a lower hold would just stop your swing.
       if (o.on !== null && o.on !== k && h.y < holds[o.on].y + 5) continue;
       if (q.not === k && s.time - q.left < 1 || o.on === k && k <= q.best) continue;
-      if ((q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (o.on === k ? HAND * HAND : REACH * REACH)) {
+      if ((q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (o.on === k ? HAND * HAND 
+        : (now.REACH * (h.kind === "lantern" && o.on === null ? now.WIDE : 1)) ** 2)) {
         q.on = k; q.x = h.x; q.y = h.y; q.vx = q.vy = 0; if (h.kind === "lantern") q.best = k;
         if (h.kind === "lantern" && k > s.lit) s.lit = k;
         break;
