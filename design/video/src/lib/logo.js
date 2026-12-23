@@ -93,7 +93,7 @@ export function drawLockup(ctx, x, y) {
 
 /**
  * Draw the logo centred on `x, y`. At scale 1 it is about LOGO.width by LOGO.height.
- * `progress` 0..1 builds it: the name rises in line by line while the track draws itself. 1 is the finished logo.
+ * `progress` 0..1 builds it: the name lands line by line while the track draws itself. 1 is the finished logo.
  * `spin` moves the runners, in laps.
  */
 export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0.03 }) {
@@ -104,13 +104,16 @@ export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0
   ctx.translate(0, -210);
   drawLoop(ctx, { sprites, spin, built: inOut(ramp(progress, 0, 1)) });
   ctx.restore();
-  const lines = [["Cooperative Game Evals", 205, COLOR.paper], ["Forever", 325, COLOR.hot]];
-  lines.forEach(([text, baseline, fill], i) => {
-    const k = ramp(progress, i * 0.2 + 0.1, i * 0.2 + 0.6);
+  const lines = [["Cooperative", 142, 112, COLOR.paper], ["Game Evals", 318, 196, COLOR.paper], ["Forever", 462, 148, COLOR.hot]];
+  lines.forEach(([text, baseline, size, fill], i) => {
+    const k = ramp(progress, i * 0.12 + 0.1, i * 0.12 + 0.6);
     if (k <= 0) return;
     ctx.save();
-    ctx.globalAlpha *= k;
-    headline(ctx, text, 0, baseline + 26 * (1 - out(k)), 104, { fill });
+    ctx.globalAlpha *= Math.min(1, k * 2.5);
+    ctx.translate(0, baseline - size * 0.35);
+    const land = 1 + 0.45 * (1 - out(k));
+    ctx.scale(land, land);
+    headline(ctx, text, 0, size * 0.35, size, { fill });
     ctx.restore();
   });
   ctx.restore();

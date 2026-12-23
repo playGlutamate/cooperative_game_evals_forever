@@ -1,17 +1,19 @@
-import { drawCarrot, drawCell, drawHole, drawRun, drawSheep, loadHoleArt } from "../lib/actors.js";
-import { clamp, lerp, out, ramp } from "../lib/ease.js";
+import { blend, drawCarrot, drawCell, drawHole, drawSheep, loadHoleArt } from "../lib/actors.js";
+import { stamp } from "../lib/chapter.js";
+import { lerp, out, outBack, ramp } from "../lib/ease.js";
 import { drawLogo, drawLoop, headline } from "../lib/logo.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { COLOR, FONT, fit } from "../lib/theme.js";
 import { BEAT, HEIGHT, WIDTH } from "../timeline.js";
 
 const AUTHOR = 2 * BEAT;
 const BUILD = AUTHOR + 0.4;
 const PLAY = 4 * BEAT;
+const WON = 5 * BEAT;
+// The recorded run in fast forward: the step it is on at each time. It slows down for the last moves, and wins on the beat.
+const RUN = [[BUILD + 0.3, 0], [PLAY + 0.09, 14], [WON, 20]];
 const CALL = 6 * BEAT;
 const TILE = 116;
 const SHEET = { x: 990, y: 176 };
-// Three boards side by side. The level from the file takes the middle one.
-const SLOT = { width: 560, gap: 24, middle: 578 };
 const HOLES = "derived_tasks/add_hole_mechanic";
 const REPO = ["github.com/playGlutamate/", "cooperative_game_evals_forever"];
 const INKS = { "#": "#cfe8bd", "~": "#6ea8ee", ".": "#5f8f63", P: COLOR.gold, "@": COLOR.hot, s: COLOR.paper, h: "#c9a7ff" };
@@ -25,21 +27,17 @@ function levelFile({ grid, sheep, holes, players }) {
   return cells.map((row) => row.join(""));
 }
 
-const statesOf = (run) => [run.initial_state, ...run.steps.map((step) => step.state)];
-
 export default {
   id: "finale",
+  hits: [[PLAY, 0.3], [WON, 0.7], [CALL, 0.6]],
 
   async load(env) {
     this.art = await loadHoleArt(env);
     const haiku = `${env.LEVEL}/${HOLES}/rollouts/claude-haiku-5-5/20261223T060843Z-add_hole_mechanic-claude-haiku-5-5/replay.json`;
-    // Recorded runs on three different boards. The hole levels, and the winning moves on them, are the models' own.
-    this.runs = [
-      { states: statesOf(await env.replay("add_hole_mechanic/opus")), from: 12 },
-      { states: statesOf(await (await fetch(haiku)).json()), from: 0 },
-      { states: statesOf(await env.replay("multi_agent_4p/opus")), from: 2 },
-    ];
-    this.file = levelFile(this.runs[1].states[0]);
+    // The level, and the 20 winning moves on it, are Haiku 5.5's own.
+    const run = await (await fetch(haiku)).json();
+    this.states = [run.initial_state, ...run.steps.map((step) => step.state)];
+    this.file = levelFile(this.states[0]);
   },
 
   draw(ctx, t, env) {
@@ -59,23 +57,29 @@ export default {
   },
 
   pitch(ctx, t, env) {
-    if (t < PLAY - 1e-6) this.author(ctx, t, env);
-    else this.library(ctx, t, env);
+    this.author(ctx, t, env);
     const say = (text, at, y, size, style) => {
-      const k = ramp(t, at - 0.02, at + 0.22);
+      const k = ramp(t, at - 0.02, at + 0.18);
       if (k <= 0) return;
       ctx.save();
-      ctx.globalAlpha = k;
-      headline(ctx, text, 96, y + 30 * (1 - out(k)), size, { align: "left", ...style });
+      ctx.globalAlpha = Math.min(1, k * 2.5);
+      ctx.translate(92, y);
+      const land = 0.8 + 0.2 * outBack(k);
+      ctx.scale(land, land);
+      headline(ctx, text, 0, 0, size, { align: "left", ...style });
       ctx.restore();
     };
     if (t < PLAY - 1e-6) {
-      say("Your", AUTHOR, 510, 220);
-      say("level", AUTHOR + 0.06, 730, 220);
-    } else say("Agents playtest it", PLAY, 210, 160, { fill: COLOR.hot });
+      say("Your", AUTHOR, 510, 270);
+      say("level", AUTHOR + 0.06, 760, 270);
+    } else {
+      say("Agents", PLAY, 510, fit(ctx, "Agents", 800), { fill: COLOR.hot });
+      say("playtest it", PLAY + 0.05, 710, fit(ctx, "playtest it", 810), { fill: COLOR.hot });
+    }
+    stamp(ctx, t - WON, { x: SHEET.x + 516, y: SHEET.y + 330, passed: true, note: `${this.states.length - 1} moves` });
   },
 
-  /** A level file, in which two characters make one cell, turns into the board it describes. */
+  /** A level file, in which two characters make one cell, turns into the board it describes, and an agent plays it. */
   author(ctx, t, env) {
     const { x: left, y: top } = SHEET;
     const [columns, rows] = [this.file[0].length / 2, this.file.length];
@@ -85,7 +89,9 @@ export default {
     ctx.fill();
     ctx.fillStyle = "#a9adba";
     ctx.font = `700 40px "${FONT.mono}"`;
-    ctx.fillText("levels/hole_level.txt", left, top - 26);
+    const live = t >= RUN[0][0];
+    const step = t < RUN[1][0] ? lerp(0, RUN[1][1], ramp(t, RUN[0][0], RUN[1][0])) : lerp(RUN[1][1], RUN[2][1], ramp(t, RUN[1][0], RUN[2][0]));
+    ctx.fillText(t < PLAY - 1e-6 ? "levels/hole_level.txt" : `Haiku 5.5, move ${Math.floor(step + 1e-6)}`, left, top - 26);
     const cast = [];
     this.file.forEach((row, y) => {
       for (let x = 0; x < columns; x++) {
@@ -105,61 +111,56 @@ export default {
         if (k <= 0) continue;
         const size = TILE * out(k);
         drawCell(ctx, env.sprites, "#~P".includes(code[0]) ? code[0] : ".", cx - size / 2, cy - size / 2, size, (x + y) % 2);
-        if (code[0] === "h") drawHole(ctx, this.art, cx - size / 2, cy - size / 2, size, Number(code[1]));
+        if (code[0] === "h" && !live) drawHole(ctx, this.art, cx - size / 2, cy - size / 2, size, Number(code[1]));
         if (code[0] === "s" || code[0] === "@") cast.push([code, cx, cy, size]);
       }
     });
     const frame = Math.floor(t * 9);
+    if (live) {
+      this.playtest(ctx, env, step, frame);
+      return;
+    }
     for (const [code, cx, cy, size] of cast) {
       if (code[0] === "s") drawSheep(ctx, env.sprites, cx, cy, size * 1.12, { value: Number(code[1]), frame });
       else drawCarrot(ctx, env.sprites, cx, cy, size * 1.1, { frame });
     }
   },
 
-  library(ctx, t, env) {
-    const move = out(ramp(t, PLAY - 0.02, PLAY + 0.3));
-    this.runs.forEach(({ states, from }, i) => {
-      const [columns, rows] = [states[0].grid[0].length, states[0].grid.length];
-      const hero = i === 1;
-      const small = Math.floor(SLOT.width / Math.max(columns, rows));
-      const rest = [960 + (i - 1) * (SLOT.width + SLOT.gap), SLOT.middle];
-      const start = [SHEET.x + (columns * TILE) / 2, SHEET.y + (rows * TILE) / 2];
-      const k = hero ? move : out(ramp(t, PLAY + 0.12, PLAY + 0.34));
-      if (k <= 0) return;
-      const tile = hero ? lerp(TILE, small, k) : small;
-      const x = hero ? lerp(start[0], rest[0], k) : rest[0] + (i - 1) * 90 * (1 - k);
-      const y = hero ? lerp(start[1], rest[1], k) : rest[1];
-      ctx.save();
-      ctx.globalAlpha = hero ? 1 : clamp(k * 1.5);
-      ctx.translate(x - (columns * tile) / 2, y - (rows * tile) / 2);
-      drawRun(ctx, env.sprites, states, from + Math.max(0, t - PLAY - 0.2) * 7, { tile, frame: Math.floor(t * 9), art: this.art });
-      ctx.restore();
-    });
+  playtest(ctx, env, step, frame) {
+    const scene = blend(this.states, step);
+    const place = ([x, y]) => [SHEET.x + (x + 0.5) * TILE, SHEET.y + (y + 0.5) * TILE];
+    for (const [x, y, depth] of scene.holes) drawHole(ctx, this.art, SHEET.x + x * TILE, SHEET.y + y * TILE, TILE, depth);
+    const cast = [...scene.sheep, ...scene.players].sort((a, b) => a.y - b.y);
+    for (const { x, y, value, gone = 0, dx } of cast) {
+      if (gone > 0.85) continue;
+      if (value) drawSheep(ctx, env.sprites, ...place([x, y]), TILE * 1.12 * (1 - gone), { value, frame });
+      else drawCarrot(ctx, env.sprites, ...place([x, y]), TILE * 1.1, { frame, flip: dx < 0 });
+    }
   },
 
   /** The end card. Everything but the runners holds still from its first frame to its last. */
   call(ctx, env, spin) {
     ctx.save();
-    ctx.translate(500, 250);
-    drawLoop(ctx, { sprites: env.sprites, spin, rx: 360, ry: 180, width: 56, size: 126 });
+    ctx.translate(490, 218);
+    drawLoop(ctx, { sprites: env.sprites, spin, rx: 340, ry: 165, width: 54, size: 120 });
     ctx.restore();
-    headline(ctx, "Cooperative", 960, 170, 124, { align: "left" });
-    headline(ctx, "Game Evals", 960, 300, 124, { align: "left" });
-    headline(ctx, "Forever", 960, 430, 124, { fill: COLOR.hot, align: "left" });
-    headline(ctx, "Author an eval today", 960, 652, 172, { fill: COLOR.gold });
+    headline(ctx, "Cooperative", 960, 142, 118, { align: "left" });
+    headline(ctx, "Game Evals", 960, 262, 118, { align: "left" });
+    headline(ctx, "Forever", 960, 382, 118, { fill: COLOR.hot, align: "left" });
+    headline(ctx, "Author an eval today", 960, 612, fit(ctx, "Author an eval today", 1800), { fill: COLOR.gold });
 
     ctx.fillStyle = "#151821";
     ctx.strokeStyle = COLOR.hot;
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.roundRect(100, 758, 1720, 226, 40);
+    ctx.roundRect(44, 704, 1832, 316, 40);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = COLOR.paper;
     ctx.textAlign = "center";
-    ctx.font = `700 58px "${FONT.mono}"`;
-    ctx.fillText(REPO[0], 960, 838);
-    ctx.font = `700 90px "${FONT.mono}"`;
-    ctx.fillText(REPO[1], 960, 938);
+    ctx.font = `700 92px "${FONT.mono}"`;
+    ctx.fillText(REPO[0], 960, 830);
+    ctx.font = `700 97px "${FONT.mono}"`;
+    ctx.fillText(REPO[1], 960, 960);
   },
 };
