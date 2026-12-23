@@ -647,8 +647,12 @@ open the pull request:
 ```bash
 uv run ruff format .
 uv run ruff check .
-uv run pytest
+uv run mypy
+uv run pytest -n auto
+uv run python -m core.cli check <your task>
 ```
+
+Saved games in `runs/` stay on your machine, because git ignores that folder.
 
 Add a `README.md` beside `environment.toml` that says how to play and who made the art, and one beside `task/` that says
 what the task measures. [CONTRIBUTING](../CONTRIBUTING.md) has the rules, and [authoring tasks](authoring-tasks.md)
