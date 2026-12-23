@@ -240,6 +240,16 @@ def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
     return show_page(args, player.page(film))
 
 
+def show_attempt(args: argparse.Namespace, script: Path, folder: Path) -> bool:
+    record = load_record(folder)
+    if args.gif:
+        raise UsageError(f"{record.task} is shown in its own page, which works without --gif")
+    players = " and ".join(p.model for p in record.players) or record.model
+    note = f"{players}: {record.verdict.summary}"
+    print(f"{record.task} by {note}")
+    return show_page(args, watch(script, folder, note))
+
+
 def show_learning(args: argparse.Namespace) -> bool:
     if args.gif or args.model:
         raise UsageError("--learn opens a page of its own, without --gif and --model")
@@ -250,16 +260,6 @@ def show_learning(args: argparse.Namespace) -> bool:
             f"--learn needs the name of a game with a bot that was trained: {games or 'none yet'}"
         )
     return show_page(args, player.learn_page())
-
-
-def show_attempt(args: argparse.Namespace, script: Path, folder: Path) -> bool:
-    record = load_record(folder)
-    if args.gif:
-        raise UsageError(f"{record.task} is shown in its own page, which works without --gif")
-    players = " and ".join(p.model for p in record.players) or record.model
-    note = f"{players}: {record.verdict.summary}"
-    print(f"{record.task} by {note}")
-    return show_page(args, watch(script, folder, note))
 
 
 def show_page(args: argparse.Namespace, page: str) -> bool:
@@ -329,9 +329,9 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         help=f"a task, a rollout folder, a replay.json, or a game with films. Default: {FIRST_WATCH}",
     )  # fmt: skip
     replay.add_argument("--model", help="with a task name: any part of the model to watch")
-    replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
     replay.add_argument("--html", type=output_file, metavar="FILE", help="write one self-contained page")
     replay.add_argument("--gif", type=output_file, metavar="FILE", help="write an animated GIF")
+    replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
     replay.add_argument("--port", type=int, default=0, help="default: any free port")
     replay.set_defaults(run=cmd_replay)
