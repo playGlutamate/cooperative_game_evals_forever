@@ -259,7 +259,7 @@ def _result(attempt: PostedRollout, task: Task) -> str:
 
 def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
     if not attempts:
-        return '<p class="none">No model has tried it yet.</p>'
+        return ""  # `_untried` says it once for the whole game
     rows = []
     for attempt in attempts:
         words, more = _result(attempt, task), attempt.record.verdict.summary
@@ -473,20 +473,33 @@ def _more_levels(game: GameCard, source: str) -> str:
     return f'<p class="note"><b>{count}{who}</b> to play. {yours}</p>'
 
 
+def _untried(attempts: list[PostedRollout], count: int, source: str) -> str:
+    """One invitation for a game's tasks that have no posted attempt."""
+    left = count - len({attempt.record.task for attempt in attempts})
+    if not left:
+        return ""
+    which = "it" if count == 1 else f"these {count}" if left == count else f"{left} of these {count}"
+    yours = "Yours can be the first: open “Give it to a model” below a task."
+    if source:
+        yours = f'<a href="{source}/docs/models.md">Yours can be the first</a>.'
+    return f'<p class="none">No attempt at {which} is posted yet. {yours}</p>'
+
+
 def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str], source: str) -> str:
     count = len(cards)
     heading = "1 task" if count == 1 else f"{count} tasks"
-    below = f'<h3>{heading}</h3><div class="tasks">{"".join(cards[:SHOWN])}</div>'
+    invitation = _untried(attempts, count, source)
+    below = f'<h3>{heading}</h3>{invitation}<div class="tasks">{"".join(cards[:SHOWN])}</div>'
     if not cards:
         below = "<p>It has no tasks yet.</p>"
     if count > SHOWN:
         more = "1 more task" if count == SHOWN + 1 else f"{count - SHOWN} more tasks"
         rest = "".join(cards[SHOWN:])
         below += f'<details class="more"><summary>{more}</summary><div class="tasks">{rest}</div></details>'
-    return f"""<section class="game" aria-labelledby="{escape(game.name)}">
+    return f"""<section class="game" id="{escape(game.name)}" aria-labelledby="{escape(game.name)}-title">
 <div class="front">
 <img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
-<h2 id="{escape(game.name)}">{escape(game.title)}</h2>
+<h2 id="{escape(game.name)}-title">{escape(game.title)}</h2>
 <p>{escape(game.about)}</p>
 {_more_levels(game, source)}{_actions(game, attempts)}
 </div>
