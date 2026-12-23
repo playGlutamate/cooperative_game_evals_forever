@@ -40,6 +40,12 @@ repository, not its source.
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
+## Neapholm
+
+| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|---|
+| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
+
 ## Deeproot
 
 ![The floating island at the start of the run](media/deeproot_island.jpg)
@@ -80,9 +86,9 @@ These are programs, not models. The rules are in the [game's README](../playtest
 |---|---|---|
 | [`first_night`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
 | [`down_to_the_roots`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots) | Play the rest of the game through tools, from the second morning to the bloom. Each of the five goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots/picture.jpg" width="240" alt="A keeper in iron armour strikes the stunned worm"> |
-| [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
-| [`fix_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
-| [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms) | Write a program that gets to know a new worm in 300 steps of practice, then beats it. It must win 64% of its fights with 240 hidden worms | |
+| [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 30 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
+| [`fix_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 32 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
+| [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms) | Write a program that gets to know a new worm in 300 steps of practice, then beats it. It must win 64% of its fights with 240 hidden worms | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms/picture.jpg" width="240" alt="Four fights with four different worms in caves"> |
 | [`two_bots_one_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into two that win together: one opens the worm's shell, the other strikes. They must win 17 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world/picture.jpg" width="240" alt="One keeper holds the glowing root while the other stands at the worm"> |
 | [`where_was_this`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
 | [`what_went_wrong`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |

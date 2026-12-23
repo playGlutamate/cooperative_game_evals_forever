@@ -5,5 +5,5 @@ cd "$(dirname "$0")/.."
 
 pip install --user --quiet --disable-pip-version-check uv cmake
 export PATH="$HOME/.local/bin:$PATH"
-uv sync --all-extras
+uv sync
 playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh

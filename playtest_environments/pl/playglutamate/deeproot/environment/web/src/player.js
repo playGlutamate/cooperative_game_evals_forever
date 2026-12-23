@@ -56,7 +56,7 @@ class Player {
   labels() {
     const { film } = this, { status, steps } = film.json.result ?? {};
     drawLogo($("logo"));
-    $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.milestones.length} of 9 milestones` }[status] ?? status}`;
+    $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.reached} of 9 milestones` }[status] ?? status}`;
     const note = $("film")?.dataset.note || film.json.by || "It is not stated who played";
     if (!film.synthetic) $("facts").textContent += `. ${note}`;
     $("badge").hidden = !film.synthetic;
@@ -221,13 +221,13 @@ class Player {
     $("card").classList.toggle("on", Boolean(card) && !late);
     if (over && card !== this.card) {
       $("card").classList.remove("last");
-      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? (film.partner ? "One keeper falls" : "The keeper falls") : "The run stops here",
-        `${film.milestones.length} of 9 milestones in ${film.json.result?.steps ?? film.count} steps`].forEach((text, i) => { $("card").children[i].textContent = text; });
+      (film.json.ending ?? [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? (film.partner ? "One keeper falls" : "The keeper falls") : "The run stops here",
+        `${film.reached} of 9 milestones in ${film.json.result?.steps ?? film.count} steps`]).forEach((text, i) => { $("card").children[i].textContent = text; });
       this.card = card;
     } else if (card && card !== this.card) {
-      const [title, note] = titleOf(card.name), n = film.milestones.indexOf(card) + 1;
+      const [title, note] = titleOf(card.name), n = film.reached - film.milestones.length + film.milestones.indexOf(card) + 1;
       $("card").classList.toggle("last", card.name === "bloom");
-      $("card").children[0].textContent = `Milestone ${n} of ${Math.max(9, film.milestones.length)}, step ${film.frames[card.frame].step}`;
+      $("card").children[0].textContent = `Milestone ${n} of 9, step ${film.frames[card.frame].step}`;
       $("card").children[1].textContent = title; $("card").children[2].textContent = note;
       this.card = card;
     }
