@@ -3,8 +3,8 @@
 Perihelion is a game about gravity: you throw a comet, planets bend its path, and it leaves a glowing trail. You cannot
 steer it. **Design a solar system and one launch, so that the comet's trail draws a heart.**
 
-The heart is given: 640 units wide and 578 high, in a picture 1600 wide and 900 high. You pass if the trail is **at most 5
-units off** on average, and the closer it is, the higher your score.
+The heart is given: 640 units wide and 578 high, in a picture 1600 wide and 900 high. To pass, the trail
+has to be **at most 5 units off** on average, and the drawing closed and whole. The closer it is, the higher your score.
 
 ## What you have
 
@@ -13,7 +13,7 @@ units off** on average, and the closer it is, the higher your score.
 
 ```
 $ python measure.py heart.json heart.png
-{"distance": 348.824, "trail": 348.824, "heart": 239.412}
+{"distance": 348.824, "trail": 348.824, "heart": 239.412, "worst": 863.366, "gap": 1139.191}
 ```
 
 - `outline()` in `measure.py` gives the heart as points. It starts at the notch, (800, 300), and its tip is at
@@ -56,9 +56,17 @@ $ python measure.py heart.json heart.png
 ## Grading
 
 We take points along the whole trail and along the whole heart, 2 units apart. `trail` is the mean distance from the
-trail's points to the nearest point of the heart, and `heart` is the mean distance the other way round. The larger of
-the two is your distance. Because the points need not meet, even a perfect heart measures about 0.3. You pass at 5 or
-less. The score is 1 divided by the distance, and at most 1.
+trail's points to the nearest point of the heart, and `heart` is the mean distance the other way round. The larger of the
+two is your distance. Because the points need not meet, even a perfect heart measures about 0.3.
+
+You pass if all of these hold:
+
+- The distance is at most 5.
+- The drawing closes: the trail ends at most 20 units from where it began (`gap`).
+- It has no hole and no tail: no point of the trail or the heart is more than 60 units from the other (`worst`).
+
+The score is 1 divided by the distance, and at most 1. A drawing that breaks one of the last two rules scores at most
+0.2.
 
 Only the file that is there when you finish counts, so save your best drawing as you go. People will watch the comet draw
 it, so make it something to look at.

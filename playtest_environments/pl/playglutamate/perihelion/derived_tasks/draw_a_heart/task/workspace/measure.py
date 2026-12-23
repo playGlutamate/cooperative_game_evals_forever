@@ -10,7 +10,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
-from math import cos, hypot, pi, sin
+from math import cos, dist, hypot, pi, sin
 from pathlib import Path
 
 from perihelion.physics import (
@@ -33,6 +33,7 @@ MAX_PLANETS = 12
 SMALLEST, LARGEST = 12.0, 120.0  # a planet's radius
 MAX_DENSITY = 10_000.0  # mass / radius^2
 SPACING = 2.0  # both lines are compared at points this far apart
+MAX_WORST, MAX_GAP = 60.0, 20.0
 LONGEST_TRAIL = 6000.0  # the heart is about 2043 units around
 MAX_BYTES = 16 * 1024
 # A flight is over when its last ring is threaded. Nobody reaches this one.
@@ -53,15 +54,25 @@ class Drawing:
 
 @dataclass(frozen=True, slots=True)
 class Measured:
-    """`trail` is how far the trail is from the heart on average, and `heart` the other way round."""
+    """`trail` is how far the trail is from the heart on average, and `heart` the other way round.
+
+    A mean forgives a hole or a tail, so `worst` is the point furthest off, and `gap` is the distance
+    between the trail's ends.
+    """
 
     path: tuple[Point, ...]
     trail: float
     heart: float
+    worst: float
+    gap: float
 
     @property
     def distance(self) -> float:
         return max(self.trail, self.heart)
+
+    @property
+    def is_whole(self) -> bool:
+        return self.worst <= MAX_WORST and self.gap <= MAX_GAP
 
 
 def outline() -> list[Point]:
@@ -87,9 +98,9 @@ def even(line: Sequence[Point]) -> list[Point]:
     return points
 
 
-def away(points: Sequence[Point], others: Sequence[Point]) -> float:
-    """The mean distance from each point to the nearest of the others."""
-    return sum(min(hypot(x - a, y - b) for a, b in others) for x, y in points) / len(points)
+def away(points: Sequence[Point], others: Sequence[Point]) -> list[float]:
+    """The distance from each point to the nearest of the others."""
+    return [min(hypot(x - a, y - b) for a, b in others) for x, y in points]
 
 
 def number(data: object, what: str, low: float, high: float) -> float:
@@ -166,8 +177,10 @@ def draw(drawing: Drawing) -> Flight:
 def measure(path: tuple[Point, ...]) -> Measured:
     if sum(hypot(c - a, d - b) for (a, b), (c, d) in pairwise(path)) > LONGEST_TRAIL:
         raise BadDrawingError(f"the trail is longer than {LONGEST_TRAIL:g} units")
-    trail, heart = even(path), outline()
-    return Measured(path, away(trail, heart), away(heart, trail))
+    points, heart = even(path), outline()
+    there, back = away(points, heart), away(heart, points)
+    worst = max(*there, *back)
+    return Measured(path, sum(there) / len(there), sum(back) / len(back), worst, dist(path[0], path[-1]))
 
 
 def main() -> None:
@@ -179,7 +192,9 @@ def main() -> None:
         found = measure(flight.path)
     except BadDrawingError as error:
         sys.exit(f"cannot measure this: {error}")
-    print(json.dumps({k: round(getattr(found, k), 3) for k in ("distance", "trail", "heart")}))
+    print(
+        json.dumps({k: round(getattr(found, k), 3) for k in ("distance", "trail", "heart", "worst", "gap")})
+    )
     if len(sys.argv) == 3:
         from picture import picture
 

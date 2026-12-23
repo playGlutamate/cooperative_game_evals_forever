@@ -61,3 +61,17 @@ def test_nothing_is_ever_overwritten(repo, tmp_path):
 def test_only_a_web_address_is_accepted(address):
     with pytest.raises(argparse.ArgumentTypeError):
         site._address(address)
+
+
+def test_a_game_that_runs_in_the_browser_can_be_played_from_the_page(repo, tmp_path, monkeypatch):
+    def write(folder):
+        (folder / "counter").mkdir(parents=True)
+        (folder / "counter" / "index.html").write_text("a game", encoding="utf-8")
+        return {"counter": "counter/index.html"}
+
+    monkeypatch.setattr(site.browser, "write", write)
+    count = site.write(tmp_path / "site", games=True)
+    page, found = links(tmp_path / "site")
+    assert "play/counter/index.html" in found
+    assert "Play it on your own machine." not in page
+    assert count == sum(file.is_file() for file in (tmp_path / "site").rglob("*"))

@@ -6,7 +6,17 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from measure import SMALLEST, BadDrawingError, Drawing, Measured, draw, measure, read_drawing
+from measure import (
+    MAX_GAP,
+    MAX_WORST,
+    SMALLEST,
+    BadDrawingError,
+    Drawing,
+    Measured,
+    draw,
+    measure,
+    read_drawing,
+)
 from perihelion.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION
 from perihelion.physics import Flight
 from picture import picture
@@ -18,26 +28,33 @@ PASS_DISTANCE, FULL_MARKS_DISTANCE = 5.0, 1.0
 FRAME, CLIP_FRAMES = (640, 360), 48
 
 
-def score(distance: float) -> float:
-    return round(min(1.0, FULL_MARKS_DISTANCE / max(distance, FULL_MARKS_DISTANCE)), 4)
-
-
 def judge(drawing: Drawing, found: Measured) -> Verdict:
-    passed = found.distance <= PASS_DISTANCE
+    near = found.distance <= PASS_DISTANCE
+    passed = near and found.is_whole
+    reward = min(1.0, FULL_MARKS_DISTANCE / max(found.distance, FULL_MARKS_DISTANCE))
+    if not found.is_whole:  # never more than a whole drawing that just misses the mark
+        reward = min(reward, FULL_MARKS_DISTANCE / PASS_DISTANCE)
     planets = len(drawing.level.bodies)
     story = f"a heart {found.distance:.2f} units off, with {planets} planets"
+    if near and not passed:
+        story += ", but with a hole or a tail"
+    closes, worst = f"{found.gap:.1f} units apart", f"the worst point is {found.worst:.1f} units off"
     return Verdict(
         passed=passed,
-        reward=score(found.distance),
+        reward=round(reward, 4),
         summary=story,
         checks=(
             Check("the comet flies", passed=True, detail=f"{drawing.seconds:g} seconds"),
-            Check(f"the trail is at most {PASS_DISTANCE:g} units off", passed, story),
+            Check(f"at most {PASS_DISTANCE:g} units off", near, f"{found.distance:.2f} units off"),
+            Check(f"the ends are at most {MAX_GAP:g} units apart", found.gap <= MAX_GAP, closes),
+            Check(f"no point is more than {MAX_WORST:g} units off", found.worst <= MAX_WORST, worst),
         ),
         metrics={
             "distance": round(found.distance, 3),
             "trail_to_heart": round(found.trail, 3),
             "heart_to_trail": round(found.heart, 3),
+            "worst_point": round(found.worst, 2),
+            "gap": round(found.gap, 2),
             "planets": planets,
         },
     )

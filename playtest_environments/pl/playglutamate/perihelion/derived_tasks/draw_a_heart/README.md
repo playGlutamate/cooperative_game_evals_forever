@@ -8,7 +8,8 @@ a heart**. Nothing steers the comet but gravity. At most 5 units off passes, on 
 *The drawing to beat: 1.97 units off. A search program found it, not a model. The flight takes 18 seconds, shown faster.*
 
 The verifier flies the comet with the game's own physics and measures the distance both ways, from the trail to the heart
-and back, so neither half a heart nor a scribble across it scores well. The agent has the same program. `replay.json` shows
+and back, so neither half a heart nor a scribble across it scores well. The drawing also has to close, and no
+point may be far off, because a mean alone would forgive a hole or a tail. The agent has the same program. `replay.json` shows
 the drawing being made.
 
 Why 5 units? While we looked for a solution, each search that settled on a wrong idea, such as a heart without a notch,

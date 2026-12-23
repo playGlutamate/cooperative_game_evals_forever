@@ -78,6 +78,23 @@ def test_half_a_heart_and_a_scribble_are_far_off():
     assert scribble.distance > grade.PASS_DISTANCE * 5
 
 
+def judged(path):
+    drawing = measure.read_drawing(RECORDS[0])
+    return grade.judge(drawing, measure.measure(tuple(path)))
+
+
+def test_a_mean_would_forgive_a_hole_or_a_tail_but_the_rules_do_not():
+    heart = [*measure.outline(), (800.0, 300.0)]
+    tail = [*heart, (800.0, 440.0)]
+    there_and_back = [*heart, (800.0, 370.0), (800.0, 300.0)]
+    for path in (heart[50:], heart[25:-25], tail, there_and_back):
+        verdict = judged(path)
+        assert verdict.metrics["distance"] < grade.PASS_DISTANCE
+        assert (verdict.passed, verdict.reward) == (False, 0.2)
+        assert "a hole or a tail" in verdict.summary
+    assert judged(heart).passed
+
+
 def test_a_slow_part_counts_no_more_than_a_fast_one():
     fast, slow = [(0.0, 0.0), (100.0, 0.0)], [(x / 10, 0.0) for x in range(1001)]
     assert len(measure.even(fast)) == len(measure.even(slow)) == 51
@@ -90,6 +107,7 @@ def test_a_record_is_as_close_as_its_name_says(file):
     found = measure.measure(measure.draw(measure.read_drawing(file)).path)
     assert f"{found.distance:.2f}" == name[1]
     assert found.distance <= grade.PASS_DISTANCE
+    assert found.is_whole
 
 
 def test_the_reference_passes_and_can_be_watched(tmp_path, monkeypatch):
