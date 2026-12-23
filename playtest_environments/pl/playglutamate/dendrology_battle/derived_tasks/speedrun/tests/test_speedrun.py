@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -22,6 +23,13 @@ def load(name, file):
     return module
 
 
+@pytest.fixture
+def built():
+    """For the tests that play. A contributor may not have built the emulator, but CI has to."""
+    if not any((ENVIRONMENT / "emulator" / "build").glob("libgba_host.*")) and not os.environ.get("CI"):
+        pytest.skip("build the emulator first")
+
+
 @pytest.fixture(scope="module")
 def game():
     """The two programs, with the names that they have in the task's images."""
@@ -37,7 +45,7 @@ def game():
 
 
 @pytest.mark.parametrize("file", RECORDS, ids=lambda f: f.stem)
-def test_a_record_is_as_fast_as_its_name_says(game, tmp_path, file):
+def test_a_record_is_as_fast_as_its_name_says(built, game, tmp_path, file):
     _, grader = game
     name = re.fullmatch(r"(\d{4})_[A-Za-z0-9-]+", file.stem)
     assert name, "name it like 1150_your-github-name.txt"
@@ -51,7 +59,7 @@ def test_a_record_is_as_fast_as_its_name_says(game, tmp_path, file):
     assert len(list((tmp_path / "frames").glob("*.png"))) == len(replay["steps"]) + 1
 
 
-def test_what_happens_after_the_win_is_ignored(game):
+def test_what_happens_after_the_win_is_ignored(built, game):
     clock, _ = game
     held = clock.read_run(RECORDS[0].read_text())
     won = clock.play(ROM, held)
@@ -62,14 +70,14 @@ def test_what_happens_after_the_win_is_ignored(game):
     ("text", "outcome"),
     [("1 -\n", "not over"), ("21 B\n", "not over"), ("2 A\n10 -\n" * 1600, "lost")],
 )
-def test_a_run_without_a_win_scores_nothing(game, tmp_path, text, outcome):
+def test_a_run_without_a_win_scores_nothing(built, game, tmp_path, text, outcome):
     (tmp_path / "run.txt").write_text(text)
     verdict = game[1].grade(tmp_path / "run.txt", ROM, tmp_path)
     assert (verdict.passed, verdict.reward, verdict.metrics["outcome"]) == (False, 0.0, outcome)
     assert json.loads((tmp_path / "replay.json").read_text())["outcome"] == "lost"
 
 
-def test_the_longest_run_leaves_few_pictures(game, tmp_path):
+def test_the_longest_run_leaves_few_pictures(built, game, tmp_path):
     (tmp_path / "run.txt").write_text("20000 -\n")
     game[1].grade(tmp_path / "run.txt", ROM, tmp_path)
     assert len(list((tmp_path / "frames").glob("*.png"))) < 220
