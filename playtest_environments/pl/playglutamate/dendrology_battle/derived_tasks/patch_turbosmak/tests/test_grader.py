@@ -33,6 +33,8 @@ def reference(tmp_path_factory):
         changes.setattr(verify, "ORIGINAL", folder / "dendrology_battle.gba")
         changes.setattr(verify, "PATCHED", folder / "patched.gba")
         changes.setenv("PYTHONPATH", os.pathsep.join(map(str, [TASK / "verifier", ENVIRONMENT, REPO])))
+        # As in the verifier image: as root, submissions run as a user who may not start threads.
+        changes.setenv("OPENBLAS_NUM_THREADS", "1")
         # Our own two ROMs play the same battles for every submission.
         changes.setattr(Battle, "record", functools.cache(Battle.record))
         if os.environ.get("GRADER_BATTLES") != "all":
