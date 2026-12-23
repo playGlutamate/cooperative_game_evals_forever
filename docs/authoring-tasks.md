@@ -1,5 +1,8 @@
 # Authoring a task
 
+`uv run python -m core.cli new <user>/<environment>/<task>` creates one to start from, and the game too if there is none
+yet. With a new game it passes `check` at once; on a game that exists, you write the solution and the partial credit.
+
 A task lives at `playtest_environments/<shard>/<user>/<environment>/derived_tasks/<task>/`:
 
 ```
