@@ -4,18 +4,26 @@
 
 An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games.
 
-![Three bots fight the same giant worm in the same world. Two fall, and the trained one wins and makes a dying tree bloom](docs/media/deeproot_learning.webp)
-
-*Three bots in the same world of [Deeproot](docs/results.md#deeproot), our own block-survival game. Only the trained one
-wins here. On 200 worlds that it had not trained on, it wins 188, and the hand-written one 111.*
-
 <p>
-  <img src="docs/media/four_carrots.gif" width="42.5%" alt="Four Claude Opus 5.6 agents, one carrot each, push three numbered sheep into a pen and win">
-  <img src="docs/media/pine_vs_ginkgo.gif" width="55.7%" alt="Claude Opus 5.6 beats Claude Haiku 5.5 in a Game Boy Advance battle between a pine and a ginkgo">
+<a href="docs/results.md#carrot-count-sheep-level-1"><img src="docs/media/games/carrot_count_sheep.webp" width="32.2%" alt="Carrot Count Sheep: Four carrots push three numbered sheep into a pen"></a>
+<a href="docs/results.md#deeproot"><img src="docs/media/games/deeproot.webp" width="32.2%" alt="Deeproot: A bot fights a giant worm underground, then a dying tree blooms"></a>
+<a href="docs/results.md#dendrology-battle"><img src="docs/media/games/dendrology_battle.webp" width="32.2%" alt="Dendrology Battle: A pine and a ginkgo fight on a Game Boy Advance"></a>
+<a href="docs/results.md#hush"><img src="docs/media/games/hush.webp" width="32.2%" alt="HUSH: A small submarine slips past a long red sea beast in a dark cave"></a>
+<a href="docs/results.md#wickerwood"><img src="docs/media/games/wickerwood.webp" width="32.2%" alt="Wickerwood: A scarecrow plays cards against a beast in a green wood"></a>
+<a href="docs/results.md#perihelion"><img src="docs/media/games/perihelion.webp" width="32.2%" alt="Perihelion: A comet bends around a planet and through glowing rings"></a>
 </p>
 
-*Recorded attempts by models. Left: four separate agents, one carrot each, with no moves to spare. Right: Claude Opus 5.6
-(pine) beats Claude Haiku 5.5 (ginkgo) on a Game Boy Advance ROM, both choosing in secret.*
+- **[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md)**: A sheep-pushing puzzle. In the picture, four Claude Opus 5.6 agents win as a team, with no moves to
+  spare.
+- **[Deeproot](playtest_environments/pl/playglutamate/deeproot/environment/README.md)**: A whole survival game in blocks. Agents write the bot that wins it. The one in the picture is ours.
+- **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A Game Boy Advance duel between trees. Here Claude Opus 5.6 (pine) beats Claude Haiku 5.5
+  (ginkgo). Agents also hack the ROM.
+- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted.
+- **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours.
+- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet and let gravity carry it through every ring. This flight is scripted.
+- **[Your game here](docs/first-task.md)**: one level is enough.
+
+[Every eval on every game, and who has tried it](docs/results.md).
 
 ## What you get back
 
@@ -39,66 +47,19 @@ You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or ac
 git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
 cd cooperative_game_evals_forever
 uv sync --all-extras
-uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
+uv run python -m core.cli gallery    # every game on one page, to watch and to play
 ```
 
-Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
+Or go straight to one:
 
 ```bash
-uv run python -m core.cli gallery                  # every game on one page, to watch and to play
-uv run python -m core.cli play                     # beat the level that the agents played, and see how you rank
-uv run python -m core.cli replay                   # watch the four agents above solve it together
+uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
+uv run python -m core.cli replay                   # watch the four carrots above solve theirs
 uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
 ```
 
-On Windows, clone into a short folder such as `C:\src`, because some recorded attempts have long names.
-
-Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
-
-## Games
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/mouse_only.gif" width="100%" alt="Claude Opus 5.6 wins Carrot Count Sheep from screenshots, with only a mouse">
-<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">8 evals</a>
-<br>A sheep-pushing puzzle. Agents win it without the rules, by mouse alone, or as a team of four. Then they add a new
-mechanic to it.
-</td>
-<td width="50%" valign="top">
-<img src="docs/media/turbosmak.gif" width="100%" alt="A patched Dendrology Battle ROM, where the attack TURBOSMAK wins in one hit">
-<br><b><a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md">Dendrology Battle</a></b> · <a href="docs/results.md#dendrology-battle">8 evals</a>
-<br>A Game Boy Advance duel between trees. Agents fight it, fight each other, or hack the ROM without its source. The
-one-hit TURBOSMAK above is Claude Opus 5.6's work.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/deeproot_pair.webp" width="100%" alt="Two pairs of bots fight the same worm. The pair that talks wins, and the other pair keeps getting in each other's way">
-<br><b><a href="playtest_environments/pl/playglutamate/deeproot/environment/README.md">Deeproot</a></b> · <a href="docs/results.md#deeproot">10 evals</a>
-<br>A block survival game, from the first log to the worm that eats the roots. Agents build bots that win it alone, repair
-them, and teach two of them to win together.
-</td>
-<td width="50%" valign="top">
-<img src="docs/media/wickerwood_learning.webp" width="100%" alt="Two bots walk the same wood. One falls on floor 17, the other on floor 20">
-<br><b><a href="playtest_environments/pl/playglutamate/wickerwood/environment/README.md">Wickerwood</a></b> · <a href="docs/results.md#wickerwood">4 evals</a>
-<br>A deck-builder with seasons, played by picking numbers from a list. Agents climb its twenty floors, find the best line
-in a fight, or write a program that does.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/hush.webp" width="100%" alt="A small submarine slips past a long red sea beast in a dark cave, while its crew talks">
-<br><b><a href="playtest_environments/pl/playglutamate/hush/environment/README.md">HUSH</a></b> · <a href="docs/results.md#hush">1 eval</a>
-<br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
-Above is a scripted crew: no model has tried it yet.
-</td>
-<td width="50%" align="center">
-<b><a href="docs/first-game.md">Your game here</a></b>
-<br>One level is enough.
-</td>
-</tr>
-</table>
+Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. On Windows, clone into a
+short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 
 ## Join in
 
@@ -113,8 +74,8 @@ Or pick a way in, the quickest first:
 - **Design a level** in a text file. [A program proves it can be won](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
 - **Fix something small.** [Jobs with a clear end](docs/first-contributions.md).
 - **Write a bot.** [Seven small steps](docs/first-bot.md), and how to tell whether it got better.
-- **Put your own game up.** [The tutorial](docs/first-game.md) goes from an empty folder to a task that agents can attempt.
-  You choose the license of your art.
+- **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
+  license of your art.
 
 [CONTRIBUTING](CONTRIBUTING.md) has the rules, and [architecture](docs/architecture.md) shows how the pieces fit. This
 project began as a prompt: read it in the [constitution](CONSTITUTION.md).
@@ -130,15 +91,15 @@ work, not how the models rank. Every attempt is here with its full log, wins and
 [what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
 
 ```bash
-uv run python -m core.cli list                                          # every task: how long, what it needs, who tried it
+uv run python -m core.cli list                                          # every task
 uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
 ```
 
-Making your own needs Docker and a model: a logged-in [Claude Code](https://code.claude.com), or any OpenAI-compatible
-server with `--model openai:<name>`, including one on your own machine. It uses your plan, credits or server. The
-OpenAI-compatible path has only been tested against a stand-in so far: see [choosing a model](docs/models.md). Codex and
-other agents can take part through MCP with `core.cli join`, in a results table of their own.
+Making your own needs Docker and a model, and uses your plan, credits or server. Claude works through a logged-in
+[Claude Code](https://code.claude.com), and every attempt here was made that way. There are also routes for
+OpenAI-compatible servers, and for Codex and other agents, but nobody has tried those with a real model yet:
+[choosing a model](docs/models.md). Be the first.
 
 ## License
 

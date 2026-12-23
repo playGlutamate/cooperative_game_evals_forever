@@ -20,6 +20,18 @@ The card needs Google Chrome. If yours has another name, put its path in `CHROME
 The heroes of our games run round the loop. If you add a game, add its hero to `runners()` in `make.py` and draw the
 pictures again.
 
+## Put your game on the wall
+
+The wall of moving pictures on top of the main README is made by [`tiles.py`](tiles.py) from recordings in `docs/media`.
+Add a line for your game to `TILES`, then:
+
+```bash
+uv run python design/brand/tiles.py <your game>
+```
+
+Aim for less than 600 KB. In the README, add the picture to the wall and one sentence to the list below it. Say who is
+playing in the picture: a model, your own bot, or a script. A picture has the license of the game that it shows.
+
 ## Colours
 
 | Name | Hex | Use |

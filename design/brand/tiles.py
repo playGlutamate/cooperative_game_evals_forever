@@ -1,0 +1,83 @@
+"""Make the pictures of the game wall on top of the main README: moving, with the game's name below.
+
+uv run python design/brand/tiles.py [name ...]
+
+To add your game, add a line to TILES: its name, a recording in docs/media, and the 3:2 part of it to show.
+A part that is taller than the recording gets dark bands above and below.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+from PIL import Image, ImageDraw, ImageFont
+
+MEDIA = Path(__file__).resolve().parents[2] / "docs" / "media"
+WIDTH = 480
+HEIGHT = 320
+STRIP = 48
+BAND = (11, 13, 18)
+PAPER = (251, 248, 239)
+
+
+class Tile(NamedTuple):
+    title: str
+    recording: str
+    part: tuple[int, int, int, int]  # left, top, right, bottom
+    pixel_art: bool = False  # keeps hard edges and exact colours
+    every: int = 1  # 2 drops every other picture, for a long recording
+
+
+TILES = {
+    "carrot_count_sheep": Tile("Carrot Count Sheep", "four_carrots.gif", (0, 64, 384, 320), pixel_art=True),
+    "dendrology_battle": Tile("Dendrology Battle", "pine_vs_ginkgo.gif", (0, 0, 480, 320), pixel_art=True),
+    "deeproot": Tile("Deeproot", "deeproot_win.webp", (0, 0, 540, 360), every=2),
+    "hush": Tile("HUSH", "hush.webp", (0, 0, 720, 480)),
+    "perihelion": Tile("Perihelion", "perihelion.gif", (0, -33, 640, 394)),
+    "wickerwood": Tile("Wickerwood", "wickerwood_learning.webp", (402, 4, 798, 268)),
+}
+
+
+def make(name: str) -> None:
+    tile = TILES[name]
+    left, top, right, bottom = tile.part
+    scale = Image.Resampling.NEAREST if tile.pixel_art else Image.Resampling.LANCZOS
+    font = ImageFont.load_default(30)
+    pictures: list[Image.Image] = []
+    times: list[int] = []
+    with Image.open(MEDIA / tile.recording) as recording:
+        for number in range(getattr(recording, "n_frames", 1)):
+            recording.seek(number)
+            frame = recording.convert("RGB")  # also loads the frame, and only then is its duration known
+            time = int(recording.info["duration"])
+            if number % tile.every:
+                times[-1] += time
+                continue
+            part = Image.new("RGB", (right - left, bottom - top), BAND)
+            part.paste(frame, (-left, -top))
+            picture = Image.new("RGB", (WIDTH, HEIGHT + STRIP), BAND)
+            picture.paste(part.resize((WIDTH, HEIGHT), scale))
+            ImageDraw.Draw(picture).text(
+                (WIDTH // 2, HEIGHT + STRIP // 2), tile.title, PAPER, font, anchor="mm"
+            )
+            pictures.append(picture)
+            times.append(time)
+    out = MEDIA / "games" / f"{name}.webp"
+    out.parent.mkdir(exist_ok=True)
+    quality = 100 if tile.pixel_art else 55
+    pictures[0].save(
+        out,
+        save_all=True,
+        append_images=pictures[1:],
+        duration=times,
+        lossless=tile.pixel_art,
+        quality=quality,
+    )
+    print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    for chosen in sys.argv[1:] or TILES:
+        make(chosen)

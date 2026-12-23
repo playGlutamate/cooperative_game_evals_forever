@@ -8,6 +8,10 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 
 ## Carrot Count Sheep, level 1
 
+![Claude Opus 5.6 wins from screenshots, with only a mouse](media/mouse_only.gif)
+
+*`play_visual`: Claude Opus 5.6 wins from screenshots, with only a mouse.*
+
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test) | Win without being told the rules | Won in 59 moves | Won in 36 moves |
@@ -22,6 +26,11 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 
 ## Dendrology Battle
+
+![A patched ROM, where the attack TURBOSMAK wins in one hit](media/turbosmak.gif)
+
+*`patch_turbosmak`: Claude Opus 5.6 changed the ROM without its source. Scrape is now TURBOSMAK, and it ends the battle in
+one hit.*
 
 The extraction tasks give the agent the ROM and a disassembler, but no emulator. Only the built ROM is in the
 repository, not its source.
