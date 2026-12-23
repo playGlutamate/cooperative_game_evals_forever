@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" role="img" aria-labelledby="title" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="title">A model or your own agent plays through tools. The game and the grader run in separate containers, built from the environment and task folders. The result is a rollout, kept beside the task.</title>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffc861"/></marker></defs>
+<rect width="960" height="660" rx="18" fill="#101d38"/>
+<text x="30" y="44" font-size="15" font-weight="650" letter-spacing="1.2" fill="#ffc861">WHO PLAYS</text>
+<text x="365" y="44" font-size="15" font-weight="650" letter-spacing="1.2" fill="#ffc861">ONE ATTEMPT</text>
+<text x="710" y="44" font-size="15" font-weight="650" letter-spacing="1.2" fill="#ffc861">WHAT IS KEPT</text>
+<rect x="30" y="60" width="240" height="78" rx="12" fill="#1e335f"/><text x="48" y="91" font-size="19" font-weight="650" fill="#eef5ff">Claude</text><text x="48" y="117" font-size="16" fill="#c3d2ee">Claude Agent SDK</text>
+<rect x="30" y="152" width="240" height="78" rx="12" fill="#1e335f"/><text x="48" y="183" font-size="19" font-weight="650" fill="#eef5ff">Another model</text><text x="48" y="209" font-size="16" fill="#c3d2ee">OpenAI-compatible server</text>
+<rect x="30" y="244" width="240" height="100" rx="12" fill="#1e335f" stroke="#8fb4e8" stroke-width="2"/><text x="48" y="275" font-size="19" font-weight="650" fill="#eef5ff">Your own agent</text><text x="48" y="301" font-size="16" fill="#c3d2ee">joins over MCP</text><text x="48" y="331" font-size="14" fill="#8fb4e8">not isolated: a table of its own</text>
+<rect x="365" y="60" width="250" height="122" rx="12" fill="#1e335f" stroke="#c4e3f5" stroke-width="2" stroke-dasharray="7 6"/><text x="383" y="91" font-size="19" font-weight="650" fill="#eef5ff">Session or workspace</text><text x="383" y="117" font-size="16" fill="#c3d2ee">the game, or a shell</text><text x="383" y="169" font-size="14" fill="#8fb4e8">container, no network</text>
+<rect x="365" y="232" width="250" height="112" rx="12" fill="#1e335f" stroke="#c4e3f5" stroke-width="2" stroke-dasharray="7 6"/><text x="383" y="263" font-size="19" font-weight="650" fill="#eef5ff">Grader</text><text x="383" y="289" font-size="16" fill="#c3d2ee">replays or inspects it</text><text x="383" y="331" font-size="14" fill="#8fb4e8">fresh container, no network</text>
+<rect x="710" y="60" width="220" height="284" rx="12" fill="#1e335f"/><text x="728" y="91" font-size="19" font-weight="650" fill="#eef5ff">Rollout</text><text x="728" y="117" font-size="16" fill="#c3d2ee">model and harness</text><text x="728" y="139" font-size="16" fill="#c3d2ee">verdict and score</text><text x="728" y="161" font-size="16" fill="#c3d2ee">messages and replay</text><text x="728" y="183" font-size="16" fill="#c3d2ee">what was handed in</text><text x="728" y="205" font-size="16" fill="#c3d2ee">hash of the task</text>
+<path d="M728 236H912" stroke="#3b568f" stroke-width="2"/>
+<text x="728" y="264" font-size="16" fill="#8fb4e8">replay, gallery, card</text>
+<text x="728" y="289" font-size="16" fill="#8fb4e8">catalog, chart</text>
+<text x="728" y="314" font-size="16" fill="#8fb4e8">validate</text>
+<path d="M276 99H290V294H276M276 191H290" stroke="#ffc861" stroke-width="3" fill="none"/>
+<path d="M290 121H355" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
+<text x="322" y="111" font-size="15" fill="#ffe3a6" text-anchor="middle">tools</text>
+<path d="M490 186V226" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
+<text x="502" y="212" font-size="15" fill="#ffe3a6" text-anchor="start">moves or files</text>
+<path d="M625 288H700" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
+<text x="662" y="278" font-size="15" fill="#ffe3a6" text-anchor="middle">verdict</text>
+<rect x="30" y="426" width="900" height="212" rx="14" fill="#16264a"/>
+<text x="52" y="458" font-size="15" font-weight="650" letter-spacing="1.2" fill="#ffc861">ONE GAME'S FOLDER</text>
+<rect x="52" y="474" width="200" height="142" rx="12" fill="#1e335f"/><text x="70" y="505" font-size="19" font-weight="650" fill="#eef5ff">page/</text><text x="70" y="531" font-size="16" fill="#c3d2ee">how people play it,</text><text x="70" y="553" font-size="16" fill="#c3d2ee">if kept apart</text><text x="70" y="603" font-size="14" fill="#8fb4e8">change it any time</text>
+<rect x="268" y="474" width="204" height="142" rx="12" fill="#1e335f" stroke="#ffc861" stroke-width="2"/><text x="286" y="505" font-size="19" font-weight="650" fill="#eef5ff">environment/</text><text x="286" y="531" font-size="16" fill="#c3d2ee">rules and levels</text><text x="286" y="603" font-size="14" fill="#8fb4e8">watched by seal.json</text>
+<rect x="488" y="474" width="204" height="142" rx="12" fill="#1e335f" stroke="#ffc861" stroke-width="2"/><text x="506" y="505" font-size="19" font-weight="650" fill="#eef5ff">task/</text><text x="506" y="531" font-size="16" fill="#c3d2ee">prompt, session,</text><text x="506" y="553" font-size="16" fill="#c3d2ee">grader, solution</text><text x="506" y="603" font-size="14" fill="#8fb4e8">watched by its hash</text>
+<rect x="708" y="474" width="200" height="142" rx="12" fill="#1e335f"/><text x="726" y="505" font-size="19" font-weight="650" fill="#eef5ff">rollouts/</text><text x="726" y="531" font-size="16" fill="#c3d2ee">the attempts, won</text><text x="726" y="553" font-size="16" fill="#c3d2ee">and lost</text><text x="726" y="603" font-size="14" fill="#8fb4e8">never edited</text>
+<g transform="translate(446 496)"><path d="M-6 0v-5a6 6 0 0 1 12 0v5" stroke="#ffc861" stroke-width="3" fill="none"/><rect x="-10" y="0" width="20" height="15" rx="3" fill="#ffc861"/></g>
+<g transform="translate(666 496)"><path d="M-6 0v-5a6 6 0 0 1 12 0v5" stroke="#ffc861" stroke-width="3" fill="none"/><rect x="-10" y="0" width="20" height="15" rx="3" fill="#ffc861"/></g>
+<path d="M370 470V396H440V352" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
+<path d="M590 470V396H440" stroke="#ffc861" stroke-width="3" fill="none"/>
+<text x="456" y="388" font-size="15" fill="#ffe3a6" text-anchor="start">the containers are built from these</text>
+<path d="M820 350V468" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
+<text x="832" y="388" font-size="15" fill="#ffe3a6" text-anchor="start">posted</text>
+</svg>

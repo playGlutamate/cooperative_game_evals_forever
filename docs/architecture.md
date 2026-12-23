@@ -1,51 +1,74 @@
 # Architecture
 
+![Who plays, one attempt, what is kept, and the folder of one game. The game and the grader run in separate containers, built from the environment and task folders, and the attempt is kept beside the task](media/architecture.svg)
+
+An **environment** is a playable game. A **task** is one challenge made from it, with its own prompt, containers and grader.
+A **rollout** is one recorded attempt at a task. A **benchmark** is a named list of tasks from any game.
+
+## What lives where
+
 | Path | Holds | Changes |
 |---|---|---|
+| `playtest_environments/<shard>/<user>/<game>/` | A game, its tasks and their rollouts | By its owner |
 | `interfaces/` | Data types and base classes that everything shares | Rarely, with a schema version bump |
-| `core/` | Runner, containers, replay, validation, probes | Rarely |
+| `core/` | Everything behind `core.cli`: runner, containers, replays, checks | Rarely |
 | `taxonomy/taxonomy.toml` | The capabilities a task may claim to measure | By pull request |
-| `playtest_environments/<shard>/<user>/<environment>/` | A game and the tasks built on it | By its owner |
-| `benchmarks/*.toml` | Named, versioned lists of tasks from any environment | By pull request |
+| `benchmarks/*.toml` | Lists of tasks | By pull request |
 
-`<shard>` is the first two letters of the GitHub username in lowercase, so no folder grows with the whole
-community and contributors do not edit the same files.
+`<shard>` is the first two letters of the GitHub name in lowercase, so no folder grows with the whole community.
 
-A **harness** is what runs the model: `core/agent.py` or `core/openai_agent.py`. `core/harness.py` says what a new one
-must do. Agents
-from outside join through `core/outside.py`. They are not isolated, so their harness starts with `outside-` and their
-results have a table of their own. Every record names its harness, and results from different ones are never added up. See [models](models.md).
+Inside a game's folder:
 
-## Environments, tasks, benchmarks
+| Path | Holds |
+|---|---|
+| `environment/` | The rules and levels. Tasks copy files from here |
+| `derived_tasks/<task>/task/` | The prompt, the settings, the containers, the grader and a reference solution |
+| `derived_tasks/<task>/rollouts/` | Every posted attempt |
+| `seal.json` | Which game files the attempted tasks copied. Made by a command, only once there are rollouts |
+| `page/` | Optional: how people play it in the browser. Kept out of `environment/`, it can change without touching any task |
 
-An **environment** is a playable game. A **task** is one challenge derived from it, with its own prompt, containers
-and grader. A **benchmark** is a list of tasks. One environment can feed many tasks, and one task can appear in
-many benchmarks.
+Other folders, such as `baselines/`, hold the author's own tools. No task copies them.
 
-## Isolation
+## Who plays
 
-![The model calls tools, the game answers from a container without a network, and a separate grader replays the moves](media/first-game/attempt.svg)
+A **harness** is what runs the model. New rollouts name their harness; the first 26 do not, and count as
+`claude-agent-sdk`. Results from different harnesses are never added up.
 
-*A session task. In a workspace task, a container with a shell takes the place of the game.*
+| Harness | Runs | Isolated |
+|---|---|---|
+| `claude-agent-sdk` | Claude models, in `core/agent.py` | Yes: only the task's tools. Built-in tools, settings and plugins are off |
+| `openai-chat` | Any OpenAI-compatible server, in `core/openai_agent.py` | Yes: it sends only the task's tools and refuses any other name |
+| `outside-<agent>` | Your own agent over MCP, in `core/outside.py` | **No.** It has its own shell and internet, so its results have a table of their own |
 
-1. The model runs on the host with only the task's tools. In the Claude harness, built-in tools, settings and plugins
-   are off. In the OpenAI-compatible one there are none: it sends the task's tools and refuses any other name.
-2. The game or workspace runs in a container with no network.
-3. The grader runs in a third container after the attempt, and replays the actions itself.
+`core/harness.py` says what a new one must do, and [Choosing a model](models.md) how to use them.
 
-Model logins and keys never enter a container. `python -m core.cli probe` checks that these limits still hold.
-It also plays every environment twice and compares the results. An environment with more than one mode lists the
-others in `[[probe]]` tables in its `environment.toml`.
+## One attempt
+
+1. The model runs on the host and can only call the task's tools. An outside agent has these beside its own.
+2. The game, or a workspace with a shell, runs in a container with no network.
+3. Afterwards a grader in a fresh container gets the list of moves or the files, never the model's word for it. If a game was
+   played, it plays the moves again from the start.
+4. If the harness itself fails, there is no result: that is an `INFRA` error, not a loss. A workspace that stops is graded,
+   because the agent can stop it.
+5. The rollout keeps the messages, the verdict, the replay if a game was played, and what was handed in (`submission.tar`, or a
+   note that it was too large). So anyone can grade it again: `regrade --compare <rollout folder>`. The first 26 attempts came
+   before that; `core/first_attempts.txt` holds a hash of each, so that they cannot change.
+
+Logins and keys never enter a container. `core.cli probe` checks that these limits hold, and plays every game twice to see
+that the same moves give the same game.
 
 ## Life of a task and its rollouts
 
-1. **Draft:** the reference solution passes and an empty attempt fails (`check`).
-2. **Released:** merged with a version. Every rollout stores a hash of the task folder.
-3. **Changed:** any edit to `task/` changes the hash, so `validate` rejects the old rollouts. Bump the version,
-   remove them (git keeps the history) and run new ones.
-   If only the grader changed, the saved work can be graded again instead: `regrade runs/<run_id>`. The record then
-   says which version graded it first, in `regraded_from`.
-4. **Retired:** drop it from `benchmarks/`. The folder stays so old results can be reproduced.
+1. **Draft:** `check` shows that the reference solution passes and that an empty attempt fails.
+2. **Released:** merged with a version. From its first rollout on, two things are watched, and `validate` fails if either changes:
+   - everything in `task/`, by the hash in each rollout;
+   - the files the task copies from `environment/`, by the game's `seal.json`.
+3. **Changed:** raise the version, remove the rollouts that no longer match (git keeps them) and run new ones. After a change in
+   `environment/`, that is only the tasks that copy a changed file: see [rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts).
+   If only the grader changed, `regrade runs/<run_id>` grades the saved work again, and the record says so.
+4. **Retired:** drop it from `benchmarks/`. The folder stays, so old results can be reproduced.
+
+Nothing watches the files that a task copies from `interfaces/`, `core/`, another game or another task, so be careful there.
 
 Tasks here are public, so future models may have seen them in training. Compare models released close together, and
 keep private levels of your game for held-out tests.
@@ -58,7 +81,8 @@ Keep a game in its own GitHub repository and link it as a git submodule, pinned 
 git submodule add https://github.com/<user>/<repo> playtest_environments/<shard>/<user>/<environment>
 ```
 
-The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically.
+The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically on your
+machine. Our CI does not fetch submodules yet, so it does not check those tasks: run `check` and `validate` yourself.
 
 ## Games that cannot be shared
 

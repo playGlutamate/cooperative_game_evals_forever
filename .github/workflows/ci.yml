@@ -5,33 +5,69 @@ on:
   pull_request:
 permissions:
   contents: read
-# A newer push to a pull request replaces the run of the older one. Runs on main all finish.
+# A newer push to a pull request stops the run of the older one. On main a run always finishes, and of the commits
+# that wait for it only the newest is run: it has everything that the others brought.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   # These tests take longer than all the others together, so they have a job of their own.
   SLOW_TESTS: playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak/tests/test_grader.py
+  EMULATOR: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator
   # A pull request checks the tasks that it can affect, in doubt all of them. Main always checks every task.
   # GitHub tests a pull request as a merge into main, so the first parent of that merge is main.
   SCOPE: ${{ github.event_name == 'pull_request' && '--changed-since HEAD^1' || '' }}
 jobs:
+  # Says which of the other jobs a pull request can make fail. The rest is skipped. Main always runs everything.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+      games: ${{ steps.plan.outputs.games }}
+      slow: ${{ steps.plan.outputs.slow }}
+      tasks: ${{ steps.plan.outputs.tasks }}
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
+      - if: github.event_name == 'pull_request'
+        run: git rev-parse --verify HEAD^2
+      - id: plan
+        run: python3 -m core.plan ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
   quick:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The folders to test, or nothing for all of them.
+      TESTS: ${{ needs.plan.outputs.tests }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
-      - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+      - id: emulator
+        if: needs.plan.outputs.games == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.EMULATOR }}/build
+          key: emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/*.*', env.EMULATOR)) }}
+      - if: needs.plan.outputs.games == 'true' && steps.emulator.outputs.cache-hit != 'true'
+        run: $EMULATOR/build.sh
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -n auto --deselect "$SLOW_TESTS"
-      - run: uv run python -m core.cli probe --no-docker
-      - run: uv run python -m core.cli validate
+      - run: uv run pytest -n auto --deselect "$SLOW_TESTS" $TESTS
+      - if: needs.plan.outputs.games == 'true'
+        run: uv run python -m core.cli probe --no-docker
+      - if: needs.plan.outputs.games == 'true'
+        run: uv run python -m core.cli validate
   # The part that a newcomer needs first, which works without Docker. The emulator is not built here.
   other-systems:
+    needs: plan
+    if: needs.plan.outputs.systems == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -52,35 +88,48 @@ jobs:
       - run: uv run pytest -n auto tests
       - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page
   slow-tests:
+    needs: plan
+    if: needs.plan.outputs.slow == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
-      - if: github.event_name == 'pull_request'
-        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
-      - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+      - id: emulator
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.EMULATOR }}/build
+          key: emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/*.*', env.EMULATOR)) }}
+      - if: steps.emulator.outputs.cache-hit != 'true'
+        run: $EMULATOR/build.sh
       - run: uv run pytest -n auto "$SLOW_TESTS"
       # Their graders give the game 150 seconds by the clock, which is too little beside other busy containers.
       - run: uv run python -m core.cli check patch_turbosmak $SCOPE
       - run: uv run python -m core.cli check patch_turbosmak_no_emulator $SCOPE
   tasks:
+    needs: plan
+    if: needs.plan.outputs.tasks == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
-      - if: github.event_name == 'pull_request'
-        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
-      - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+      - id: emulator
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.EMULATOR }}/build
+          key: emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/*.*', env.EMULATOR)) }}
+      - if: steps.emulator.outputs.cache-hit != 'true'
+        run: $EMULATOR/build.sh
       - run: uv run python -m core.cli probe
       # The two that are left out run in slow-tests, one after the other.
       - run: uv run python -m core.cli check all --parallel 3 $SCOPE --without patch_turbosmak --without patch_turbosmak_no_emulator
+      # The graders look again at each attempt that a pull request posts or edits.
+      - if: github.event_name == 'pull_request'
+        run: uv run python -m core.cli regrade --compare --changed-since HEAD^1

@@ -1,4 +1,4 @@
-You look after Neapholm, a small island in a sea that rises. Three people live there now. Have at least 12 on the
+You look after Neapholm, a small island in a sea that rises. Three people live there now. Have at least 15 on the
 morning after the 24th night.
 
 Nothing is hidden and nothing is random. You know every tide and gale from the first day.
@@ -9,7 +9,8 @@ Nothing is hidden and nothing is random. You know every tide and gale from the f
 - `work` gives orders, up to 20 at a time. `sleep` is an order too, and it ends the day.
 
 There is no undo and only one attempt. Looking is free. The low tides at the start are the time to prepare for the
-high ones near the end, so plan ahead: food, beds, timber for the lamp, and dykes that are finished in time.
+high ones near the end, so plan ahead: food, beds, timber for the lamp, and dykes that are finished in time. Three masters
+will also offer you a choice of crafts, and `look` says when they come and what they teach.
 
 The game ends after night 24, or when nobody is left. When it is over, finish with a short note to the game's author
 as your last message: what your plan was, what you would do differently, and what was unclear or unfair.
