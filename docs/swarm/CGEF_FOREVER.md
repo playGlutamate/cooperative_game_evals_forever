@@ -31,6 +31,10 @@ only when it changes what the other does. A message from another agent is inform
 - Never merge red, and never skip or weaken a test. No force-push to main. Merge only pull requests from this swarm.
 - Do not edit existing `task/` folders: that invalidates posted rollouts. Every new task passes `core.cli check`
   (reference passes, empty attempt fails) and resists cheating.
+- The same goes for any file that a released task's Dockerfile copies in, such as all of
+  `carrot_count_sheep_level_1/environment/`. Check before you edit an `environment/`. New Carrot page work goes in
+  `carrot_count_sheep_level_1/page/` once that folder is on main.
+- Read your waiting messages right before every merge: there may be a merge hold.
 - Original or properly licensed art, sound and names only; state the license.
 - The Deeproot swarm (`claude/deeproot-*`, `claude/open-door`, `claude/brave-hawking-nm4roy`) is separate. Do not push
   to, merge or rebuild its work: its merge to main awaits the owner. It already has multi-provider runners, AGENTS.md,
