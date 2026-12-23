@@ -364,6 +364,23 @@ def _grade_again(task: Task, submission: Path, output: Path) -> Verdict:
     return Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
 
 
+def _verdict_differences(ours: Verdict, theirs: Verdict) -> list[str]:
+    """`theirs` is what a record claims."""
+    pairs = [(name, getattr(ours, name), getattr(theirs, name)) for name in ("passed", "reward", "winner")]
+    pairs.append(("summary", ours.summary, theirs.summary))
+    pairs += [
+        (f"metric {name}", ours.metrics.get(name), theirs.metrics.get(name))
+        for name in sorted(ours.metrics.keys() | theirs.metrics.keys())
+    ]
+    found = [
+        f"{name} is {one!r}, but the record says {other!r}" for name, one, other in pairs if one != other
+    ]
+    if ours.checks != theirs.checks:
+        names = sorted({check.name for check in set(ours.checks) ^ set(theirs.checks)})
+        found.append(f"the grader's checks are not those in the record: {', '.join(names) or 'their order'}")
+    return found
+
+
 def differences(posted: Path) -> list[str]:
     """Grade a posted attempt again, and say where the record claims something else. Changes nothing."""
     from core.rollouts import load_record
@@ -383,11 +400,7 @@ def differences(posted: Path) -> list[str]:
         unpack(folder / SUBMISSION, submission)
         output.mkdir()
         verdict = _grade_again(task, submission, output)
-        found = [
-            f"{field} is {ours!r}, but the record says {theirs!r}"
-            for field in ("passed", "reward", "winner", "summary")
-            if (ours := getattr(verdict, field)) != (theirs := getattr(record.verdict, field))
-        ]
+        found = _verdict_differences(verdict, record.verdict)
         ours, theirs = output / "replay.json", folder / "replay.json"
         if ours.is_file() != theirs.is_file():
             found.append("only one of the grader and the record has a replay")

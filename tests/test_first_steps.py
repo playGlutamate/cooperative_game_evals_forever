@@ -167,7 +167,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "count_up", "--no-open", "--port", BUSY], "Try another with --port"),
         (["regrade", "nope"], "not a saved run"),
         (["catalog", "--task", "count_upp"], "Did you mean count_up"),
-        (["catalog", "--capability", "multi_agent"], "Did you mean multi_agent_coordination"),
+        (["catalog", "--capability", "multi_agent_coord"], "Did you mean multi_agent_coordination"),
         (["run", "count_up", "--model", "openai:"], "needs the name of a model"),
     ],
 )
