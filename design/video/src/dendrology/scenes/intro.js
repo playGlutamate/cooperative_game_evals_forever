@@ -46,9 +46,12 @@ export default {
     this.peak = this.wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
     this.first = await image(`${TASKS}/extract_first_frame/task/verifier/first_frame.png`);
     this.patched = await image(PATCHED);
-    // Part of the state that Opus 5.6 was given before its first move, under the names it has there.
+    // Part of the state that Opus 5.6 was given before its first move. "..." stands for the fields that are left out.
     const { announces, vigor, sap } = (await run("state_opus")).views[0].ginkgo;
-    this.data = `"ginkgo": ${JSON.stringify({ announces, vigor, sap }, null, 2)}`.split("\n");
+    this.data = [
+      '"ginkgo": {', `  "vigor": ${vigor}, ...`, `  "sap": ${sap}, ...`, '  "announces": {',
+      `    "kind": "${announces.kind}",`, `    "move": "${announces.move}"`, "  }", "}",
+    ];
   },
 
   draw(ctx, t) {
