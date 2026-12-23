@@ -129,6 +129,12 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "count_together"], "no game has been posted"),
         (["replay", "count_up", "--model", "other"], "called 'other'"),
         (["play", "countre"], "no game called"),
+        (["replay", "counter"], "without a film"),
+        (["replay", "missing.json"], "no folder or file"),
+        (["regrade", "nope"], "not a saved run"),
+        (["catalog", "--task", "count_upp"], "Did you mean count_up"),
+        (["catalog", "--capability", "multi_agent"], "Did you mean multi_agent_coordination"),
+        (["run", "count_up", "--model", "openai:"], "needs the name of a model"),
     ],
 )
 def test_a_wrong_name_is_one_line_with_a_suggestion(repo, monkeypatch, capsys, words, message):

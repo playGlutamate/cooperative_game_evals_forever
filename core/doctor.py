@@ -240,7 +240,7 @@ def cmd_doctor(args: argparse.Namespace) -> bool:
         for goal in reachable:
             print(f"  {NEXT[goal]}")
         if "run" in reachable:
-            print("The last one uses your own plan, credits or server. docs/models.md lists the models.")
+            print("The last one uses your own plan, credits or server. docs/models.md explains the choice.")
     else:
         print(f"Fix what is MISSING, then run this again: {CLI} doctor")
     return (args.goal or "play") in reachable
