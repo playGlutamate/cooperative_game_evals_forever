@@ -1,0 +1,16 @@
+title=Slipknot
+by=playGlutamate
+
+start x=800 y=440
+planet tide x=800 y=170 size=52
+planet rose x=520 y=650 size=52
+planet moss x=1080 y=650 size=52
+
+ring x=661 y=164
+ring x=372 y=662
+ring x=579 y=529
+ring x=899 y=766
+
+first angle=40 power=44.5
+; Spoiler: this throw wins.
+win angle=56 power=43

@@ -119,7 +119,16 @@ GAMES = (
         add="docs/first-contributions.md#a-little-code-a-game",
     ),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
-    BrowserGame("perihelion", "perihelion_page", "PageServer", ("api/state",), ("page", "environment")),
+    BrowserGame(
+        "perihelion",
+        "perihelion_page",
+        "PageServer",
+        ("api/state", "api/levels"),
+        ("page", "environment"),
+        ("community_levels",),
+        "Add your own level",
+        "playtest_environments/pl/playglutamate/perihelion/community_levels/README.md",
+    ),
     BrowserGame("deeproot", "live", "make_server", ("api/state",), ("environment/web", "environment")),
     BrowserGame(
         "wickerwood", "server", "WoodServer", ("api/view", "api/book"), ("environment/web", "environment")

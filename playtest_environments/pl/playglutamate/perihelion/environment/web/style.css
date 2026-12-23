@@ -14,7 +14,8 @@ body {
   aspect-ratio: 16 / 9;
   overflow: hidden;
 }
-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+canvas { display: block; width: 100%; }
+#game { height: 100%; touch-action: none; cursor: crosshair; }
 header, aside, #message, nav { position: absolute; pointer-events: none; text-shadow: 0 0 12px #04050f; }
 header { left: 2.5%; top: 3.5%; }
 h1 { font-size: 1.9em; font-weight: 500; line-height: 1.1; }
@@ -36,27 +37,70 @@ button {
 }
 button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
 #next, #share { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
-#daily { border-color: #ffce6e; }
+#daily, #levels { border-color: #ffce6e; }
 [hidden] { display: none; }
+
+#shelf {
+  width: min(94vw, 62rem);
+  max-height: 90vh;
+  margin: auto;
+  padding: 1.2rem;
+  border: 1px solid #55619b;
+  border-radius: 1rem;
+  background: #070816f5;
+  color: inherit;
+  font-size: 1rem;
+}
+#shelf::backdrop { background: #04050fb0; }
+#shelf form { position: sticky; top: 0; float: right; }
+#shelf h2 { margin: 1.1rem 0 0.7rem; font-size: 1.25rem; font-weight: 500; }
+#shelf ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.8rem; padding: 0; list-style: none; }
+#shelf li { display: grid; }
+#shelf li > *, #own button {
+  display: grid;
+  align-content: center;
+  gap: 0.15rem;
+  padding: 0.7rem;
+  border: 1px solid #333c70;
+  border-radius: 0.8rem;
+  background: #0b0e24;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#shelf canvas { margin-bottom: 0.35rem; border-radius: 0.4rem; }
+#shelf strong { font-weight: 600; }
+#shelf span { color: #a2acd4; font-size: 0.9rem; }
+#shelf em { color: #ffce6e; font-size: 0.9rem; font-style: normal; }
+#shelf li > :is(button, a):is(:hover, :focus-visible), #own button:is(:hover, :focus-visible), #shelf [aria-current] { border-color: #ffce6e; outline: none; }
+#shelf li > a { border-style: dashed; }
+#shelf .draft { border: 1px dashed #ff8c5a; }
+#shelf .draft strong { color: #ff8c5a; }
 
 /* On an upright screen game.js turns the scene a quarter, and the words and buttons go above and below it. */
 @media (max-aspect-ratio: 1/1) {
   body { font-size: clamp(14px, 3.8vw, 24px); }
   #stage {
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+    /* The aim has a fixed width, so that nothing moves while its numbers change. */
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) 10.5em;
     gap: 0.5em 1em;
     width: 100%;
     height: 100dvh;
     padding: 0.8em 4%;
     aspect-ratio: auto;
   }
-  canvas { grid-area: 2 / 1 / 3 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
+  #game { grid-area: 2 / 1 / 3 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
   header, aside, #message, nav { position: static; }
-  header { grid-area: 1 / 1; white-space: nowrap; }
+  header { grid-area: 1 / 1; min-width: 0; }
+  header * { overflow-wrap: anywhere; }
   h1, #rings { font-size: 1.4em; }
   /* Always room for two lines: the picture must not change its size while somebody aims. */
   #message { grid-area: 3 / 1 / 4 / 3; height: 2.8em; overflow: hidden; text-align: center; }
   nav { grid-area: 4 / 1 / 5 / 3; gap: 0.4em; justify-content: center; font-size: 0.88em; }
   button { padding: 0.5em 0.8em; white-space: nowrap; }
+  /* Six buttons do not fit side by side. */
+  nav:has(#next:not([hidden])) #sound { display: none; }
 }

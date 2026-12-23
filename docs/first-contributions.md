@@ -69,7 +69,8 @@ out, and they are the best part.
 ## How to send a change
 
 You cannot push to this repository, so you work in a copy of your own and ask us to take the change. For a single text file,
-such as a level, [the browser is enough](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md#share-it). For anything else:
+such as a level, the browser is enough: [for Perihelion](../playtest_environments/pl/playglutamate/perihelion/community_levels/README.md#share-it) or
+[for Carrot Count Sheep](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md#share-it). For anything else:
 
 1. [Fork the repository](https://github.com/playGlutamate/cooperative_game_evals_forever/fork), which makes your copy on GitHub.
 2. Get the copy, and start a branch:
