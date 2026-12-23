@@ -10,12 +10,18 @@ uv run --with numpy --with scipy python design/music/compose.py   # out/trailer.
 uv run --with numpy --with scipy python design/music/check.py     # measure them, exit 1 on a fault
 ```
 
+Add `--film dendrology` to both for the other trailer: `out/dendrology.wav` and `out/dendrology_theme.wav`. That theme
+is in D minor and 22.5 bars long, for the same band. It stops for one second so that the game's own music can be heard,
+which is the one sound here that is not synthesised: it comes from the ROM and is CC BY-NC 4.0.
+
 It needs Node to read the timeline. Both files are 48 kHz, 24-bit stereo at -15 LUFS with true peak under -1.5 dBTP.
 
 | File | What it holds |
 |---|---|
 | `song.py` | The tune, the chords, one function per scene, and the mix levels |
 | `cues.json` | When each sound effect plays |
+| `dendrology.py`, `dendrology_cues.json` | The same two for the Dendrology Battle trailer |
+| `films.py` | Which timeline, song and cues make a film, and where `check.py` expects its hits |
 | `sfx.py` | The sound effects |
 | `voices.py`, `drums.py` | The instruments: keys, mallet, bass, pad, chimes, vinyl; the kit |
 | `synth.py` | Oscillators, filters, tape, reverb |
@@ -39,6 +45,7 @@ seconds, which stretches `fall`, `rise` and `typing` and fades any other sound o
 | `hit`, `pop` | A wooden knock for a title or caption; a small bubble |
 | `whoosh` | A breath of air. It peaks **on** the cue, so it starts 0.35 s before |
 | `rise` | A filter opening for `length` seconds, then nothing: put a hit there. The music dips under it |
+| `first_second` | The first second of Dendrology Battle, from the ROM. Silence the band under it |
 | `click`, `typing`, `shutter` | One mouse click; a run of keystrokes; an old camera |
 | `push`, `pling` | A woolly shove; a sheep in the pen, two warm notes |
 | `tick`, `heartbeat` | The move counter losing one; lub-dub, with the music pulled right back |

@@ -1,15 +1,20 @@
 import { loadEnv } from "./lib/assets.js";
 import { LOGO, drawLogo } from "./lib/logo.js";
 import { createPost } from "./lib/post.js";
-import { DURATION, FPS, HEIGHT, SCENES, WIDTH } from "./timeline.js";
+import { FILMS } from "./films.js";
+import { FPS, HEIGHT, WIDTH } from "./timeline.js";
 import finale from "./scenes/finale.js";
 import holes from "./scenes/holes.js";
 import hook from "./scenes/hook.js";
 import multiplayer from "./scenes/multiplayer.js";
 import multiview from "./scenes/multiview.js";
 import play from "./scenes/play.js";
+import dendrology from "./dendrology/scenes.js";
 
-const scenes = Object.fromEntries([hook, play, multiview, multiplayer, holes, finale].map((s) => [s.id, s]));
+const film = new URLSearchParams(location.search).get("film") ?? "trailer";
+const { DURATION, SCENES } = FILMS[film];
+const cast = { trailer: [hook, play, multiview, multiplayer, holes, finale], dendrology };
+const scenes = Object.fromEntries(cast[film].map((s) => [s.id, s]));
 const screen = document.querySelector("canvas");
 const stage = document.createElement("canvas");
 screen.width = stage.width = WIDTH;
@@ -18,6 +23,7 @@ const ctx = stage.getContext("2d");
 // A scene may export `hits`, a list of `[seconds, power]` that shake and glow, counted from the start
 // of the scene. Use it for events in the story only.
 const finish = createPost(screen, {
+  scenes: SCENES,
   hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
 });
 const raw = new URLSearchParams(location.search).has("raw");

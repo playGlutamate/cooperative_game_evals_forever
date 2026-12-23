@@ -1,7 +1,7 @@
 // Film-wide finishing, in one WebGL pass over the finished 2D frame: bloom, chromatic aberration, shake, cut
 // transitions, vignette and grain. Everything is a function of film time. Away from a hit each pixel maps to
 // itself, so small text stays sharp.
-import { HEIGHT, SCENES, WIDTH } from "../timeline.js";
+import { HEIGHT, WIDTH } from "../timeline.js";
 import { noise, ramp } from "./ease.js";
 
 const CUT_IN = 0.08;
@@ -75,13 +75,13 @@ void main() {
 }`;
 
 /** Only cuts and the hits that scenes ask for move the picture. `extra` holds `{ time, power }` in film seconds. */
-function schedule(extra) {
-  const cuts = SCENES.slice(1).map(({ start }) => ({ time: start, power: 0.6 }));
+function schedule(scenes, extra) {
+  const cuts = scenes.slice(1).map(({ start }) => ({ time: start, power: 0.6 }));
   return [...cuts, ...extra].sort((a, b) => a.time - b.time);
 }
 
 /** The effect settings at one moment. Kept apart from the drawing so it can be read and tested on its own. */
-export function settings(time, hits) {
+export function settings(time, hits, scenes) {
   let kick = 0;
   let glow = 0;
   let x = 0;
@@ -101,8 +101,8 @@ export function settings(time, hits) {
   let smear = 0;
   let index = 0;
   let side = 1;
-  for (let i = 1; i < SCENES.length; i++) {
-    const dt = time - SCENES[i].start;
+  for (let i = 1; i < scenes.length; i++) {
+    const dt = time - scenes[i].start;
     if (dt < -CUT_IN || dt > CUT_OUT) continue;
     index = i;
     side = dt < -1e-6 ? 1 : -1;
@@ -123,11 +123,11 @@ export function settings(time, hits) {
   };
 }
 
-/** Returns `apply(source, time)`, which draws the finished frame of `source` into `canvas`. */
-export function createPost(canvas, { hits: extra = [] } = {}) {
+/** Returns `apply(source, time)`, which draws the finished frame of `source` into `canvas`. `scenes` is the film's timeline. */
+export function createPost(canvas, { scenes, hits: extra = [] }) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is needed for post.js");
-  const hits = schedule(extra);
+  const hits = schedule(scenes, extra);
 
   const program = (fragment) => {
     const made = gl.createProgram();
@@ -193,7 +193,7 @@ export function createPost(canvas, { hits: extra = [] } = {}) {
     soften(nearA, farB, farA);
     soften(farA, farB, farA);
     pass(finish, { source: frame, near: nearA.image, far: farA.image }, null, (shader) => {
-      for (const [name, value] of Object.entries(settings(time, hits))) {
+      for (const [name, value] of Object.entries(settings(time, hits, scenes))) {
         if (Array.isArray(value)) gl.uniform2f(shader.at(name), ...value);
         else gl.uniform1f(shader.at(name), value);
       }
