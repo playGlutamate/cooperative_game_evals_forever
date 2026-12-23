@@ -20,6 +20,7 @@ HEIGHT = 320
 STRIP = 48
 BAND = (11, 13, 18)
 PAPER = (251, 248, 239)
+GOLD = (255, 210, 63)
 
 
 class Tile(NamedTuple):
@@ -38,6 +39,7 @@ TILES = {
     "deeproot": Tile("Deeproot", "deeproot_win.webp", (0, 0, 540, 360), every=2),
     "hush": Tile("HUSH", "hush.webp", (0, 0, 720, 480)),
     "perihelion": Tile("Perihelion", "perihelion.gif", (0, -33, 640, 394)),
+    "neapholm": Tile("Neapholm", "neapholm.webp", (0, 0, 720, 480)),
     "wickerwood": Tile("Wickerwood", "wickerwood_learning.webp", (422, 40, 734, 248), first=20, last=37),
 }
 
@@ -81,6 +83,35 @@ def make(name: str) -> None:
     print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
 
 
+def make_empty() -> None:
+    """The free place at the end of the wall, as wide as two tiles and the gap between them."""
+    width, height, scale = 967, HEIGHT + STRIP, 3
+    big = Image.new("RGB", (width * scale, height * scale), BAND)
+    draw = ImageDraw.Draw(big)
+    for i in range(0, width * scale, 40 * scale):  # the checkered field of the banner
+        for j in range(0, height * scale, 40 * scale):
+            if (i + j) // (40 * scale) % 2:
+                draw.rectangle((i, j, i + 40 * scale - 1, j + 40 * scale - 1), (17, 27, 24))
+    left, top, right, bottom = (v * scale for v in (24, 24, width - 24, height - 24))
+    dash, line = 18 * scale, 3 * scale
+    for x in range(left, right, 2 * dash):
+        for y in (top, bottom):
+            draw.line((x, y, min(x + dash, right), y), GOLD, line)
+    for y in range(top, bottom, 2 * dash):
+        for x in (left, right):
+            draw.line((x, y, x, min(y + dash, bottom)), GOLD, line)
+    middle = width * scale // 2
+    draw.text((middle, 160 * scale), "Your game here", PAPER, ImageFont.load_default(72 * scale), anchor="mm")
+    draw.text(
+        (middle, 232 * scale), "One level is enough", GOLD, ImageFont.load_default(34 * scale), anchor="mm"
+    )
+    out = MEDIA / "games" / "your_game.webp"
+    big.resize((width, height), Image.Resampling.LANCZOS).save(out, quality=85)
+    print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
+
+
 if __name__ == "__main__":
     for chosen in sys.argv[1:] or TILES:
         make(chosen)
+    if not sys.argv[1:]:
+        make_empty()

@@ -11,6 +11,8 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 <a href="playtest_environments/pl/playglutamate/hush/environment/README.md"><img src="docs/media/games/hush.webp" width="32.2%" alt="HUSH: A small submarine slips past a long red sea beast in a dark cave"></a>
 <a href="playtest_environments/pl/playglutamate/wickerwood/environment/README.md"><img src="docs/media/games/wickerwood.webp" width="32.2%" alt="Wickerwood: A scarecrow plays cards against a beast in a green wood"></a>
 <a href="playtest_environments/pl/playglutamate/perihelion/environment/README.md"><img src="docs/media/games/perihelion.webp" width="32.2%" alt="Perihelion: A comet bends around a planet and through glowing rings"></a>
+<a href="playtest_environments/pl/playglutamate/neapholm/environment/README.md"><img src="docs/media/games/neapholm.webp" width="32.2%" alt="Neapholm: An island of fields and houses holds out behind its dykes while the sea rises"></a>
+<a href="docs/first-task.md"><img src="docs/media/games/your_game.webp" width="64.9%" alt="Your game here. One level is enough"></a>
 </p>
 
 - **[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md)**: A sheep-pushing puzzle. In the picture, four Claude Opus 5.6 agents win as a team, with no moves to
@@ -22,6 +24,8 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours,
   and falls on the last floor.
 - **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet and let gravity carry it through every ring. This flight is scripted.
+- **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: Keep an island above a rising sea for 24 nights, with the tide table known from
+  the start. A search program plays the picture.
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
   like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
 
@@ -61,7 +65,8 @@ uv run python -m core.cli replay                   # watch the four carrots abov
 uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
 ```
 
-Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. On Windows, clone into a
+Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
+extra step before you can play it, and it tells you which. On Windows, clone into a
 short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 
 ## Join in
