@@ -5,10 +5,7 @@ The login stays on the host: containers never see it. Built-in tools, settings a
 
 from __future__ import annotations
 
-import base64
 import tempfile
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -22,45 +19,15 @@ from claude_agent_sdk import (
     query,
 )
 
-from core.containers import InfraError
-from interfaces import AgentUsage, ImageContent, ToolResult, ToolSpec
-from interfaces.serialization import JsonObject, content_hash
+from core.errors import InfraError
+from core.harness import SYSTEM_PROMPT, AgentRun, Handler, call_tool
+from interfaces import ToolSpec
+from interfaces.serialization import JsonObject
 
-SYSTEM_PROMPT = (
-    "You are an autonomous agent attempting a task. Nobody is watching, so never ask questions. "
-    "Act only through the tools you are given, and keep going until the task is finished."
-)
 SERVER = "task"
 # One tool result can hold an image, which is far over the SDK's 1 MB default.
 MAX_MESSAGE_BYTES = 32 * 1024 * 1024
 TOOL_WAIT_MS = str(60 * 60 * 1000)
-
-type Handler = Callable[[str, JsonObject], Awaitable[ToolResult]]
-
-
-@dataclass(slots=True)
-class AgentRun:
-    """Filled in while the agent works, so a timeout still leaves a useful record."""
-
-    transcript: list[JsonObject] = field(default_factory=list)
-    final_message: str = ""
-    tool_calls: int = 0
-    turns: int = 0
-    input_tokens: int = 0
-    output_tokens: int = 0
-
-    def usage(self) -> AgentUsage:
-        return AgentUsage(self.turns, self.tool_calls, self.input_tokens, self.output_tokens)
-
-
-def describe_content(result: ToolResult) -> list[JsonObject]:
-    """Transcripts keep a hash in place of each image. Replays can redraw what the agent saw."""
-    return [
-        {"type": "image", "hash": content_hash(c.data_base64), "bytes": len(base64.b64decode(c.data_base64))}
-        if isinstance(c, ImageContent)
-        else c.to_json()
-        for c in result.content
-    ]
 
 
 async def run_agent(
@@ -69,17 +36,7 @@ async def run_agent(
 ) -> None:  # fmt: skip
     def make(spec: ToolSpec) -> SdkMcpTool[JsonObject]:
         async def handle(arguments: JsonObject) -> JsonObject:
-            run.tool_calls += 1
-            result = await handler(spec.name, arguments)
-            run.transcript.append(
-                {
-                    "role": "tool",
-                    "tool": spec.name,
-                    "arguments": arguments,
-                    "is_error": result.is_error,
-                    "content": describe_content(result),
-                }
-            )
+            result = await call_tool(run, handler, spec.name, arguments)
             return {"content": [c.to_json() for c in result.content], "is_error": result.is_error}
 
         return SdkMcpTool(spec.name, spec.description, spec.input_schema, handle)

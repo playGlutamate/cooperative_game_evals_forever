@@ -1,0 +1,309 @@
+"use strict";
+// Live games: the same pictures as a film, one frame at a time, with keys, mouse and touch that send actions to
+// `live.py`. The world stands still until somebody acts.
+
+const PACE_LIVE = 0.15; // seconds that one step takes to show
+const EYES = 1; // the game measures reach from this height above the feet
+const HINTS = {
+  wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft planks, then a workbench.",
+  stone_tools: "Put the workbench down. Craft a wooden pick, mine stone, then craft a stone pick.",
+  first_night: "Live to see the dawn. Light keeps husks away, and so do walls.",
+  iron: "Craft a furnace. Iron lies deep, and so does the coal that smelts it.", armour: "Craft an iron helm, plate and boots.",
+  rootworld: "With an iron pick, dig through the dark rock at the bottom.", boss_down: "Cut the four glowing galls, then fight what wakes. Only an iron sword hurts it.",
+  bloom: "Bring the heartseed back up to the sapling and plant it.",
+};
+const HELP = [
+  ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
+  ["Place", "Right-click, or R ahead, B under your feet"], ["Choose a block", "1 to 9, or click it in the bag"], ["Attack", "F, or click a creature"],
+  ["Craft", "C"], ["Eat", "E"], ["Plant the heartseed", "P"], ["Wait a step", "T"], ["Cut the island open", "V"],
+];
+
+// Turns seconds into frames as they arrive.
+class LiveTimeline {
+  constructor(film) { this.film = film; this.at = Array.from({ length: film.count }, () => -PACE_LIVE); this.length = Infinity; }
+  add(now) { this.at.push(Math.max(now, this.at.at(-1) + PACE_LIVE)); }
+  frame(second) {
+    let f = this.at.length - 1;
+    while (f > 0 && this.at[f] > second) f--;
+    return f ? f - 1 + clamp((second - this.at[f]) / PACE_LIVE) : 0;
+  }
+  second(frame) { return this.at[frame] === undefined ? Infinity : this.at[frame] + PACE_LIVE; }
+  behind(now) { return this.at.at(-1) + PACE_LIVE - now; }
+}
+
+class Live extends Player {
+  constructor(state) {
+    super(new Film(state.film));
+    this.rules = state.rules; this.bot = state.bot;
+    this.keys = new Set(); this.once = null; this.hold = null; this.busy = false; this.pause = 0; this.placing = false; this.cutOpen = null; this.botSpeed = 1;
+    this.news = state.news;
+    this.#panel(); this.#showNews();
+    // After a reload the game goes on where it was.
+    this.applyFrame(this.film.count - 1, true);
+    this.#behind();
+    this.playing = true;
+    document.body.classList.add("live");
+  }
+
+  direct() {
+    this.timeline = new LiveTimeline(this.film);
+    this.second = 0;
+    this.director = { shotAt: () => null };
+    this.manual = { turn: 0, tilt: 0.42, far: innerWidth < innerHeight ? 12 : 8 };
+  }
+
+  labels() {
+    super.labels();
+    $("badge").hidden = true;
+    $("facts").textContent = `Seed ${this.film.json.seed}`;
+    $("opening").hidden = true;
+  }
+
+// Start behind the keeper, or as near to that as there is room for the camera.
+  #behind() {
+    const player = this.film.playerAt(this.film.count - 1), back = ((player.yaw + 180) * Math.PI) / 180;
+    const room = (off) => {
+      this.manual.turn = back + off;
+      const { eye, target } = super.manualView(player);
+      return Math.min(...[-0.5, 0, 0.5].map((w) => this.world.reach(add3(target, [w, 0, w]), add3(eye, [w, 0, w]), true)));
+    };
+    const best = [0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.1].map((off) => ({ off, score: room(off) - Math.abs(off) * 0.6 })).sort((a, b) => b.score - a.score)[0];
+    this.manual.turn = back + best.off;
+  }
+
+  #panel() {
+    const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    this.make = make;
+    const button = (label, run, title = "") => { const b = make("button", { type: "button", textContent: label, title }); b.addEventListener("click", () => { run(b); b.blur(); }); return b; };
+    this.goal = make("p", { id: "goal" }); this.say = make("p", { id: "say", role: "status" });
+    this.craft = make("section", { id: "craft", hidden: true });
+    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, make("h2", { textContent: "Time stands still until you act" }),
+      make("dl", {}, ...HELP.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])), button("Start", () => { this.help.hidden = true; }));
+    this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => open("/film")), button("New world", () => this.#restart())));
+    document.body.append(this.goal, this.say, this.craft, this.help, this.end);
+    const tools = make("div", { id: "tools" });
+    if (this.bot) {
+      this.playButton = button("Pause", () => { this.watching = !this.watching; this.playButton.textContent = this.watching ? "Pause" : "Play"; });
+      this.watching = true;
+      tools.append(this.playButton, button("1×", (b) => { this.botSpeed = { 1: 2, 2: 5, 5: 1 }[this.botSpeed]; b.textContent = `${this.botSpeed}×`; }, "Speed"));
+    } else {
+      this.placeButton = button("Mine", () => this.#toggle(), "What a tap on a block does"); this.placeButton.className = "touch";
+      tools.append(button("Craft", () => { this.craft.hidden = !this.craft.hidden; }), button("Attack", () => { this.once = ["attack"]; }), button("Eat", () => { this.once = ["eat"]; }), this.placeButton);
+      const pad = make("div", { id: "pad" });
+      for (const [label, key, name] of [["▲", "w", "Ahead"], ["◀", "a", "Left"], ["▼", "s", "Back"], ["▶", "d", "Right"]]) {
+        const b = make("button", { type: "button", textContent: label, className: key }); b.setAttribute("aria-label", name);
+        b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.keys.add(key); });
+        for (const kind of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(kind, () => this.keys.delete(key));
+        pad.append(b);
+      }
+      document.body.append(pad);
+    }
+    tools.append(button("Cut open", () => this.#cut(), "Open the island in front of the keeper"), button("Film", () => open("/film"), "Watch this run so far as a film"),
+      button("New world", () => this.#restart()));
+    if (!this.bot) tools.append(button("Help", () => { this.help.hidden = !this.help.hidden; }));
+    $("controls").append(tools);
+  }
+
+  #toggle(on = !this.placing) { this.placing = on; if (this.placeButton) this.placeButton.textContent = on ? "Place" : "Mine"; }
+  #cut() { this.cutOpen = this.cutOpen === null ? true : null; }
+
+  // Everything the player does comes through here, one action at a time.
+  input() {
+    const view = $("view"), fingers = new Map();
+    let pinch = 0, moved = false;
+    const chart = { ArrowUp: "w", ArrowDown: "s", ArrowLeft: "a", ArrowRight: "d" };
+    addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+      const key = chart[e.key] ?? e.key.toLowerCase();
+      if (this.bot) { if (key === "v") this.#cut(); return; }
+      const here = this.film.frames.at(-1).player.pos.map(Math.floor);
+      const single = { f: ["attack"], e: ["eat"], p: ["plant"], t: ["wait"], r: ["place", { block: this.choice }], b: ["place", { block: this.choice, at: here }] };
+      if ("wasd ".includes(key) || key === "x") { this.keys.add(key); this.help.hidden = true; e.preventDefault(); }
+      else if (single[key]) { if (!e.repeat || key === "f" || key === "t") this.once = single[key]; e.preventDefault(); }
+      else if (key === "c") this.craft.hidden = !this.craft.hidden;
+      else if (key === "v") this.#cut();
+      else if (key === "h" || key === "escape") { this.help.hidden = key === "escape" || !this.help.hidden; if (key === "escape") this.craft.hidden = true; }
+      else if (/^[1-9]$/.test(key)) this.#choose(this.#blocksInBag()[key - 1]);
+    });
+    addEventListener("keyup", (e) => this.keys.delete(chart[e.key] ?? e.key.toLowerCase()));
+    addEventListener("blur", () => { this.keys.clear(); this.hold = null; });
+    $("bag").addEventListener("click", (e) => this.#choose(e.target.closest("li")?.dataset.item));
+    view.addEventListener("contextmenu", (e) => { e.preventDefault(); this.#place(this.#pick(e)); });
+    view.addEventListener("pointerdown", (e) => {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]); view.setPointerCapture(e.pointerId); pinch = 0; moved = false;
+      if (e.button !== 0 || this.bot) return;
+      this.help.hidden = true;
+      const hit = this.#pick(e);
+      if (hit?.mob) this.once = ["attack", { id: hit.mob }];
+      else if (this.placing && hit && e.pointerType !== "mouse") this.tap = hit;
+      else if (hit?.near) this.hold = hit.cell;
+      else if (hit) this.#tell("Too far away");
+    });
+    view.addEventListener("pointermove", (e) => {
+      const before = fingers.get(e.pointerId);
+      if (!before) { this.hover = this.bot ? null : this.#pick(e); return; }
+      const dx = e.clientX - before[0], dy = e.clientY - before[1];
+      if (!moved && Math.hypot(dx, dy) < 7) return;
+      moved = true; this.hold = this.tap = null;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size > 1) {
+        const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) this.manual.far = clamp((this.manual.far * pinch) / now, 2.5, 95);
+        pinch = now; return;
+      }
+      this.manual.turn -= dx * 0.006; this.manual.tilt = clamp(this.manual.tilt + dy * 0.005, -0.5, 1.45);
+    });
+    for (const kind of ["pointerup", "pointercancel"]) view.addEventListener(kind, (e) => {
+      fingers.delete(e.pointerId); pinch = 0; this.hold = null;
+      if (this.tap && kind === "pointerup") this.#place(this.tap);
+      this.tap = null;
+    });
+    view.addEventListener("wheel", (e) => { e.preventDefault(); this.manual.far = clamp(this.manual.far * Math.exp(e.deltaY * 0.001), 2.5, 95); }, { passive: false });
+  }
+
+  #blocksInBag() { return Object.keys(this.film.inventories.at(-1)).filter((name) => this.rules.placeable.includes(name)); }
+  #choose(name) { if (name && this.rules.placeable.includes(name)) { this.choice = name; this.#toggle(true); this.#tell(`Placing ${name.replaceAll("_", " ")}`); } }
+  #place(hit) {
+    if (this.bot || !hit?.free) return;
+    const have = this.#blocksInBag();
+    if (!have.length) { this.#tell("No blocks to place"); return; }
+    this.once = ["place", { block: have.includes(this.choice) ? this.choice : have[0], at: hit.free }];
+  }
+
+  // What the mouse is on: a creature, or a block and the free cell in front of it.
+  #pick(e) {
+    const lens = this.renderer.lens;
+    if (!lens) return null;
+    const box = $("view").getBoundingClientRect(), [px, py, pz] = this.film.frames.at(-1).player.pos;
+    const far = M.point(lens.inverse, [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2, 1]);
+    const ray = unit3(sub3(far, lens.eye)), mobs = this.film.frames.at(-1).mobs ?? [], world = this.world;
+    let free = null;
+    for (let s = 0; s < 70; s += 0.05) {
+      const q = add3(lens.eye, ray, s), cell = q.map(Math.floor);
+      const mob = mobs.find((m) => Math.abs(q[0] - m.pos[0]) < 0.5 && Math.abs(q[2] - m.pos[2]) < 0.5 && q[1] > m.pos[1] && q[1] < m.pos[1] + (m.kind === "husk" ? 2 : 1));
+      if (mob) return { mob: mob.id };
+      const [x, y, z] = cell;
+      if (x < 0 || z < 0 || y < 0 || x >= world.X || z >= world.Z || y >= world.Y) continue;
+      const shape = world.shape[world.shown[world.at(x, y, z)]];
+      if (shape === "none" || shape === "water") { free = cell; continue; }
+      const gap = (x + 0.5 - px) ** 2 + (y - py - EYES) ** 2 + (z + 0.5 - pz) ** 2;
+      return { cell, free, near: gap <= this.rules.reach };
+    }
+    return null;
+  }
+
+  // The next action, from what is pressed right now.
+  #wish() {
+    if (this.once) { const action = this.once; this.once = null; return action; }
+    if (this.hold) {
+      if (this.world.shape[this.world.get(...this.hold)] !== "none") return ["mine", { at: this.hold }];
+      this.hold = null;
+    }
+    const here = this.film.frames.at(-1).player.pos.map(Math.floor);
+    if (this.keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
+    if (this.keys.has(" ")) return ["mine", {}];
+    const ahead = (this.keys.has("w") ? 1 : 0) - (this.keys.has("s") ? 1 : 0), right = (this.keys.has("d") ? 1 : 0) - (this.keys.has("a") ? 1 : 0);
+    if (!ahead && !right) return null;
+    // Keys follow the camera; the game knows four directions.
+    const { turn } = this.manual, x = -Math.sin(turn) * ahead + Math.cos(turn) * right, z = -Math.cos(turn) * ahead - Math.sin(turn) * right;
+    return ["move", { dir: Math.abs(x) > Math.abs(z) ? (x > 0 ? "east" : "west") : z > 0 ? "south" : "north" }];
+  }
+
+  async #ask(path, body) {
+    const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await answer.json();
+    if (!answer.ok) throw new Error(data.error);
+    return data;
+  }
+
+  async #act(path, body) {
+    this.busy = true;
+    try {
+      const { frames, news } = await this.#ask(path, body);
+      for (const { mining, done, ...frame } of frames) {
+        this.film.push(frame, mining); this.timeline.add(this.second);
+        if (!done) this.pause = 0.25;
+      }
+      this.news = news; this.#showNews();
+    } catch (error) {
+      this.#tell(error instanceof TypeError ? "The game has stopped answering. Is live.py still running?" : error.message);
+      this.pause = 1;
+    }
+    this.busy = false;
+  }
+
+  async #restart() {
+    if (this.news.status === "playing" && this.film.count > 30 && !confirm("Leave this world? The run so far is lost.")) return;
+    try {
+      await this.#ask("/api/new", {});
+      // A fresh page is the simplest clean start; the server keeps the new game.
+      location.reload();
+    } catch (error) { this.#tell(error.message); }
+  }
+
+  #tell(text) { this.say.textContent = text; this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
+
+  #showNews() {
+    const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
+    if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1));
+    this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : HINTS[next])] : []));
+    if (status !== "playing" && this.end.hidden) {
+      const by = this.film.events.findLast((e) => e.kind === "death")?.name;
+      this.end.children[0].textContent = status === "won" ? "The tree blooms" : "The keeper falls";
+      this.end.children[1].textContent = `${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.`;
+      setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
+    }
+    if (this.bot) return;
+    const focus = document.activeElement?.dataset.recipe;
+    this.craft.replaceChildren(make("h2", { textContent: "Craft" }), ...recipes.filter((r) => !r.worn).map((r) => {
+      const icon = make("canvas"), row = make("button", { type: "button", disabled: !r.ready });
+      drawIcon(icon, r.item, this.renderer.tiles);
+      row.dataset.recipe = r.item;
+      const needs = r.needs.map(([name, n, have]) => `${Math.min(have, n)}/${n} ${name.replaceAll("_", " ")}`).join(", ");
+      row.append(icon, make("strong", { textContent: r.item.replaceAll("_", " ") }), make("small", { textContent: needs + (r.station ? `, ${r.near ? "at" : "needs"} a ${r.station}` : "") }));
+      row.addEventListener("click", () => { this.once = ["craft", { item: r.item }]; });
+      return row;
+    }));
+    if (focus) this.craft.querySelector(`[data-recipe="${focus}"]`)?.focus();
+  }
+
+  advance(dt) {
+    super.advance(dt);
+    this.pause = Math.max(0, this.pause - dt);
+    if (this.busy || this.news.status !== "playing") return;
+    const behind = this.timeline.behind(this.second);
+    if (this.bot) {
+      if (this.watching && behind < 0.3) this.#act("/api/bot", { steps: 4 * this.botSpeed });
+    } else if (behind < 0.03 && (this.pause <= 0 || this.once)) {
+      const wish = this.#wish();
+      if (wish) this.#act("/api/step", { name: wish[0], args: wish[1] ?? {} });
+    }
+  }
+
+  manualView(player) {
+    const view = super.manualView(player);
+    if (!this.cutOpen) return { ...view, shot: this.manual, throughLeaves: true };
+    // Cut on the side that the camera looks from, right in front of the keeper.
+    const { turn } = this.manual, across = Math.abs(Math.sin(turn)) > Math.abs(Math.cos(turn)), axis = across ? 0 : 2;
+    return { ...view, shot: this.manual, free: true, slice: { axis, side: Math.sign(across ? Math.sin(turn) : Math.cos(turn)), at: Math.floor(player.pos[axis]) } };
+  }
+
+  hud(f, player, day) {
+    super.hud(f, player, day);
+    for (const li of $("bag").children) li.classList.toggle("chosen", !this.bot && li.dataset.item === this.choice);
+    // A thin frame around the block under the mouse, if it is in reach.
+    const aimed = this.hold ?? (this.hover?.near ? this.hover.cell : null), cell = aimed && this.world.shape[this.world.get(...aimed)] !== "none" ? aimed : null;
+    $("view").style.cursor = this.bot ? "" : this.hover?.mob ? "crosshair" : cell ? "pointer" : "";
+    this.framed = cell;
+  }
+
+  decorate(boxes) {
+    if (!this.framed) return;
+    const [x, y, z] = this.framed, white = layerOf("plain"), thin = 0.025;
+    for (let axis = 0; axis < 3; axis++) for (const a of [0, 1]) for (const b of [0, 1]) {
+      const at = [0.5, 0.5, 0.5], size = [thin, thin, thin], [i, j] = [0, 1, 2].filter((k) => k !== axis);
+      at[i] = a; at[j] = b; size[axis] = 1.02;
+      boxes.add(M.chain(M.move(x + at[0], y + at[1], z + at[2]), M.scale(...size)), white, white, [1, 0.95, 0.8], 0.9);
+    }
+  }
+}

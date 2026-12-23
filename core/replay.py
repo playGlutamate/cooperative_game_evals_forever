@@ -8,6 +8,7 @@ import io
 import json
 import math
 import mimetypes
+import os
 import re
 import tomllib
 import webbrowser
@@ -18,17 +19,60 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from core import tasks
+from core.errors import UsageError
+from core.films import Player, player_for, players, watch, watcher
 from core.probes import load_environment
-from core.rollouts import BAD_DATA, environment_directory, load_record, load_replay
+from core.rollouts import (
+    BAD_DATA,
+    PostedRollout,
+    environment_directory,
+    load_catalog,
+    load_record,
+    load_replay,
+)
+from core.tasks import find_task
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 
 TEMPLATE = Path(__file__).resolve().parent / "replay_viewer" / "viewer.html"
+FIRST_WATCH = "multi_agent_4p"
 GIF_WIDTH = 384
 CAPTION_SIZE = 14
 STEP_MS = 350
 CLIP_MS = 120
 LAST_STEP_MS = 2000
+
+
+def find_watcher(path: Path) -> Path | None:
+    """The page that a task brings for its own attempts, for the folder of one."""
+    if not (path / "rollout.json").is_file():
+        return None
+    return watcher(find_task(load_record(path).task))
+
+
+def find_rollout(name: str, model: str | None = None) -> Path:
+    """A rollout folder or replay.json as given, or the best game posted for a task: a win if there is one."""
+    path = Path(name)
+    if path.exists():
+        file = path / "replay.json" if path.is_dir() else path
+        if not file.is_file() and find_watcher(path) is None:
+            raise UsageError(
+                f"{name} has no replay.json: no game was played in it, so there is nothing to watch"
+            )
+        return path
+    if path.suffix or ("/" in name and name.count("/") != 2):
+        raise UsageError(f"there is no folder or file at {name}")
+    task = find_task(name)
+    posted = load_catalog().select(task=task.id, model=model).rollouts
+
+    def merit(rollout: PostedRollout) -> tuple[bool, bool, str]:
+        return rollout.current, rollout.record.verdict.passed, rollout.record.started_at
+
+    watchable = sorted((r for r in posted if r.record.has_replay or watcher(task)), key=merit)
+    if not watchable:
+        who = f" by a model called {model!r}" if model else ""
+        raise UsageError(f"no game has been posted for {task.path.name}{who}, so there is nothing to watch")
+    return watchable[-1].path
 
 
 def saved_frames(path: Path) -> list[Path]:
@@ -211,21 +255,116 @@ def make_server(html: str, port: int = 0) -> HTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             """Requests for one local page are not worth printing."""
 
-    return HTTPServer(("127.0.0.1", port), Page)
+    class Server(HTTPServer):
+        allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
+
+    return Server(("127.0.0.1", port), Page)
+
+
+def find_film(name: str) -> tuple[Player, Path] | None:
+    """A film file, or the name of a game that has a film to show. None means that it is a replay."""
+    if Path(name).is_file():
+        player = player_for(Path(name))
+        return (player, Path(name)) if player else None
+    named = players().get(name)
+    return (named, named.first) if named else None
+
+
+def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
+    if args.gif or args.model:
+        raise UsageError(f"{player.game} is shown in its own player, which works without --gif and --model")
+    if film == player.first:
+        print(f"{player.game}: {player.note}")
+    return show_page(args, player.page(film))
+
+
+def attempt_note(record: RolloutRecord) -> str:
+    players = " and ".join(p.model for p in record.players) or record.model
+    return f"{players}: {record.verdict.summary}"
+
+
+def show_attempt(args: argparse.Namespace, script: Path, folder: Path) -> bool:
+    record = load_record(folder)
+    if args.gif:
+        raise UsageError(f"{record.task} is shown in its own page, which works without --gif")
+    print(f"{record.task} by {attempt_note(record)}")
+    return show_page(args, watch(script, folder, attempt_note(record)))
+
+
+def replay_page(path: Path) -> str:
+    """The page of one recorded attempt, in the task's or the game's own player if there is one."""
+    if script := find_watcher(path):
+        return watch(script, path, attempt_note(load_record(path)))
+    replay, record = open_replay(path)
+    player = players().get(replay.environment.rpartition("/")[2])
+    if player and player.from_replay:
+        who = f"{record.model}: {record.verdict.summary}" if record else ""
+        return player.replay_page(replay, who)
+    return build_html(replay, record, saved_frames(path))
+
+
+def show_learning(args: argparse.Namespace) -> bool:
+    if args.gif or args.model:
+        raise UsageError("--learn opens a page of its own, without --gif and --model")
+    player = players().get(args.path)
+    if player is None or player.learn is None:
+        games = ", ".join(name for name, p in players().items() if p.learn)
+        raise UsageError(
+            f"--learn needs the name of a game with a bot that was trained: {games or 'none yet'}"
+        )
+    return show_page(args, player.learn_page())
+
+
+def show_pair(args: argparse.Namespace) -> bool:
+    if args.gif or args.model or args.learn:
+        raise UsageError("--pair opens a page of its own, without --gif, --model and --learn")
+    player = players().get(args.path)
+    if player is None or player.pair is None:
+        games = ", ".join(name for name, p in players().items() if p.pair)
+        raise UsageError(f"--pair needs the name of a game with two recorded bots: {games or 'none yet'}")
+    return show_page(args, player.pair_page())
+
+
+def show_page(args: argparse.Namespace, page: str) -> bool:
+    if args.html:
+        args.html.write_text(page, encoding="utf-8")
+        print(f"wrote {args.html}")
+        return True
+    return serve_page(args, page)
 
 
 def cmd_replay(args: argparse.Namespace) -> bool:
-    replay, record = open_replay(args.path)
-    frames = saved_frames(args.path)
-    if args.html:
-        args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
-        print(f"wrote {args.html}")
+    if args.pair:
+        return show_pair(args)
+    if args.learn:
+        return show_learning(args)
+    if found := find_film(args.path):
+        return show_film(args, *found)
+    path = find_rollout(args.path, args.model)
+    if script := find_watcher(path):
+        return show_attempt(args, script, path)
+    replay, record = open_replay(path)
+    frames = saved_frames(path)
+    if record:
+        print(f"{record.task} by {record.model}: {record.verdict.summary}")
     if args.gif:
         args.gif.write_bytes(build_gif(replay, frames, seat_labels(replay, record)))
         print(f"wrote {args.gif}")
-    if args.html or args.gif:
+        if not args.html:
+            return True
+        # Both were asked for, so the page is the plain viewer, which shows the same pictures.
+        args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
+        print(f"wrote {args.html}")
         return True
-    with make_server(build_html(replay, record, frames), args.port) as server:
+    return show_page(args, replay_page(path))
+
+
+def serve_page(args: argparse.Namespace, html: str) -> bool:
+    try:
+        page = make_server(html, args.port)
+    except OSError as error:
+        raise UsageError(f"cannot use port {args.port}: {error.strerror}. Try another with --port") from error
+    with page as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"{url}  (Ctrl+C to stop)", flush=True)
         if not args.no_open:
@@ -237,11 +376,25 @@ def cmd_replay(args: argparse.Namespace) -> bool:
     return True
 
 
+def output_file(text: str) -> Path:
+    """For argparse: a file to write, in a folder that is there."""
+    path = Path(text)
+    if not path.parent.is_dir():
+        raise argparse.ArgumentTypeError(f"there is no folder {path.parent}")
+    return path
+
+
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     replay = commands.add_parser("replay", help="watch a recorded game, or export it")
-    replay.add_argument("path", type=Path, help="a rollout folder or a replay.json")
-    replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
-    replay.add_argument("--gif", type=Path, metavar="FILE", help="write an animated GIF")
+    replay.add_argument(
+        "path", nargs="?", default=FIRST_WATCH,
+        help=f"a task, a rollout folder, a replay.json, or a game with films. Default: {FIRST_WATCH}",
+    )  # fmt: skip
+    replay.add_argument("--model", help="with a task name: any part of the model to watch")
+    replay.add_argument("--html", type=output_file, metavar="FILE", help="write one self-contained page")
+    replay.add_argument("--gif", type=output_file, metavar="FILE", help="write an animated GIF")
+    replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
+    replay.add_argument("--pair", action="store_true", help="with a game: watch two bots that play together")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
     replay.add_argument("--port", type=int, default=0, help="default: any free port")
     replay.set_defaults(run=cmd_replay)

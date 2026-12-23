@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/predict_the_board"
+version = "1.0.0"
+title = "Predict ten boards from written rules"
+kind = "workspace"
+capabilities = ["simulation_from_written_rules"]
+
+[agent]
+players = 1
+max_turns = 60
+timeout_sec = 1200
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/answers.json"]
+
+[verifier]
+timeout_sec = 60
