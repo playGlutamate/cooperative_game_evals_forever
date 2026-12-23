@@ -31,6 +31,8 @@ MOVES = {
     "wickerwood": ("/api/pick", {"number": 1}),
     "deeproot": ("/api/step", {"name": "wait"}),
 }
+# What needs more files than the first move.
+MORE = {"deeproot": [("/api/new", {"together": True}), ("/api/step", {"name": "wait"})]}
 
 
 @pytest.fixture(scope="module")
@@ -164,6 +166,7 @@ def test_the_pack_plays_without_the_repository_or_pillow(site, tmp_path, game: B
     path, body = MOVES[game.name]
     asked = [("GET", f"/{ask}", "") for ask in game.asks]
     asked += [("POST", path, json.dumps(body)), *asked]
+    asked += [("POST", path, json.dumps(body)) for path, body in MORE.get(game.name, ())]
     done = subprocess.run(
         [sys.executable, "-I", "-c", PLAY.replace('"."', repr(str(tmp_path)))],
         input=json.dumps(asked), capture_output=True, text=True, timeout=60, cwd=tmp_path,
