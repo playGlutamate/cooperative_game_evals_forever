@@ -1,20 +1,24 @@
-"""Render the trailer's sound: `uv run --with numpy --with scipy python design/music/compose.py`."""
+"""Render a trailer's sound: `uv run --with numpy --with scipy python design/music/compose.py`.
 
+`--film` picks one of the films in films.py.
+"""
+
+import argparse
 import json
 import subprocess
 from pathlib import Path
 
 import sfx
 import song
+from films import FILMS
 from mix import loudness, master, peaks, write_wav
 from synth import Audio
 
 HERE = Path(__file__).resolve().parent
-TIMELINE = HERE.parent / "video" / "src" / "timeline.js"
 
 
-def timeline() -> dict[str, list[dict[str, str | float]]]:
-    done = subprocess.run(["node", str(TIMELINE)], capture_output=True, text=True, check=True)
+def timeline(path: Path) -> dict[str, list[dict[str, str | float]]]:
+    done = subprocess.run(["node", str(path)], capture_output=True, text=True, check=True)
     return dict(json.loads(done.stdout))
 
 
@@ -26,14 +30,18 @@ def save(name: str, audio: Audio) -> None:
 
 
 def main() -> None:
-    plan = timeline()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--film", choices=FILMS, default="trailer")
+    name = parser.parse_args().film
+    film = FILMS[name]
+    plan = timeline(film.timeline)
     if plan["BPM"] != 128:
-        raise ValueError(f"song.py is written for 128 BPM, the timeline says {plan['BPM']}")
-    music = song.render([(str(s["id"]), float(s["bars"])) for s in plan["SCENES"]])
-    cues = json.loads((HERE / "cues.json").read_text())
+        raise ValueError(f"The songs are written for 128 BPM, the timeline says {plan['BPM']}")
+    music = song.render([(str(s["id"]), float(s["bars"])) for s in plan["SCENES"]], film.score)
+    cues = json.loads(film.cues.read_text())
     effects, bed = sfx.place(cues, len(music))
-    save("theme.wav", master(music))
-    save("trailer.wav", master(music * bed[:, None] + effects))
+    save(film.theme, master(music))
+    save(f"{name}.wav", master(music * bed[:, None] + effects))
 
 
 if __name__ == "__main__":

@@ -7,13 +7,15 @@ import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
-import { DURATION, FPS, SCENES } from "./src/timeline.js";
+import { FILMS } from "./src/films.js";
+import { FPS } from "./src/timeline.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 const { values: args } = parseArgs({
   options: {
+    film: { type: "string", default: "trailer" },
     scene: { type: "string" },
     still: { type: "string" },
     sheet: { type: "string" },
@@ -27,6 +29,9 @@ const { values: args } = parseArgs({
   },
 });
 
+if (!FILMS[args.film]) throw new Error(`no film called ${args.film}. Pick one of ${Object.keys(FILMS).join(", ")}`);
+const { DURATION, SCENES } = FILMS[args.film];
+
 const server = createServer((request, response) => {
   let path = normalize(join(ROOT, decodeURIComponent(new URL(request.url, "http://x").pathname)));
   if (path.endsWith(sep)) path += "index.html";
@@ -38,11 +43,11 @@ server.listen(args.serve ? 8123 : 0, "127.0.0.1");
 await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/design/video/`;
 if (args.serve) {
-  console.log(url);
+  console.log(`${url}?film=${args.film}`);
   await new Promise(() => {});
 }
 
-const slot = args.scene ? SCENES.find((s) => s.id === args.scene) : { id: "trailer", start: 0, duration: DURATION };
+const slot = args.scene ? SCENES.find((s) => s.id === args.scene) : { id: args.film, start: 0, duration: DURATION };
 if (!slot) throw new Error(`no scene called ${args.scene}`);
 const name = args.logo ? "logo.png" : args.still ? `still_${args.still}.png` : args.sheet ? `${slot.id}_sheet.png` : `${slot.id}.mp4`;
 const out = resolve(args.out ?? join(HERE, "out", name));
@@ -60,7 +65,7 @@ async function openPage() {
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error("page:", error.message));
   page.on("console", (message) => message.type() === "error" && console.error("page:", message.text()));
-  await page.goto(url + (args.raw ? "?raw" : ""));
+  await page.goto(`${url}?film=${args.film}${args.raw ? "&raw" : ""}`);
   await page.evaluate(() => window.ready);
   return page;
 }
@@ -96,7 +101,7 @@ try {
   } else {
     const fps = Number(args.sheet ?? args.fps);
     const count = Math.round(slot.duration * fps);
-    const wav = resolve(HERE, "../music/out/trailer.wav");
+    const wav = resolve(HERE, `../music/out/${args.film}.wav`);
     const input = ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(fps), "-i", "-"];
     const sound = existsSync(wav) ? ["-ss", String(slot.start), "-t", String(slot.duration), "-i", wav] : [];
     const encode = args.sheet
