@@ -161,3 +161,23 @@ export function unpack(hash) {
   } catch { /* Cut off, or not one of ours. */ }
   throw new Error(BROKEN);
 }
+
+// `read` asks the server. Its complaints repeat words of the text, and a stranger's words must not look like the
+// game's own. So every link that fails says the same.
+export async function fromLink(hash, read) {
+  const { text, launches } = unpack(hash);
+  let found;
+  try {
+    found = await read(text);
+  } catch {
+    throw new Error(BROKEN);
+  }
+  // The number of launches is a claim. Without a throw that wins, it is not even that.
+  return { text, found, launches: found.proven ? launches : null };
+}
+
+export function invitation(by, proven, launches) {
+  if (!proven) return "Nobody has shown that this can be won. Drag anywhere to aim.";
+  if (!launches) return "Drag anywhere to aim. Let go to throw.";
+  return `${by} won this in ${launches === 1 ? "1 launch. Can you?" : `${launches} launches. Can you do better?`}`;
+}

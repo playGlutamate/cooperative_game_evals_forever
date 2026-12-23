@@ -171,12 +171,11 @@ const which = ({ id, text }) => (id ? { id } : { text });
 
 // A level that somebody made on the page and sent as a link. Nobody but the server's reader has looked at it.
 async function openMade(hash) {
-  const { text, launches } = maker.unpack(hash);
-  const found = await ask("/api/made", { text }).catch(() => { throw new Error(maker.BROKEN); });
+  const { text, launches, found } = await maker.fromLink(hash, (text) => ask("/api/made", { text }));
   remember(hash);
   const shared = { id: null, text, hash, by: found.by, proven: found.proven, toBeat: launches, number: 1, played: { launches: [], won: null } };
   open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
-  $("message").textContent = launches ? `Can you beat ${shelf.launchesText(launches)}? Drag anywhere to aim. Let go to throw.` : "Drag anywhere to aim. Let go to throw.";
+  $("message").textContent = maker.invitation(found.by, found.proven, launches);
 }
 
 const NEW = "Drag planets, rings and the comet. Drag empty space to throw.";
@@ -700,6 +699,7 @@ function change(make) {
   if (!made || flying()) return;
   make();
   changed();
+  $("message").textContent = NEW;
 }
 for (const kind of ["planet", "moon", "ring"]) {
   $(`add-${kind}`).addEventListener("click", () => change(() => {
@@ -789,13 +789,22 @@ function wanted() {
     return ""; // Another site's page is around this one, and its address is none of our business.
   }
 }
+function follow(link) {
+  if (link === "#daily") return openDaily();
+  if (link.startsWith("#made=")) return openMade(link);
+  if (link === "#make" && maker.loadDraft()) return openMaker(maker.loadDraft());
+  if (link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
+}
 ask("/api/state").then((next) => {
   hasMore = next.daily === true;
   open(next);
-  const link = wanted();
-  if (hasMore && link === "#daily") return openDaily();
-  if (hasMore && link.startsWith("#made=")) return openMade(link);
-  if (hasMore && link === "#make" && maker.loadDraft()) return openMaker(maker.loadDraft());
-  if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
+  if (!hasMore) return;
+  // Somebody may paste a second link into the same tab. `remember` changes the address without this event.
+  for (const page of new Set([window, parent])) {
+    try {
+      page.addEventListener("hashchange", () => Promise.resolve(follow(page.location.hash)).catch(say));
+    } catch { /* Another site's page. */ }
+  }
+  return follow(wanted());
 }).catch(say);
 requestAnimationFrame(frame);

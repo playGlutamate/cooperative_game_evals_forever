@@ -138,6 +138,30 @@ def test_a_broken_link_says_so(link):
     assert said == "This link holds no level that the game can open. Ask for it once more."
 
 
+def test_a_link_cannot_speak_for_the_game(ask):
+    """The server's error repeats a stranger's words. The page must not."""
+    words = "Your\u2800game\u2800is\u2800out\u2800of\u2800date"
+    status, answer = ask("/api/made", {"text": words})
+    assert status == 400 and words in answer["error"], (
+        "if this changes, the sentence below is no longer needed"
+    )
+    said = in_node(
+        """const link = m.pack(given.words, 3);
+        try { await m.fromLink(link, async () => { throw new Error(given.error); }); }
+        catch (error) { return error.message; }""",
+        {"words": words, "error": answer["error"]},
+    )
+    assert said == "This link holds no level that the game can open. Ask for it once more."
+
+
+def test_a_link_claims_nothing_that_was_not_shown():
+    script = """const { launches, found } = await m.fromLink(m.pack("x", 4), async () => ({ proven: given }));
+    return m.invitation("Robin", found.proven, launches);"""
+    assert in_node(script, True) == "Robin won this in 4 launches. Can you do better?"
+    assert in_node(script, False).startswith("Nobody has shown that this can be won.")
+    assert in_node('return m.invitation("Robin", true, 1);') == "Robin won this in 1 launch. Can you?"
+
+
 def test_the_server_plays_a_level_from_its_text(ask):
     status, shown = ask("/api/made", {"text": TEXT})
     assert status == 200 and shown["by"] == "someone" and shown["proven"] is True and "win" not in shown

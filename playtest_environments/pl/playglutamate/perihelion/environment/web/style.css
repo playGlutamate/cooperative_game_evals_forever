@@ -94,7 +94,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* A phone held sideways: the buttons would cover the comet, so they stand at the right, where little happens. */
 @media (max-height: 430px) and (min-aspect-ratio: 1/1) {
   nav { inset: 3.5% 2.5% auto auto; flex-direction: column; align-items: stretch; gap: 0.35em; }
-  .making nav { display: grid; grid-template-columns: 1fr 1fr; }
   #message { bottom: 3.5%; max-width: 70%; }
 }
 
@@ -122,4 +121,12 @@ button:disabled { opacity: 0.4; cursor: default; }
   button { padding: 0.5em 0.8em; white-space: nowrap; }
   /* Six buttons do not fit side by side. */
   nav:has(#next:not([hidden])) #sound { display: none; }
+}
+
+/* While you make a level, the buttons stand below the picture, so that everything in it can be reached. */
+@media (min-aspect-ratio: 101/100) {
+  .making { place-items: start center; }
+  .making #stage { width: min(100vw, (100vh - 3.4em) * 16 / 9); overflow: visible; }
+  .making nav { position: fixed; inset: auto 0 0.5em; flex-direction: row; justify-content: center; gap: 0.35em; }
+  .making #message { bottom: 3.5%; }
 }
