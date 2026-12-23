@@ -11,8 +11,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from core.models import VERSUS
 from core.replay import display_names, open_replay, render_states, saved_frames, seat_labels
-from core.tasks import VERSUS
 from interfaces import Replay, RolloutRecord
 
 SIZE = (1200, 630)  # what link previews show without cutting

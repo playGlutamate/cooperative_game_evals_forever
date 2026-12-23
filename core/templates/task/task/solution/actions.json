@@ -1,0 +1,3 @@
+[
+  {"player": 0, "tool": "act", "arguments": {"actions": ["right", "down", "right", "right", "left", "left", "left", "left", "up", "up", "up"]}}
+]

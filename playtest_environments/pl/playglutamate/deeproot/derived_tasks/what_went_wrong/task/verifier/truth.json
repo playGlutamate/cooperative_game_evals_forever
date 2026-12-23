@@ -1,0 +1,34 @@
+{
+  "run_1": {
+    "order": "CBFDEGA",
+    "ended_by": "rootling"
+  },
+  "run_2": {
+    "order": "CFDBGAE",
+    "ended_by": "worm"
+  },
+  "run_3": {
+    "order": "EBDACGF",
+    "ended_by": "hunger"
+  },
+  "run_4": {
+    "order": "FEGCBDA",
+    "ended_by": "husk"
+  },
+  "run_5": {
+    "order": "CGBFADE",
+    "ended_by": "bloom"
+  },
+  "run_6": {
+    "order": "CGBAEFD",
+    "ended_by": "ember"
+  },
+  "run_7": {
+    "order": "BGEAFDC",
+    "ended_by": "worm"
+  },
+  "run_8": {
+    "order": "FGEBCDA",
+    "ended_by": "husk"
+  }
+}

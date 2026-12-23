@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/first_night"
+version = "1.0.0"
+title = "Survive the first night of Deeproot"
+kind = "session"
+capabilities = ["planning_with_given_rules"]
+
+[agent]
+players = 1
+max_turns = 250
+timeout_sec = 2400
+
+[verifier]
+timeout_sec = 120

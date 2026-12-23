@@ -17,22 +17,28 @@ Be kind: we have a [code of conduct](CODE_OF_CONDUCT.md). Everyone who helps can
 
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
-New here? [Put your first game up](docs/first-game.md) builds a small game and its task from an empty folder, with every
-file on the page. In short:
+New here? [Your first task](docs/first-task.md) starts from a generated game that already works. [Put your first game
+up](docs/first-game.md) builds one from an empty folder, with every file on the page. In short:
 
-1. Create `playtest_environments/<first two letters>/<your github name>/<environment>/`.
-2. Add `environment/` with a class that extends `interfaces.GameEnvironment`. Make it deterministic and able to run
-   without a display. Copy the Carrot Count Sheep example to start.
-3. Add one task under `derived_tasks/`. See [authoring tasks](docs/authoring-tasks.md).
+1. Run `uv run python -m core.cli new <your github name>/<your game>`. You get a small game that already works in the
+   browser, and a task on it that already passes `check`. It prints where they are.
+2. Turn the game into yours. Its class extends `interfaces.GameEnvironment`: keep it deterministic and able to run
+   without a display. A game made this way has a simple page of its own (`core/page.py`). For another page, change
+   `play.py`, which takes `--port` and, if you can, `--moves`; `core.cli play <environment>` finds it once `controls`
+   in `environment.toml` names `keyboard`, `mouse` or `terminal`. If the game must be built first, name the script as `setup` in
+   `environment.toml`, and `core.cli doctor` tells people to run it.
+3. Change the task to fit. For more tasks, run `new <your github name>/<your game>/<task>`. See [authoring
+   tasks](docs/authoring-tasks.md).
 4. Run the checks, then open a pull request.
 
 ```bash
 uv sync --all-extras
+uv run python -m core.cli doctor check    # is everything here that the rest needs?
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 uv run pytest -n auto
-uv run python -m core.cli probe --no-docker    # leave out --no-docker if you have Docker
+uv run python -m core.cli probe <your game>     # this one works without Docker
 uv run python -m core.cli check <your task>    # needs Docker
 ```
 

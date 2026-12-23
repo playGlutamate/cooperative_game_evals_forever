@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HUSH</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="game.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>HUSH</h1>
+        <p>Four stations, one submarine, and a beast that hunts by sound.</p>
+        <nav>
+          <button id="watch" type="button">Watch a crew</button>
+          <button id="dive" type="button">New dive</button>
+        </nav>
+      </header>
+      <div class="stage">
+        <canvas id="cave" role="img" aria-label="The cave"></canvas>
+        <div id="intro">
+          <p>Three divers are stranded in a dark cave. The beast in the middle is asleep, for now.</p>
+          <div>
+            <button id="intro-watch" type="button">Watch a crew escape</button>
+            <button id="intro-dive" type="button">Take the submarine yourself</button>
+          </div>
+        </div>
+      </div>
+      <p id="news" role="status"></p>
+      <section id="stations" aria-label="Stations">
+        <article data-station="sonar">
+          <h2>Sonar</h2>
+          <p class="says"></p>
+          <div class="controls"><button id="ping" type="button">Ping <kbd>P</kbd></button></div>
+        </article>
+        <article data-station="chart">
+          <h2>Chart</h2>
+          <p class="says"></p>
+          <div class="controls" role="group" aria-label="Fire a decoy">
+            <button type="button" data-shot="left" aria-label="Decoy left">◀</button>
+            <button type="button" data-shot="up" aria-label="Decoy up">▲</button>
+            <button type="button" data-shot="down" aria-label="Decoy down">▼</button>
+            <button type="button" data-shot="right" aria-label="Decoy right">▶</button>
+          </div>
+        </article>
+        <article data-station="engine">
+          <h2>Engine</h2>
+          <p class="says"></p>
+          <div class="controls" role="group" aria-label="Gear">
+            <button type="button" data-gear="silent">Silent <kbd>1</kbd></button>
+            <button type="button" data-gear="cruise">Cruise <kbd>2</kbd></button>
+            <button type="button" data-gear="sprint">Sprint <kbd>3</kbd></button>
+          </div>
+        </article>
+        <article data-station="helm">
+          <h2>Helm</h2>
+          <p class="says"></p>
+          <div class="controls">
+            <button type="button" data-steer="left" aria-label="Steer left">◀</button>
+            <button type="button" data-steer="up" aria-label="Steer up">▲</button>
+            <button type="button" data-steer="down" aria-label="Steer down">▼</button>
+            <button type="button" data-steer="right" aria-label="Steer right">▶</button>
+            <button id="clear" type="button">Clear</button>
+            <button id="go" type="button">Go <kbd>Enter</kbd></button>
+          </div>
+        </article>
+      </section>
+      <p class="help">
+        Plot a course with the arrow keys or by clicking next to its end, then press Enter. Quiet rounds let you hear
+        where the beast is. Fallen rock is not on the chart until you ping it or stand next to it.
+      </p>
+    </main>
+  </body>
+</html>
