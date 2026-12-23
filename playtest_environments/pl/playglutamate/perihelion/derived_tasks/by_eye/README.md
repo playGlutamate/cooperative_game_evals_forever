@@ -14,8 +14,8 @@ only the trail of each comet it throws, and has 40 launches to clear three level
 
 The agent ends with a playtest note, which is saved in the rollout but not graded.
 
-Guessing does not get there. Of 9,000 random launches at each level, 24 cleared the first, 11 the second and 6 the
-third.
+Guessing does not get there. Of random launches, about 1 in 400 clears the first level, 1 in 800 the second and 1 in 2,000
+the third.
 
 **Spoilers:** the levels are in `environment/levels/` and winning launches are in `task/solution/`.
 
