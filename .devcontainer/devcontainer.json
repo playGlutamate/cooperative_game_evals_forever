@@ -8,7 +8,7 @@
   },
   "postCreateCommand": ".devcontainer/setup.sh",
   // The first game starts by itself. Ctrl+C in its terminal stops it.
-  "postAttachCommand": "uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py",
+  "postAttachCommand": "uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/play.py",
   "forwardPorts": [8000],
   "portsAttributes": {
     // The game only answers to its own address, so the port has to stay the same.

@@ -6,13 +6,11 @@ import threading
 
 import pytest
 from carrot_count_sheep.__main__ import parse_moves, play
-from carrot_count_sheep.attempts import SHORTEST_WIN, comparison, winning_try
 from carrot_count_sheep.engine import move, parse_level
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
-from carrot_count_sheep.server import GameServer, credits
+from carrot_count_sheep.server import GameServer
 
 from interfaces.environment import Action, Status
-from interfaces.rollout import Replay, ReplayStep
 
 SOLUTION = "URURRRULULDDLULLDRRURDD"
 
@@ -140,54 +138,6 @@ def test_server_plays_the_game(request_page):
     assert request_page("GET", "/api/state") == (200, result["state"])
     assert request_page("GET", "/api/frame.png")[1].startswith(b"\x89PNG")
     assert request_page("POST", "/api/reset") == (200, start)
-
-
-def test_only_the_winning_try_counts():
-    def replay(letters):
-        steps = tuple(ReplayStep(action, {}) for action in parse_moves(letters))
-        return Replay("someone/a_game", "1.0.0", {}, steps, Status.WON)
-
-    assert winning_try(replay("URZL")) == {"moves": 4, "tries": 1}
-    assert winning_try(replay("UXURXURZLD")) == {"moves": 5, "tries": 3}
-
-
-def test_server_compares_with_the_posted_attempts(request_page):
-    status, shown = request_page("GET", "/api/attempts")
-    assert (status, shown["shortest"]) == (200, SHORTEST_WIN)
-    assert shown["models"]
-    assert all(entry["moves"] >= SHORTEST_WIN for entry in shown["models"])
-    for entry in shown["models"]:
-        assert entry["states"][0] == CarrotCountSheepEnv().view()
-        assert entry["states"][-1]["status"] == "won"
-        assert entry["note"]
-
-
-def test_another_level_is_not_compared_with_the_first(tmp_path):
-    file = tmp_path / "level.txt"
-    file.write_text("@.s1..s2..s3P.\n", encoding="utf-8")
-    with GameServer(port=0) as server:
-        server.env = CarrotCountSheepEnv(file)
-        thread = threading.Thread(target=server.handle_request)
-        thread.start()
-        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
-        connection.request("GET", "/api/attempts")
-        assert json.loads(connection.getresponse().read()) == {"shortest": None, "models": []}
-        connection.close()
-        thread.join()
-
-
-def test_a_level_file_can_name_its_title_and_author(tmp_path):
-    file = tmp_path / "level.txt"
-    file.write_text("; title = Six = Ones\n;by=ada\n; countdown=2\n@.P.\n", encoding="utf-8")
-    assert credits(file) == {"title": "Six = Ones", "by": "ada"}
-
-
-def test_level_1_keeps_the_title_of_the_page(request_page):
-    assert request_page("GET", "/api/level") == (200, {"title": "", "by": ""})
-
-
-def test_comparison_without_posted_attempts(tmp_path):
-    assert comparison(tmp_path) == {"shortest": SHORTEST_WIN, "models": []}
 
 
 @pytest.mark.parametrize("path", ["/", "/game.js", "/render.js", "/style.css", "/assets/sheep_idle.png"])
