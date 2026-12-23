@@ -17,8 +17,8 @@ played. You can study all of it without running a model.
 ## How far you can trust a result
 
 - **New attempts: grade them again.** Each comes with `submission.tar`, what the agent handed in, or with a note
-  that it is over 10 MB.  With Docker, `uv run python -m core.cli regrade --compare <rollout folder>` runs the task's own grader on it and says where the
-  record claims something else. A program that an agent wrote can do a little better or worse each time.
+  that this is over 10 MB. With Docker, `uv run python -m core.cli regrade --compare <rollout folder>` runs the task's own
+  grader on it and says where the record claims something else. A program that an agent wrote can do a little better or worse each time.
 - **The first 26 attempts came before that.** For 14 of them, `uv run python -m core.cli validate --all` plays the recorded
   moves again and compares every recorded state. That does not prove where the game started or that the task's limits were kept.
   Dendrology Battle needs its emulator built first.

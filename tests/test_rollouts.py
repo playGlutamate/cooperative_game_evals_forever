@@ -7,7 +7,7 @@ import pytest
 from core import rollouts, tasks
 from core.probes import UnavailableError, probe_environment
 from interfaces import PlayerModel, Status, Verdict
-from tests.conftest import MODEL, RUN_ID, make_record, play, write_json
+from tests.conftest import MODEL, RUN_ID, left_out, make_record, play, write_json
 
 
 def failures():
@@ -187,6 +187,7 @@ def post_match(task, models, seat_of_winner, *, passed=True):
     players = tuple(PlayerModel(m) for m in models)
     changes = {"run_id": folder.name, "model": label, "players": players, "verdict": verdict}
     write_json(folder / "rollout.json", make_record(task, has_replay=False, **changes))
+    left_out(folder)
     return folder
 
 

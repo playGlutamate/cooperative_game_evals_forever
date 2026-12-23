@@ -8,6 +8,7 @@ import pytest
 
 from core import tasks
 from core.probes import load_environment
+from core.submissions import TOO_LARGE
 from interfaces import Action, AgentUsage, Replay, ReplayStep, RolloutRecord, Verdict
 
 ENVIRONMENT_ID = "someone/counter"
@@ -119,6 +120,11 @@ def make_record(task, /, **changes):
     return RolloutRecord(**{**fields, **changes})
 
 
+def left_out(folder):
+    """The note that stands in for what the agent handed in."""
+    (folder / TOO_LARGE).write_text("The agent handed in 1 file, 99999999 bytes.\n", encoding="utf-8")
+
+
 def write_json(path, value):
     path.write_text(json.dumps(value.to_json()), encoding="utf-8")
 
@@ -146,6 +152,7 @@ def repo(tmp_path, monkeypatch):
     rollout.mkdir(parents=True)
     game = load_environment(environment)
     write_json(rollout / "rollout.json", make_record(task))
+    left_out(rollout)
     write_json(rollout / "replay.json", play(game, ["add", "add", "undo", "add", "add"]))
     (rollout / "transcript.jsonl").write_text('{"role":"assistant","text":"I add."}\n', encoding="utf-8")
     return SimpleNamespace(task=task, rollout=rollout, environment=environment, game=game)

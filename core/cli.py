@@ -158,6 +158,12 @@ def _grade_changed(since: str) -> bool:
         print(f"{word} {folder.parent.name}/{folder.name}")
         for line in found:
             print(f"     {line}")
+        if word == "look" and os.environ.get("GITHUB_ACTIONS"):
+            # Shown on the pull request itself, because nobody opens the log of a job that passed.
+            text = f"{folder.parent.name}/{folder.name}: the grader disagrees with the record: {found[0]}"
+            for letter in "%\r\n":
+                text = text.replace(letter, f"%{ord(letter):02X}")
+            print(f"::warning::{text}")
         refused += word == "FAIL"
     return not refused
 

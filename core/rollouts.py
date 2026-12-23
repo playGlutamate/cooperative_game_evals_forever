@@ -24,7 +24,7 @@ from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
-from core.submissions import SUBMISSION, contents, is_as_packed
+from core.submissions import SUBMISSION, TOO_LARGE, contents, is_as_packed
 from core.tasks import Task
 from interfaces import (
     CLAUDE_HARNESS,
@@ -48,6 +48,8 @@ RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
 NOT_PLAYED = "NOT PLAYED BACK"
 SKIPPED = "SKIPPED"
 PLAYBACK = "replay plays back identically"
+# These were posted before attempts kept what the agent handed in. Nothing is ever added here.
+WITHOUT_SUBMISSION = Path(__file__).with_name("attempts_without_submission.txt")
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -450,6 +452,10 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
+    if not (folder / SUBMISSION).is_file() and not (folder / TOO_LARGE).is_file():
+        is_old = record.run_id in WITHOUT_SUBMISSION.read_text(encoding="utf-8").split()
+        missing = "" if is_old else f"{SUBMISSION} is missing. `run` made it, or {TOO_LARGE}: post that too"
+        checks.append(Check("what the agent handed in is here", is_old, missing))
     now = task.environment_version()
     checks.append(
         Check(
@@ -497,6 +503,10 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
                 _relative(root),
                 [Check("files are in <model>/<run_id>/", passed=False, detail=", ".join(strays))],
             )
+        above = [p for p in root.parents if tasks.ENVIRONMENTS in p.parents]
+        if links := [_relative(p) for p in (*above, root, *sorted(root.rglob("*"))) if p.is_symlink()]:
+            # Git names a link and not what is behind it, so a pull request could post an attempt unseen.
+            yield _relative(root), [Check("there are no links", passed=False, detail=", ".join(links))]
         try:
             task = tasks.load_task(root.parent)
         except BAD_DATA as error:

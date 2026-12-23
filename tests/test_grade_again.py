@@ -12,13 +12,13 @@ from argparse import Namespace
 
 import pytest
 
-from core import cli, runner, submissions, tasks
+from core import cli, rollouts, runner, submissions, tasks
 from core.containers import keep_plain_files
 from core.errors import UsageError
 from core.plan import make_plan
 from core.rollouts import check_rollout, load_record, scan_private
-from core.submissions import SUBMISSION, contents, is_as_packed, pack, unpack
-from interfaces import PlayerModel, Verdict
+from core.submissions import SUBMISSION, TOO_LARGE, contents, is_as_packed, pack, unpack
+from interfaces import Check, PlayerModel, Verdict
 from tests.conftest import play, write_json
 
 
@@ -51,6 +51,10 @@ def attempt(monkeypatch, tmp_path, task, moves):
 
     monkeypatch.setattr(runner, "attempt", attempted)
     return runner.record_rollout(task, [PlayerModel("nobody")], tmp_path / "runs")
+
+
+def posted_as(task, record, made):
+    return shutil.copytree(made, task.rollouts / record.model / record.run_id)
 
 
 @pytest.mark.parametrize("moves", [1, 3])
@@ -98,6 +102,8 @@ def test_a_huge_submission_is_left_out_and_the_person_is_told(repo, grader, monk
     monkeypatch.setattr(submissions, "MAX_BYTES", 8)
     record, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
     assert not (folder / SUBMISSION).exists()
+    assert "1 files and folders, 15 bytes" in (folder / TOO_LARGE).read_text("utf-8")
+    assert all(check.passed for check in check_rollout(posted_as(repo.task, record, folder), repo.task))
     assert load_record(folder) == record
     assert "nobody else can grade it again" in runner.finish_rollout(repo.task, record, folder, post=False)
 
@@ -286,9 +292,7 @@ def test_hard_links_programs_and_empty_files_survive(tmp_path):
 @pytest.fixture
 def posted(repo, grader, monkeypatch, tmp_path):
     """An attempt in the repository, and what git would call its files."""
-    record, made = attempt(monkeypatch, tmp_path, repo.task, 3)
-    folder = repo.task.path / "rollouts" / record.model / record.run_id
-    shutil.copytree(made, folder)
+    folder = posted_as(repo.task, *attempt(monkeypatch, tmp_path, repo.task, 3))
     names = [f.relative_to(tasks.ENVIRONMENTS.parent).as_posix() for f in folder.iterdir()]
     monkeypatch.setattr(cli, "changed_files", lambda since: names)
     return folder
@@ -318,7 +322,12 @@ def test_a_pull_request_with_a_forged_attempt_fails(posted, monkeypatch, capsys)
     find = cli.find_task
     monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(find(name), kind="workspace"))
     assert grade_changed()
-    assert "look " in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "look " in said and "::warning::" not in said
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setattr(cli, "differences", lambda folder: ["100%\n::error::no"])
+    assert grade_changed()
+    assert "record: 100%25%0A::error::no\n" in capsys.readouterr().out, "text may not give GitHub orders"
 
 
 def test_an_attempt_without_what_was_handed_in_needs_no_docker(posted, monkeypatch, capsys):
@@ -342,3 +351,55 @@ def test_a_posted_attempt_gets_the_job_that_grades_it(posted):
     assert make_plan([file]).tasks
     (posted / SUBMISSION).unlink()
     assert not make_plan([file]).tasks
+
+
+def test_forged_checks_and_metrics_are_found():
+    honest = Verdict(True, 1.0, "won", (Check("reached the end", True),), {"moves": 9})
+    assert runner._verdict_differences(honest, honest) == []
+    forged = dataclasses.replace(honest, metrics={"moves": 3, "optimal": 3})
+    assert runner._verdict_differences(honest, forged) == [
+        "metric moves is 9, but the record says 3",
+        "metric optimal is None, but the record says 3",
+    ]
+    forged = dataclasses.replace(honest, checks=(*honest.checks, Check("used no hint", True)))
+    [found] = runner._verdict_differences(honest, forged)
+    assert found.endswith("not those in the record: used no hint")
+
+
+def test_what_was_handed_in_cannot_be_left_out_in_silence(posted, repo, monkeypatch, tmp_path):
+    def failed():
+        return [check.name for check in check_rollout(posted, repo.task) if not check.passed]
+
+    assert failed() == []
+    (posted / SUBMISSION).unlink()
+    assert failed() == ["what the agent handed in is here"]
+    old = tmp_path / "old.txt"
+    old.write_text(f"another\n{posted.name}\n", "utf-8")
+    monkeypatch.setattr(rollouts, "WITHOUT_SUBMISSION", old)
+    assert failed() == []
+
+
+def test_the_list_of_attempts_without_it_is_closed():
+    names = rollouts.WITHOUT_SUBMISSION.read_text("utf-8").split()
+    assert len(names) == len(set(names)) == 26
+    assert max(names) < "20261223T17", "attempts have kept it since then"
+
+
+@pytest.mark.parametrize("where", ["run", "model", "rollouts", "task", "file"])
+def test_an_attempt_behind_a_link_is_refused(posted, repo, tmp_path, where):
+    """Git would name only the link, and nothing would grade the attempt."""
+    real = {
+        "run": posted,
+        "model": posted.parent,
+        "rollouts": repo.task.rollouts,
+        "task": repo.task.path,
+        "file": posted / "rollout.json",
+    }[where]
+    hidden = tmp_path / "hidden"
+    real.rename(hidden)
+    try:
+        real.symlink_to(hidden, target_is_directory=hidden.is_dir())
+    except OSError:
+        pytest.skip("this system lets only administrators make links")
+    failed = [check for _, checks in rollouts.validate() for check in checks if not check.passed]
+    assert "there are no links" in [check.name for check in failed]
