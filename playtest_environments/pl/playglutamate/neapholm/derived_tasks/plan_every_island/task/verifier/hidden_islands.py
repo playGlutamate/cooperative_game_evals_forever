@@ -8,6 +8,6 @@ SEEDS = (
     6432204592238789278, 6119533755149383336, 3108294409337852697, 2802880203258153138,
 )  # fmt: skip
 SECONDS = 10.0  # for one island, with the start of Python
-PEOPLE_NEEDED = 15.0  # on average. Never below the goal of one game: the replay of a pass must show a won one
-FULL_REWARD = 30.0
+PEOPLE_NEEDED = 20.0  # on average
+FULL_REWARD = 50.0
 MAX_ORDERS = 1200
