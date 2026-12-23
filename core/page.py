@@ -145,15 +145,24 @@ class _Handler(BaseHTTPRequestHandler):
         """Stay quiet: a line per move is noise."""
 
 
+def read_moves(text: str, actions: tuple[str, ...]) -> list[str]:
+    """Action names with commas between them, or letters such as `URR` in a game with the four directions."""
+    names = [name.strip() for name in text.split(",") if name.strip()]
+    letters = {name[0].upper(): name for name in ("up", "down", "left", "right") if name in actions}
+    if len(names) == 1 and names[0] not in actions and set(names[0].upper()) <= set(letters):
+        return [letters[letter] for letter in names[0].upper()]
+    return names
+
+
 def main(game: GameEnvironment, title: str, argv: list[str] | None = None) -> None:
     """The command line of a game's `play.py`."""
     parser = argparse.ArgumentParser(description=title)
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--moves", help="play these actions, such as up,up,left, and print the state")
+    parser.add_argument("--moves", help="play moves, such as URR or up,right,right, and print the state")
     args = parser.parse_args(argv)
     game.reset()
     if args.moves is not None:
-        names = [name.strip() for name in args.moves.split(",") if name.strip()]
+        names = read_moves(args.moves, game.action_names())
         if unknown := sorted(set(names) - set(game.action_names())):
             parser.error(f"unknown action {unknown[0]!r}: use {', '.join(game.action_names())}")
         for name in names:

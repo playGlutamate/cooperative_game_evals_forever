@@ -16,7 +16,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from core import tasks
 from core.errors import UsageError
 from core.films import Player, player_for, players
 from core.probes import load_environment
@@ -44,8 +43,6 @@ def find_rollout(name: str, model: str | None = None) -> Path:
                 f"{name} has no replay.json: no game was played in it, so there is nothing to watch"
             )
         return path
-    if any(p.parent.name == name for p in tasks.ENVIRONMENTS.glob("*/*/*/environment")):
-        raise UsageError(f"{name} is a game without a film to show. Give one of its tasks")
     if path.suffix or ("/" in name and name.count("/") != 2):
         raise UsageError(f"there is no folder or file at {name}")
     task = find_task(name)

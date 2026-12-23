@@ -129,7 +129,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "count_together"], "no game has been posted"),
         (["replay", "count_up", "--model", "other"], "called 'other'"),
         (["play", "countre"], "no game called"),
-        (["replay", "counter"], "without a film"),
+        (["replay", "counter"], "Its tasks are: count_together, count_up"),
         (["replay", "missing.json"], "no folder or file"),
         (["regrade", "nope"], "not a saved run"),
         (["catalog", "--task", "count_upp"], "Did you mean count_up"),
