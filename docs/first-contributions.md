@@ -13,6 +13,10 @@ moment you got confused is the most useful part.
 **Design a level.** Draw it in a text file, and a program proves that it can be won.
 [Here is how](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), with a puzzle to beat first.
 
+**Beat a record.** Design a level whose shortest win is as long as possible. The one to beat takes 341 moves, and a simple
+search program found it. By hand or with a program of your own, [here is how to enter](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/README.md#beat-the-record).
+Measuring a level needs a C++ compiler.
+
 **Set it up on Windows or macOS.** Our automatic checks run on Linux only. Follow the README on your machine, then
 [report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) the first thing that
 fails, or fix the sentence that misled you.

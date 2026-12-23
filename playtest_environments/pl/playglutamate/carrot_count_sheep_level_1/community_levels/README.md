@@ -59,7 +59,8 @@ many sheep has too many positions to search, so start small: a field of 5 by 4 i
 
 ## Share it
 
-Open a pull request with your text file. Levels here are for fun, so say in a sentence what the idea is. To show it off,
+Open a pull request with your text file. Levels here are for fun, so say in a sentence what the idea is.
+For the longest level possible, go to [cruel_level](../derived_tasks/cruel_level/README.md#beat-the-record) instead. To show it off,
 `uv run python level.py gif <level> my_level.gif` films a shortest win. Leave the film out of the commit: it gives the
 answer away.
 
