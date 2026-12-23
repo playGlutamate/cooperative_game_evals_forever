@@ -59,6 +59,7 @@ def test_a_step_adds_a_frame_to_the_film(start):
     _, film = ask("/film.json")
     assert len(film["frames"]) == 2
     _, page = ask("/film")
+    assert ask("/api/film") == (200, page), "the site passes on only what is under /api/"
     assert 'data-note="Played by hand"' in page
 
 

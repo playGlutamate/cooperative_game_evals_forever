@@ -14,8 +14,13 @@ from interfaces import Action
 from interfaces.serialization import JsonObject
 
 from .engine import (
+    BEACON_TIMBER,
     FIELD_TIMBER,
+    FLOOR_TIMBER,
     GOAL,
+    GREAT_FOOD,
+    GREAT_NIGHT,
+    GREAT_PEOPLE,
     HEXES,
     HOUSE_TIMBER,
     MASTER_NIGHTS,
@@ -48,17 +53,21 @@ CONTENT_TYPES = {
     ".js": "text/javascript; charset=utf-8",
 }
 REACH = 12
-WITHOUT_TILE = (Job.COMB, Job.LEARN, Job.SLEEP)
+# As many ships as the picture has room for.
+FLEET = 4
+WITHOUT_TILE = (Job.COMB, Job.LEARN, Job.BEACON, Job.SLEEP)
 DARK = 0.82
 SOON, IN_TIME, FOOD_DAYS = 3, 6, 5
 # What an island is called with so many people, for those who want more than to win.
 MARKS = {
+    10: "a hamlet",
+    15: "a village",
+    20: "a small town",
     GOAL: "an island that held",
-    18: "a village",
-    21: "a small town",
-    24: "an island they will sing about",
+    32: "an island they will sing about",
 }
-RISING, STANDING, FALLING = 20, 10, 14
+# Pictures of one night: short enough to see twenty-four of them.
+RISING, STANDING, FALLING = 12, 6, 8
 
 
 def picture_of(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 0) -> JsonObject:
@@ -72,6 +81,10 @@ def ahead(island: Island) -> str:
     after = island.copy()
     order(after, Job.SLEEP)
     lost = [line for line in after.news if line.startswith("The sea took")]
+    if island.tended < island.fields:
+        wasted = island.fields - island.tended
+        food = wasted * island.field_food
+        lost.append(f"{wasted} of {island.fields} fields will not be tended, which costs {food} food.")
     if after.hands < island.hands:
         return " ".join([*lost, *(line for line in after.news if " left " in line)])
     if after.hands > island.hands:
@@ -98,13 +111,15 @@ def next_goal(island: Island) -> str:
         last = island.met == len(MASTER_NIGHTS)
         what = "You will do without the other one." if last else "The other craft comes back later."
         return f"choose what the master teaches. {what}"
-    fields = sum(t.built is Built.FIELD for t in island.tiles.values())
-    income = fields * island.field_food
+    income = min(island.fields, island.hands) * island.field_food
+    breakfast = island.food + island.tended * island.field_food
+    if 0 < island.idle <= island.fields and breakfast < 2 * island.hands:
+        return "sleep now. Whoever is still idle tends the fields, and the food is needed."
     danger, at_risk = _first_danger(island)
     # A field is cheap to sow again, so a wall for it may not be worth the work.
     way = (
         "Raise dykes around it, or let it go."
-        if at_risk.startswith("the field")
+        if at_risk.startswith("the field") and " more" not in at_risk
         else "A ring of dykes does it."
     )
     warning = f"keep the tide of night {danger} away from {at_risk}. {way}"
@@ -120,6 +135,10 @@ def next_goal(island: Island) -> str:
         how_many = "One more stage" if missing == 1 else f"{missing} more stages, each"
         each = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
         return f"light the old lighthouse. {how_many} for {each}, and ships come."
+    if 0 < GREAT_NIGHT - island.night <= IN_TIME + 1 and not island.beacon:
+        passing = f"the great ship passes on night {GREAT_NIGHT}"
+        brings = f"brings {GREAT_PEOPLE} people, who need beds and food"
+        return f"{passing}. A beacon of {BEACON_TIMBER} timber {brings}."
     if island.timber <= 1:
         left = "and this is the last" if island.timber else "and there is none"
         return f"timber for the lamp. It burns 1 a night, {left}. No light, no ships."
@@ -129,12 +148,26 @@ def next_goal(island: Island) -> str:
         further = next(((mark, name) for mark, name in MARKS.items() if mark > island.hands), None)
         more = f" With {further[0]} it is {further[1]}." if further else ""
         return f"keep all {island.hands} fed and dry until night {len(island.nights)}.{more}"
+    if island.beds <= island.hands or income <= island.hands:
+        if not _has_safe_grass(island):
+            land = "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
+            return f"{land} Or put a second floor on a house."
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
         return f"food for the next settler. {field}"
     return (
         warning if ahead_of_time else f"room for {GOAL - island.hands} more people: beds, fields and dykes."
+    )
+
+
+def _has_safe_grass(island: Island) -> bool:
+    """Is there a tile left to build on that will stay dry for some nights?"""
+    highest = max(night.tide for night in island.nights[island.night : island.night + IN_TIME])
+    wet = flood(island.tiles, highest)
+    return any(
+        tile.ground in (Ground.GRASS, Ground.WOOD) and tile.built is Built.NOTHING and at not in wet
+        for at, tile in island.tiles.items()
     )
 
 
@@ -154,17 +187,36 @@ def _first_danger(island: Island) -> tuple[int, str]:
     return 0, ""
 
 
+def _ship_question(island: Island) -> bool:
+    """Is today the day to decide about the beacon?"""
+    return island.night + 1 == GREAT_NIGHT and not refuse(island, Job.BEACON, None)
+
+
+def _great_ship(island: Island) -> JsonObject:
+    """What the page says about the great ship: when, what it brings, and whether it can be called now."""
+    return {
+        "night": GREAT_NIGHT,
+        "people": GREAT_PEOPLE,
+        "food": GREAT_FOOD,
+        "timber": BEACON_TIMBER,
+        "today": island.night + 1 == GREAT_NIGHT and not island.over,
+        "refused": refuse(island, Job.BEACON, None),
+        "lit": island.beacon,
+        "beds_free": island.beds - island.hands,
+    }
+
+
 def rest(island: Island) -> int:
-    """Everybody combs the beach and sleeps, night after night, until something needs a decision."""
+    """Night after night, tend the fields and comb the beach, until something needs a decision."""
     nights = 0
-    while not island.over and not island.offer:
+    while not island.over and not island.offer and not _ship_question(island):
         trial = island.copy()
-        while trial.idle:
+        while trial.idle > trial.fields:
             order(trial, Job.COMB)
         order(trial, Job.SLEEP)
         if trial.hands < island.hands or any(line.startswith("The sea took") for line in trial.news):
             break
-        while island.idle:
+        while island.idle > island.fields:
             order(island, Job.COMB)
         order(island, Job.SLEEP)
         nights += 1
@@ -193,6 +245,9 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "jobs": jobs,
         "covered": covered,
         "ahead": ahead(island),
+        "food": island.tended * island.field_food,
+        "ship": _great_ship(island),
+        "floor": {"timber": FLOOR_TIMBER, "beds": island.house_beds},
         # Only for an island that has what it needs. Before that, resting would be bad advice.
         "rest": rest(island.copy()) if island.hands >= GOAL else 0,
         "marks": list(MARKS.items()),
@@ -220,6 +275,8 @@ def nightfall(island: Island) -> list[JsonObject]:
     tower = island.tower()
     dry = tower is not None and tower not in flood(island.tiles, top)
     ships = island.stages // STAGES_PER_SHIP if dry and island.timber else 0
+    if island.beacon and island.night + 1 == GREAT_NIGHT:
+        ships = FLEET
     return frames + [picture_of(island, top, DARK, ships)] * STANDING
 
 
