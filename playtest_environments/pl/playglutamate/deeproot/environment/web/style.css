@@ -171,3 +171,8 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   .duo .vitals i { width: 10px; height: 10px; } .said { font-size: 13px; white-space: normal; width: max-content; max-width: 70vw; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* A phone on its side: the recipes take the height above the buttons, two beside each other, and the arrows make room. */
+@media (max-height: 480px) {
+  #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
+  #craft:not([hidden]) ~ #pad { display: none; }
+}
