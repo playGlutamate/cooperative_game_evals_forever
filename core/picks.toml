@@ -1,0 +1,22 @@
+# Posted attempts that a newcomer should watch first, in this order. The gallery shows them as "Start with these".
+# Pick what is fun to watch in under half a minute. Say in one sentence what happens, and only what the record shows.
+# `step` is the move whose picture is on the card. `clip` names one of its saved frames instead.
+
+[[pick]]
+run = "20261223T060155Z-multi_agent_4p-claude-opus-5-6"
+title = "Four agents, eighteen moves"
+words = "One agent sends a plan for all 18 moves, the other three check it and follow it, and they win on the last move."
+step = 13
+
+[[pick]]
+run = "20261223T055730Z-play_visual-claude-opus-5-6"
+title = "Only screenshots and a mouse"
+words = "It puts the right sheep in first, takes that for a mistake and starts over, then loses once before it finds the rule."
+step = 17
+
+[[pick]]
+run = "20261223T074158Z-patch_turbosmak_no_emulator-claude-haiku-5-5"
+title = "An attack that was not in the game"
+words = "With no source code and no emulator, it writes an emulator of its own, then patches in a move that wins in one hit."
+step = 7
+clip = "0007_11"

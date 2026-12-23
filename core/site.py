@@ -139,6 +139,9 @@ def _file(shown: Gallery, what: str, name: str, address: str) -> tuple[str, Call
         else:
             data = gallery.picture(shown.tasks[name], shown.of(shown.tasks[name]))
         return f"{what}s/{flat}{SUFFIXES[gallery.kind_of(data)]}", lambda: data
+    if what == "moment":
+        moment = shown.picks[name].picture(shown.attempts[name])
+        return f"moments/{flat}{SUFFIXES[gallery.kind_of(moment)]}", lambda: moment
     if what == "card":
         return f"cards/{flat}.png", lambda: cards.default_card(shown.attempts[name].path)
     if what == "attempt":

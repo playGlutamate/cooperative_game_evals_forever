@@ -35,6 +35,7 @@ SHOWING = (
     "gallery_page",
     "listing",
     "page",
+    "picks",
     "play",
     "records",
     "replay",
