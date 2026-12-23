@@ -75,6 +75,7 @@ A replay's steps must store `state()`, not `view()`: the replay viewer draws the
 - `rom/`: the game. `emulator/`: the C host and [how to put it in a task image](emulator/README.md).
 - `dendrology_battle/`: `emulator.py` runs any ROM, `cartridge.py` knows this one, `view.py` turns its state into
   JSON, `env.py` is the `GameEnvironment`, and `live.py` and `server.py` with `web/` are the playable page.
+- [`../browser/`](../browser/README.md): the same battle and page as plain files, without a server.
 - `tests/`: `same_everywhere.json` pins every frame of two battles. Record it again when the ROM changes, as
   `test_same_everywhere.py` says.
 
