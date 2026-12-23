@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import get_args
 
 from core import tasks
-from core.models import harness_label
+from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
 from core.tasks import Task
 from interfaces import (
@@ -197,9 +197,22 @@ class Catalog:
         One model in two harnesses gets two rows, because the harness is part of what was measured.
         Competitive tasks have a winner instead of a pass, so they are only in `standings`.
         """
+        return self._scores(isolated=True)
+
+    def outside(self) -> str:
+        """The same for agents that had tools of their own, or nothing if there are none."""
+        records = [r for r in self.rollouts if r.current and not is_isolated(r.record.harness)]
+        warning = "Outside agents. They had their own tools, so do not compare them with the results above."
+        return f"{warning}\n\n{self._scores(isolated=False)}" if records else ""
+
+    def _scores(self, *, isolated: bool) -> str:
         solo = [t for t in self.tasks if not t.competitive]
         ids = {t.id for t in solo}
-        current = [r.record for r in self.rollouts if r.current and r.record.task in ids]
+        current = [
+            r.record
+            for r in self.rollouts
+            if r.current and r.record.task in ids and is_isolated(r.record.harness) is isolated
+        ]
         names = [t.path.name for t in solo]
         lines = [
             "| Model | Harness | " + " | ".join([*names, "Total"]) + " |",
@@ -438,7 +451,8 @@ def cmd_catalog(args: argparse.Namespace) -> bool:
     if args.json:
         print(json.dumps(catalog.to_json(), indent=2, ensure_ascii=False))
     else:
-        print("\n\n".join(table for table in (catalog.leaderboard(), catalog.standings()) if table))
+        tables = (catalog.leaderboard(), catalog.standings(), catalog.outside())
+        print("\n\n".join(table for table in tables if table))
     return True
 
 

@@ -22,6 +22,7 @@ https://docs.astral.sh/uv/ first.
 | Play a game | Step 4 |
 | Know whether a task works | Step 5 |
 | Have a model attempt a task | Step 6 |
+| Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
 | Change or add something | Step 7 |
 
 ## 3. Watch a recorded game (no Docker, key or account)

@@ -122,6 +122,7 @@ uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your o
 `check` needs Docker. `run` also needs a model: a [Claude Code](https://code.claude.com) login, or any OpenAI-compatible
 server with `--model openai:<name>`, including one on your own machine. It uses your own plan, credits or server. The
 OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
+Codex and other agents can take part through MCP with `core.cli join`, in a results table of their own.
 
 To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).

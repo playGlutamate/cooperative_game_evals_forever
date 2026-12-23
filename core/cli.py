@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import chart, doctor, play, replay, rollouts
+from core import chart, doctor, outside, play, replay, rollouts
 from core.errors import InfraError, UsageError
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
-from core.runner import check, record_rollout, regrade
+from core.runner import check, describe_outcome, finish_rollout, record_rollout, regrade
 from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
-from interfaces import Check, RolloutRecord
+from interfaces import Check
 
 START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} doctor    what works on this machine and what is missing
@@ -70,15 +69,6 @@ def cmd_check(args: argparse.Namespace) -> bool:
     return ok
 
 
-def _outcome(record: RolloutRecord, task: Task) -> str:
-    verdict = record.verdict
-    if not task.competitive or not verdict.passed:
-        return "PASS" if verdict.passed else "fail"
-    if verdict.winner is None:
-        return "DRAW"
-    return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
-
-
 def cmd_run(args: argparse.Namespace) -> bool:
     """Exit code says whether every run finished cleanly, not whether the model won."""
     chosen = _select(args.task)
@@ -92,14 +82,7 @@ def cmd_run(args: argparse.Namespace) -> bool:
         except InfraError as error:
             print(f"INFRA {task.id}: {error}", file=sys.stderr)
             return False
-        print(
-            f"{_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
-            f"{record.verdict.summary}\n  {folder}"
-        )
-        if args.post:
-            target = task.rollouts / record.model / record.run_id
-            shutil.copytree(folder, target)
-            print(f"  posted to {target.relative_to(REPO)}")
+        print(finish_rollout(task, record, folder, post=args.post))
         return True
 
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -109,7 +92,7 @@ def cmd_run(args: argparse.Namespace) -> bool:
 def cmd_regrade(args: argparse.Namespace) -> bool:
     doctor.require("check")
     record = regrade(args.run_folder)
-    print(f"{_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")
+    print(f"{describe_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")
     return True
 
 
@@ -159,6 +142,8 @@ def main() -> int:
     run.add_argument("--parallel", type=int, default=1)
     run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
     run.set_defaults(run=cmd_run)
+
+    outside.add_commands(commands)
 
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
     regrading.add_argument("run_folder", type=Path, help="a folder in runs/")
