@@ -19,12 +19,12 @@ After a playtest, the agent writes the designer a note. From two real ones:
 > **Correct deliveries look like mistakes:** Sheep 3 simply vanished when I delivered it. I first thought I had collected
 > it, and I restarted a run that was going fine.
 >
-> *Claude Opus 5.6 on Carrot Count Sheep, after a win* ([full note](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual/rollouts/claude-opus-5-6/20261223T055730Z-play_visual-claude-opus-5-6/rollout.json))
+> *Claude Opus 5.6 on Carrot Count Sheep, after a win* ([full note](docs/playtest-notes.md#carrot-count-sheep-claude-opus-56-play_visual))
 
 > By turn 6 I had my answer and just repeated it: Pinecone, a chip hit, ROOT. It never punished me for being predictable,
 > so the second half had little tension.
 >
-> *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state/rollouts/claude-opus-5-6/20261223T071136Z-play_with_state-claude-opus-5-6/rollout.json))
+> *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](docs/playtest-notes.md#dendrology-battle-claude-opus-56-play_with_state))
 
 ## Try it
 
@@ -87,13 +87,16 @@ project began as a prompt: read it in the [constitution](CONSTITUTION.md).
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-One attempt per model per task, so this shows that the tasks work, not how the models rank. Every attempt is here with
+One attempt per model on every task run so far, so this shows that the tasks work, not how the models rank. Every attempt is here with
 its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
 
 ```bash
-uv run python -m core.cli list                                          # every task
-uv run python -m core.cli replay <rollout folder>                       # watch an attempt
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+# watch the four agents at the top of this page win
+uv run python -m core.cli replay playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p/rollouts/claude-opus-5-6/20261223T060155Z-multi_agent_4p-claude-opus-5-6
+# list every task
+uv run python -m core.cli list
+# make your own attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5
 ```
 
 Making your own needs Docker and a logged-in [Claude Code](https://code.claude.com), and uses your plan or credits. The

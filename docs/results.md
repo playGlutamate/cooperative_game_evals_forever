@@ -1,6 +1,6 @@
 # Results
 
-One attempt per model per task so far. That shows that the tasks work, not how the models rank. Every attempt, won or
+One attempt per model on every task run so far. That shows that the tasks work, not how the models rank. Every attempt, won or
 lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
 For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
