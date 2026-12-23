@@ -1,0 +1,16 @@
+title=The Long Way Home
+by=playGlutamate
+
+start x=160 y=200
+planet rose x=900 y=470 size=110 weight=0.6
+moon tide x=900 y=470 distance=330 size=34 phase=90 period=-14
+
+ring x=74 y=429
+ring x=253 y=579
+ring x=747 y=667
+ring x=571 y=89
+ring x=550 y=332
+
+first angle=230 power=14.5
+; Spoiler: this throw wins.
+win angle=208 power=1

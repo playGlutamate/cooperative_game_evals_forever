@@ -109,7 +109,7 @@ def _can_hold_a_ring(x: float, y: float, bodies: tuple[Body, ...], start: tuple[
     return all(b.orbit or hypot(x - b.x, y - b.y) > b.radius + RING_RADIUS + 12 for b in bodies)
 
 
-def _rings(path: tuple[tuple[float, float], ...], wanted: int, level: Level) -> tuple[Ring, ...]:
+def rings_along(path: tuple[tuple[float, float], ...], wanted: int, level: Level) -> tuple[Ring, ...]:
     """Spread along the flight, in places that can hold one, never near each other."""
     rings: list[Ring] = []
     last = len(path) - 1
@@ -141,7 +141,7 @@ def level_of_seed(seed: int) -> Made | None:
     path = fly(empty, angle, power).path[: round(seconds * STEPS_PER_SECOND) + 1]
     if len(path) <= seconds * STEPS_PER_SECOND:
         return None
-    rings = _rings(path, wanted, empty)
+    rings = rings_along(path, wanted, empty)
     if len(rings) < 3:
         return None
     return Made(Level("daily", name, start, bodies, rings), angle, power)

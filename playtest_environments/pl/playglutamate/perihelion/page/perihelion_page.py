@@ -1,7 +1,7 @@
-"""The page that people play on: the game's own small server, and one more level each day.
+"""The page that people play on: the game's own small server, a level each day, and levels by players.
 
 It lies outside `environment/`, because tasks copy the game's code into their containers from there. The
-server keeps nothing about the daily level. The page remembers its launches in the browser.
+server keeps nothing about those levels. The page remembers its launches in the browser.
 """
 
 from __future__ import annotations
@@ -13,9 +13,10 @@ from http import HTTPStatus
 from math import hypot, radians
 from urllib.parse import parse_qs, urlsplit
 
+import shared_levels
 from daily import day, fly_day
 from perihelion.env import clean_aim
-from perihelion.physics import Level
+from perihelion.physics import Flight, Level, fly
 from perihelion.server import DEFAULT_PORT, HOST, GameServer, Handler
 
 from interfaces.serialization import JsonObject
@@ -48,9 +49,13 @@ def hint_json(data: JsonObject) -> JsonObject:
     angle, power = clean_aim(data.get("angle"), data.get("power"))
     if "date" in data:
         return {"hint": hint(angle, power, [day(read_date(data["date"])).win])}
+    if "id" in data:
+        shared = shared_levels.find(data["id"])
+        # A draft that its author has not won yet has no hints.
+        return {"hint": hint(angle, power, [shared.win]) if shared.win and shared.proven else ""}
     level = data.get("level")
     if type(level) is not int or level not in WINS:
-        raise ValueError("expected a date, or a level from 1 to 3")
+        raise ValueError("expected a date, an id, or a level from 1 to 3")
     return {"hint": hint(angle, power, WINS[level])}
 
 
@@ -82,28 +87,58 @@ def day_json(when: date) -> JsonObject:
     }
 
 
-def flight_json(when: date, angle: object, power: object) -> JsonObject:
-    angle, power = clean_aim(angle, power)
-    result = fly_day(when, angle, power)
+def flight_json(flight: Flight, angle: float, power: float) -> JsonObject:
     return {
         "angle": angle,
         "power": power,
-        "path": [[round(x, 1), round(y, 1)] for x, y in result.path],
-        "rings": [list(pair) for pair in result.rings],
-        "end": result.end.value,
+        "path": [[round(x, 1), round(y, 1)] for x, y in flight.path],
+        "rings": [list(pair) for pair in flight.rings],
+        "end": flight.end.value,
     }
+
+
+def shelf_json() -> JsonObject:
+    """What the page needs to show each level by a player. A draft that is no level yet says what is wrong."""
+    shown: list[JsonObject] = []
+    for name, file in shared_levels.shelf().items():
+        try:
+            shared = shared_levels.open_level(file)
+        except (ValueError, OSError) as error:
+            shown.append({"id": name, "file": file.name, "error": str(error)})
+            continue
+        angle, power = shared.first or (0.0, 50.0)
+        shown.append(
+            {
+                "id": name,
+                "by": shared.by,
+                "proven": shared.proven,
+                "level": level_json(shared.level),
+                "first": {"angle": angle, "power": power},
+            }
+        )
+    for stray in shared_levels.strays():
+        shown.append({"id": stray.name, "file": stray.name, "error": shared_levels.belongs(stray)})
+    return {"levels": shown}
 
 
 class PageHandler(Handler):
     def do_GET(self) -> None:
         url = urlsplit(self.path)
-        if url.path != "/api/daily":
+        answers = {
+            "/api/daily": lambda: day_json(read_date(parse_qs(url.query).get("date", [""])[0])),
+            "/api/levels": shelf_json,
+        }
+        if url.path not in answers:
             super().do_GET()
         elif self._is_local():
-            self._answer(lambda: day_json(read_date(parse_qs(url.query).get("date", [""])[0])))
+            self._answer(answers[url.path])
 
     def do_POST(self) -> None:
-        answers = {"/api/daily": self._fly, "/api/hint": lambda: hint_json(self._read_json())}
+        answers = {
+            "/api/daily": self._fly_day,
+            "/api/levels": self._fly_shared,
+            "/api/hint": lambda: hint_json(self._read_json()),
+        }
         answer = answers.get(urlsplit(self.path).path)
         if answer is None:
             super().do_POST()
@@ -112,9 +147,15 @@ class PageHandler(Handler):
         if self._is_local():
             self._answer(answer)
 
-    def _fly(self) -> JsonObject:
+    def _fly_day(self) -> JsonObject:
         data = self._read_json()
-        return flight_json(read_date(data.get("date")), data.get("angle"), data.get("power"))
+        when, aim = read_date(data.get("date")), clean_aim(data.get("angle"), data.get("power"))
+        return flight_json(fly_day(when, *aim), *aim)
+
+    def _fly_shared(self) -> JsonObject:
+        data = self._read_json()
+        shared, aim = shared_levels.find(data.get("id")), clean_aim(data.get("angle"), data.get("power"))
+        return flight_json(fly(shared.level, *aim), *aim)
 
     def _answer(self, make: Callable[[], JsonObject]) -> None:
         try:
@@ -131,7 +172,7 @@ class PageServer(GameServer):
         self.RequestHandlerClass = PageHandler
 
     def view(self) -> JsonObject:
-        """`daily` tells the page that this server has daily levels. The plain game's server has none."""
+        """`daily` tells the page that this server has more levels. The plain game's server has only three."""
         return {**super().view(), "daily": True}
 
 

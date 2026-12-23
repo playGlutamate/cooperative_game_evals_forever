@@ -2,6 +2,7 @@
 import * as clip from "./clip.js";
 import { keep, link, load, share, shareText, streak, today, untilNext } from "./daily.js";
 import { nearMiss, place, preview } from "./fall.js";
+import * as shelf from "./levels.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
@@ -15,7 +16,7 @@ const ENDS = {
 // After this many misses on one level, a miss comes with a hint. It is true of that very throw.
 const STUCK = 4;
 const WON = {
-  daily: "You cleared every level! There is a new one each day: tap Daily.",
+  daily: "You cleared every level! More: tap Daily or Levels.",
   plain: "You cleared every level! Restart to beat your launch count.",
 };
 const TAP = 30; // Shorter drags than this are taps.
@@ -27,7 +28,8 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
 let day = null; // While the daily level is open: { date, number, played }.
-let hasDaily = false; // The plain game's own server has no daily levels.
+let guest = null; // While a player's level is open: { id, by, proven, played }.
+let hasMore = false; // The plain game's own server has only its three levels.
 let aim = { angle: 0, power: 50 };
 let flight = null; // { path, rings, end, step, stop, near }
 let old = []; // Paths of earlier launches on this level.
@@ -63,10 +65,11 @@ async function ask(path, body) {
   return data;
 }
 
-function open(next, daily = null) {
+function open(next, daily = null, shared = null) {
   clip.drop();
   taken = null;
   day = daily;
+  guest = shared;
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -95,18 +98,19 @@ function best() {
   return Math.max(0, ...launches.filter((l) => l.level === level).map((l) => l.rings.length));
 }
 
-// The daily level in the same form as the server's own state. Its sky is one of the three that are drawn already.
-function dayState({ number, played }) {
+// Another level in the same form as the server's own state. Its sky is one of the three that are drawn already.
+function stateOf({ number, played }) {
   const level = 1 + number % 3;
   const launches = played.launches.map((count) => ({ level, rings: Array(count).fill(0), end: "" }));
   return { level, launches, cleared: played.won !== null, status: "playing" };
 }
 
 async function openDaily() {
+  remember("#daily");
   $("message").textContent = "Loading today's level";
   const { date, number, level, first } = await ask(`/api/daily?date=${today()}`);
   const daily = { date, number, played: load(date) };
-  open({ state: { ...dayState(daily), ...first }, level, first: null }, daily);
+  open({ state: { ...stateOf(daily), ...first }, level, first: null }, daily);
   $("message").textContent = `Everybody gets this level today. Thread all ${level.rings.length} rings!`;
   words();
   if (!daily.played.won) return;
@@ -126,7 +130,43 @@ async function throwDaily(thrown) {
   played.launches.push(flown.rings.length);
   if (flown.end === "cleared") played.won = thrown;
   keep(date, played);
-  return { flight: flown, state: dayState(day), level: view.level };
+  return { flight: flown, state: stateOf(day), level: view.level };
+}
+
+async function openGuest(id) {
+  const { levels } = await ask("/api/levels"), number = levels.findIndex((l) => l.id === id), found = levels[number];
+  if (!found?.level) throw new Error(found ? `${found.file}: ${found.error}` : "There is no such level here.");
+  remember(`#level=${id}`);
+  const after = levels.slice(number + 1).find((l) => l.level)?.id;
+  const shared = { id, by: found.by, proven: found.proven, after, number, played: { launches: [], won: null } };
+  open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
+  $("message").textContent = "Tap the comet to throw it, or drag anywhere to aim.";
+}
+
+async function throwGuest(thrown) {
+  const shared = guest, { id, played } = shared, flown = await ask("/api/levels", { id, ...thrown });
+  played.launches.push(flown.rings.length);
+  if (flown.end === "cleared") {
+    played.won = thrown;
+    shelf.keep(id, played.launches.length);
+  }
+  return { flight: flown, state: stateOf(shared), level: view.level };
+}
+
+function wonGuest() {
+  const { id, proven, played } = guest, count = played.launches.length, best = shelf.record(id) ?? count;
+  if (!proven) return `You won it! Add this line to your file: win angle=${played.won.angle} power=${played.won.power}`;
+  return `Won in ${shelf.launchesText(count)}!${best < count ? ` Your best is ${best}.` : ""}`;
+}
+
+// The address says which level is open, so that reloading the page opens it again.
+// On the site the game sits in a frame, and people copy the address of the page around it.
+function remember(hash) {
+  for (const page of new Set([window, parent])) {
+    try {
+      page.history.replaceState(null, "", hash || page.location.pathname + page.location.search);
+    } catch { /* Another site's page, or a sealed frame. The level opens all the same. */ }
+  }
 }
 
 function solved() {
@@ -141,23 +181,28 @@ function words() {
   const signed = aim.angle > 180 ? aim.angle - 360 : aim.angle;
   $("title").textContent = day ? `Daily ${day.number}` : level.title;
   const shown = count && !flying() ? `, best ${best()}` : "";
-  $("progress").textContent = `${day ? "Launch" : `Level ${state.level}/${level.count}, launch`} ${count}${shown}`;
+  const where = day || guest ? "Launch" : `Level ${state.level}/${level.count}, launch`;
+  $("progress").textContent = `${where} ${count}${shown}`;
+  $("by").hidden = !guest;
+  $("by").textContent = guest ? `by ${guest.by}` : "";
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
   $("clip").hidden = taken === null || flying();
-  $("next").hidden = Boolean(day) || !(state.cleared && !flying() && state.level < level.count);
+  $("next").hidden = !(state.cleared && !flying() && hasNext());
   $("share").hidden = !day || !state.cleared || flying();
   $("restart").hidden = Boolean(day);
-  $("daily").hidden = !hasDaily;
-  $("daily").textContent = day ? "Levels" : "Daily";
+  $("daily").hidden = !hasMore || Boolean(day);
+  $("levels").hidden = !hasMore;
 }
+
+const hasNext = () => (guest ? Boolean(guest.after) : !day && view.state.level < view.level.count);
 
 const flying = () => flight !== null && flight.step < flight.stop;
 
 // A comet that missed can circle for long. Stop soon after the last thing worth seeing.
 function lastStep({ path, rings, end }, near) {
   const over = path.length - 1;
-  if (end === "cleared") return over;
+  if (end === "cleared" || (guest && !guest.proven)) return over; // Who writes a level wants to see it all.
   const worth = Math.max(near?.step ?? 0, ...rings.map(([, step]) => step));
   return Math.min(over, worth + 2 * STEPS_PER_SECOND);
 }
@@ -172,7 +217,7 @@ async function launch() {
     await answered;
     const playing = view.level;
     if (ready) begin(first, thrown);
-    const request = day ? throwDaily(thrown) : ask("/api/step", { name: "launch", args: thrown });
+    const request = day ? throwDaily(thrown) : guest ? throwGuest(thrown) : ask("/api/step", { name: "launch", args: thrown });
     const asked = request.then((result) => {
       if (view.level !== playing) return; // Another level was opened in the meantime.
       if (!ready) begin(result.flight, thrown);
@@ -190,6 +235,9 @@ function begin(flown, { angle, power }) {
   if (flight) old = [...old.slice(-3), flight.path.slice(0, flight.stop + 1)];
   const near = nearMiss(view.level, flown);
   flight = { ...flown, step: 0, near, stop: lastStep(flown, near) };
+  const { launches, level } = view.state; // Without this throw, which the state does not have yet.
+  const stuck = launches.filter((l) => l.level === level).length + 1 >= STUCK;
+  if (hasMore && stuck && flown.end !== "cleared") flight.hint = askHint(flown);
   threaded = new Map();
   $("message").textContent = "";
   taken = null;
@@ -241,19 +289,28 @@ function advance(seconds) {
       crash();
       shake = calm ? 0 : 1;
     }
-    const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
-    const ending = day && flight.end === "cleared" ? solved() : verdict(whole);
-    if (hasDaily && misses >= STUCK && flight.end !== "cleared") giveHint().catch(say);
-    const last = view.state.status === "won" ? WON[hasDaily ? "daily" : "plain"] : ending;
+    const other = day ? solved : guest ? wonGuest : null;
+    const ending = other && flight.end === "cleared" ? other() : verdict(whole);
+    const last = view.state.status === "won" ? WON[hasMore ? "daily" : "plain"] : ending;
     $("message").textContent = last;
     words();
+    // It was asked for when the comet left, so there is nothing to wait for.
+    const missed = flight;
+    flight.hint?.then((hint) => {
+      if (hint && flight === missed && !dragging) $("message").textContent = hint.includes("very close") ? hint : `${closeCall()}${hint}`;
+    });
   }
 }
 
-async function giveHint() {
-  const missed = flight, { angle, power } = flight, where = day ? { date: day.date } : { level: view.state.level };
-  const { hint } = await ask("/api/hint", { angle, power, ...where });
-  if (flight === missed && !dragging) $("message").textContent = hint;
+function closeCall() {
+  const miss = flight.near?.miss ?? Infinity;
+  return miss < 12 ? "By a hair! " : miss < 60 ? "So close! " : "";
+}
+
+// Resolves to words that are true of this very throw, or to nothing.
+async function askHint({ angle, power }) {
+  const where = day ? { date: day.date } : guest ? { id: guest.id } : { level: view.state.level };
+  return ask("/api/hint", { angle, power, ...where }).then(({ hint }) => hint, () => "");
 }
 
 function verdict(whole) {
@@ -339,6 +396,7 @@ function labelSide() {
   const room = (offset) => {
     const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
     if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
+    if (!turned && spots.some(([a, b]) => a < 480 && b < 170)) return -Infinity; // The title is there.
     return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
   };
   const [below, above] = turned ? [100, -75] : [95, -70];
@@ -500,17 +558,31 @@ canvas.addEventListener("pointerup", (event) => {
 canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = false; });
 
 async function next() {
-  if (day || !view.state.cleared || flying()) return;
-  open(await ask("/api/step", { name: "next" }));
+  if (!view.state.cleared || flying() || !hasNext()) return;
+  if (guest) await openGuest(guest.after);
+  else open(await ask("/api/step", { name: "next" }));
 }
 async function restart() {
   if (day) return;
-  open(await ask("/api/reset", {}));
+  if (guest) await openGuest(guest.id);
+  else open(await ask("/api/reset", {}));
 }
-$("next").addEventListener("click", next);
+$("next").addEventListener("click", () => next().catch(say));
 $("clip").addEventListener("click", () => { if (taken) clip.save(taken.video, taken.name); });
-$("restart").addEventListener("click", restart);
-$("daily").addEventListener("click", () => (day ? ask("/api/state").then((next) => open(next)) : openDaily()).catch(say));
+$("restart").addEventListener("click", () => restart().catch(say));
+$("daily").addEventListener("click", () => openDaily().catch(say));
+async function openOwn() {
+  open(await ask("/api/state"));
+  remember("");
+}
+$("levels").addEventListener("click", async () => {
+  try {
+    const { levels } = await ask("/api/levels");
+    shelf.show($("shelf"), levels, guest?.id, (id) => (id ? openGuest(id) : openOwn()).catch(say));
+  } catch (error) {
+    say(error);
+  }
+});
 $("share").addEventListener("click", async () => {
   const { number, date, played } = day, rings = view.level.rings.length;
   const text = shareText({ number, rings, launches: played.launches, streak: streak(date), url: link() });
@@ -528,7 +600,7 @@ $("sound").addEventListener("click", () => {
 
 const TURNS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener("keydown", (event) => {
-  if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!view || $("shelf").open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target instanceof HTMLButtonElement && [" ", "Enter"].includes(event.key)) return;
   if (TURNS[event.key]) {
     const [turn, push] = TURNS[event.key], size = event.shiftKey ? 0.1 : 1;
@@ -540,8 +612,8 @@ addEventListener("keydown", (event) => {
   } else if (event.key === " ") {
     if (flying()) fast = true;
     else if (!event.repeat) launch();
-  } else if (event.key === "Enter" || event.key === "n") next();
-  else if (event.key === "r") restart();
+  } else if (event.key === "Enter" || event.key === "n") next().catch(say);
+  else if (event.key === "r") restart().catch(say);
   else if (event.key === "s") $("clip").click();
   else if (event.key === "m") $("sound").click();
   else return;
@@ -549,17 +621,19 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => { if (event.key === " ") fast = false; });
 
-// A shared link ends in #daily. On the site the game sits in a frame, so the page around it has the link.
-function wantsDaily() {
+// A link ends in #daily or #level=<id>. On the site the game sits in a frame, so the page around it has the link.
+function wanted() {
   try {
-    return location.hash === "#daily" || parent.location.hash === "#daily";
+    return location.hash || parent.location.hash;
   } catch {
-    return false; // Another site's page is around this one, and its address is none of our business.
+    return ""; // Another site's page is around this one, and its address is none of our business.
   }
 }
 ask("/api/state").then((next) => {
-  hasDaily = next.daily === true;
+  hasMore = next.daily === true;
   open(next);
-  return hasDaily && wantsDaily() ? openDaily() : undefined;
+  const link = wanted();
+  if (hasMore && link === "#daily") return openDaily();
+  if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
 }).catch(say);
 requestAnimationFrame(frame);
