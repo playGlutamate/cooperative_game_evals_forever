@@ -13,7 +13,7 @@ def test_the_chart_is_valid_and_names_every_task_that_was_attempted():
     assert {t.path.name for t in catalog.tasks if t.id in tried} <= words
     waiting = {t.path.name for t in catalog.tasks if t.id not in tried}
     assert not waiting & words
-    assert not waiting or any(str(len(waiting)) in w and "no attempt" in w for w in words if w)
+    assert ("Tasks that this model has not attempted are left out." in words) == bool(waiting)
 
 
 def test_the_chart_says_at_which_effort_each_model_ran():

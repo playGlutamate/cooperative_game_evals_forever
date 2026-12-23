@@ -85,9 +85,10 @@ def draw(catalog: Catalog, names: Sequence[str]) -> str:
                     out.append(_bar(plot_x, top, x(cell.minutes) - plot_x, SERIES[i]))
                     out.append(_text(x(cell.minutes) + 6, top + 9.5, f"{cell.minutes:.1f}", size=11))
             y += row
-    if waiting := len(catalog.tasks) - len(tried):
-        words = "1 more task has" if waiting == 1 else f"{waiting} more tasks have"
-        out.append(_text(LEFT, height + 20, f"{words} no attempt by {_these(models)} yet.", fill=QUIET))
+    if len(tried) < len(catalog.tasks):
+        # Without a number, which every new task would make wrong.
+        words = f"Tasks that {_these(models)} not attempted are left out."
+        out.append(_text(LEFT, height + 20, words, fill=QUIET))
     return "\n".join([*out, "</svg>", ""])
 
 
@@ -106,7 +107,7 @@ def _cell(catalog: Catalog, task: Task, model: PlayerModel) -> Cell:
 
 
 def _these(models: Sequence[PlayerModel]) -> str:
-    return "this model" if len(models) == 1 else "these models"
+    return "this model has" if len(models) == 1 else "these models have"
 
 
 def _subtitle(cells: Iterable[Cell]) -> str:
