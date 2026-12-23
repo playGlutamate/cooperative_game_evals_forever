@@ -34,6 +34,11 @@ class Quads {
     this.bytes[b] = normal | (shade << 4); this.bytes[b + 1] = Math.round(u * 16); this.bytes[b + 2] = Math.round(v * 16);
     this.bytes[b + 3] = flags;
   }
+  append(other) {
+    while (this.capacity < this.count + other.count) { this.capacity *= 2; this.#allocate(this.buffer); }
+    this.bytes.set(other.data(), this.count * 48);
+    this.count += other.count;
+  }
   data() { return new Uint8Array(this.buffer, 0, this.count * 48); }
 }
 
@@ -214,7 +219,9 @@ class World {
   }
 
   mesh(chunk) {
-    const solid = new Quads(), water = new Quads();
+    // Leaves and plants are flat sheets seen from both sides. They come in three parts, one after the other, so
+    // that a chunk far away can stop early: what must always show, what only matters nearby, and late flowers.
+    const solid = new Quads(), water = new Quads(), sheets = new Quads(), near = new Quads(), late = new Quads();
     const x0 = (chunk % this.across) * CHUNK, z0 = Math.floor(chunk / this.across) * CHUNK;
     const { shown: cells, opaque, shape, looks, layers } = this;
     const offsets = FACES.map(({ n }) => n[0] + n[1] * this.sy + n[2] * this.sz);
@@ -232,16 +239,18 @@ class World {
             open++;
             this.#face(solid, x, y, z, i, f, layers[id][f], flags);
           }
-          if (look.spray && open) this.#spray(solid, x, y, z, layerOf(look.spray), flags);
-          if (look.tufts && !opaque[cells[i + this.sy]] && shape[cells[i + this.sy]] === "none") this.#lawn(solid, x, y + 1, z);
+          if (look.spray && open) this.#spray(sheets, near, x, y, z, layerOf(look.spray), flags);
+          if (look.tufts && !opaque[cells[i + this.sy]] && shape[cells[i + this.sy]] === "none") this.#lawn(near, late, x, y + 1, z);
         } else if (kind === "cross") {
           const flags = FLAG.cutout | (looks[id].sway ? FLAG.sway : 0) | (looks[id].vary ? FLAG.vary : 0);
-          this.#tuft(solid, x, y, z, layers[id][0], flags, 1, -0.02);
+          this.#tuft(sheets, x, y, z, layers[id][0], flags, 1, -0.02);
         } else if (kind === "torch") this.#torch(solid, x, y, z, layers[id][0]);
         else if (kind === "water") this.#water(water, x, y, z, i, id, offsets);
       }
     }
-    return { solid, water };
+    const parts = [sheets.count, near.count, late.count];
+    sheets.append(near); sheets.append(late);
+    return { solid, water, sheets, parts };
   }
 
   #face(out, x, y, z, i, f, layer, flags) {
@@ -262,42 +271,39 @@ class World {
     out.count++;
   }
 
-  // Two crossing sheets, seen from both sides.
+  // Two crossing sheets.
   #tuft(out, x, y, z, layer, flags, size, sink, wander = 0, height = size) {
     const cx = x + 0.5 + (hash2(x, z, 5) - 0.5) * wander, cz = z + 0.5 + (hash2(x, z, 6) - 0.5) * wander;
-    const y0 = size > 1 ? y + 0.5 - size / 2 : y + sink, h = size / 2 * 0.98;
+    const h = size / 2 * 0.98;
     for (const [dx, dz] of [[h, h], [h, -h]]) {
-      for (const flip of [1, -1]) {
-        CORNERS.forEach(([a, b], c) => {
-          const s = (a * 2 - 1) * flip;
-          out.vertex(c, cx + dx * s, y0 + b * height, cz + dz * s, layer, 2, a, 1 - b, 3, b || size > 1 ? flags : flags & ~FLAG.sway);
-        });
-        out.count++;
-      }
+      CORNERS.forEach(([a, b], c) => {
+        const s = a * 2 - 1;
+        out.vertex(c, cx + dx * s, y + sink + b * height, cz + dz * s, layer, 2, a, 1 - b, 3, b ? flags : flags & ~FLAG.sway);
+      });
+      out.count++;
     }
   }
 
   // Three round sprays per outer leaf block, each turned its own way, hide the cube beneath.
-  #spray(out, x, y, z, layer, flags) {
+  #spray(first, rest, x, y, z, layer, flags) {
     const c = [x + 0.5, y + 0.5, z + 0.5], spin = hash2(x * 7 + y, z, 31) * Math.PI;
     for (let k = 0; k < 3; k++) {
       const a = spin + (k * Math.PI) / 3 * 2, tilt = 0.35 + hash2(x + k, z + y * 3, 32) * 0.5, size = 0.98 + hash2(x, z + k, y) * 0.22;
       const u = [Math.cos(a), 0, Math.sin(a)], v = [-Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt)];
-      for (const flip of [1, -1]) {
-        CORNERS.forEach(([p, q], i) => {
-          const s = (p * 2 - 1) * flip * size, t = (q * 2 - 1) * size;
-          out.vertex(i, c[0] + u[0] * s + v[0] * t, c[1] + v[1] * t, c[2] + u[2] * s + v[2] * t, layer, 2, p, 1 - q, q ? 3 : 2, flags);
-        });
-        out.count++;
-      }
+      const out = k ? rest : first;
+      CORNERS.forEach(([p, q], i) => {
+        const s = (p * 2 - 1) * size, t = (q * 2 - 1) * size;
+        out.vertex(i, c[0] + u[0] * s + v[0] * t, c[1] + v[1] * t, c[2] + u[2] * s + v[2] * t, layer, 2, p, 1 - q, q ? 3 : 2, flags);
+      });
+      out.count++;
     }
   }
 
   // Grass blades on open lawns, and flowers that stay folded until the tree blooms. Only decoration.
-  #lawn(out, x, y, z) {
+  #lawn(near, late, x, y, z) {
     const roll = hash2(x, z, 17);
-    if (roll < 0.34) this.#tuft(out, x, y, z, layerOf("tall_grass"), FLAG.cutout | FLAG.sway | FLAG.vary, 0.9, -0.03, 0.3, 0.3 + roll * 1.2);
-    else if (roll > 0.62) this.#tuft(out, x, y, z, layerOf(hash2(x, z, 18) < 0.5 ? "flower_blue" : "flower_red"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
+    if (roll < 0.34) this.#tuft(near, x, y, z, layerOf("tall_grass"), FLAG.cutout | FLAG.sway | FLAG.vary, 0.9, -0.03, 0.3, 0.3 + roll * 1.2);
+    else if (roll > 0.62) this.#tuft(late, x, y, z, layerOf(hash2(x, z, 18) < 0.5 ? "flower_blue" : "flower_red"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
   }
 
   #torch(out, x, y, z, layer) {
