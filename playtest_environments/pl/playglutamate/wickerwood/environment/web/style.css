@@ -84,6 +84,8 @@ dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 40px);
   main:has(> .table) { --wide: 56vw; display: grid; grid-template: minmax(0, 1fr) / 44vw 56vw; } .table { border-top: 0; border-left: 4px solid var(--ink); } .stage { min-height: 0; } header { padding-block: 2px; } #rules-open { min-height: 36px; padding-block: 2px; }
   .hand { height: 232px; } .hand .card { top: 26px; min-height: 206px; } .walker { width: 92px; } .foe { flex-basis: 128px; } .foe .later { font-size: 12px; } .wheel { width: 72px; } .sheet { padding-top: 10px; } .scroll { margin-block: 10px; }
 }
+/* Messages stand on the header, so that they cover neither the wheel nor what the foes are about to do. */
+@media (max-width: 760px), (max-height: 480px) { #say { top: 3px; padding: 3px 12px; font-size: 14px; line-height: 1.25; } }
 /* The walker gets smaller too, so that the wheel never covers its face. */
 @media (max-width: 760px), (max-height: 480px) {
   main > .stage .walker { --above: 124px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-height: 0; padding-top: var(--above); } .stage .walker > * { flex: none; } .stage .walker > .body { position: relative; flex: 0 1 146px; min-height: 30px; } .stage .walker > .body svg { position: absolute; inset: 0; height: 100%; }
