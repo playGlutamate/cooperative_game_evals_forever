@@ -1,4 +1,5 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
+import * as clip from "./clip.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
@@ -20,6 +21,7 @@ let flight = null; // { path, rings, end, step }
 let old = []; // Paths of earlier launches on this level.
 let threaded = new Map(); // Ring number to the time it was threaded, for its flash.
 let sparks = [];
+let taken = null; // The last flight as a video, with its name.
 let shake = 0, dragging = false, busy = false, fast = false;
 
 const picture = (url) => new Promise((resolve, reject) => {
@@ -39,6 +41,8 @@ async function ask(path, body) {
 }
 
 function open(next) {
+  clip.drop();
+  taken = null;
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -67,6 +71,7 @@ function words() {
   $("progress").textContent = `Level ${state.level} of ${level.count}, launch ${count}`;
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
+  $("clip").hidden = taken === null || flying();
   $("next").hidden = !(state.cleared && !flying() && state.level < level.count);
 }
 
@@ -82,6 +87,9 @@ async function launch() {
     flight = { ...result.flight, step: 0 };
     threaded = new Map();
     $("message").textContent = "";
+    taken = null;
+    const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${aim.angle}-${aim.power}`;
+    clip.start((video) => { taken = { video, name }; words(); });
     whoosh(aim.power);
     words();
   } catch (error) {
@@ -125,6 +133,7 @@ function advance(seconds) {
   const [x, y] = flight.path[now];
   if (Math.random() < 0.7) sparks.push({ x, y, vx: Math.random() * 24 - 12, vy: Math.random() * 24 - 12, life: 0.8, colour: "150,215,255" });
   if (now === end) {
+    clip.finish();
     if (flight.end === "crashed") {
       burst(x, y, "255,140,90", 90, 260);
       crash();
@@ -255,6 +264,7 @@ function frame(time) {
       s.y += s.vy * seconds;
       glow(s.x, s.y, 7 * s.life + 1, s.colour, s.life);
     }
+    clip.frame(canvas, `Perihelion: ${view.level.title}`, [$("rings").textContent, $("aim").textContent]);
   }
   requestAnimationFrame(frame);
 }
@@ -289,6 +299,7 @@ async function restart() {
   open(await ask("/api/reset", {}));
 }
 $("next").addEventListener("click", next);
+$("clip").addEventListener("click", () => { if (taken) clip.save(taken.video, taken.name); });
 $("restart").addEventListener("click", restart);
 $("sound").addEventListener("click", () => {
   toggle();
@@ -312,6 +323,7 @@ addEventListener("keydown", (event) => {
     else if (!event.repeat) launch();
   } else if (event.key === "Enter" || event.key === "n") next();
   else if (event.key === "r") restart();
+  else if (event.key === "s") $("clip").click();
   else if (event.key === "m") $("sound").click();
   else return;
   event.preventDefault();

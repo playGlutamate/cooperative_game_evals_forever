@@ -8,7 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from core import chart, replay, rollouts
+from core import cards, chart, replay, rollouts
 from core.containers import InfraError
 from core.probes import probe_environment, probe_sandbox
 from core.runner import check, record_rollout, regrade
@@ -159,6 +159,7 @@ def main() -> int:
     charting.set_defaults(run=cmd_chart)
 
     replay.add_commands(commands)
+    cards.add_commands(commands)
     rollouts.add_commands(commands)
 
     args = parser.parse_args()

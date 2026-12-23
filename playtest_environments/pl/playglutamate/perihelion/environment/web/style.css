@@ -21,7 +21,7 @@ h1 { font-size: 1.9em; font-weight: 500; line-height: 1.1; }
 header p, #aim { color: #a2acd4; font-variant-numeric: tabular-nums; }
 aside { right: 2.5%; bottom: 3.5%; text-align: right; white-space: nowrap; }
 #rings { font-size: 1.9em; line-height: 1.1; }
-#message { left: 0; right: 0; bottom: 4%; text-align: center; color: #ffce6e; }
+#message { left: 2.5%; bottom: 11.5%; color: #ffce6e; }
 nav { left: 2.5%; bottom: 3.5%; display: flex; gap: 0.5em; }
 button {
   pointer-events: auto;
@@ -52,6 +52,6 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
   header, aside, #message, nav { position: static; padding: 0 4%; }
   header { grid-row: 1; }
   aside { grid-row: 1; }
-  #message { grid-row: 3; grid-column: 1 / 3; min-height: 2.8em; }
-  nav { grid-row: 4; grid-column: 1 / 3; justify-content: center; }
+  #message { grid-row: 3; grid-column: 1 / 3; min-height: 2.8em; text-align: center; }
+  nav { grid-row: 4; grid-column: 1 / 3; flex-wrap: wrap; justify-content: center; }
 }

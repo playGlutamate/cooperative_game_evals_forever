@@ -29,6 +29,7 @@ orange.
 | Launch | Let go | Space |
 | Fast forward | Hold during a flight | Hold Space |
 | Next level | Button | Enter |
+| Save the last flight as a video, with sound | Button | S |
 | Restart, sound | Buttons | R, M |
 
 ## Headless

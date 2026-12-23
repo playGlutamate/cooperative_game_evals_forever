@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/hush/four_stations"
+version = "1.0.0"
+title = "Four stations, one submarine"
+kind = "session"
+capabilities = ["multi_agent_coordination"]
+
+[agent]
+players = 4
+max_turns = 80
+timeout_sec = 5400
+
+[verifier]
+timeout_sec = 60
