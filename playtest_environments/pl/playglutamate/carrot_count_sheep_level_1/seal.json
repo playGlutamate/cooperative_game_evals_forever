@@ -1,0 +1,9 @@
+{
+  "1.0.0": {
+    "add_hole_mechanic": "sha256:b1a39985d03c4ef3ec0d2071d7a376b9f7cca48f5df06de94a6c6383c500ade0",
+    "basic_play_test": "sha256:e7c276258100e48d7ae568cb5948c7c320526a2b4d27b224de526aa1b6ef6a45",
+    "multi_agent_4p": "sha256:ac4f2a1aa5cc27c6c363859430a4fc63b701046989921e97227ba6a2095fbdc7",
+    "multi_view": "sha256:e7c276258100e48d7ae568cb5948c7c320526a2b4d27b224de526aa1b6ef6a45",
+    "play_visual": "sha256:4e3abd9c925a5828e30aafe03b2c19893d891efa1413ecfb4c4b11a719d0f267"
+  }
+}

@@ -277,6 +277,13 @@ def test_posted_attempts_match_their_tasks_on_this_machine():
     assert same and all(r.current for r in same)
 
 
+def test_a_wrong_name_does_not_list_every_task():
+    with pytest.raises(UsageError) as error:
+        replay.find_rollout("nope")
+    assert "`replay` also takes a rollout folder" in str(error.value)
+    assert len(str(error.value)) < 250
+
+
 def test_a_task_has_the_same_hash_where_paths_sort_without_regard_to_capitals(monkeypatch):
     task = next(t for t in load_catalog().tasks if t.id.endswith("/multi_agent_4p"))
     here = task.hash()

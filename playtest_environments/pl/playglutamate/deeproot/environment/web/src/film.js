@@ -1,5 +1,5 @@
 "use strict";
-// Reads a film (docs/swarm/BRIEF.md holds the format) and answers "what is true at frame f?".
+// Reads a film (../README.md holds the format) and answers "what is true at frame f?".
 
 const SNAPSHOT_EVERY = 256;
 const REACH = 40; // frames to look ahead for the block that a "mine" is working on

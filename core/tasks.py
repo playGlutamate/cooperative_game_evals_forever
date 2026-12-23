@@ -168,7 +168,7 @@ def find_task(name: str, among: Sequence[Task] | None = None) -> Task:
                 f"{name} is a game. " + (f"Its tasks are: {names}" if names else "It has no tasks yet")
             )
     if not matches:
-        raise UsageError(f"{name!r} matches 0 tasks. {suggest(name, [t.path.name for t in found])}")
+        raise UsageError(f"there is no task called {name!r}. {suggest(name, [t.path.name for t in found])}")
     if len(matches) > 1:
         raise UsageError(f"{name!r} matches {len(matches)} tasks. Use a full id: {[t.id for t in matches]}")
     return matches[0]
