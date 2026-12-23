@@ -1,6 +1,6 @@
 """How much better your plan holds your island than the keeper does: `python measure.py island.json`.
 
-`--luck 8` lets the keeper try with other luck. It took us about 20 seconds.
+`--luck 8` lets the keeper try with other luck. It takes 15 to 30 seconds.
 """
 
 from __future__ import annotations
