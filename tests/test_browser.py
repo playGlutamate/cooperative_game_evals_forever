@@ -61,6 +61,13 @@ def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
     assert not place or place in {re.sub(r"[^\w -]", "", h).lower().replace(" ", "-") for h in headings}
 
 
+def test_a_pack_holds_only_what_the_game_reads(site):
+    with zipfile.ZipFile(site[0] / "carrot_count_sheep_level_1" / "game.zip") as pack:
+        names = pack.namelist()
+    assert any(name.endswith("replay.json") for name in names)
+    assert not [name for name in names if "transcript" in name or "/tests/" in name]
+
+
 def test_the_licenses_are_told(site):
     text = (site[0] / "LICENSES.txt").read_text(encoding="utf-8")
     assert f"Pyodide {browser.VERSION}" in text and "Mozilla Public License 2.0" in text

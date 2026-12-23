@@ -37,6 +37,7 @@ PYODIDE_SHA512 = (
 )
 RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 COUNTED = ("pyodide.asm.wasm", "python_stdlib.zip")
+PACKED = {".py", ".toml", ".json", ".txt", ".png", ".html", ".css", ".js"}
 LEFT_OUT = {"tests", "films", "__pycache__"}
 CHARSET = '<meta charset="utf-8">'
 
@@ -121,9 +122,9 @@ GAMES = (
 
 
 def _files(game: BrowserGame) -> Iterator[Path]:
-    """What the game's server reads, and nothing that only tests or graders need."""
+    """What the game's server reads. No tests, no transcripts, and no stray file from the builder's folder."""
     roots = [game.home / name for name in (*game.folders, *game.data)]
-    found = {p for root in roots for p in root.rglob("*") if p.is_file()}
+    found = {p for root in roots for p in root.rglob("*") if p.suffix in PACKED}
     found |= set((REPO / "interfaces").glob("*.py")) | {PAGE / "bridge.py"}
     return (p for p in sorted(found) if not LEFT_OUT & set(p.relative_to(REPO).parts))
 
@@ -194,12 +195,14 @@ def write(folder: Path) -> dict[str, str]:
     (runtime / "pyodide").mkdir(parents=True, exist_ok=True)
     for name, content in python.items():
         (runtime / "pyodide" / name).write_bytes(content)
-    (runtime / "sizes.json").write_text(json.dumps({n: len(python[n]) for n in COUNTED}), encoding="utf-8")
+    sizes = {name: len(python[name]) for name in COUNTED}
+    about = json.dumps({"version": VERSION, "sizes": sizes})
+    (runtime / "sizes.json").write_text(about, encoding="utf-8")
     number = json.loads(python["pyodide-lock.json"])["info"]["python"]
     notice = LICENSES.format(repository=REPOSITORY, version=VERSION, python=number)
     (folder / "LICENSES.txt").write_text(notice, encoding="utf-8")
     shutil.copy(REPO / "docs" / "media" / "logo.svg", folder)
-    for name in ("shim.js", "worker.js", "ahead.js"):
+    for name in ("shim.js", "worker.js", "ahead.js", "keep.js"):
         shutil.copy(PAGE / name, runtime)
     with ProcessPoolExecutor(
         max_tasks_per_child=1, mp_context=multiprocessing.get_context("spawn")

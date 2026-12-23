@@ -26,6 +26,7 @@
   }
 
   function fail(why) {
+    if (broken) return; // The first reason is the cause, and later ones follow from it.
     broken = `The game could not start (${why}).`;
     for (const { refuse } of waiting.values()) refuse(new Error(why));
     waiting.clear();
