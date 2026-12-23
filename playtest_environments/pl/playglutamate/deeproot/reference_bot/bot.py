@@ -35,6 +35,7 @@ DEFAULTS: dict[str, float] = {
     "dodge": 2,  # blocks to sidestep when the worm charges
     "boss_health": 17,  # health wanted before the lair
     "unknown_cost": 4,  # how much the path search fears what it has not felt
+    "greed": 2.0,  # above 1 the path search is faster and its paths a little longer
     "dig_weight": 1.0,  # how much it fears digging, against walking
 }
 
@@ -42,6 +43,7 @@ HARDNESS = {
     "s": (8, "pick", 1), "d": (2, "", 0), "g": (2, "", 0), "a": (2, "", 0), "L": (6, "axe", 0),
     "l": (1, "", 0), "P": (6, "axe", 0), "p": (1, "", 0), "k": (4, "axe", 0), "W": (4, "axe", 0),
     "F": (8, "pick", 1), "c": (9, "pick", 1), "i": (12, "pick", 2), "D": (20, "pick", 3),
+    "G": (30, "pick", 3),
     "r": (10, "pick", 1), "m": (3, "", 0), "b": (1, "", 0), "u": (1, "", 0), "B": (1, "", 0),
     "n": (2, "", 0), "x": (2, "", 0),
 }  # fmt: skip
@@ -55,7 +57,8 @@ TOOLS = {
 }
 HOSTILE = {"husk", "rootling", "gnaw", "gnaw_segment"}
 WORM = {"gnaw", "gnaw_segment"}
-MEALS = {"cooked_meat": 8, "meat": 3, "berry": 2}
+MEALS = {"cooked_meat": 8, "meat": 3, "glowcap": 3, "berry": 2}
+SURFACE = 24
 
 
 def cell(x: int, y: int, z: int) -> Cell:
@@ -68,6 +71,12 @@ def place(c: Cell) -> list[int]:
 
 def far(a: Cell, b: Cell) -> int:
     return abs((a & 63) - (b & 63)) + abs((a >> 6 & 63) - (b >> 6 & 63)) + abs((a >> 12) - (b >> 12))
+
+
+def climb(a: Cell, b: Cell) -> int:
+    """Like `far`, but it knows that going up means digging or building."""
+    rise = (b >> 12) - (a >> 12)
+    return far(a, b) + (2 * rise if rise > 0 else 0)
 
 
 class Bot:
@@ -86,6 +95,12 @@ class Bot:
         self.before: tuple[Any, ...] = ()
         self.doing = ""
         self.quarried = False
+        self.planted = False
+        self.stocked = False
+        self.tried: dict[tuple[int, int, int], int] = {}  # places explored or given up
+        self.failed: dict[str, int] = {}  # searches that found nothing, and when to try again
+        self.charge = ""  # what the worm did a step ago
+        self.dodged = 0
 
     # --- Senses -----------------------------------------------------------------------------------------
 
@@ -144,25 +159,36 @@ class Bot:
     def search(
         self, goals: Callable[[Cell], bool], guess: Callable[[Cell], int], limit: int = 6000
     ) -> list[Cell]:
-        """A* over places to stand. Every edge is one that `follow` knows how to carry out."""
-        world, cost, weight = self.map, self.costs, self.p["dig_weight"]
+        """A* over places to stand. Every edge is one that `follow` knows how to carry out.
+
+        Out of patience, it settles for the place that looked nearest to the goal, if that is any progress.
+        """
+        world, cost, weight, greed = self.map, self.costs, self.p["dig_weight"], self.p["greed"]
         start = self.me
         best = {start: 0.0}
         came: dict[Cell, Cell] = {}
         queue = [(float(guess(start)), start)]
         done: set[Cell] = set()
         spare = sum(self.count(n) for n in ("dirt", "stone", "sand"))
+        nearest, least = start, guess(start) - 4
+
+        def trace(c: Cell) -> list[Cell]:
+            path = [c]
+            while c != start:
+                c = came[c]
+                path.append(c)
+            return path[-2::-1]
+
         while queue and limit:
             _, c = heapq.heappop(queue)
             if c in done:
                 continue
             if goals(c):
-                path = [c]
-                while c != start:
-                    c = came[c]
-                    path.append(c)
-                return path[-2::-1]
+                return trace(c)
             done.add(c)
+            left = guess(c)
+            if left < least:
+                nearest, least = c, left
             limit -= 1
             here = best[c]
             above = cost[world[c + 2 * Y]] if c < (TALL - 3) * Y else NEVER
@@ -183,18 +209,22 @@ class Bot:
                     if below not in OPEN:
                         if feet != EMBER:
                             edges.append((n, price))
-                        if cost[below] < NEVER and world[n - 2 * Y] not in b"e" and c > 3 * Y:
+                        if cost[below] < NEVER and feet != WATER and c > 3 * Y:
                             down = n - Y
                             if world[down - Y] not in OPEN:
                                 edges.append((down, price + weight * cost[below]))
-                    elif feet == WATER:
-                        edges.append((n, price + 1))
+                    elif feet == WATER:  # swimmers rise to the surface
+                        up = n
+                        while world[up + Y] == WATER:
+                            up += Y
+                        if world[up + Y] in OPEN:
+                            edges.append((up, price + 1 + (up - n) / Y))
                     else:
                         down, drop = n - Y, 1
-                        while drop < 4 and world[down] != WATER and world[down - Y] in OPEN:
+                        while drop < 8 and down > 3 * Y and world[down] != WATER and world[down - Y] in OPEN:
                             down, drop = down - Y, drop + 1
                         if world[down] != EMBER and (world[down] == WATER or world[down - Y] not in OPEN):
-                            edges.append((down, price + drop - 1))
+                            edges.append((down, price + drop - 1 + 12 * max(0, drop - 3)))
                         if spare > 3:
                             edges.append((n, price + 2.5))
                 if feet not in OPEN and above < NEVER:
@@ -204,15 +234,19 @@ class Bot:
             if above < NEVER and spare > 3 and world[c] != WATER:
                 edges.append((c + Y, 2.5 + weight * above))
             floor = world[c - Y]
-            if c > 3 * Y and floor not in OPEN and cost[floor] < NEVER and world[c - 2 * Y] not in OPEN:
-                edges.append((c - Y, 1 + weight * cost[floor]))
+            if c > 3 * Y and floor not in OPEN and cost[floor] < NEVER and world[c] != WATER:
+                down, drop = c - Y, 1
+                while drop < 8 and down > 3 * Y and world[down] != WATER and world[down - Y] in OPEN:
+                    down, drop = down - Y, drop + 1
+                if world[down] != EMBER and world[down - Y] not in OPEN:
+                    edges.append((down, drop + weight * cost[floor] + 12 * max(0, drop - 3)))
             for n, price in edges:
                 total = here + price
                 if total < best.get(n, 1e9):
                     best[n] = total
                     came[n] = c
-                    heapq.heappush(queue, (total + guess(n), n))
-        return []
+                    heapq.heappush(queue, (total + greed * guess(n), n))
+        return trace(nearest) if nearest != start else []
 
     def follow(self) -> Act | None:
         """The next action on the way to the first place in `self.path`."""
@@ -223,12 +257,14 @@ class Bot:
         me, to = self.me, self.path[0]
         if self.is_open(me - Y) and self.map[me] != WATER and self.map[me - Y] != WATER:
             return {"name": "wait"}  # still falling
+        if self.map[me] == WATER and self.map[me + Y] == WATER and self.is_open(me + 2 * Y):
+            return {"name": "wait"}  # still rising
         rise = (to >> 12) - (me >> 12)
         flat = (to & 4095) - (me & 4095)
         if flat == 0:
             if rise == 1:
                 return self.clear(me + 2 * Y) or self.fill(me)
-            if rise == -1:
+            if rise < 0:
                 return self.clear(me - Y) or {"name": "wait"}
             return None
         if flat not in DIRECTION:
@@ -273,8 +309,12 @@ class Bot:
             self.path = self.search(goals, guess)
         act = self.follow()
         if act is None and not goals(self.me):
+            if self.failed.get(name, 0) > self.step:
+                return None
             self.path = self.search(goals, guess)
             act = self.follow()
+            if act is None:
+                self.failed[name] = self.step + 25
         return act
 
     def reach(self, name: str, targets: Iterable[Cell]) -> Act | None:
@@ -284,7 +324,7 @@ class Bot:
             return None
         beside = {t + s for t in chosen for s in SIDES} | {t + s - Y for t in chosen for s in SIDES}
         beside |= {t - 2 * Y for t in chosen} | {t + Y for t in chosen}
-        act = self.go(name, beside.__contains__, lambda c: max(0, min(far(c, t) for t in chosen) - 2))
+        act = self.go(name, beside.__contains__, lambda c: max(0, min(climb(c, t) for t in chosen) - 2))
         if act is None:
             for t in chosen:
                 self.avoid[t] = self.step + 300
@@ -295,8 +335,7 @@ class Bot:
         band = (level if level is not None else 28) // 8
         if self.waypoint is None or self.near_waypoint() or self.stuck > 12:
             if self.waypoint:
-                spot = (self.waypoint[0] // 6, band, self.waypoint[2] // 6)
-                self.seen[spot] = self.seen.get(spot, 0) + 50
+                self.tried[self.waypoint] = self.tried.get(self.waypoint, 0) + 1
             x, z = self.me & 63, self.me >> 6 & 63
             options = []
             for wx in range(5, 62, 9):
@@ -305,7 +344,8 @@ class Bot:
                         self.seen.get((wx // 6 + a, band + b, wz // 6 + c), 0) > 0
                         for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)
                     )  # fmt: skip
-                    options.append((visits * 9 + abs(wx - x) + abs(wz - z), wx, wz))
+                    again = self.tried.get((wx, level if level is not None else -1, wz), 0)
+                    options.append((visits * 4 + again * 80 + abs(wx - x) + abs(wz - z), wx, wz))
             _, wx, wz = min(options)
             self.waypoint = (wx, level if level is not None else -1, wz)
             self.path = []
@@ -313,16 +353,17 @@ class Bot:
 
         def there(c: Cell) -> bool:
             flat = abs((c & 63) - wx) + abs((c >> 6 & 63) - wz)
-            return flat <= 3 and (wy < 0 or abs((c >> 12) - wy) <= 2)
+            return flat <= 3 and (c >> 12 >= SURFACE if wy < 0 else abs((c >> 12) - wy) <= 2)
 
         def guess(c: Cell) -> int:
             flat = abs((c & 63) - wx) + abs((c >> 6 & 63) - wz)
-            return max(0, flat - 3) + (0 if wy < 0 else max(0, abs((c >> 12) - wy) - 2))
+            up = (SURFACE if wy < 0 else wy - 2) - (c >> 12)
+            down = 0 if wy < 0 else (c >> 12) - wy - 2
+            return max(0, flat - 3) + max(0, 3 * up, down)
 
         act = self.go(f"explore {self.waypoint}", there, guess)
         if act is None:
-            spot = (wx // 6, band, wz // 6)
-            self.seen[spot] = self.seen.get(spot, 0) + 50
+            self.tried[self.waypoint] = self.tried.get(self.waypoint, 0) + 1
             self.waypoint = None
         return act
 
@@ -331,7 +372,7 @@ class Bot:
             return False
         wx, wy, wz = self.waypoint
         flat = abs((self.me & 63) - wx) + abs((self.me >> 6 & 63) - wz)
-        return flat <= 3 and (wy < 0 or abs(self.y - wy) <= 2)
+        return flat <= 3 and (self.y >= SURFACE if wy < 0 else abs(self.y - wy) <= 2)
 
     # --- Skills -----------------------------------------------------------------------------------------
 
@@ -402,9 +443,10 @@ class Bot:
             if abs(y - self.y) <= 4:
                 near.append((flat, m))
         near.sort(key=lambda n: n[0])
-        if self.hiding and health >= self.p["leave_at"]:
+        worm = any(m["kind"] in WORM for m in self.enemies)
+        if self.hiding and (health >= self.p["leave_at"] or worm):
             self.hiding = False
-        if health <= self.p["hide_at"] and near and near[0][0] <= 9:
+        if health <= self.p["hide_at"] and near and near[0][0] <= 9 and len(near) == len(self.enemies):
             self.hiding = True
         if self.hiding:
             wall = self.bunker()
@@ -443,7 +485,11 @@ class Bot:
         return None
 
     def feed(self) -> Act | None:
-        """Hunt or pick, nearest first."""
+        """Hunt or pick, nearest first. Glowcaps are the food of the Rootworld."""
+        if self.y < 14:
+            act = self.gather("o", 1, 13)
+            if act:
+                return act
         herd = [m for m in self.o["mobs"] if m["kind"] == "puffling"]
         if herd:
             m = min(herd, key=lambda m: far(cell(*m["pos"]), self.me))
@@ -481,7 +527,94 @@ class Bot:
             return self.say("wood", self.first_tools())
         if not (have("stone_pick") and have("stone_sword")):
             return self.say("stone", self.stone_tools())
-        return self.say("iron", self.iron())
+        worn = self.o["worn"]
+        if len(worn) < 3 or not have("iron_pick") or not have("iron_sword"):
+            return self.say("iron", self.iron())
+        if self.planted:
+            return self.say("bloom", self.watch())
+        if have("heartseed"):
+            return self.say("home", self.home())
+        if any(m["kind"] == "gnaw" for m in self.o["mobs"]):
+            return self.say("boss", self.fight())
+        return self.say("descend", self.descend())
+
+    def descend(self) -> Act | None:
+        """Follows the living root from the sapling down to the lair."""
+        if self.y >= 16 and self.count("meat") and self.find("F") and self.count("plank"):
+            return self.station("furnace", "F") or self.craft("cooked_meat")
+        act = self.pack()
+        if act:
+            return act
+        if self.y < 14 or self.map.find(b"H") >= 0:
+            meals = [n for n in MEALS if self.count(n)]
+            if self.o["health"] < self.p["boss_health"] and self.o["food"] >= 12 and not self.enemies:
+                return {"name": "wait"}
+            if meals and self.o["food"] < 12:
+                return {"name": "eat", "args": {"item": meals[0]}}
+        if "rootworld" in self.o["milestones"] or self.y < 14:
+            act = self.gather("G", 1, 13) or self.explore(5)
+            if act:
+                return act
+        tip = cell(*self.o["sapling"]) - Y
+        if self.map[tip] != ord("R"):
+            tip = cell(*self.o["sapling"])
+        queue, seen = [tip], {tip}
+        for c in queue:
+            tip = c
+            for side in SIX:
+                n = c + side
+                if n not in seen and self.map[n] in b"RH":
+                    seen.add(n)
+                    queue.append(n)
+        return self.go(f"root {tip}", lambda c: far(c, tip) <= 3, lambda c: max(0, far(c, tip) - 3))
+
+    def fight(self) -> Act | None:
+        """Stay clear of its circle, step aside from its charge, and strike the head while it is stunned."""
+        if self.y >= 14:
+            return self.explore(5)
+        head = next(m for m in self.o["mobs"] if m["kind"] == "gnaw")
+        at = cell(*head["pos"])
+        x, y, z = (a - b for a, b in zip(head["pos"], self.o["pos"], strict=True))
+        if head["act"] == "charge" and self.charge != "charge":
+            self.dodged = 0
+        self.charge = head["act"]
+        if x * x + z * z + (y - 1) ** 2 <= 7 and self.step - self.last_strike >= 3:
+            self.last_strike = self.step
+            return {"name": "attack", "args": {"id": head["id"]}}
+        if head["act"] == "stunned":
+            self.path = [] if len(self.path) < 2 else self.path
+            return self.go(f"head {at}", lambda c: far(c, at) <= 2, lambda c: max(0, far(c, at) - 2))
+        if head["act"] == "charge" and self.dodged < self.p["dodge"]:
+            for side in (Z, -Z, X, -X) if abs(x) > abs(z) else (X, -X, Z, -Z):
+                n = self.me + side
+                if self.is_open(n) and self.is_open(n + Y) and self.map[n - Y] not in OPEN:
+                    self.dodged += 1
+                    return {"name": "move", "args": {"dir": DIRECTION[side]}}
+        for m in self.o["mobs"]:
+            if m["kind"] == "gnaw_segment" and self.step - self.last_strike >= 3:
+                a, b, c = (p - q for p, q in zip(m["pos"], self.o["pos"], strict=True))
+                if a * a + c * c + (b - 1) ** 2 <= 7:
+                    self.last_strike = self.step
+                    return {"name": "attack", "args": {"id": m["id"]}}
+        return {"name": "wait"}
+
+    def home(self) -> Act | None:
+        x, y, z = (a - b for a, b in zip(self.o["sapling"], self.o["pos"], strict=True))
+        at = cell(*self.o["sapling"])
+        if x * x + z * z + (y - 1) ** 2 <= 16:
+            self.planted = True
+            return {"name": "plant"}
+        return self.go("home", lambda c: far(c, at) <= 3, lambda c: max(0, climb(c, at) - 3))
+
+    def watch(self) -> Act | None:
+        """Steps back from the growing tree, then turns to look at it."""
+        x, _, z = (a - b for a, b in zip(self.o["sapling"], self.o["pos"], strict=True))
+        toward = (X if x > 0 else -X) if abs(x) > abs(z) else (Z if z > 0 else -Z)
+        if max(abs(x), abs(z)) < 9 and self.stuck < 2:
+            n = self.me - toward
+            if any(self.is_open(n + up) and self.is_open(n + up + Y) for up in (0, Y)):
+                return {"name": "move", "args": {"dir": DIRECTION[-toward]}}
+        return {"name": "wait"}
 
     def say(self, doing: str, act: Act | None) -> Act | None:
         self.doing = doing
@@ -511,7 +644,7 @@ class Bot:
     def iron(self) -> Act | None:
         """Everything that iron makes, with ore and coal gathered along the way."""
         have, worn = self.count, self.o["worn"]
-        order = [("iron_sword", 3), ("iron_plate", 5), ("iron_helm", 3), ("iron_boots", 2), ("iron_pick", 4)]
+        order = [("iron_sword", 4), ("iron_plate", 7), ("iron_helm", 5), ("iron_boots", 4), ("iron_pick", 4)]
         left = [(n, k) for n, k in order if n not in worn and not have(n)]
         need = sum(k for _, k in left)
         ore = have("iron_ore") + have("ingot")
@@ -526,7 +659,7 @@ class Bot:
         ):
             if have("meat") and self.find("F") and have("plank"):
                 return self.station("furnace", "F") or self.craft("cooked_meat")
-            if have("iron_ore"):
+            if have("ingot") < need and have("iron_ore"):
                 return self.furnace() or self.craft("ingot")
             return self.planks(3) or self.station("workbench", "W") or self.craft(left[0][0])
         act = self.pack()
@@ -534,9 +667,10 @@ class Bot:
             return act
         meals = have("berry") / 4 + have("meat") / 2 + have("cooked_meat")
         herd = any(m["kind"] == "puffling" for m in self.o["mobs"])
-        if meals < self.p["larder"] and self.y > 24 and (herd or self.find("b", 24)):
+        self.stocked = self.stocked or meals >= self.p["larder"] or self.y < 24 or self.step > 700
+        if not self.stocked and (herd or self.find("b", 24)):
             return self.feed()
-        if have("plank") < 12 and self.y > 24:
+        if have("plank") < 12 and self.y > 24 and 0.25 <= self.o["day"] < 0.72:
             return self.planks(12)
         if have("coal") > 5 and have("torch") < 4 and have("plank") > 3:
             return self.craft("torch")
@@ -546,12 +680,14 @@ class Bot:
             if act:
                 return act
         level = int(self.p["mine_depth"])
+        night = not 0.25 <= self.o["day"] < 0.72
+        top = 22 if night else TALL - 1
         if ore < need:
-            act = self.gather("i")
+            act = self.gather("i", 1, top)
             if act:
                 return act
         if have("coal") + have("ingot") < need + 3:
-            act = self.gather("c")
+            act = self.gather("c", 1, top)
             if act:
                 return act
         return self.explore(level)

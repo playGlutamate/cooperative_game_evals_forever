@@ -48,6 +48,7 @@ REACH = 20  # squared distance from the eyes to the middle of a block
 STRIKE = 7  # squared distance at which a blow lands
 BLIGHT_EVERY = 6  # steps between wounds from the Rootworld's air without full armour
 GROW_STEPS = 60
+BLOOM_DAY = 0.32
 SENSE = (8, 6, 8)  # how far a player feels the blocks around, along x, y and z
 
 DIRECTIONS: dict[str, tuple[int, int, int]] = {  # dx, dz, yaw
@@ -74,8 +75,8 @@ KINDS: dict[str, Kind] = {
     "glowmoth": Kind(1, 0, 3),
     "husk": Kind(14, 3, 2, tall=2, sight=18),
     "rootling": Kind(10, 4, 2, sight=14),
-    "gnaw": Kind(110, 8, 1),
-    "gnaw_segment": Kind(110, 3, 1),
+    "gnaw": Kind(200, 8, 1),
+    "gnaw_segment": Kind(200, 3, 1),
 }
 STRIKE_PAUSE = 8  # steps between two blows of the same creature
 SWING_PAUSE = 3  # steps between two blows of a player
@@ -210,12 +211,20 @@ class Game:
 
     @property
     def day(self) -> float:
-        """0 is midnight and 0.5 is noon."""
+        """0 is midnight and 0.5 is noon. While the great tree grows, the sun hurries to the morning."""
+        if self.growth:
+            planted = (START_OF_DAY + (self.step_count - self.growth + 1) / DAY_STEPS) % 1.0
+            return (planted + (BLOOM_DAY - planted) % 1.0 * (self.growth - 1) / GROW_STEPS) % 1.0
         return (START_OF_DAY + self.step_count / DAY_STEPS) % 1.0
 
     @property
     def is_night(self) -> bool:
         return not DAWN <= self.day < DUSK
+
+    @property
+    def galls_left(self) -> int:
+        gall = ID["gall"]
+        return sum(self.blocks[i] == gall for i in self.world.galls)
 
     def observe(self, player: int = 0) -> JsonObject:
         """What one player knows. Never the seed, the lair or anything out of range."""
@@ -242,6 +251,7 @@ class Game:
             "worn": list(p.worn),
             "milestones": list(self.milestones),
             "sapling": list(self.world.sapling),
+            "galls_left": self.galls_left,
             "mobs": [
                 {"id": m.id, "kind": m.kind, "pos": [m.x, m.y, m.z], "health": m.health, "act": m.act}
                 for m in self.mobs
@@ -457,6 +467,8 @@ class Game:
         drop = BLOCKS[ID[name]].drop
         self._set(i, ID["bare_bush"] if name == "berry_bush" else AIR)
         self._event("break", block=name)
+        if name == "gall":
+            self._event("gall", left=self.galls_left)
         if drop:
             self._give(p, *drop)
         elif name in {"leaves", "amber_leaves"} and self.rng.below(12) == 0:
@@ -809,16 +821,16 @@ class Game:
     # --- The Gnaw: a giant worm that eats the roots ------------------------------------------------------
 
     def _wake(self) -> None:
+        """The worm leaves its lair for whoever has cut the last gall."""
+        if self.step_count % 4 or self.galls_left or all(p.y >= SEAL_LOW for p in self.players):
+            return
         lx, ly, lz = self.world.lair
-        for p in self.players:
-            if p.y < SEAL_LOW and (p.x - lx) ** 2 + (p.z - lz) ** 2 <= 100:
-                coil = [(lx + dx, 3, lz + dz) for dx, dz in _COIL[: SEGMENTS + 1]]
-                self.boss = Boss("circle", self.step_count + BOSS_PHASES["circle"], (lx, ly, lz), coil)
-                self._add("gnaw", *coil[0])
-                for spot in coil[1:]:
-                    self._add("gnaw_segment", *spot)
-                self._event("boss", phase="wake")
-                return
+        coil = [(lx + dx, 3, lz + dz) for dx, dz in _COIL[: SEGMENTS + 1]]
+        self.boss = Boss("circle", self.step_count + BOSS_PHASES["circle"], (lx, ly, lz), coil)
+        self._add("gnaw", *coil[0])
+        for spot in coil[1:]:
+            self._add("gnaw_segment", *spot)
+        self._event("boss", phase="wake")
 
     def _boss_turn(self, boss: Boss) -> None:
         body = [m for m in self.mobs if m.kind in {"gnaw", "gnaw_segment"}]
@@ -836,10 +848,11 @@ class Game:
         if boss.phase == "stunned":
             return
         if boss.phase == "circle":
-            if step % 2:
+            if step % 2 and abs(p.x - head.x) + abs(p.z - head.z) < 16:
                 return
-            # Eight waypoints around the player, one after the other.
-            wx, wz = _RING[step // 6 % len(_RING)]
+            # Far away it comes straight on. Near, it follows eight waypoints.
+            near = abs(p.x - head.x) + abs(p.z - head.z) < 16
+            wx, wz = _RING[step // 6 % len(_RING)] if near else (0, 0)
             aim = (p.x + wx, min(11, p.y + 3), p.z + wz)
         else:
             aim = boss.aim

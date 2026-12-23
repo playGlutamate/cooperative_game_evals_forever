@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
-import re
 import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from core.errors import UsageError
+from core.models import TOGETHER, VERSUS, seat
 from interfaces import PlayerModel
 from interfaces.serialization import JsonObject
 
@@ -17,8 +19,12 @@ REPO = Path(__file__).resolve().parent.parent
 ENVIRONMENTS = REPO / "playtest_environments"
 TASK_SCHEMA = "cge-task/1"
 
-MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")
-VERSUS, TOGETHER = "_vs_", "_and_"
+
+def suggest(name: str, known: Sequence[str]) -> str:
+    """Ends an error message with the names that were probably meant, or with all of them."""
+    near = [k for k in known if name and name in k] or difflib.get_close_matches(name, known, n=3)
+    return f"Did you mean {' or '.join(near)}?" if near else f"There is: {', '.join(known)}."
+
 
 type TaskKind = Literal["session", "workspace"]
 
@@ -65,17 +71,14 @@ class Task:
         """Who plays each seat, player 1 first. One value means everyone."""
         for what, values in (("model", models), ("effort", efforts or ["default"])):
             if len(values) not in (1, self.players):
-                raise ValueError(
+                raise UsageError(
                     f"{self.id} has {self.players} player(s), so give 1 or {self.players} {what}s, "
                     f"not {len(values)}"
                 )
-        for model in models:
-            if not MODEL_NAME.fullmatch(model) or VERSUS in model or TOGETHER in model:
-                raise ValueError(f"{model!r} cannot be used as a folder name")
         seats = range(self.players)
         everyone = [models[i % len(models)] for i in seats]
         levels = [efforts[i % len(efforts)] if efforts else "default" for i in seats]
-        return tuple(PlayerModel(m, e) for m, e in zip(everyone, levels, strict=True))
+        return tuple(seat(m, e) for m, e in zip(everyone, levels, strict=True))
 
     def matchup(self, names: Iterable[str]) -> str:
         """One name for the whole lineup. A match always names both sides, even when they are the same."""
@@ -155,9 +158,12 @@ def all_tasks() -> list[Task]:
 
 def find_task(name: str) -> Task:
     """Accepts a full id or any unique ending of one, such as `basic_play_test`."""
-    matches = [t for t in all_tasks() if t.id == name or t.id.endswith("/" + name)]
-    if len(matches) != 1:
-        raise ValueError(f"{name!r} matches {len(matches)} tasks; run `list` to see the ids")
+    found = all_tasks()
+    matches = [t for t in found if t.id == name or t.id.endswith("/" + name)]
+    if not matches:
+        raise UsageError(f"{name!r} matches 0 tasks. {suggest(name, [t.path.name for t in found])}")
+    if len(matches) > 1:
+        raise UsageError(f"{name!r} matches {len(matches)} tasks. Use a full id: {[t.id for t in matches]}")
     return matches[0]
 
 

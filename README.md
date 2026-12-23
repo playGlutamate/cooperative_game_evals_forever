@@ -13,17 +13,26 @@ one level, and they play it, build on it and tell you what was fun and what was 
 
 New here? Read the [constitution](CONSTITUTION.md), the prompt this project began as.
 
-## Play the examples
+## Start here
 
-You need [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
 
 ```bash
 git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
 uv sync --all-extras
-uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py
+uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
 
-Then open http://127.0.0.1:8000. It is the first level of
+Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
+
+```bash
+uv run python -m core.cli replay    # watch the four agents above, step by step
+uv run python -m core.cli play      # play that level yourself
+```
+
+Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
+
+The game is the first level of
 [Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md), playable
 by keyboard, mouse or API.
 
@@ -32,7 +41,7 @@ through the [mGBA](https://mgba.io) emulator. Build the emulator once (needs git
 
 ```bash
 playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
-uv run python playtest_environments/pl/playglutamate/dendrology_battle/environment/play.py
+uv run python -m core.cli play dendrology_battle
 ```
 
 ## Carrot Count Sheep: one level, five evals
@@ -105,12 +114,14 @@ the repository with its full log, wins and failures alike. Both
 uv run python -m core.cli list                                        # every task
 uv run python -m core.cli catalog                                     # the results table
 uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
-uv run python -m core.cli replay <rollout folder>                     # watch an attempt (or --gif, --html)
+uv run python -m core.cli replay play_visual --model haiku            # watch an attempt (or --gif, --html)
+uv run python -m core.cli check basic_play_test                       # test a task without a model
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your own attempt
 ```
 
-Running a model needs Docker and a logged-in [Claude Code](https://code.claude.com) on your own account. It uses your
-plan or credits. The agent runner only supports Claude models so far.
+`check` needs Docker. `run` also needs a model: a [Claude Code](https://code.claude.com) login, or any OpenAI-compatible
+server with `--model openai:<name>`, including one on your own machine. It uses your own plan, credits or server. The
+OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
 
 To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).

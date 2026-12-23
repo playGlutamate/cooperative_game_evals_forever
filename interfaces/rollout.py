@@ -12,6 +12,9 @@ ROLLOUT_SCHEMA = "cge-rollout/1"
 REPLAY_SCHEMA = "cge-replay/1"
 VERDICT_SCHEMA = "cge-verdict/1"
 
+# The only harness there was before records named one.
+CLAUDE_HARNESS = "claude-agent-sdk"
+
 type RunStatus = Literal["completed", "timeout", "infra_error"]
 
 
@@ -146,13 +149,37 @@ class AgentUsage:
 
 @dataclass(frozen=True, slots=True)
 class PlayerModel:
-    """Who sat in one seat."""
+    """Who sat in one seat, and the harness that ran the model.
+
+    `requested` is the exact name asked for, when `model` had to be changed to work as a folder name. `server`
+    says who answered, when the harness can talk to more than one.
+    """
 
     model: str
     effort: str = "default"
+    harness: str = CLAUDE_HARNESS
+    requested: str | None = None
+    server: str | None = None
 
     def to_json(self) -> JsonObject:
-        return {"model": self.model, "effort": self.effort}
+        return {
+            "model": self.model,
+            "effort": self.effort,
+            "harness": self.harness,
+            "requested": self.requested,
+            "server": self.server,
+        }
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> PlayerModel:
+        requested, server = data.get("requested"), data.get("server")
+        return cls(
+            str(data["model"]),
+            str(data["effort"]),
+            str(data.get("harness", CLAUDE_HARNESS)),
+            None if requested is None else str(requested),
+            None if server is None else str(server),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +204,8 @@ class RolloutRecord:
     regraded_from: str | None = None
     # One per seat, player 1 first. Empty in records from before players could differ: everyone was `model`.
     players: tuple[PlayerModel, ...] = ()
+    # What ran the models. Results from different harnesses are never added up.
+    harness: str = CLAUDE_HARNESS
 
     def to_json(self) -> JsonObject:
         return {
@@ -197,4 +226,5 @@ class RolloutRecord:
             "has_replay": self.has_replay,
             "regraded_from": self.regraded_from,
             "players": [p.to_json() for p in self.players],
+            "harness": self.harness,
         }

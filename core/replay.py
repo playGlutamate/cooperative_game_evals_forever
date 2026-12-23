@@ -16,17 +16,45 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from core.errors import UsageError
 from core.probes import load_environment
-from core.rollouts import environment_directory, load_record, load_replay
+from core.rollouts import PostedRollout, environment_directory, load_catalog, load_record, load_replay
+from core.tasks import find_task
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 
 TEMPLATE = Path(__file__).resolve().parent / "replay_viewer" / "viewer.html"
+FIRST_WATCH = "multi_agent_4p"
 GIF_WIDTH = 384
 CAPTION_SIZE = 14
 STEP_MS = 350
 CLIP_MS = 120
 LAST_STEP_MS = 2000
+
+
+def find_rollout(name: str, model: str | None = None) -> Path:
+    """A rollout folder or replay.json as given, or the best game posted for a task: a win if there is one."""
+    path = Path(name)
+    if path.exists():
+        file = path / "replay.json" if path.is_dir() else path
+        if not file.is_file():
+            raise UsageError(
+                f"{name} has no replay.json: no game was played in it, so there is nothing to watch"
+            )
+        return path
+    if "/" in name and name.count("/") != 2:
+        raise UsageError(f"there is no folder or file at {name}")
+    task = find_task(name)
+    posted = load_catalog().select(task=task.id, model=model).rollouts
+
+    def merit(rollout: PostedRollout) -> tuple[bool, bool, str]:
+        return rollout.current, rollout.record.verdict.passed, rollout.record.started_at
+
+    watchable = sorted((r for r in posted if r.record.has_replay), key=merit)
+    if not watchable:
+        who = f" by a model called {model!r}" if model else ""
+        raise UsageError(f"no game has been posted for {task.path.name}{who}, so there is nothing to watch")
+    return watchable[-1].path
 
 
 def saved_frames(path: Path) -> list[Path]:
@@ -188,8 +216,11 @@ def make_server(html: str, port: int = 0) -> HTTPServer:
 
 
 def cmd_replay(args: argparse.Namespace) -> bool:
-    replay, record = open_replay(args.path)
-    frames = saved_frames(args.path)
+    path = find_rollout(args.path, args.model)
+    replay, record = open_replay(path)
+    frames = saved_frames(path)
+    if record:
+        print(f"{record.task} by {record.model}: {record.verdict.summary}")
     if args.html:
         args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
         print(f"wrote {args.html}")
@@ -212,7 +243,11 @@ def cmd_replay(args: argparse.Namespace) -> bool:
 
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     replay = commands.add_parser("replay", help="watch a recorded game, or export it")
-    replay.add_argument("path", type=Path, help="a rollout folder or a replay.json")
+    replay.add_argument(
+        "path", nargs="?", default=FIRST_WATCH,
+        help=f"a task name, a rollout folder or a replay.json. Default: {FIRST_WATCH}",
+    )  # fmt: skip
+    replay.add_argument("--model", help="with a task name: any part of the model to watch")
     replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
     replay.add_argument("--gif", type=Path, metavar="FILE", help="write an animated GIF")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
