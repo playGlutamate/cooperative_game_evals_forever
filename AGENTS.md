@@ -31,7 +31,7 @@ https://docs.astral.sh/uv/ first.
 | Play a game | Step 4 |
 | Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
-| Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
+| Have Codex, Gemini CLI or another agent attempt a task | [docs/your-agent.md](docs/your-agent.md). It uses the person's plan: ask them first |
 | Write a bot for a game | [docs/first-bot.md](docs/first-bot.md), seven small steps. No Docker, key or account |
 | Change or add something | Step 7 |
 
