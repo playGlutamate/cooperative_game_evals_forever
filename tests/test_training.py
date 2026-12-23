@@ -83,10 +83,10 @@ def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path):
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
 def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
     """A shell script starts the command, deaf to Ctrl+C, and only that one process is told to stop."""
-    folder = tmp_path / "bot"
+    folder, said = tmp_path / "bot", tmp_path / "said.txt"
     port = own_port()
     command = f"'{sys.executable}' -m core.cli train deeproot --quick --rounds 50 --no-open"
-    script = f"{command} --out '{folder}' --port {port} > /dev/null 2>&1 & echo $!"
+    script = f"{command} --out '{folder}' --port {port} > '{said}' 2>&1 & echo $!"
     root = Path(training.__file__).parent.parent
     pid = int(subprocess.run(["sh", "-c", script], cwd=root, stdout=subprocess.PIPE, check=True).stdout)
     end = time.monotonic() + 90
@@ -96,6 +96,8 @@ def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
     os.kill(pid, stop)
     end = time.monotonic() + 40
     while training.play.listening(port):
-        assert time.monotonic() < end, "the page is still there"
+        # A last line that is not "stop" means that the trainer never heard it.
+        lines = (folder / "rounds.jsonl").read_text()[-300:]
+        assert time.monotonic() < end, f"the page is still there. {lines}\n{said.read_text()[-2000:]}"
         time.sleep(0.05)
     assert json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1]) == {"kind": "stop"}
