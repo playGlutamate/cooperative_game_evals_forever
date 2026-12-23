@@ -87,8 +87,9 @@ project began as a prompt: read it in the [constitution](CONSTITUTION.md).
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-One attempt per model on every task run so far, so this shows that the tasks work, not how the models rank. Every attempt is here with
-its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
+One attempt per model on every task run so far, Opus at high effort and Haiku at its default. So this shows that the tasks
+work, not how the models rank. Every attempt is here with its full log, wins and failures alike:
+[what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
 
 ```bash
 # watch the four agents at the top of this page win
