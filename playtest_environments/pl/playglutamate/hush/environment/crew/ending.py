@@ -40,7 +40,7 @@ def gave_away(states: Sequence[JsonObject]) -> str:
     last = len(states) - 1
     before, after = states[-2], states[-1]
     if after["sub"] == before["beast"]:
-        if before["sub"] == before["beast"]:
+        if len(after["sub_path"]) == 1:
             return "The beast had finished chewing, and you were still beside it."
         return "You steered right into it."
     found = followed(states, last)

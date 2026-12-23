@@ -51,7 +51,7 @@ def test_every_end_says_what_the_log_says():
             said.add(shown["why"].split()[0])
             before = states[-2]
             assert ("steered" in shown["why"]) == (
-                last["sub"] == before["beast"] and before["sub"] != before["beast"]
+                last["sub"] == before["beast"] and len(last["sub_path"]) > 1
             )
     assert "What" in said
 
@@ -70,9 +70,14 @@ def test_each_way_to_be_caught_has_its_own_words():
     vent = {"source": "vent", "at": [0, 1], "loudness": 16}
     assert "a vent that rang" in gave_away(bitten(after={"sounds": [vent, engine]}))
     assert "on its way home" in gave_away(bitten(before={"mood": "returning"}))
-    assert "steered right into it" in gave_away(bitten(after={"sub": [5, 1], "beast": [5, 1]}))
+    assert "steered right into it" in gave_away(
+        bitten(after={"sub": [5, 1], "beast": [5, 1], "sub_path": [[4, 1], [5, 1]]})
+    )
     beside = {"sub": [5, 1], "beast": [5, 1]}
-    assert "still beside it" in gave_away(bitten(before=beside, after=beside))
+    stayed, left_and_returned = [[5, 1]], [[5, 1], [5, 2], [5, 1]]
+    assert "still beside it" in gave_away(bitten(before=beside, after=beside | {"sub_path": stayed}))
+    came_back = bitten(before=beside, after=beside | {"sub_path": left_and_returned})
+    assert "steered right into it" in gave_away(came_back)
 
 
 def test_a_won_dive_counts_its_bites():
