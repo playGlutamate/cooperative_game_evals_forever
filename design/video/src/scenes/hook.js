@@ -9,6 +9,8 @@ const STAGE = { x: 700, y: -20, scale: 1 };
 const SHELF = { x: 96, y: 204, scale: 0.525 };
 const PEN = [4, 4];
 const STEPS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+// When "Agents playtest your games" takes over from the opening line.
+const CLAIM = 2 * BEAT;
 const CARD = 2 * BAR;
 const FOUR = CARD + BEAT / 2;
 // The end of the four agents' winning run: the step it is on at each time. Sheep 3, 2 and 1 and then an agent reach the pen
@@ -134,8 +136,14 @@ export default {
     ctx.clip();
     this.board(ctx, t, env, blend(this.team, step), { tags: 1, at, front: () => landed !== undefined && this.ring(ctx, t - landed) });
     ctx.restore();
-    const lines = [["Open source", 372], ["playtest", 524], ["framework", 656], ["for all gamers", 772, COLOR.hot]];
-    for (const [text, y, fill] of lines) headline(ctx, text, 92, y, fit(ctx, text, 572), { fill, align: "left" });
+    const second = t >= CLAIM - 1e-6;
+    const lines = second
+      ? [["Agents", 400, COLOR.hot], ["playtest", 556], ["your games", 690]]
+      : [["Open source", 372], ["playtest", 524], ["framework", 656], ["for all gamers", 772, COLOR.hot]];
+    const k = second ? ramp(t, CLAIM - 0.02, CLAIM + 0.18) : 1;
+    ctx.globalAlpha = Math.min(1, 0.3 + k * 2.5);
+    for (const [text, y, fill] of lines) headline(ctx, text, 92, y + 26 * (1 - out(k)), fit(ctx, text, 572), { fill, align: "left" });
+    ctx.globalAlpha = 1;
   },
 
   /** The green ring round the pen, `since` seconds after something reached it. */

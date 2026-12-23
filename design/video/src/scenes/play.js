@@ -18,6 +18,7 @@ const LOSS = at(5);
 const RETHINK = LOSS + 0.12;
 const SWAP = [RETHINK + 0.45, RETHINK + 0.9];
 const WON = at(9);
+const REPORT = WON + 0.25;
 // [input number, time]. Inputs between two marks are spread evenly.
 const MARKS = [[1, 0.82], [9, 1], [10, 1.3], [LOST, LOSS], [RESTART, SWAP[1]], [WIN - 1, WON - 0.1], [WIN, WON]];
 const TIMES = Array.from({ length: WIN + 1 }, (_, i) => {
@@ -30,6 +31,9 @@ const ringed = (n) => [10, LOST, RESTART, WIN].includes(n);
 // Messages the model wrote, in transcript.jsonl: the first between inputs 9 and 10, the second between 17 and 18.
 const FIRST = { when: "plan after 9 inputs", lines: ["\u201c...deliver them in order:", "1, then 2, then 3.\u201d"] };
 const SECOND = { when: "reasoning after 17 inputs", lines: ["\u201cPutting sheep 1 in first", "loses the game...", "I'll try 3, 2, 1.\u201d"] };
+
+// From the playtest report in its final message.
+const NOTE = { when: "playtest report", lines: ["\u201c\u2018Put # here\u2019", "doesn't mention order\u201d"] };
 
 let run;
 /** When each sheep goes into the pen on the last try: { 3: time, 2: time, 1: time }. */
@@ -216,7 +220,8 @@ export default {
     backdrop(ctx, 1370, 540);
     gameWindow(ctx, t, n, env);
     if (t < RETHINK) words(ctx, t, FIRST, PLAN);
-    else words(ctx, t, SECOND, RETHINK);
+    else if (t < REPORT) words(ctx, t, SECOND, RETHINK);
+    else words(ctx, t, NOTE, REPORT);
     if (n === LOST) lost(ctx, t - LOSS);
     order(ctx, t, env);
     if (n && t < WON) caption(ctx, [["Input ", COLOR.paper], [String(n), COLOR.hot]], 96, 975, 96);
