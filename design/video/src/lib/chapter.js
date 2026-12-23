@@ -18,16 +18,15 @@ function word(ctx, text, x, y, size, color) {
 
 /**
  * "CHALLENGE 1" above "PLAY IT", `t` seconds into its scene. It slams in at the centre and by 0.75 s it has docked at
- * the top left as one line, where it stays. A line too long for that corner docks as "4  CHANGE THE GAME". While it is
- * at the centre it hides the picture behind it: draw it last.
+ * the top left as one line, where it stays. A line too long for that corner docks as "4  CHANGE THE GAME". It hides
+ * the picture until it has docked, and the picture is clear by 0.8 s: draw it last.
  */
 export function chapter(ctx, t, number, verb) {
   if (t < 0) return;
-  const dock = inOut(ramp(t, 0.5, 0.75));
   const slam = lerp(1.14, 1, out(ramp(t, 0, 0.18)));
   ctx.save();
-  if (dock < 1) {
-    ctx.globalAlpha = 1 - ramp(dock, 0.55, 1);
+  if (t < 0.8) {
+    ctx.globalAlpha = 1 - ramp(t, 0.7, 0.8);
     ctx.fillStyle = COLOR.ink;
     ctx.fillRect(0, 0, 1920, 1080);
   }
