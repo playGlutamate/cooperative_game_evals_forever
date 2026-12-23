@@ -23,7 +23,7 @@ const FLAT = 86;
 const LOW = -20;
 const PEN = [4, 4];
 // The map: x, y, tile size.
-const MAP = [960 - 4 * 84, 100, 84];
+const MAP = [960 - 4 * 78, 122, 78];
 
 // Where each photo lands: centre x, centre y, tilt. Both piles keep clear of the map and the captions.
 const SLOTS = [

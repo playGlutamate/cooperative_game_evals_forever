@@ -142,7 +142,7 @@ function words(ctx, t, { label, text }, start, end = Infinity) {
   if (t < start || t > end) return;
   ctx.save();
   ctx.globalAlpha *= 1 - ramp(t, end - 0.12, end);
-  quote(ctx, t - start, { x: LEFT, y: 205, width: 860, label, text, size: 50 });
+  quote(ctx, t - start, { x: LEFT, y: 220, width: 860, label, text, size: 50 });
   ctx.restore();
 }
 
