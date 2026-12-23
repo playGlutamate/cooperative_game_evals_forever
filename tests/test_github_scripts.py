@@ -89,6 +89,27 @@ def test_a_link_cannot_say_that_it_is_not_to_be_fetched(linked):
     assert (clone / LINK / "rules.py").is_file()
 
 
+def test_a_link_cannot_hide_that_it_moved(linked):
+    _, clone = linked
+    git(clone, "config", "--file", ".gitmodules", f"submodule.{LINK}.ignore", "all")
+    git(clone, "commit", "-am", "ignore")
+    git(clone, "update-index", "--cacheinfo", f"160000,{'1' * 40},{LINK}")
+    git(clone, "commit", "-m", "move to a commit that nobody has")
+    done = fetch(clone, "HEAD^1")
+    assert done.returncode == 1 and "::error::" in done.stdout
+
+
+def test_a_name_with_an_accent_is_a_name(linked):
+    theirs, clone = linked
+    name = "playtest_environments/so/someone/jeu_\u00e9"
+    git(clone, "submodule", "add", theirs.as_uri(), name)
+    git(clone, "commit", "-m", "link")
+    shutil.rmtree(clone / name)
+    (clone / name).mkdir()
+    done = fetch(clone, "HEAD^1")
+    assert done.returncode == 0 and "::" not in done.stdout and (clone / name / "rules.py").is_file()
+
+
 def test_a_game_that_is_gone_does_not_stop_a_link_to_another(linked, tmp_path):
     theirs, clone = linked
     other = tmp_path / "other"

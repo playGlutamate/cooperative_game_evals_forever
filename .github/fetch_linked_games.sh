@@ -15,13 +15,13 @@ address() {
 }
 
 # Git's own list of links, because .gitmodules can lack one: `git add` on a folder with its own .git makes such a link.
-git ls-files -s | sed -n 's/^160000 [0-9a-f]* [0-9]	//p' | while read -r path; do
+git -c core.quotePath=false ls-files -s | sed -n 's/^160000 [0-9a-f]* [0-9]	//p' | while read -r path; do
 	url=$(address --file .gitmodules)
 	# Git also says that all is well when .gitmodules tells it to fetch nothing, so look whether the game is there.
 	if [ -n "$url" ] && git submodule update --init --checkout --depth 1 -- "$path" </dev/null && [ -e "$path/.git" ]; then
 		continue
 	fi
-	if [ -n "$since" ] && { ! git diff --cached --quiet "$since" -- "$path" || [ "$url" != "$(address --blob "$since:.gitmodules")" ]; }; then
+	if [ -n "$since" ] && { ! git diff --cached --ignore-submodules=none --quiet "$since" -- "$path" || [ "$url" != "$(address --blob "$since:.gitmodules")" ]; }; then
 		if [ -z "$url" ]; then
 			echo "::error::$path is a git repository of its own. Remove its .git folder and add it again, or link it with git submodule add."
 		else
