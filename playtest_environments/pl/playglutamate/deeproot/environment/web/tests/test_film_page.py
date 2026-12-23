@@ -2,6 +2,7 @@ import gzip
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,6 +60,16 @@ def test_a_real_run_becomes_a_page():
     assert "synthetic" not in json.loads(recorded.read_bytes())
     page = load("film_page").build_page(recorded.read_bytes(), 'Played by "a bot" <b>')
     assert 'data-note="Played by &quot;a bot&quot; &lt;b&gt;"' in page
+
+
+def test_a_page_never_hides_that_nobody_knows_who_played(tmp_path):
+    film, page = WEB.parent / "films" / "first_win.json", tmp_path / "page.html"
+    command = [sys.executable, str(WEB / "film_page.py"), str(film), str(page)]
+    assert "--note" in subprocess.run(command, capture_output=True, text=True, check=True).stderr
+    assert "It is not stated who played" in page.read_text()
+    assert not subprocess.run(
+        [*command, "--note", "A bot"], capture_output=True, text=True, check=True
+    ).stderr
 
 
 def names_in(source, table):

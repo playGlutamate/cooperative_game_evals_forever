@@ -13,6 +13,10 @@ description = "Extend a working game with a new mechanic that plays correctly al
 title = "Multi-view 3D spatial reasoning"
 description = "Combine several partial views of a 3D scene into one correct model of the space."
 
+[capabilities.visual_localisation]
+title = "Visual localisation"
+description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
+
 [capabilities.multi_agent_coordination]
 title = "Multi-agent coordination and swarms"
 description = "Separate agents reach a shared goal that none of them could reach alone."
