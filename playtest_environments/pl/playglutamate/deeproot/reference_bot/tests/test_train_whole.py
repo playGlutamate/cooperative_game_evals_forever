@@ -109,14 +109,15 @@ def test_the_bot_learns_what_is_missing_from_the_game_alone():
 
 
 def test_one_life_teaches_a_senseless_plan_something():
-    """It begins with a wish for a stone pick and nothing else, and ends with the way to it."""
+    """It wishes for a stone pick and nothing else. The game says what that needs, and what planks need."""
     plan = train_whole.with_wishes(dict.fromkeys(LIMITS, 8.0) | dict.fromkeys(FIGHT, 0.0), ["stone_pick"])
     assert train_whole.life((plan, 1003, 3000, 1500))["reached"] == 0
     taught = plan
     for seed in range(1003, 1006):
         _, taught = train_whole.lesson((taught, seed, 3000, 1500, seed))
-    assert {"stone", "plank", "workbench", "stone_pick"} <= set(in_order(taught))
-    assert taught != plan
+    order = in_order(taught)
+    assert {"log", "plank", "stone", "stone_pick"} <= set(order)
+    assert order.index("log") < order.index("plank") < order.index("stone_pick")
 
 
 def test_a_wish_in_vain_is_set_aside():
