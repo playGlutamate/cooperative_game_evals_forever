@@ -21,5 +21,6 @@ Each page works on its own, and its code is tested.
 | Use the tasks or the attempts in your own research | [For researchers](research.md) |
 | Watch, check or search recorded attempts | [Rollouts](rollouts.md) |
 | Understand how the repository fits together | [Architecture](architecture.md) |
+| Answer a pull request, as a maintainer | [When a pull request arrives](reviewing.md) |
 
 The rules for a pull request are in [CONTRIBUTING](../CONTRIBUTING.md).
