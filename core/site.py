@@ -98,8 +98,8 @@ def _opening(words: str) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
 <p>{words}</p>
-<p class="ways"><a href="{ADD}">Add your own game</a> <a href="#records">Beat a record</a>
-<a href="{REPOSITORY}">Source on GitHub</a></p>
+<p class="ways"><a href="{ADD}">Add your game</a> <a href="#records">Beat a record</a>
+<a href="{REPOSITORY}">GitHub</a></p>
 """
 
 
