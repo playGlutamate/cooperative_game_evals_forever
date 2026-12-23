@@ -5,7 +5,7 @@ Pick the way in that suits you:
 | You want to | Start here |
 |---|---|
 | Play, and say what confused you | [Playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code |
-| Design a level in a text file | [Community levels](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), no code |
+| Design a level in a text file | [Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md): throw a comet through rings. [Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md): push sheep in order. No code |
 | Beat a record | [Three boards](docs/records.md), by hand, with a program or with your coding agent |
 | Do something small | [First contributions](docs/first-contributions.md) |
 | Write a bot that plays a game | [Your first bot](docs/first-bot.md) |
