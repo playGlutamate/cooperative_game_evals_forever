@@ -300,3 +300,20 @@ def test_a_half_written_board_does_not_hide_the_games(repo):
     assert gallery.Gallery().html().count("The biggest pebble") == 1, "no folder of entries yet"
     shutil.rmtree(whole / "task")  # A board without its task has no picture to show.
     assert "Records to beat" not in gallery.Gallery().html()
+
+
+def test_a_link_to_a_game_leads_to_all_of_it(repo):
+    page = gallery.Gallery().html()
+    assert 'href="#counter"' in page
+    assert re.findall(r'<(\w+)[^>]* id="counter"', page) == ["section"], "not to the title below the picture"
+
+
+def test_tasks_without_an_attempt_are_told_once_for_the_game(repo):
+    page = gallery.Gallery().html()
+    assert "No attempt at 1 of these 2 is posted yet" in page and "claude-test-1 passed" in page
+    shutil.rmtree(repo.task.rollouts)
+    page = gallery.Gallery().html()
+    assert page.count("posted yet") == page.count("open “Give it to a model”") == 1
+    assert "No attempt at these 2 is posted yet" in page
+    shutil.rmtree(repo.task.path)
+    assert "No attempt at it is posted yet" in gallery.Gallery().html()
