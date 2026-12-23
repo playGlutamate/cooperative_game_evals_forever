@@ -159,6 +159,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   #choice .runs { grid-template-columns: 1fr; gap: 8px; } #choice h1 { font-size: 24px; } #choice th, #choice td { padding: 4px 10px; } #choice td:last-child { width: 26%; }
   #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { right: 14px; left: 14px; width: auto; max-height: 45dvh; }
   body.live #controls { flex-wrap: wrap; } body.live #tools button { padding: 5px 9px; }
+  #craft:not([hidden]) ~ #pad { display: none; }
   #say { bottom: 230px; width: max-content; max-width: 86vw; }
 }
 @media (max-aspect-ratio: 1) {
