@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(HERE), str(HERE.parent / "environment")]
+sys.path[:0] = [str(HERE), str(HERE / "baselines"), str(HERE.parent / "environment")]
 
 import train  # noqa: E402
 from bot import DEFAULTS, Bot, trained  # noqa: E402
+from hand_fight import HandFight  # noqa: E402
 
 CURVE = json.loads((HERE / "training" / "curve.json").read_text())
 ROWS = CURVE["rows"]
@@ -53,6 +54,16 @@ def test_the_recorded_runs_are_what_the_checkpoints_play(number):
         played.append(bot.act(game.observe()))
         game.step(played[-1]["name"], played[-1].get("args"))
     assert json.loads(json.dumps(played)) == json.loads(path.read_text())
+
+
+def test_the_recorded_run_of_the_hand_written_fight_is_real():
+    path = HERE.parent / "environment" / "films" / "seed4242_hand_fight.actions.json"
+    game, bot, played = train.Game(4242), HandFight({}), []
+    while game.status == "playing":
+        played.append(bot.act(game.observe()))
+        game.step(played[-1]["name"], played[-1].get("args"))
+    assert json.loads(json.dumps(played)) == json.loads(path.read_text())
+    assert (game.status, len(game.milestones), game.step_count) == ("lost", 7, 1486)
 
 
 def test_the_comparison_used_the_declared_seeds():
