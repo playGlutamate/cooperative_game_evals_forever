@@ -77,6 +77,13 @@ def read_level(text: str) -> Level:
     return Level(settings["title"], settings["by"], board)
 
 
+def open_level(file: Path) -> Level:
+    try:
+        return read_level(file.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise LevelError(f"there is no file at {file}") from error
+
+
 def _key(board: Board) -> Key:
     return board.players[0], tuple(sorted(board.sheep.items())), board.next_needed
 
@@ -195,7 +202,7 @@ def film(file: Path, path: tuple[str, ...]) -> Replay:
 
 
 def report(file: Path, *, spoil: bool = False) -> None:
-    level = read_level(file.read_text(encoding="utf-8"))
+    level = open_level(file)
     solution = solve(level.board)
     print(f"ok   {level.title}, by {level.author}")
     print(f"     shortest win: {len(solution.path)} moves" + (f", {solution.letters}" if spoil else ""))
@@ -205,7 +212,7 @@ def report(file: Path, *, spoil: bool = False) -> None:
 def play(file: Path, port: int) -> None:
     from carrot_count_sheep.server import GameServer
 
-    level = read_level(file.read_text(encoding="utf-8"))
+    level = open_level(file)
     try:
         server = GameServer(port)
     except OSError as error:
@@ -247,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             from core.replay import build_gif
 
-            solution = solve(read_level(args.file.read_text(encoding="utf-8")).board)
+            solution = solve(open_level(args.file).board)
             args.output.write_bytes(build_gif(film(args.file, solution.path)))
             print(f"wrote {args.output}")
     except (LevelError, OSError, UnicodeDecodeError) as error:

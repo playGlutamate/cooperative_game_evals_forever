@@ -65,6 +65,12 @@ def test_problems_are_explained(text, reason, tmp_path, capsys):
     assert reason in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("command", [["check"], ["play"]])
+def test_a_wrong_path_is_explained(command, tmp_path, capsys):
+    assert tool.main([*command, str(tmp_path / "nope.txt")]) == 1
+    assert "there is no file at" in capsys.readouterr().out
+
+
 def test_a_search_that_grows_too_large_stops():
     with pytest.raises(tool.LevelError, match="smaller"):
         tool.solve(tool.read_level(LEVELS[0].read_text(encoding="utf-8")).board, limit=10)
