@@ -1,6 +1,6 @@
 # Constitution
 
-*This project started as a prompt. This is that prompt, lightly edited for publication: one section was removed and the closing list of criteria was reworded.*
+*This project started as a prompt. This is that prompt, with one section removed for publication.*
 
 ---
 
@@ -49,14 +49,14 @@ playtest_environments/pl/playglutamate
 
 The library should meet all of these criteria, as a open source github repository. 
 
-* One base RL environment class that very different kinds of environments can extend
-* A clearly specified interface between models and tools in sandboxes, including exactly how data is serialized
-* Sandbox features, worked out with whoever maintains the runtime, that keep agentic coding tasks honest
-* Early-warning checks that notice when a sandbox breaks or changes behavior
-* A defined life for every dataset: how it is created, versioned, maintained and retired
-* Strongly typed data structures in place of loose ones, migrated without breaking experiments already using them
-* Lint and style rules that make code easy to check automatically and make silent bugs hard for human or LLM reviewers to miss
-* A shared catalog where researchers can find and reuse each other's data
+* Design a base RL environment abstraction general enough to be subclassed across a wide range of environments
+* Design a model-tool interface for sandboxed agentic environments that has explicit serialization semantics
+* Partner with the platform teams that own the sandbox runtime to specify low-level features that improve the integrity of agentic coding tasks
+* Design probes that catch sandbox regressions early
+* Design the lifecycle and maintenance scheme for a production dataset
+* Lead a research code refactor replacing loosely structured data containers with equivalents that carry stronger correctness guarantees, without breaking the experiments that depend on them
+* Design lint rules and code-style requirements that favor statically verifiable patterns — including patterns less likely to be overlooked by an LLM reviewing or writing the code — to shrink the surface area for silent bugs
+* Build the access layer that lets researchers discover and reuse data artifacts across teams
 
 Please confirm this makes sense, initialize the repo with this as the constituion verbatim, and push to my github account. 
 
