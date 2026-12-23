@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/wickerwood/best_line"
+version = "1.0.0"
+title = "Find the best line in six card fights"
+kind = "workspace"
+capabilities = ["exact_planning"]
+
+[agent]
+players = 1
+max_turns = 100
+timeout_sec = 2700
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/lines.json"]
+
+[verifier]
+timeout_sec = 60
