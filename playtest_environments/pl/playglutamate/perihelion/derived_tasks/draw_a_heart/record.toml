@@ -1,6 +1,6 @@
 schema = "cge-record/1"
 title = "The truest heart"
-goal = "How far a comet's trail strays from a perfect heart, on average."
+goal = "The least that a comet's trail strays from a perfect heart, on average."
 make = "planets whose gravity makes one comet draw a heart"
 programs = ["search"]  # entries by programs of ours, not by people
 unit = "units off"

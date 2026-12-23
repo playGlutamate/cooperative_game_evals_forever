@@ -1,0 +1,139 @@
+import gzip
+import json
+import re
+import shutil
+import sys
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+WEB = Path(__file__).resolve().parent.parent
+sys.path[:0] = [] if str(WEB) in sys.path else [str(WEB)]
+
+import training_page  # noqa: E402
+
+START = {"kind": "start", "schema": training_page.SCHEMA, "settings": {"keep": 1}, "fight_rounds": 8}
+
+
+def a_round(number):
+    return {"kind": "round", "round": number, "film": {"file": f"films/{number:03}.json"}}
+
+
+def write(folder, *lines, end="\n"):
+    text = "\n".join(json.dumps(line) for line in lines) + end
+    (folder / "rounds.jsonl").write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def folder(tmp_path):
+    (tmp_path / "films").mkdir()
+    for number in range(3):
+        shutil.copy(WEB.parent / "films" / "first_win.json", tmp_path / "films" / f"{number:03}.json")
+    return tmp_path
+
+
+@pytest.fixture
+def ask(folder):
+    server = training_page.TrainingServer(folder, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def get(path, **headers):
+        try:
+            with urllib.request.urlopen(
+                urllib.request.Request(server.url + path, headers=headers), timeout=10
+            ) as answer:
+                return answer.status, answer.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
+    yield get
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_page_may_be_opened_before_the_trainer_has_written_anything(tmp_path):
+    news = training_page.Training(tmp_path / "not yet").news()
+    assert (news["run"], news["next"], news["lines"]) == ("", 0, [])
+
+
+def test_only_whole_lines_are_told_and_each_of_them_once(folder):
+    training = training_page.Training(folder)
+    write(folder, START, a_round(0), end="")
+    first = training.news()
+    assert first["lines"] == [START], "the second line is still being written"
+    write(folder, START, a_round(0), a_round(1))
+    second = training.news(first["next"], first["run"])
+    assert second["from"] == first["next"]
+    assert second["lines"] == [a_round(0), a_round(1)]
+    assert training.news(second["next"], second["run"])["lines"] == []
+
+
+def test_a_training_that_goes_on_from_an_earlier_line_is_told_from_the_start(folder):
+    training = training_page.Training(folder)
+    write(folder, START, a_round(0), a_round(1))
+    seen = training.news()
+    write(folder, START, a_round(0))
+    again = training.news(seen["next"], seen["run"])
+    assert again["from"] == 0
+    assert again["lines"] == [START, a_round(0)]
+
+
+def test_another_training_is_told_from_the_start(folder):
+    training = training_page.Training(folder)
+    write(folder, START, a_round(0))
+    seen = training.news()
+    other = START | {"fight_rounds": 9}
+    write(folder, other, a_round(0))
+    again = training.news(seen["next"], seen["run"])
+    assert again["run"] != seen["run"]
+    assert again["lines"] == [other, a_round(0)]
+
+
+def test_the_server_gives_the_page_the_lines_and_the_films(folder, ask):
+    write(folder, START, a_round(0))
+    status, page = ask("/")
+    assert status == 200
+    assert b"connect-src 'self'" in page
+    assert not re.search(rb"<script[^>]*\ssrc=|<link\b", page)
+    assert json.loads(ask("/news?after=0&run=")[1])["lines"] == [START, a_round(0)]
+    film = json.loads(gzip.decompress(ask("/film/0")[1]))
+    assert film["schema"] == "deeproot-film/1"
+    assert ask("/film/2")[0] == 404, "no line names it yet"
+
+
+@pytest.mark.parametrize("path", ["/film/x", "/news?after=x"])
+def test_a_strange_question_is_refused(folder, ask, path):
+    write(folder, START)
+    assert ask(path)[0] == 400
+
+
+def test_another_site_cannot_read_the_training(folder, ask):
+    write(folder, START)
+    assert ask("/news", Host="example.com")[0] == 403
+    assert ask("/news", Origin="https://example.com")[0] == 403
+
+
+def test_no_film_from_outside_the_folder(folder, ask):
+    outside = a_round(0) | {"film": {"file": "../secret.json"}}
+    (folder.parent / "secret.json").write_text("{}")
+    write(folder, START, outside)
+    assert ask("/film/0")[0] == 404
+
+
+def test_other_data_is_refused(folder):
+    write(folder, START | {"schema": "something-else/1"})
+    with pytest.raises(ValueError, match="deeproot-training/1"):
+        training_page.Training(folder).news()
+
+
+def test_one_file_holds_every_line_and_the_first_and_the_last_film(folder):
+    lines = [START, *map(a_round, range(3)), {"kind": "test", "note": "</script>"}]
+    write(folder, *lines)
+    page = training_page.page_of(folder)
+    told = json.loads(re.search(r'id="training-data">(.+?)</script>', page)[1])
+    assert told["lines"] == lines
+    assert set(told["films"]) == {"0", "2"}
+    assert "connect-src" not in page
