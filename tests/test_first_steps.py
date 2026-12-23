@@ -266,7 +266,12 @@ def test_doctor_warns_of_a_long_folder_on_windows_only():
 
 
 def test_git_keeps_the_line_ends_that_task_hashes_are_made_of():
-    assert (REPO / ".gitattributes").read_text("utf-8") == "* text=auto eol=lf\n"
+    lines = (REPO / ".gitattributes").read_text("utf-8").splitlines()
+    assert [line for line in lines if line and not line.startswith("#")] == [
+        "* text=auto eol=lf",
+        # Only what agents handed in, which no task hash covers.
+        "playtest_environments/**/rollouts/*/*/submission/** -text",
+    ]
 
 
 def test_posted_attempts_match_their_tasks_on_this_machine():

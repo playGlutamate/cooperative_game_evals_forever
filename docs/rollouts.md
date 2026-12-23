@@ -8,6 +8,7 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
   rollout.json                 task version and hash, model, harness, verdict, token use, final messages
   transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
   replay.json                  only if a game was played: the state after every action
+  submission/                  what the agent handed in, exactly as it was graded, up to 10 MB
 ```
 
 ## Watch a replay
@@ -59,6 +60,18 @@ A game that is better watched in another way can bring its own page. `replay <ga
 
 A task can also bring a page for its own attempts, in `watch/page.py` next to its `task/` folder. `replay` then uses that one, and
 it needs no `replay.json`. `two_walkers` is the example.
+
+## Grade a posted attempt again
+
+You need not believe a record. With Docker, this runs the task's own grader on what the agent handed in, and says where the
+record claims something else:
+
+```bash
+uv run python -m core.cli regrade --compare <rollout folder>
+```
+
+It covers what `validate` cannot see, such as a game that did not start at the beginning. It does not prove that a model made
+the attempt. The first 26 attempts have no `submission/`: they were posted before it was kept.
 
 ## Check rollouts before posting
 

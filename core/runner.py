@@ -52,6 +52,8 @@ VIEW_IMAGE = ToolSpec(
 )
 MAX_COMMAND_BYTES = 120_000
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
+# A larger submission stays out of the repository. Today's tasks take a ROM of 512 kB or a small game.
+MAX_POSTED_BYTES = 10 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
@@ -318,7 +320,13 @@ def record_rollout(
     shown = output / "verdict" / "shown"
     if shown.is_dir():
         shutil.copytree(shown, folder / "shown")
+    if size_of(output / "submission") <= MAX_POSTED_BYTES:
+        shutil.copytree(output / "submission", folder / "submission")
     return record, folder
+
+
+def size_of(folder: Path) -> int:
+    return sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
 
 
 def describe_outcome(record: RolloutRecord, task: Task) -> str:
@@ -341,6 +349,11 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             "  NOTE: a model used no tool at all, so this may not be a real attempt. "
             "Its server may not support tool calls: see docs/models.md"
         )
+    if folder.is_dir() and not (folder / "submission").is_dir():
+        lines.append(
+            f"  NOTE: what the agent handed in has over {MAX_POSTED_BYTES // 1024**2} MB, so it is not part "
+            "of the rollout, and nobody else can grade it again"
+        )
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)
@@ -350,6 +363,41 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             lines.append(f"  NOTE: {error}")
         lines.append(f"  posted to {target.relative_to(REPO)}")
     return "\n".join(lines)
+
+
+def _grade_again(task: Task, submission: Path, output: Path) -> Verdict:
+    if not submission.is_dir():
+        raise UsageError(
+            f"there is no {submission}, so this attempt cannot be graded again. "
+            "Attempts from before submissions were posted do not have one"
+        )
+    verify(build(task, "verifier"), submission, output, task.verifier_timeout_sec)
+    return Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
+
+
+def differences(posted: Path) -> list[str]:
+    """Grade a posted attempt again, and say where the record claims something else. Changes nothing."""
+    from core.rollouts import load_record
+
+    folder = posted.resolve()
+    record = load_record(folder)
+    task = find_task(record.task)
+    if record.task_hash != task.hash():
+        raise UsageError(f"{task.id} has changed since this attempt, so its grader may not be the same")
+    with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
+        output = Path(name).resolve()
+        verdict = _grade_again(task, folder / "submission", output)
+        found = [
+            f"{field} is {ours!r}, but the record says {theirs!r}"
+            for field in ("passed", "reward", "winner", "summary")
+            if (ours := getattr(verdict, field)) != (theirs := getattr(record.verdict, field))
+        ]
+        ours, theirs = output / "replay.json", folder / "replay.json"
+        if ours.is_file() != theirs.is_file():
+            found.append("only one of the grader and the record has a replay")
+        elif ours.is_file() and json.loads(ours.read_bytes()) != json.loads(theirs.read_bytes()):
+            found.append("the replay is not the one that the grader makes")
+    return found
 
 
 def regrade(run: Path) -> RolloutRecord:
@@ -363,9 +411,7 @@ def regrade(run: Path) -> RolloutRecord:
     old = load_record(folder)
     task = find_task(old.task)
     with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
-        output = Path(name).resolve()
-        verify(build(task, "verifier"), run.resolve() / "submission", output, task.verifier_timeout_sec)
-        verdict = Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
+        verdict = _grade_again(task, run.resolve() / "submission", Path(name).resolve())
     record = replace(
         old,
         task_version=task.version,
