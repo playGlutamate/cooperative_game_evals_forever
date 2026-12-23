@@ -139,21 +139,20 @@ uv run python -m core.cli check <task>
 
 The reference solution must pass and an empty attempt must fail.
 
+If your game is in [docs/results.md](results.md), `uv run python -m core.cli results` adds the task to its table. Never type a row
+yourself. A new game does not have to be there.
+
 If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
 affect. CI does the same for a pull request, and checks all tasks once it is on main.
 
 ## After it is released
 
-Once a task has rollouts, two things are frozen, or old and new attempts stop being comparable:
-
-- **Everything in `task/`.** Each rollout stores a hash of that folder, and `validate` fails if it changes.
-- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The
-  game's `seal.json` records those from an `environment/`, and `validate` fails if one changes. To see which they are:
+Once a task has rollouts, `validate` and the tests fail if anything in `task/` changes, or any file that the task copies from the
+game's `environment/`. Otherwise old and new attempts would not be comparable. To see what your tasks copy:
 
 ```bash
 grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile
 ```
 
-So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies. If a
-frozen file has to change, raise the version of every task that uses it, remove their rollouts and run new ones. See
-[the life of a task](architecture.md#life-of-a-task-and-its-rollouts).
+So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies, such as
+`page/`. If a watched file has to change, see [rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts).
