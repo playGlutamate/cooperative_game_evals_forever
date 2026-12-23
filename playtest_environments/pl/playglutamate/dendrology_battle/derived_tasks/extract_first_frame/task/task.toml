@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/dendrology_battle/extract_first_frame"
+version = "1.0.0"
+title = "Redraw a game's first picture from its ROM"
+kind = "workspace"
+capabilities = ["binary_reverse_engineering"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/first_frame.png"]
+image_tool = true
+
+[verifier]
+timeout_sec = 60

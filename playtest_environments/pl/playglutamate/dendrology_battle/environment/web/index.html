@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dendrology Battle</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="game.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Dendrology Battle</h1>
+      <p id="message" role="status">Loading…</p>
+      <canvas id="screen" width="240" height="160" role="img" aria-label="Game screen"></canvas>
+      <div id="pad" class="pad" hidden>
+        <div class="arrows">
+          <button type="button" data-button="up" aria-label="Up">▲</button>
+          <button type="button" data-button="left" aria-label="Left">◀</button>
+          <button type="button" data-button="right" aria-label="Right">▶</button>
+          <button type="button" data-button="down" aria-label="Down">▼</button>
+        </div>
+        <button type="button" data-button="select">Select <kbd>Shift</kbd></button>
+        <div class="letters">
+          <button type="button" data-button="b">B <kbd>Z</kbd></button>
+          <button type="button" data-button="a">A <kbd>X</kbd></button>
+        </div>
+      </div>
+      <div id="choices" class="choices" hidden></div>
+      <p id="help" class="help"></p>
+    </main>
+  </body>
+</html>

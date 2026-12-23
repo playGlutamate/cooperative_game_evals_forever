@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from core import rollouts
-from interfaces import Status
+from core import rollouts, tasks
+from core.probes import probe_environment
+from interfaces import PlayerModel, Status, Verdict
 from tests.conftest import MODEL, RUN_ID, make_record, play, write_json
 
 
@@ -157,3 +158,77 @@ def test_the_leaderboard_counts_only_the_current_task(repo, capsys):
 def test_a_regraded_record_keeps_its_history(repo):
     record = dataclasses.replace(rollouts.load_record(repo.rollout), regraded_from="0.9.0")
     assert rollouts.parse_record(json.loads(json.dumps(record.to_json()))) == record
+
+
+def test_records_from_before_seats_existed_still_load(repo):
+    data = rollouts.load_record(repo.rollout).to_json()
+    del data["players"], data["verdict"]["winner"]
+    record = rollouts.parse_record(data)
+    assert (record.players, record.verdict.winner) == ((), None)
+
+
+def post_match(task, models, seat_of_winner, *, passed=True):
+    label = "_vs_".join(models)
+    folder = task.rollouts / label / f"run-{label}"
+    folder.mkdir(parents=True)
+    verdict = Verdict(passed=passed, reward=float(passed), summary="", winner=seat_of_winner)
+    players = tuple(PlayerModel(m) for m in models)
+    changes = {"run_id": folder.name, "model": label, "players": players, "verdict": verdict}
+    write_json(folder / "rollout.json", make_record(task, has_replay=False, **changes))
+    return folder
+
+
+def test_matches_are_counted_as_wins_and_never_as_solved_tasks(repo, capsys):
+    file = tasks.find_task("count_together").directory / "task.toml"
+    file.write_text(file.read_text("utf-8").replace("[agent]", "[agent]\nplayers = 2\ncompetitive = true"))
+    match = tasks.find_task("count_together")
+    post_match(match, ["a", "b"], 0)
+    post_match(match, ["b", "a"], None)
+    post_match(match, ["a", "a"], None, passed=False)
+    assert failures() == []
+    assert run_command("catalog")
+    assert capsys.readouterr().out.splitlines() == [
+        "| Model | count_up | Total |",
+        "|---|---|---|",
+        f"| {MODEL} | 1/1 | 1/1 |",
+        "",
+        "| Match | Model | Seat | Wins | Losses | Draws | Not finished |",
+        "|---|---|---|---|---|---|---|",
+        "| count_together | a | player 1 | 1 | 0 | 0 | 1 |",
+        "| count_together | a | player 2 | 0 | 0 | 1 | 1 |",
+        "| count_together | b | player 1 | 0 | 0 | 1 | 0 |",
+        "| count_together | b | player 2 | 0 | 1 | 0 | 0 |",
+    ]
+
+
+def test_a_record_must_name_its_seats_and_a_real_winner(repo):
+    match = dataclasses.replace(repo.task, players=2, competitive=True)
+    folder = post_match(match, ["a", "b"], 2)
+    names = [c.name for c in rollouts.check_rollout(folder, match) if not c.passed]
+    assert names == ["winner is a player"]
+    swapped = dataclasses.replace(rollouts.load_record(folder), players=(PlayerModel("b"), PlayerModel("a")))
+    write_json(folder / "rollout.json", swapped)
+    names = [c.name for c in rollouts.check_rollout(folder, match) if not c.passed]
+    assert names == ["players match the folder", "winner is a player"]
+
+
+def test_a_missing_library_is_explained(repo):
+    file = repo.environment / "environment.toml"
+    file.write_text(file.read_text("utf-8").replace("cge_test_counter:", "cge_test_not_built:"), "utf-8")
+    [check] = probe_environment(repo.environment)
+    assert not check.passed
+    assert "someone/counter cannot be loaded here" in check.detail
+    [failed] = [c for _, checks in rollouts.validate() for c in checks if not c.passed]
+    assert "README.md says how" in failed.detail
+
+
+def test_every_mode_of_an_environment_is_probed(repo):
+    file = repo.environment / "environment.toml"
+    file.write_text(
+        file.read_text("utf-8")
+        + '[[probe]]\nname = "from two"\noptions = {start = 2}\nactions = [{name = "add"}]\n',
+        "utf-8",
+    )
+    checks = probe_environment(repo.environment)
+    assert [c.name for c in checks][2:] == [f"from two: {c.name}" for c in checks[:2]]
+    assert all(c.passed for c in checks)

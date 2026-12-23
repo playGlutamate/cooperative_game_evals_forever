@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f7ee, #171c18);
+  --text: light-dark(#1d2a1f, #e8efe4);
+  --quiet: light-dark(#536154, #a3b0a3);
+  --button: light-dark(#fff, #263029);
+  --edge: light-dark(#8a998b, #5f6f62);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+main { max-width: 45rem; margin: 0 auto; padding: 1rem; }
+h1 { margin: 0; font-size: 1.4rem; }
+#message { min-height: 1.5em; margin: 0.25rem 0 0.75rem; font-weight: 600; }
+
+canvas {
+  display: block;
+  width: min(100%, 90vh);
+  margin: 0 auto;
+  image-rendering: pixelated;
+  background: #000;
+}
+
+.pad, .choices { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+.pad { justify-content: space-between; touch-action: none; user-select: none; }
+.letters { display: flex; gap: 0.75rem; }
+.arrows { display: grid; grid-template-areas: ". up ." "left . right" ". down ."; gap: 0.25rem; }
+[data-button="up"] { grid-area: up; }
+[data-button="left"] { grid-area: left; }
+[data-button="right"] { grid-area: right; }
+[data-button="down"] { grid-area: down; }
+
+button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:enabled { border-color: currentColor; }
+button:active:enabled { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+kbd { color: var(--quiet); font: inherit; }
+
+.help { color: var(--quiet); text-align: center; text-wrap: balance; }

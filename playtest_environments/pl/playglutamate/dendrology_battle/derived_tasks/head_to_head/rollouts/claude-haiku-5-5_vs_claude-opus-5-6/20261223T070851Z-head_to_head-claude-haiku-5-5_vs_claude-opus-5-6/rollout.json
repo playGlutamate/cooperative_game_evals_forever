@@ -1,0 +1,85 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070851Z-head_to_head-claude-haiku-5-5_vs_claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/head_to_head",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:49a6dda77b11f27bf7fa5b9c647ae2bb134f895763513836a26d36861392f91c",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5_vs_claude-opus-5-6",
+  "effort": "default_vs_high",
+  "started_at": "2026-12-23T07:08:51+00:00",
+  "duration_sec": 40.8,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "player 2 (Ginkgo) won after 9 turns with 49 Vigor left",
+    "checks": [
+      {
+        "name": "the export is a legal match",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "the match is finished",
+        "passed": true,
+        "detail": "player 2 (Ginkgo) won after 9 turns with 49 Vigor left"
+      }
+    ],
+    "metrics": {
+      "turns": 9,
+      "vigor_left": [
+        0,
+        49
+      ],
+      "choices": [
+        {
+          "Scrape": 5,
+          "Pinecone": 4
+        },
+        {
+          "Fan Leaf": 2,
+          "ROOT": 4,
+          "Gold Leaves": 3
+        }
+      ],
+      "refused_choices": [
+        0,
+        0
+      ],
+      "forfeit": null
+    },
+    "winner": 1
+  },
+  "agents": [
+    {
+      "turns": 11,
+      "tool_calls": 10,
+      "input_tokens": 88741,
+      "output_tokens": 4794
+    },
+    {
+      "turns": 11,
+      "tool_calls": 10,
+      "input_tokens": 82284,
+      "output_tokens": 2691
+    }
+  ],
+  "final_messages": [
+    "I lost the match. The Ginkgo's Gold Leaves knocked my Eastern white pine from 44 Vigor to 0 on turn 9, and the Ginkgo finished at 49 Vigor.\n\nWhere it went wrong:\n- **Turn 7:** I chose Scrape while at 105 Vigor, expecting to be able to Pinecone on turn 8. The Ginkgo's Gold Leaves hit me for 61, which dropped me to 44. I had no way to prevent that hit, since I couldn't ROOT and also deal damage.\n- **Turn 8:** I used Pinecone, which dealt about 13 damage because the Ginkgo chose ROOT that turn. It left the Ginkgo at 49 with 4 sap.\n- **Turn 9:** I was at 44 Vigor with 1 sap and no move that could both survive the next Gold Leaves or deal 49 damage in one turn. Scrape couldn't do that, so I lost.\n\nThe key mistake was probably the earlier turns, when I spent my sap and turns on Pinecone and Scrape while the Ginkgo built up sap for Gold Leaves. I did not account early enough for how much damage Gold Leaves could deal.",
+    "I won the match as the Ginkgo on turn 9, finishing with 49 Vigor to the Eastern white pine's 0.\n\n- **Defence:** I used ROOT four times, and three of those caught a Pinecone. Each one cost me about 13 Vigor instead of roughly 50 and gave me an extra drop of sap.\n- **Attack:** That sap paid for three Gold Leaves, on turns 5, 7 and 9. The first two took 65 and 61 Vigor, and the last took the remaining 44 before the pine could move.\n\nThe pine never used ROOT, so all of my attacks landed at full strength."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

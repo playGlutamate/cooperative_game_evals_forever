@@ -12,19 +12,30 @@ import argparse
 import json
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import get_args
 
 from core import tasks
-from core.probes import load_environment
+from core.probes import UnavailableError, load_environment
 from core.tasks import Task
-from interfaces import AgentUsage, Check, GameEnvironment, Replay, RolloutRecord, Status, Verdict
+from interfaces import (
+    AgentUsage,
+    Check,
+    GameEnvironment,
+    PlayerModel,
+    Replay,
+    RolloutRecord,
+    Status,
+    Verdict,
+)
 from interfaces.rollout import ROLLOUT_SCHEMA, RunStatus
 from interfaces.serialization import JsonObject
 
 CATALOG_SCHEMA = "cge-catalog/1"
+RESULTS = ("Wins", "Losses", "Draws", "Not finished")
 ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
 RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
 # What reading a hand-edited or damaged JSON file can raise.
@@ -74,6 +85,7 @@ def parse_record(data: JsonObject) -> RolloutRecord:
         final_messages=tuple(str(m) for m in data["final_messages"]),
         has_replay=data["has_replay"],
         regraded_from=None if data.get("regraded_from") is None else str(data["regraded_from"]),
+        players=tuple(PlayerModel(str(p["model"]), str(p["effort"])) for p in data.get("players", ())),
     )
 
 
@@ -177,19 +189,49 @@ class Catalog:
         }
 
     def leaderboard(self) -> str:
-        """A Markdown table of passes/attempts. Attempts at an older version of a task do not count."""
-        current = [r.record for r in self.rollouts if r.current]
-        names = [t.path.name for t in self.tasks]
+        """A Markdown table of passes/attempts. Attempts at an older version of a task do not count.
+
+        Competitive tasks have a winner instead of a pass, so they are only in `standings`.
+        """
+        solo = [t for t in self.tasks if not t.competitive]
+        ids = {t.id for t in solo}
+        current = [r.record for r in self.rollouts if r.current and r.record.task in ids]
+        names = [t.path.name for t in solo]
         lines = ["| Model | " + " | ".join([*names, "Total"]) + " |", "|---" * (len(names) + 2) + "|"]
         for model in sorted({r.model for r in current}):
             mine = [r for r in current if r.model == model]
-            cells = [_score([r for r in mine if r.task == t.id]) for t in self.tasks]
+            cells = [_score([r for r in mine if r.task == t.id]) for t in solo]
             lines.append("| " + " | ".join([model, *cells, _score(mine)]) + " |")
+        return "\n".join(lines)
+
+    def standings(self) -> str:
+        """A Markdown table of wins, losses and draws per model and seat, or nothing without such tasks."""
+        contests = {t.id: t.path.name for t in self.tasks if t.competitive}
+        if not contests:
+            return ""
+        tally: dict[tuple[str, str, int], Counter[str]] = {}
+        for record in (r.record for r in self.rollouts if r.current and r.record.task in contests):
+            for seat, player in enumerate(record.players):
+                row = tally.setdefault((contests[record.task], player.model, seat + 1), Counter())
+                row[_result(record.verdict, seat)] += 1
+        lines = ["| Match | Model | Seat | " + " | ".join(RESULTS) + " |", "|---" * (3 + len(RESULTS)) + "|"]
+        lines += [
+            f"| {name} | {model} | player {seat} | " + " | ".join(str(row[r]) for r in RESULTS) + " |"
+            for (name, model, seat), row in sorted(tally.items())
+        ]
         return "\n".join(lines)
 
 
 def _score(records: list[RolloutRecord]) -> str:
     return f"{sum(r.verdict.passed for r in records)}/{len(records)}" if records else "-"
+
+
+def _result(verdict: Verdict, seat: int) -> str:
+    if not verdict.passed:
+        return "Not finished"
+    if verdict.winner is None:
+        return "Draws"
+    return "Wins" if verdict.winner == seat else "Losses"
 
 
 def _relative(path: Path) -> str:
@@ -205,6 +247,7 @@ def _task_json(task: Task) -> JsonObject:
         "kind": task.kind,
         "capabilities": list(task.capabilities),
         "players": task.players,
+        "competitive": task.competitive,
         "environment": task.id.rpartition("/")[0],
         "path": _relative(task.path),
     }
@@ -293,6 +336,8 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
         return [*checks, Check(name, passed=True, detail="SKIPPED: this environment cannot be loaded here")]
     try:
         problem = resimulate(load_environment(directory), replay)
+    except UnavailableError as error:
+        problem = str(error)
     except BAD_DATA as error:
         problem = f"playback stopped with {error!r}"
     return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
@@ -315,6 +360,15 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
+    # Records from before seats could differ have no lineup.
+    if record.players or task.competitive:
+        named = len(record.players) == task.players and record.model == task.matchup(
+            p.model for p in record.players
+        )
+        checks.append(Check("players match the folder", named))
+    winner = record.verdict.winner
+    if winner is not None:
+        checks.append(Check("winner is a player", task.competitive and winner < task.players))
     replay = folder / "replay.json"
     checks.append(Check("has_replay is accurate", record.has_replay == replay.is_file()))
     if record.has_replay and replay.is_file():
@@ -366,7 +420,7 @@ def cmd_catalog(args: argparse.Namespace) -> bool:
     if args.json:
         print(json.dumps(catalog.to_json(), indent=2, ensure_ascii=False))
     else:
-        print(catalog.leaderboard())
+        print("\n\n".join(table for table in (catalog.leaderboard(), catalog.standings()) if table))
     return True
 
 

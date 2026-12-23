@@ -13,7 +13,7 @@ from core.containers import InfraError
 from core.probes import probe_environment, probe_sandbox
 from core.runner import check, record_rollout, regrade
 from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
-from interfaces import Check
+from interfaces import Check, RolloutRecord
 
 
 def _select(name: str) -> list[Task]:
@@ -59,32 +59,43 @@ def cmd_check(args: argparse.Namespace) -> bool:
     return ok
 
 
+def _outcome(record: RolloutRecord, task: Task) -> str:
+    verdict = record.verdict
+    if not task.competitive or not verdict.passed:
+        return "PASS" if verdict.passed else "fail"
+    if verdict.winner is None:
+        return "DRAW"
+    return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
+
+
 def cmd_run(args: argparse.Namespace) -> bool:
     """Exit code says whether every run finished cleanly, not whether the model won."""
+    chosen = _select(args.task)
+    lineups = {task.id: task.lineup(args.model, args.effort) for task in chosen}
 
     def one(task: Task) -> bool:
         try:
-            record, folder = record_rollout(task, args.model, args.effort, REPO / "runs")
+            record, folder = record_rollout(task, lineups[task.id], REPO / "runs")
         except InfraError as error:
             print(f"INFRA {task.id}: {error}", file=sys.stderr)
             return False
-        outcome = "PASS" if record.verdict.passed else "fail"
         print(
-            f"{outcome} {task.id} {args.model} {record.duration_sec}s: {record.verdict.summary}\n  {folder}"
+            f"{_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
+            f"{record.verdict.summary}\n  {folder}"
         )
         if args.post:
-            target = task.rollouts / args.model / record.run_id
+            target = task.rollouts / record.model / record.run_id
             shutil.copytree(folder, target)
             print(f"  posted to {target.relative_to(REPO)}")
         return True
 
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        return all(list(pool.map(one, _select(args.task))))
+        return all(list(pool.map(one, chosen)))
 
 
 def cmd_regrade(args: argparse.Namespace) -> bool:
     record = regrade(args.run_folder)
-    print(f"{'PASS' if record.verdict.passed else 'fail'} {record.run_id}: {record.verdict.summary}")
+    print(f"{_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")
     return True
 
 
@@ -107,8 +118,19 @@ def main() -> int:
 
     run = commands.add_parser("run", help="have a model attempt a task")
     run.add_argument("task", help="a task, a benchmark or `all`")
-    run.add_argument("--model", required=True, help="for example claude-opus-5-6")
-    run.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    run.add_argument(
+        "--model",
+        required=True,
+        action="append",
+        help="for example claude-opus-5-6. Give it once for everyone, or once per player, player 1 first",
+    )
+    run.add_argument(
+        "--effort",
+        action="append",
+        default=[],
+        choices=["default", "low", "medium", "high", "xhigh", "max"],
+        help="once for everyone, or once per player",
+    )
     run.add_argument("--parallel", type=int, default=1)
     run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
     run.set_defaults(run=cmd_run)

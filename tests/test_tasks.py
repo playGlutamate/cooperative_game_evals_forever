@@ -1,6 +1,9 @@
+import dataclasses
+
 import pytest
 
 from core import tasks
+from interfaces import PlayerModel
 
 
 def edit(task, old, new):
@@ -43,3 +46,39 @@ def test_the_hash_covers_every_task_file_but_not_caches(repo):
     assert repo.task.hash() == before
     (repo.task.directory / "instruction.md").write_text("Changed.", encoding="utf-8")
     assert repo.task.hash() != before
+
+
+def test_one_model_means_everyone_and_a_match_names_both_sides(repo):
+    solo, pair = repo.task, dataclasses.replace(repo.task, players=2)
+    match = dataclasses.replace(pair, competitive=True)
+    assert solo.lineup(["a"]) == (PlayerModel("a"),)
+    assert pair.lineup(["a"], ["high"]) == (PlayerModel("a", "high"),) * 2
+    assert pair.lineup(["a", "b"], ["high", "default"]) == (PlayerModel("a", "high"), PlayerModel("b"))
+    assert (pair.matchup("aa"), pair.matchup("ab")) == ("a", "a_and_b")
+    assert (match.matchup("aa"), match.matchup("ab"), match.matchup("ba")) == ("a_vs_a", "a_vs_b", "b_vs_a")
+
+
+@pytest.mark.parametrize(
+    ("models", "efforts"),
+    [
+        (["a", "b"], []),
+        (["a"], ["low", "high"]),
+        (["../a"], []),
+        (["a/b"], []),
+        ([".."], []),
+        (["a_vs_b"], []),
+        ([""], []),
+    ],
+)
+def test_bad_lineups_are_refused(repo, models, efforts):
+    with pytest.raises(ValueError):
+        repo.task.lineup(models, efforts)
+
+
+def test_a_competitive_task_says_so_and_needs_an_opponent(repo):
+    assert not repo.task.competitive
+    edit(repo.task, "[agent]", "[agent]\ncompetitive = true")
+    with pytest.raises(ValueError, match="two players"):
+        tasks.load_task(repo.task.path)
+    edit(repo.task, "[agent]", "[agent]\nplayers = 2")
+    assert tasks.load_task(repo.task.path).competitive

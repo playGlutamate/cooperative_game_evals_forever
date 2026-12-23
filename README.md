@@ -7,9 +7,13 @@ and tell you what was fun and what was confusing.
 
 *Four separate agents, one carrot each, one message per move, and exactly as many moves as the puzzle needs.*
 
+![Claude Opus 5.6 beating Claude Haiku 5.5 in a Game Boy Advance battle](docs/media/pine_vs_ginkgo.gif)
+
+*Claude Opus 5.6 (pine) against Claude Haiku 5.5 (ginkgo) on a real Game Boy Advance ROM. Both choose in secret.*
+
 New here? Read the [constitution](CONSTITUTION.md), the prompt this project began as.
 
-## Play the example
+## Play the examples
 
 You need [uv](https://docs.astral.sh/uv/).
 
@@ -23,7 +27,15 @@ Then open http://127.0.0.1:8000. It is the first level of
 [Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md), playable
 by keyboard, mouse or API.
 
-## One level, five evals
+The second game is [Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md), a Game Boy Advance ROM that runs in your browser
+through the [mGBA](https://mgba.io) emulator. Build the emulator once (needs git, CMake and a C++ compiler), then play:
+
+```bash
+playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+uv run python playtest_environments/pl/playglutamate/dendrology_battle/environment/play.py
+```
+
+## Carrot Count Sheep: one level, five evals
 
 | Task | What the agent must do |
 |---|---|
@@ -33,7 +45,7 @@ by keyboard, mouse or API.
 | [`multi_agent_4p`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare |
 | [`add_hole_mechanic`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it |
 
-### First results
+### Results
 
 | Task | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|
@@ -42,6 +54,35 @@ by keyboard, mouse or API.
 | `multi_view` | Won, map 100% right | Won, map 92% right |
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+
+## Dendrology Battle: one ROM, six evals
+
+An Eastern white pine fights a Ginkgo. The extraction tasks give the agent the ROM and a disassembler, but no emulator.
+Only the built ROM is here, not its source.
+
+| Task | What the agent must do |
+|---|---|
+| [`play_with_state`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state) | Win by reading the game state, without being told the rules |
+| [`play_from_images`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images) | Win from the picture alone, knowing nothing about the game |
+| [`extract_audio`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio) | Reproduce the first second of sound from the ROM, exact in every sample |
+| [`extract_first_frame`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel |
+| [`extract_sprites`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel |
+| [`head_to_head`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) | Beat another agent, both choosing in secret |
+
+### Results
+
+| Task | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|
+| `play_with_state` | Won in 14 turns | Lost in 10 turns |
+| `play_from_images` | Won in 13 turns | Lost in 9 turns |
+| `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
+| `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
+| `extract_sprites` | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
+| `head_to_head` | Won both matches | Lost both matches |
+
+For the sound and the first picture, both models wrote their own Game Boy Advance emulator in Python and ran the ROM in it.
+
+## Reading these results
 
 This is one attempt per model per task, so it shows that the tasks work, not how the models rank. Every attempt is in
 the repository with its full log, wins and failures alike. Both
@@ -66,4 +107,5 @@ To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design,
 
 Code is [Apache-2.0](LICENSE). **Game art is not.** Each environment states its own art license. Carrot Count Sheep art
 is by PlayGlutamate under [CC BY-NC 4.0](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/assets/LICENSE.md):
-no commercial use. That includes pictures of the game in tasks, rollouts and this page.
+no commercial use. The Dendrology Battle ROM, with its art and music, is under
+[the same license](playtest_environments/pl/playglutamate/dendrology_battle/environment/rom/README.md). That includes pictures of the game in tasks, rollouts and this page.

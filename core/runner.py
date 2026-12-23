@@ -8,7 +8,7 @@ import json
 import shutil
 import tempfile
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +18,7 @@ from core.tasks import Task, find_task
 from interfaces import (
     AgentUsage,
     ImageContent,
+    PlayerModel,
     RolloutRecord,
     TextContent,
     ToolCall,
@@ -125,27 +126,27 @@ type Contestant = Callable[[Task, Arena], Awaitable[Attempt]]
 NO_ATTEMPT = Attempt("completed", (), (), ())
 
 
-def model_contestant(model: str, effort: str | None) -> Contestant:
+def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
         from core.agent import AgentRun, run_agent
 
         runs = [AgentRun() for _ in range(task.players)]
 
-        async def one(player: int) -> None:
+        async def one(player: int, seat: PlayerModel) -> None:
             async def handle(tool: str, arguments: JsonObject) -> ToolResult:
                 return await arena.handler(player, tool, arguments)
 
             await run_agent(
-                runs[player], model=model, effort=effort, prompt=task.instruction(player), tools=arena.tools,
-                handler=handle, max_turns=task.max_turns,
+                runs[player], model=seat.model, effort=None if seat.effort == "default" else seat.effort,
+                prompt=task.instruction(player), tools=arena.tools, handler=handle, max_turns=task.max_turns,
             )  # fmt: skip
             await arena.leave(player)
 
         status: RunStatus = "completed"
         try:
             async with asyncio.timeout(task.agent_timeout_sec), asyncio.TaskGroup() as group:
-                for player in range(task.players):
-                    group.create_task(one(player))
+                for player, seat in enumerate(lineup):
+                    group.create_task(one(player, seat))
         except TimeoutError:
             status = "timeout"
         except ExceptionGroup as group_error:
@@ -235,15 +236,16 @@ def check(task: Task) -> tuple[Verdict, Verdict]:
     return solved.verdict, empty.verdict
 
 
-def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tuple[RolloutRecord, Path]:
-    """Run a model and write the rollout folder. Infrastructure failures raise and record nothing."""
+def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tuple[RolloutRecord, Path]:
+    """Run the models and write the rollout folder. Infrastructure failures raise and record nothing."""
+    model = task.matchup(p.model for p in lineup)
     started = datetime.now(UTC)
     task_hash = task.hash()
     run_id = f"{started:%Y%m%dT%H%M%SZ}-{task.path.name}-{model}"
     output = (runs / run_id).resolve()
     output.mkdir(parents=True)
     clock = time.monotonic()
-    result = asyncio.run(attempt(task, model_contestant(model, effort), output))
+    result = asyncio.run(attempt(task, model_contestant(lineup), output))
     if task.hash() != task_hash:
         raise InfraError("the task changed while it was being attempted; run it again")
     replay = output / "verdict" / "replay.json"
@@ -254,7 +256,7 @@ def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tu
         task_hash=task_hash,
         environment_version=task.environment_version(),
         model=model,
-        effort=effort or "default",
+        effort=task.matchup(p.effort for p in lineup),
         started_at=started.isoformat(timespec="seconds"),
         duration_sec=round(time.monotonic() - clock, 1),
         status=result.attempt.status,
@@ -262,6 +264,7 @@ def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tu
         agents=result.attempt.usage,
         final_messages=result.attempt.final_messages,
         has_replay=replay.is_file(),
+        players=tuple(lineup),
     )
     folder = output / "rollout"
     folder.mkdir()

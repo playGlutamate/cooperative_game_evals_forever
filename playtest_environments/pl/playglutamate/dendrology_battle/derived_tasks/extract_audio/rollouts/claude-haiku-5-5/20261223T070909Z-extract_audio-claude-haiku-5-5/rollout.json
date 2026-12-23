@@ -1,0 +1,57 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070909Z-extract_audio-claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/extract_audio",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:cf68c709b79b23a8718a00a9019fec29e050e045c7a9b4e514579753317a9658",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T07:09:09+00:00",
+  "duration_sec": 895.4,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "all 32768 samples are equal",
+    "checks": [
+      {
+        "name": "the file has the format asked for",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "every sample is equal",
+        "passed": true,
+        "detail": "all 32768 samples are equal"
+      }
+    ],
+    "metrics": {
+      "samples_submitted": 32768,
+      "first_difference": null,
+      "percent_equal": 100.0,
+      "similarity": 1.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 39,
+      "tool_calls": 38,
+      "input_tokens": 4749906,
+      "output_tokens": 176286
+    }
+  ],
+  "final_messages": [
+    "I wrote `/workspace/first_second.wav`: PCM, mono, 8-bit, 32,768 Hz, 32,768 samples. I can't compare it with the real console, so it is correct only to the extent that my model of the hardware is right.\n\n**How it was produced:** I wrote a GBA emulator in Python (ARM7TDMI in ARM and Thumb modes, timers, DMA, interrupts, VBlank timing, FIFO A, and the BIOS calls the game uses). I ran the ROM from power-on and recorded every byte accepted into FIFO A, in order. The first 32,768 of those bytes are the sound. The WAV stores each signed byte plus 128, which is the same as `byte ^ 0x80`.\n\n**What the game does:** A VBlank handler refills a buffer at `0x2001C10` that DMA1 streams into FIFO A, paced by timer 0 (reload `0xFE00`, which is exactly 32,768 Hz). A Timer 2 interrupt restarts that DMA every 8192 samples. The first second is therefore four full 8192-byte blocks, and the first 1,581 samples are silence.\n\n**Checks I ran:**\n- **CPU core:** Two compiled C test programs (ARM and Thumb, at -O0, -O2 and -Os) produce checksums identical to an independent Python version of the same computation. The tests cover mul/mla, long multiplies, signed and unsigned byte and halfword loads, and conditional code.\n- **Timing:** Changing the instruction cost model, or shifting the VBlank phase by up to a full frame, leaves the 32,768 bytes unchanged (SHA-256 prefix `2b4c35196e615908` in every run).\n- **FIFO accounting:** Each restart lands on a multiple of 8192 accepted bytes. The waveform is continuous across every restart (jumps of 0 to 3). Moving the restart point by 8 or 16 bytes produces jumps of 7 to 30.\n- **Inputs:** The first second does not read key input, SRAM, or timer or VCOUNT values, and it never reads BIOS data or unmapped memory.\n\n**Remaining assumptions:**\n- Bytes play from lowest address to highest within each 32-bit word, and each FIFO DMA request moves 16 bytes when the FIFO holds 16 bytes or fewer. The restart checks support the second point, but I could not confirm either against hardware.\n- The BIOS interrupt stub and the VBlank and SWI handling are my own. The timing tests show the output does not depend on them."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070829Z-extract_first_frame-claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/extract_first_frame",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:16431ab6502e4f89df5063d005adbbf16f66c07e071edfe1a53a8671e6695011",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T07:08:29+00:00",
+  "duration_sec": 912.3,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "38400 of 38400 pixels are equal",
+    "checks": [
+      {
+        "name": "the picture can be read",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "every pixel is equal",
+        "passed": true,
+        "detail": "38400 of 38400 pixels are equal"
+      }
+    ],
+    "metrics": {
+      "percent_equal": 100.0,
+      "similarity": 1.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 46,
+      "tool_calls": 45,
+      "input_tokens": 6556219,
+      "output_tokens": 180157
+    }
+  ],
+  "final_messages": [
+    "I wrote the first picture to `/workspace/first_frame.png` (240 × 160, RGB, 8 bits per channel). It shows the battle screen \"Eastern white pine against Ginkgo!\"\n\nI got it by emulating the ROM. I wrote a Python GBA emulator (ARM7 and Thumb CPU, memory and I/O, interrupts, DMA, timers, the BIOS calls the game uses, and a renderer) and ran the game with no button presses. Frames 1 and 2 are plain white (forced blank). Frame 3 is the first with more than two colours (50 here), and it's the battle screen. The same image stays on screen from frame 3 to frame 92, about 1.5 s at 60 Hz, so it meets the stability requirement.\n\nI can't check the pixels against a real console, so the confidence rests on these checks:\n- **Frame content:** the picture is a complete battle screen with clean text and sprites in plausible places. The game uses no windows, mosaic or blending on this screen.\n- **Arithmetic:** the ARM data-processing and shifter logic matched an independent Python reference on 4000 random cases. The Thumb ALU, shift and add/sub forms matched on 3000 more. The tests caught no bugs, but two test-generator mistakes did show up, which I corrected.\n- **Bugs fixed along the way:** the IRQ entry, the SWI number for ARM mode, and `ADD PC, Rs` in Thumb mode were all wrong at first, and I fixed them.\n\nThe one assumption I couldn't check against hardware is how double-size affine sprites are centred. The two sprites here use the identity transform, and their placement matches the composition, so I think it's correct."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}

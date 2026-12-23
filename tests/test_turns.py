@@ -1,6 +1,9 @@
 import asyncio
+import dataclasses
 
-from core.runner import TurnTaker
+import pytest
+
+from core.runner import Arena, TurnTaker, model_contestant
 from interfaces import TextContent, ToolCall, ToolResult
 
 
@@ -89,3 +92,21 @@ def test_an_error_goes_back_without_a_follow_up():
     result = run(TurnTaker(FakeSession()).call(0, "bad", {}))
     assert result.is_error
     assert texts(result) == ["no such move"]
+
+
+def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
+    agent = pytest.importorskip("core.agent")
+    seen = []
+
+    async def fake(run, *, model, effort, prompt, **options):
+        seen.append((model, effort, prompt))
+
+    async def leave(player):
+        pass
+
+    monkeypatch.setattr(agent, "run_agent", fake)
+    task = dataclasses.replace(repo.task, players=2)
+    contestant = model_contestant(task.lineup(["a", "b"], ["high", "default"]))
+    played = run(contestant(task, Arena([], None, leave, None)))
+    assert seen == [("a", "high", "You are player 1."), ("b", None, "You are player 2.")]
+    assert len(played.usage) == 2

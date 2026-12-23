@@ -11,7 +11,7 @@ import pytest
 from PIL import Image
 
 from core import replay as viewer
-from interfaces import Action, ReplayStep
+from interfaces import Action, PlayerModel, ReplayStep
 
 
 def run_command(*words):
@@ -79,8 +79,50 @@ def test_gif_has_every_change_at_a_small_size(repo):
     target = repo.rollout / "game.gif"
     assert run_command(repo.rollout, "--gif", target)
     with Image.open(io.BytesIO(target.read_bytes())) as image:
-        assert image.size == (384, 192)
+        assert image.size == (400, 200)  # 80x40, five times larger
         assert image.n_frames == 6
+
+
+def picture(path, colour, size=(240, 160)):
+    Image.new("RGB", size, colour).save(path)
+
+
+def test_pictures_on_the_way_to_a_state_play_before_it(repo):
+    replay, record = viewer.open_replay(repo.rollout)
+    replay = dataclasses.replace(replay, steps=replay.steps[:1], meta={"sides": ["Pine", "Ginkgo"]})
+    record = dataclasses.replace(record, players=(PlayerModel("a"), PlayerModel("b")))
+    folder = repo.rollout / "frames"
+    folder.mkdir()
+    for name, colour in (("0000", "red"), ("0001", "blue"), ("0001_00", "lime"), ("0001_01", "white")):
+        picture(folder / f"{name}.png", colour)
+    saved = viewer.saved_frames(repo.rollout)
+    assert [p.name for p in saved] == ["0000.png", "0001.png"]
+    data = page_data(viewer.build_html(replay, record, saved))
+    assert data["artwork"]["order"] == [0, 1]
+    assert data["artwork"]["clips"] == [[], [2, 3]]
+    assert data["seats"] == ["Pine: a", "Ginkgo: b"]
+    with Image.open(io.BytesIO(viewer.build_gif(replay, saved, data["seats"]))) as image:
+        assert image.n_frames == 4
+        assert image.width == 480
+        assert image.height > 320
+        colours = []
+        for index in range(4):
+            image.seek(index)
+            colours.append(image.convert("RGB").getpixel((5, 5)))
+    assert colours == [(255, 0, 0), (0, 255, 0), (255, 255, 255), (0, 0, 255)]
+
+
+def test_small_pictures_grow_by_whole_numbers():
+    out = io.BytesIO()
+    tiny = Image.new("RGB", (240, 1), "black")
+    tiny.putpixel((1, 0), (255, 255, 255))
+    tiny.save(out, "PNG")
+    grown = viewer._resize(out.getvalue(), viewer.GIF_WIDTH)
+    assert [grown.getpixel((x, 0))[0] for x in range(6)] == [0, 0, 255, 255, 0, 0]
+
+
+def test_a_game_with_one_player_has_no_seats(repo):
+    assert viewer.seat_labels(*viewer.open_replay(repo.rollout)) == []
 
 
 def test_html_export_writes_one_file(repo):

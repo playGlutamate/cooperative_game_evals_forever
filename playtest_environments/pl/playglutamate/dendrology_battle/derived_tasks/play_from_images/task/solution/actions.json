@@ -1,0 +1,15 @@
+[
+  {"tool": "press", "arguments": {"buttons": ["a", "down", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "down", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["left", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "right", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "right", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["left", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "right", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["left", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "right", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["left", "a"]}},
+  {"tool": "press", "arguments": {"buttons": ["a", "right", "a"]}}
+]

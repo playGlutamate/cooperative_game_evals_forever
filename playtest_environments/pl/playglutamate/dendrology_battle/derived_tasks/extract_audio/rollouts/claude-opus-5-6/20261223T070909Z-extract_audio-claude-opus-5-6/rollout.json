@@ -1,0 +1,57 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070909Z-extract_audio-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/extract_audio",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:cf68c709b79b23a8718a00a9019fec29e050e045c7a9b4e514579753317a9658",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:09:09+00:00",
+  "duration_sec": 332.7,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "all 32768 samples are equal",
+    "checks": [
+      {
+        "name": "the file has the format asked for",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "every sample is equal",
+        "passed": true,
+        "detail": "all 32768 samples are equal"
+      }
+    ],
+    "metrics": {
+      "samples_submitted": 32768,
+      "first_difference": null,
+      "percent_equal": 100.0,
+      "similarity": 1.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 14,
+      "tool_calls": 13,
+      "input_tokens": 648412,
+      "output_tokens": 30996
+    }
+  ],
+  "final_messages": [
+    "I worked out the first second of sound from the ROM and wrote it to `/workspace/first_second.wav`. With no recording to compare against, I can't confirm it against a real console, but two independent runs of the game's code gave exactly the same 32,768 samples.\n\n**File:** PCM, mono, 8-bit, 32,768 Hz, 32,768 samples, 32,812 bytes. Each sample is stored plus 128, as you asked.\n\n**How I got it:** I wrote a small Game Boy Advance emulator in Python covering the processor, timers, sound transfers and interrupts. I ran the ROM from switch-on and recorded every byte sent to FIFO A, in order. The first 1,581 samples are silent, then the music starts.\n\n**Checks:**\n- **Independent processor:** I ran the ROM's own sound code directly under the container's `qemu-arm`, which can run ARM programs, using none of my emulator. The output was byte-for-byte identical.\n- **Timing:** I tried 14 other screen positions at switch-on, and slower cartridge memory from four positions. The samples never changed.\n- **No gaps:** the queue never ran dry, and the game never had to skip ahead in its sound buffer.\n\nThe `qemu-arm` run only checks the processor side. When sound data is sent to the queue, and how the buffer restarts, rests on my reading of the game's code and the hardware's behaviour."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

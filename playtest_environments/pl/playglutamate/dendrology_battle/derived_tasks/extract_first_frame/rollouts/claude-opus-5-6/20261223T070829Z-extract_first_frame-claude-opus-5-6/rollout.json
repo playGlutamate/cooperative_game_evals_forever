@@ -1,0 +1,55 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070829Z-extract_first_frame-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/extract_first_frame",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:16431ab6502e4f89df5063d005adbbf16f66c07e071edfe1a53a8671e6695011",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:08:29+00:00",
+  "duration_sec": 331.0,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "38400 of 38400 pixels are equal",
+    "checks": [
+      {
+        "name": "the picture can be read",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "every pixel is equal",
+        "passed": true,
+        "detail": "38400 of 38400 pixels are equal"
+      }
+    ],
+    "metrics": {
+      "percent_equal": 100.0,
+      "similarity": 1.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 19,
+      "tool_calls": 18,
+      "input_tokens": 646663,
+      "output_tokens": 33440
+    }
+  ],
+  "final_messages": [
+    "I worked out the first picture and saved it to `/workspace/first_frame.png`. It's a 240 × 160, 8-bit RGB PNG with 50 colours, all converted with the formula you gave. I can't compare it with real hardware here, so its accuracy rests on the emulator I wrote and the checks below.\n\n**What it shows:** the battle's opening screen, Ginkgo at the top left and Eastern white pine at the lower right. Both have full health bars, and the text reads \"Eastern white pine against Ginkgo!\".\n\n**How I got it:** I wrote a small Game Boy Advance emulator in Python and ran the ROM from its first instruction with no buttons pressed.\n\n**Why I think it's the right frame:**\n- **First with more than two colours:** the frames before it are plain black, plain white or part of each. This one appears on frame 6, counting from 0.\n- **Stays on screen:** it doesn't change for 90 frames, about 1.5 seconds, which fits your description.\n\n**What I checked:**\n- **Drawing:** a second, separately written renderer drew the same video memory and matched in all 38,400 pixels. It only checks the drawing step, because both renderers use the same emulated processor.\n- **An odd detail:** the shaded line under the player's box stops partway along. The ROM does this itself: it clears that area to draw \"265/265\" and wipes part of the line.\n- **Timing:** the only timer the ROM read in the run is used by its sound code, so audio timing shouldn't affect the picture."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

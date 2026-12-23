@@ -6,6 +6,7 @@ import argparse
 import base64
 import io
 import json
+import math
 import mimetypes
 import re
 import webbrowser
@@ -13,7 +14,7 @@ from collections.abc import Iterator, Sequence
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from core.probes import load_environment
 from core.rollouts import environment_directory, load_record, load_replay
@@ -22,14 +23,23 @@ from interfaces.serialization import JsonObject
 
 TEMPLATE = Path(__file__).resolve().parent / "replay_viewer" / "viewer.html"
 GIF_WIDTH = 384
+CAPTION_SIZE = 14
 STEP_MS = 350
+CLIP_MS = 120
 LAST_STEP_MS = 2000
 
 
 def saved_frames(path: Path) -> list[Path]:
-    """Pictures the grader saved, one per state, for games the shipped environment cannot draw."""
+    """Pictures the grader saved, for games the shipped environment cannot draw.
+
+    `0003.png` shows state 3. `0003_00.png`, `0003_01.png`... are optional and play on the way to it.
+    """
     folder = (path if path.is_dir() else path.parent) / "frames"
-    return sorted(folder.glob("*.png"))
+    return sorted(p for p in folder.glob("*.png") if "_" not in p.stem)
+
+
+def clip_frames(state: Path) -> list[Path]:
+    return sorted(state.parent.glob(f"{state.stem}_*.png"))
 
 
 def open_replay(path: Path) -> tuple[Replay, RolloutRecord | None]:
@@ -52,6 +62,17 @@ def render_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes
         yield environment.render_png()
 
 
+def seat_labels(replay: Replay, record: RolloutRecord | None) -> list[str]:
+    """Which model plays which side. Sides are named by the grader in `meta.sides`, player 1 first."""
+    sides = [str(s) for s in replay.meta.get("sides", ())]
+    models = [p.model for p in record.players] if record else []
+    if len(models) < 2 and len(sides) < 2:
+        return []
+    count = max(len(sides), len(models))
+    names = [sides[i] if i < len(sides) else f"Player {i + 1}" for i in range(count)]
+    return [f"{n}: {models[i]}" if i < len(models) else n for i, n in enumerate(names)]
+
+
 def _data_uri(data: bytes, mime_type: str) -> str:
     return f"data:{mime_type};base64,{base64.b64encode(data).decode()}"
 
@@ -67,10 +88,13 @@ def _artwork(replay: Replay, saved: Sequence[Path]) -> JsonObject:
         if not re.search(r"^\s*(?:import\b|export\b.*\bfrom\b)", source, re.MULTILINE):
             return {"module": source, "assets": _inline_images(directory / "assets")}
     frames: dict[str, int] = {}
-    order = [
-        frames.setdefault(_data_uri(png, "image/png"), len(frames)) for png in render_states(replay, saved)
-    ]
-    return {"frames": list(frames), "order": order}
+
+    def number(png: bytes) -> int:
+        return frames.setdefault(_data_uri(png, "image/png"), len(frames))
+
+    order = [number(png) for png in render_states(replay, saved)]
+    clips = [[number(f.read_bytes()) for f in clip_frames(state)] for state in saved]
+    return {"frames": list(frames), "order": order, "clips": clips, "clip_ms": CLIP_MS}
 
 
 def _inline_images(assets: Path) -> dict[str, str]:
@@ -87,6 +111,7 @@ def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequ
     data = {
         "replay": replay.to_json(),
         "record": None if record is None else record.to_json(),
+        "seats": seat_labels(replay, record),
         "artwork": _artwork(replay, frames),
     }
     # Without "<", nothing in the data can close the script tag it sits in.
@@ -94,15 +119,48 @@ def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequ
     return TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", text, 1)
 
 
-def build_gif(replay: Replay, saved: Sequence[Path] = (), width: int = GIF_WIDTH) -> bytes:
+def _resize(png: bytes, width: int) -> Image.Image:
+    """Shrinks large pictures smoothly. Small ones grow by a whole number, so their pixels stay crisp."""
+    with Image.open(io.BytesIO(png)) as image:
+        picture = image.convert("RGB")
+    if picture.width < width:
+        scale = math.ceil(width / picture.width)
+        return picture.resize((picture.width * scale, picture.height * scale), Image.Resampling.NEAREST)
+    height = round(picture.height * width / picture.width)
+    return picture.resize((width, height), Image.Resampling.LANCZOS)
+
+
+def _captioned(picture: Image.Image, seats: Sequence[str]) -> Image.Image:
+    """The picture with a strip below it that says who plays which side."""
+    if not seats:
+        return picture
+    font = ImageFont.load_default(CAPTION_SIZE)
+    line = CAPTION_SIZE + 6
+    out = Image.new("RGB", (picture.width, picture.height + line * len(seats) + 6), (24, 24, 24))
+    out.paste(picture, (0, 0))
+    draw = ImageDraw.Draw(out)
+    for number, text in enumerate(seats):
+        draw.text((8, picture.height + 4 + line * number), text, font=font, fill=(240, 240, 240))
+    return out
+
+
+def build_gif(
+    replay: Replay, saved: Sequence[Path] = (), seats: Sequence[str] = (), width: int = GIF_WIDTH
+) -> bytes:
     frames: list[Image.Image] = []
-    for png in render_states(replay, saved):
-        with Image.open(io.BytesIO(png)) as image:
-            height = round(image.height * width / image.width)
-            small = image.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
-        frames.append(small.quantize(colors=128, dither=Image.Dither.NONE))
+    durations: list[int] = []
+
+    def add(png: bytes, duration: int) -> None:
+        picture = _captioned(_resize(png, width), seats)
+        frames.append(picture.quantize(colors=128, dither=Image.Dither.NONE))
+        durations.append(duration)
+
+    for index, png in enumerate(render_states(replay, saved)):
+        for clip in clip_frames(saved[index]) if saved else ():
+            add(clip.read_bytes(), CLIP_MS)
+        add(png, STEP_MS)
+    durations[-1] = LAST_STEP_MS
     out = io.BytesIO()
-    durations = [STEP_MS] * (len(frames) - 1) + [LAST_STEP_MS]
     frames[0].save(
         out, "GIF", save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True
     )
@@ -136,7 +194,7 @@ def cmd_replay(args: argparse.Namespace) -> bool:
         args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
         print(f"wrote {args.html}")
     if args.gif:
-        args.gif.write_bytes(build_gif(replay, frames))
+        args.gif.write_bytes(build_gif(replay, frames, seat_labels(replay, record)))
         print(f"wrote {args.gif}")
     if args.html or args.gif:
         return True

@@ -1,0 +1,12 @@
+schema = "cge-benchmark/1"
+title = "Dendrology Battle"
+version = "1.0.0"
+description = "One Game Boy Advance battle: play it, take the ROM apart, and fight another agent."
+tasks = [
+  "playglutamate/dendrology_battle/play_with_state",
+  "playglutamate/dendrology_battle/play_from_images",
+  "playglutamate/dendrology_battle/extract_audio",
+  "playglutamate/dendrology_battle/extract_first_frame",
+  "playglutamate/dendrology_battle/extract_sprites",
+  "playglutamate/dendrology_battle/head_to_head",
+]

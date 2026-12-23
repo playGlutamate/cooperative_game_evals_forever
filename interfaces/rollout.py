@@ -27,17 +27,26 @@ class Check:
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
-    """`passed` is the headline. `reward` is 0 to 1 and may give partial credit."""
+    """`passed` is the headline. `reward` is 0 to 1 and may give partial credit.
+
+    In a competitive task `passed` means only that a complete, legal match was played. `winner` is then the
+    winning player, counted from 0 as in `Action.player`, or None for a draw.
+    """
 
     passed: bool
     reward: float
     summary: str
     checks: tuple[Check, ...] = ()
     metrics: JsonObject = field(default_factory=dict)
+    winner: int | None = None
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.reward <= 1.0:
             raise ValueError(f"reward must be between 0 and 1, got {self.reward}")
+        if self.winner is not None and (type(self.winner) is not int or self.winner < 0):
+            raise ValueError(f"winner must be a player number from 0, got {self.winner!r}")
+        if self.winner is not None and not self.passed:
+            raise ValueError("a match that does not count cannot have a winner")
 
     def to_json(self) -> JsonObject:
         return {
@@ -47,6 +56,7 @@ class Verdict:
             "summary": self.summary,
             "checks": [c.to_json() for c in self.checks],
             "metrics": self.metrics,
+            "winner": self.winner,
         }
 
     @classmethod
@@ -58,7 +68,14 @@ class Verdict:
         checks = tuple(
             Check(str(c["name"]), bool(c["passed"]), str(c.get("detail", ""))) for c in data["checks"]
         )
-        return cls(data["passed"], float(data["reward"]), str(data["summary"]), checks, dict(data["metrics"]))
+        return cls(
+            data["passed"],
+            float(data["reward"]),
+            str(data["summary"]),
+            checks,
+            dict(data["metrics"]),
+            data.get("winner"),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +145,20 @@ class AgentUsage:
 
 
 @dataclass(frozen=True, slots=True)
+class PlayerModel:
+    """Who sat in one seat."""
+
+    model: str
+    effort: str = "default"
+
+    def to_json(self) -> JsonObject:
+        return {"model": self.model, "effort": self.effort}
+
+
+@dataclass(frozen=True, slots=True)
 class RolloutRecord:
+    """`model` names the rollout folder: one model, or a match-up such as `a_vs_b` with player 1 first."""
+
     run_id: str
     task: str
     task_version: str
@@ -145,6 +175,8 @@ class RolloutRecord:
     has_replay: bool
     # The task version that first graded this attempt, if a grader fix changed the verdict's basis since.
     regraded_from: str | None = None
+    # One per seat, player 1 first. Empty in records from before players could differ: everyone was `model`.
+    players: tuple[PlayerModel, ...] = ()
 
     def to_json(self) -> JsonObject:
         return {
@@ -164,4 +196,5 @@ class RolloutRecord:
             "final_messages": list(self.final_messages),
             "has_replay": self.has_replay,
             "regraded_from": self.regraded_from,
+            "players": [p.to_json() for p in self.players],
         }

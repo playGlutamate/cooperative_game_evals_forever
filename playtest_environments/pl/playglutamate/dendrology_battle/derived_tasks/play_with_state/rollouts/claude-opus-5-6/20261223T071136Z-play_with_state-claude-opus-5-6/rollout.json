@@ -1,0 +1,58 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T071136Z-play_with_state-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/play_with_state",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:cfdd1b0d716a0b6e02e1cf1d43fcf733714439ccce9de07df1d726f4159988b4",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:11:36+00:00",
+  "duration_sec": 80.2,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "won in 14 turns with 59 of 265 Vigor left",
+    "checks": [
+      {
+        "name": "button log is valid",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "the pine wins",
+        "passed": true,
+        "detail": "won in 14 turns with 59 of 265 Vigor left"
+      }
+    ],
+    "metrics": {
+      "foe_vigor_left": 0,
+      "pine_vigor_left": 59,
+      "press_budget": 120,
+      "presses_used": 49,
+      "turns": 14
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 32,
+      "tool_calls": 31,
+      "input_tokens": 370812,
+      "output_tokens": 5390
+    }
+  ],
+  "final_messages": [
+    "The pine won on turn 14 with 59 of 265 vigor left, using 49 of the 120 presses.\n\n## Playtest note\n\n**1. Was it fun?**\n\nYes, mostly. It's a readable duel about timing.\n\n- **Best moment:** the first Gold Leaves. The game announced a \"BIG HIT\" for 73, and ROOT cut it to 16 and gave me extra sap. That one turn taught me the core of the game. Finishing with a Pinecone through the Ginkgo's guard, projected at exactly its last 10 vigor, was also satisfying.\n- **Worst moment:** the middle. The Ginkgo repeated attack, ROOT, Gold Leaves from start to finish. By turn 6 I had my answer and just repeated it: Pinecone, a chip hit, ROOT. It never punished me for being predictable, so the second half had little tension.\n\n**2. What was confusing or unexpected?**\n\n- **Damage projections:** nothing says they are ranges. My own were always the low end or exact (24 projected, 27 dealt). The Ginkgo's were the high end (33 projected, 20 taken twice, then 33). I first thought Pine Sap had healed me or weakened the foe.\n- **Finding ROOT:** in the command menu, `down` and `right` did nothing. I only found ROOT with `left`.\n- **Pine Needle and Pine Sap:** both cost 1 sap and I saw no side effect from either. Pine Sap's projection was slightly higher, so I couldn't see why I'd pick Pine Needle.\n- **Unused displays:** status, might, guard and pace never changed, so I never learned what they do.\n\n**3. What I think the rules are**\n\n*Saw happen:*\n- Each side gains 1 sap per turn. My sap never went above the maximum of 5.\n- The foe announces its next action before you choose.\n- ROOT cuts damage to about a quarter. After I used it, it was unavailable for one turn.\n- Rooting against a big hit gives 1 extra sap. I got it from Gold Leaves, and the Ginkgo got it when I hit its guard with Pinecone. Weak hits on its guard gave it nothing extra.\n- Pinecone costs 2 sap and did 41–45 to an unguarded foe.\n\n*Worked out from the sap counts:*\n- Gold Leaves costs 3 sap and Fan Leaf costs 1.\n\n*Guessing:*\n- Damage has a random spread.\n- The Ginkgo follows a fixed three-step pattern, with some choice between Scrape and Fan Leaf.\n- Pace decides who acts first, and might and guard change damage.\n- Pine Sap or Pine Needle may have an effect I missed. I used each only once, and Pine Needle twice, always into a guard.\n- Not rooting against Gold Leaves is probably how you lose. I never tested that.\n\n**Correction to the Pine Needle line:** I used Pine Sap once, against an unguarded foe, and Pine Needle twice, both times into a guard."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

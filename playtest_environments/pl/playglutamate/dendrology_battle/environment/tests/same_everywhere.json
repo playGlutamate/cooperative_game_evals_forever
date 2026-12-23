@@ -1,0 +1,14 @@
+{
+  "solo": {
+    "rom": "ab36c6af0e21e0524f56fffbc77d45029b6eb1f6ddfd3c9183e254f840cf488e",
+    "frames": 3740,
+    "pictures_and_sound": "27d188158e8693a04a1b14a7893befc57e639b08807589f8cc13ddcab5ce5e47",
+    "states": "ba634f92c6385474327b56e4870adf2a12464062f89de0a3af53ef00b2a945d6"
+  },
+  "versus": {
+    "rom": "ab36c6af0e21e0524f56fffbc77d45029b6eb1f6ddfd3c9183e254f840cf488e",
+    "frames": 2307,
+    "pictures_and_sound": "42a384c95718cf9566a013a9b9fef82d7033185111c75ded15df12dea81db130",
+    "states": "a879c674a5c67cbb5f19b051a098ac4aa081372ef0dd2a3c1b3cbb47329bd81d"
+  }
+}

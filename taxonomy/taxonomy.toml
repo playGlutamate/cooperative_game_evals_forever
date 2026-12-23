@@ -24,3 +24,11 @@ description = "Operate a program over many steps from pixels, using a mouse or k
 [capabilities.procedural_3d_scenes]
 title = "Procedural 3D scenes"
 description = "Generate 3D scenes from code that meet a specification."
+
+[capabilities.binary_reverse_engineering]
+title = "Binary reverse engineering"
+description = "Understand, extract from or change a compiled program without its source code."
+
+[capabilities.competitive_multi_agent_play]
+title = "Competitive multi-agent play"
+description = "Separate agents play against each other, each reading and outguessing the other."

@@ -31,8 +31,11 @@ from interfaces import GameEnvironment, Status, StepResult
 
 
 class Counter(GameEnvironment):
+    def __init__(self, start=0):
+        self.start = start
+
     def reset(self, seed=0):
-        self.count, self.history = 0, []
+        self.count, self.history = self.start, []
         return self.state()
 
     def step(self, action):

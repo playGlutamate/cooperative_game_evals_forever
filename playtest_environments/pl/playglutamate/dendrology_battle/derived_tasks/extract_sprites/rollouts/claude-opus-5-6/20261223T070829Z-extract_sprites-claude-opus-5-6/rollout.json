@@ -1,0 +1,67 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070829Z-extract_sprites-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/extract_sprites",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:b0a565d61afeeeb0d67f25c50f05dc931583616a20e4b915bb2acab72c902e25",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:08:29+00:00",
+  "duration_sec": 44.1,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "4 of 4 sprites are exact",
+    "checks": [
+      {
+        "name": "white_pine_front.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "white_pine_back.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "ginkgo_front.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "ginkgo_back.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      }
+    ],
+    "metrics": {
+      "white_pine_front_percent_equal": 100.0,
+      "white_pine_back_percent_equal": 100.0,
+      "ginkgo_front_percent_equal": 100.0,
+      "ginkgo_back_percent_equal": 100.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 9,
+      "tool_calls": 8,
+      "input_tokens": 120604,
+      "output_tokens": 4136
+    }
+  ],
+  "final_messages": [
+    "All four sprites are extracted to `/workspace/sprites/`. Each is a 64 × 64 RGBA PNG, and every pixel's alpha is either 0 or 255. I had no original to compare against, so I checked them against the ROM's own code and by eye.\n\nThe ROM stores the sprites uncompressed, as 4-bit tiles, and each animal has its own 16-colour palette:\n\n| File | Pixels at | Palette at |\n|---|---|---|\n| `white_pine_front.png` | `0x181AC` | `0x1798C` |\n| `white_pine_back.png` | `0x179AC` | `0x1798C` |\n| `ginkgo_front.png` | `0x1718C` | `0x1696C` |\n| `ginkgo_back.png` | `0x1698C` | `0x1696C` |\n\n- **Pairing:** these addresses come from the game's own sprite table, which lists front, back and palette for each animal. The battle setup code copies the pixels from there to video memory without changing them.\n- **Appearance:** all four pictures match your descriptions. The fronts have the head on the left with both eyes showing. The backs have the head on the right with one eye, and a straight cut along the bottom.\n- **Colours:** colour number 0 is transparent and everything else is opaque. The 5-bit values are expanded exactly as you specified, with nothing cropped, moved or mirrored."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

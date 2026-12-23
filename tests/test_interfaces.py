@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 
 from interfaces import (
@@ -43,6 +45,7 @@ def test_canonical_json_is_the_same_for_equal_data():
         ToolResult((TextContent("hi"), ImageContent("aGk=")), is_error=True, follow_up="look"),
         ToolResult((), wait=True),
         VERDICT,
+        dataclasses.replace(VERDICT, winner=1),
         REPLAY,
     ],
     ids=lambda v: type(v).__name__,
@@ -56,6 +59,11 @@ def test_bad_data_is_refused():
         ToolResult.from_json({"content": [{"type": "video"}]})
     with pytest.raises(ValueError, match="reward"):
         Verdict(passed=True, reward=1.1, summary="")
+    with pytest.raises(ValueError, match="winner"):
+        Verdict(passed=False, reward=0, summary="", winner=0)
+    for winner in (True, -1, "a"):
+        with pytest.raises(ValueError, match="winner"):
+            Verdict.from_json({**VERDICT.to_json(), "winner": winner})
     with pytest.raises(TypeError):
         Verdict.from_json({**VERDICT.to_json(), "passed": "yes"})
     for value in (VERDICT, REPLAY):

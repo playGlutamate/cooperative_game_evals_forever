@@ -1,0 +1,67 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070829Z-extract_sprites-claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/extract_sprites",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:b0a565d61afeeeb0d67f25c50f05dc931583616a20e4b915bb2acab72c902e25",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T07:08:29+00:00",
+  "duration_sec": 268.4,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "4 of 4 sprites are exact",
+    "checks": [
+      {
+        "name": "white_pine_front.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "white_pine_back.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "ginkgo_front.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      },
+      {
+        "name": "ginkgo_back.png is exact",
+        "passed": true,
+        "detail": "4096 of 4096 pixels are equal"
+      }
+    ],
+    "metrics": {
+      "white_pine_front_percent_equal": 100.0,
+      "white_pine_back_percent_equal": 100.0,
+      "ginkgo_front_percent_equal": 100.0,
+      "ginkgo_back_percent_equal": 100.0
+    },
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 45,
+      "tool_calls": 44,
+      "input_tokens": 2093219,
+      "output_tokens": 55681
+    }
+  ],
+  "final_messages": [
+    "I extracted all four sprites to `/workspace/sprites/`. Each is a 64x64 8-bit RGBA PNG, and I checked them by eye and by the file contents. I can't compare them against the original, so exactness rests on the decoding being right.\n\n- **`white_pine_front.png`**: sprite at ROM 0x181ac, palette at 0x1798c\n- **`white_pine_back.png`**: sprite at ROM 0x179ac, palette at 0x1798c\n- **`ginkgo_front.png`**: sprite at ROM 0x1718c, palette at 0x1696c\n- **`ginkgo_back.png`**: sprite at ROM 0x1698c, palette at 0x1696c\n\nHow I got there:\n- **Format:** the graphics are raw 4bpp, 64x64, stored as 8x8 tiles, 8 tiles per row. Each pixel's low nibble is the left pixel. Palettes are 16 little-endian 15-bit colours, and index 0 is transparent. Colour conversion uses `(v << 3) | (v >> 2)` with no other correction.\n- **Where it is:** a table at 0x16890 lists the sprite frames, and the code at 0x2030 reads it by species ID.\n- **Which frames:** the table also holds two decoy pointers, 0x1798c and 0x1696c. Each is the real frame shifted by one 32-byte tile, which leaves a garbled strip at the top-left. I used the clean frames instead.\n- **Check:** the renders match the descriptions. The pine is pale with blue-green and white spines and a brown cone tail. The Ginkgo is green and horned with yellow fan wings. Fronts show both eyes with the head on the left, and backs show one eye with the head on the right and a flat cut-off body. Transparent pixel counts match the index-0 counts from the raw data.\n\nOne assumption to note: the front sprites have no palette stored directly before them, so I used the palette stored before the back sprite of the same animal. The colours look consistent, but if the ROM has a separate front palette elsewhere, the front files could differ in colour."
+  ],
+  "has_replay": false,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}

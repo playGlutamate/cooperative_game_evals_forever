@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from interfaces import PlayerModel
 from interfaces.serialization import JsonObject
 
 REPO = Path(__file__).resolve().parent.parent
 ENVIRONMENTS = REPO / "playtest_environments"
 TASK_SCHEMA = "cge-task/1"
+
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\[\]-]*")
+VERSUS, TOGETHER = "_vs_", "_and_"
 
 type TaskKind = Literal["session", "workspace"]
 
@@ -31,6 +37,7 @@ class Task:
     capabilities: tuple[str, ...]
     path: Path
     players: int
+    competitive: bool
     max_turns: int
     agent_timeout_sec: float
     verifier_timeout_sec: float
@@ -53,6 +60,29 @@ class Task:
     def instruction(self, player: int) -> str:
         text = (self.directory / "instruction.md").read_text(encoding="utf-8")
         return text.replace("{{player}}", str(player + 1))
+
+    def lineup(self, models: Sequence[str], efforts: Sequence[str] = ()) -> tuple[PlayerModel, ...]:
+        """Who plays each seat, player 1 first. One value means everyone."""
+        for what, values in (("model", models), ("effort", efforts or ["default"])):
+            if len(values) not in (1, self.players):
+                raise ValueError(
+                    f"{self.id} has {self.players} player(s), so give 1 or {self.players} {what}s, "
+                    f"not {len(values)}"
+                )
+        for model in models:
+            if not MODEL_NAME.fullmatch(model) or VERSUS in model or TOGETHER in model:
+                raise ValueError(f"{model!r} cannot be used as a folder name")
+        seats = range(self.players)
+        everyone = [models[i % len(models)] for i in seats]
+        levels = [efforts[i % len(efforts)] if efforts else "default" for i in seats]
+        return tuple(PlayerModel(m, e) for m, e in zip(everyone, levels, strict=True))
+
+    def matchup(self, names: Iterable[str]) -> str:
+        """One name for the whole lineup. A match always names both sides, even when they are the same."""
+        listed = list(names)
+        if self.competitive:
+            return VERSUS.join(listed)
+        return listed[0] if len(set(listed)) == 1 else TOGETHER.join(listed)
 
     def environment_version(self) -> str:
         return str(_read_toml(self.environment_dir / "environment.toml")["version"])
@@ -95,6 +125,10 @@ def load_task(path: Path) -> Task:
     if unknown:
         raise ValueError(f"{path}: not in the taxonomy: {sorted(unknown)}")
     workspace: JsonObject = data.get("workspace", {})
+    players = int(data["agent"].get("players", 1))
+    competitive = data["agent"].get("competitive", False)
+    if not isinstance(competitive, bool) or (competitive and players < 2):
+        raise ValueError(f"{path}: competitive must be true or false, and needs at least two players")
     return Task(
         id=data["id"],
         version=data["version"],
@@ -102,7 +136,8 @@ def load_task(path: Path) -> Task:
         kind=data["kind"],
         capabilities=tuple(data["capabilities"]),
         path=path,
-        players=int(data["agent"].get("players", 1)),
+        players=players,
+        competitive=competitive,
         max_turns=int(data["agent"]["max_turns"]),
         agent_timeout_sec=float(data["agent"]["timeout_sec"]),
         verifier_timeout_sec=float(data["verifier"]["timeout_sec"]),

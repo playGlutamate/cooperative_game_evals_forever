@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/dendrology_battle/play_from_images"
+version = "1.0.0"
+title = "Win a battle from pictures alone"
+kind = "session"
+capabilities = ["long_horizon_gui_computer_use", "interactive_rule_discovery"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[verifier]
+timeout_sec = 120

@@ -1,0 +1,20 @@
+schema = "cge-environment/1"
+id = "playglutamate/dendrology_battle"
+version = "1.0.0"
+title = "Dendrology Battle"
+description = "One battle on a Game Boy Advance: an Eastern white pine against a Ginkgo."
+author = "playGlutamate"
+entrypoint = "dendrology_battle.env:DendrologyBattle"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"
+art_license = "CC-BY-NC-4.0"
+
+[[probe]]
+name = "versus"
+options = { versus = true }
+actions = [
+  { name = "a" }, { name = "b" }, { name = "left" }, { name = "right" }, { name = "down" },
+  { name = "choose", player = 1, args = { choice = 1 } },
+  { name = "choose", player = 1, args = { choice = 2 } },
+  { name = "choose", player = 1, args = { choice = 5 } },
+]

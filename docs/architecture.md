@@ -24,6 +24,8 @@ many benchmarks.
 3. The grader runs in a third container after the attempt, and replays the actions itself.
 
 Model logins never enter a container. `python -m core.cli probe` checks that these limits still hold.
+It also plays every environment twice and compares the results. An environment with more than one mode lists the
+others in `[[probe]]` tables in its `environment.toml`.
 
 ## Life of a task and its rollouts
 

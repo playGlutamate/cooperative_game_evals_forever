@@ -13,6 +13,7 @@ h1 { margin: 0; font-size: 20px; }
 #facts { margin: 4px 0 14px; opacity: .8; overflow-wrap: anywhere; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; }
+#seats { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: center; margin: 0 0 10px; font-weight: 600; }
 #controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 #scrub { flex: 1 1 100%; margin: 0; }
 button, select { font: inherit; padding: 4px 12px; }
@@ -34,6 +35,7 @@ aside { display: grid; gap: 14px; }
 <div id="facts"></div>
 <main>
   <section>
+    <div id="seats"></div>
     <canvas id="board"></canvas>
     <div id="controls">
       <input id="scrub" type="range" min="0" value="0" aria-label="Step">
@@ -55,7 +57,7 @@ aside { display: grid; gap: 14px; }
 <script type="application/json" id="data">__DATA__</script>
 <script type="module">
 // Replay text comes from models, so it only ever reaches the page through textContent.
-const { replay, record, artwork } = JSON.parse(document.getElementById("data").textContent);
+const { replay, record, seats, artwork } = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
 const TILE = 96;
 const IDLE_FRAME_MS = 300;
@@ -63,6 +65,9 @@ const COLOURS = ["#a9a4bd", "#5a8cff", "#ff69b4", "#be6eff", "#2fb479", "#d9b400
 const states = [replay.initial_state, ...replay.steps.map((s) => s.state)];
 const canvas = $("board");
 const ctx = canvas.getContext("2d");
+// In a match the outcome belongs to a player, so name the player instead of player 1's "won" or "lost".
+const winner = record?.verdict.winner ?? null;
+const outcome = winner === null ? replay.outcome : `won by ${seats[winner] ?? `player ${winner + 1}`}`;
 let at = 0;
 let timer = null;
 
@@ -98,6 +103,16 @@ async function liveArtist({ module, assets }) {
   };
 }
 
+// Pixel art stays crisp only if every one of its pixels covers the same whole number of screen pixels.
+function fitWhole() {
+  const ratio = window.devicePixelRatio || 1;
+  const room = Math.min(canvas.parentElement.clientWidth / canvas.width, (innerHeight * 0.7) / canvas.height);
+  const scale = Math.floor(room * ratio) / ratio;
+  const whole = scale * canvas.width < canvas.width ? null : scale;
+  canvas.style.width = whole ? `${canvas.width * whole}px` : "";
+  canvas.style.imageRendering = whole ? "pixelated" : "";
+}
+
 async function frameArtist({ frames, order }) {
   const images = await Promise.all(frames.map(async (url) => {
     const image = new Image();
@@ -105,10 +120,15 @@ async function frameArtist({ frames, order }) {
     await image.decode();
     return image;
   }));
-  return (index) => {
-    const image = images[order[index]];
-    Object.assign(canvas, { width: image.width, height: image.height });
+  addEventListener("resize", fitWhole);
+  return (index, frame, picture = order[index]) => {
+    const image = images[picture];
+    if (canvas.width !== image.width || canvas.height !== image.height) {
+      Object.assign(canvas, { width: image.width, height: image.height });
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0);
+    fitWhole();
   };
 }
 
@@ -145,26 +165,40 @@ const frameNow = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ?
 function show(step) {
   at = Math.max(0, Math.min(step, replay.steps.length));
   $("scrub").value = at;
-  $("where").textContent = `${at} / ${replay.steps.length}` + (at === replay.steps.length ? ` · ${replay.outcome}` : "");
+  $("where").textContent = `${at} / ${replay.steps.length}` + (at === replay.steps.length ? ` · ${outcome}` : "");
   mark($("moves"));
   mark($("messages"));
   draw(at, frameNow());
 }
 
 function pause() {
-  clearInterval(timer);
+  clearTimeout(timer);
   timer = null;
   $("play").textContent = "Play";
 }
 
+// Some states come with pictures of what happened on the way to them. Playing shows those first.
 function play() {
-  clearInterval(timer);
+  clearTimeout(timer);
   if (at === replay.steps.length) show(0);
   $("play").textContent = "Pause";
-  timer = setInterval(() => {
-    show(at + 1);
-    if (at === replay.steps.length) pause();
-  }, Number($("speed").value));
+  const pace = Number($("speed").value);
+  const clipPace = (artwork.clip_ms ?? 0) * (pace / 500);
+  const next = () => {
+    const clip = artwork.clips?.[at + 1] ?? [];
+    const picture = (index) => {
+      if (index < clip.length) {
+        draw(at, 0, clip[index]);
+        timer = setTimeout(picture, clipPace, index + 1);
+        return;
+      }
+      show(at + 1);
+      if (at === replay.steps.length) pause();
+      else timer = setTimeout(next, pace);
+    };
+    picture(0);
+  };
+  timer = setTimeout(next, pace);
 }
 
 const toggle = () => (timer === null ? play() : pause());
@@ -172,9 +206,20 @@ const toggle = () => (timer === null ? play() : pause());
 function describe() {
   $("title").textContent = record ? record.task : replay.environment;
   document.title = `Replay: ${$("title").textContent}`;
-  const facts = [`outcome: ${replay.outcome}`, `${replay.steps.length} steps`];
-  if (record) facts.unshift(record.model, record.verdict.passed ? "✅ passed" : "❌ failed", record.verdict.summary);
+  const facts = [`outcome: ${outcome}`, `${replay.steps.length} steps`];
+  if (record) {
+    const { passed, summary } = record.verdict;
+    const result = passed ? "✅ passed" : "❌ failed";
+    facts.unshift(record.model, winner === null ? result : "🏆 match finished", summary);
+  }
   $("facts").textContent = facts.join(" · ");
+  seats.forEach((label, player) => {
+    const item = document.createElement("span");
+    item.className = "who";
+    item.style.setProperty("--player", COLOURS[player % COLOURS.length]);
+    item.textContent = label;
+    $("seats").append(item);
+  });
   const shared = replay.steps.some((s) => s.action.player > 0) || (replay.initial_state.players ?? []).length > 1;
   entry($("moves"), 0, "start");
   replay.steps.forEach(({ action, message }, index) => {

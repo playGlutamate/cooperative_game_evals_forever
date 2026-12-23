@@ -30,6 +30,7 @@ capabilities = ["interactive_rule_discovery"]   # from taxonomy/taxonomy.toml
 
 [agent]
 players = 1
+competitive = false                    # true: the players are opponents and one of them wins
 max_turns = 100
 timeout_sec = 1800
 
@@ -54,6 +55,21 @@ Only add data to stdout through `serve`; log to stderr.
 of the engine instead of trusting a claimed result. `solution/actions.json` is a list of
 `{"player": 0, "tool": "...", "arguments": {}}`.
 
+### Players against each other
+
+Set `competitive = true`. The verdict's `passed` then only means that a complete, legal match was played, and
+`Verdict.winner` names the winning player, counted from 0 (none for a draw). `catalog` lists these tasks as wins,
+losses and draws in a table of their own and leaves them out of the solved totals.
+
+Give `--model` and `--effort` once per player, player 1 first:
+
+```bash
+uv run python -m core.cli run head_to_head --model claude-opus-5-6 --model claude-haiku-5-5
+```
+
+Run every pairing both ways round, since the two sides are rarely equal. Never show a player anything that depends
+on a choice the other has made in secret, including a changed wait or error message.
+
 ## Workspace tasks
 
 The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are copied to `/submission/<file name>`
@@ -65,7 +81,17 @@ Read `/submission` (read-only) and write `/verdict/verdict.json` with `interface
 submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
 verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
 If the shipped environment cannot draw those states, also write one PNG per state to `/verdict/frames/`
-(`0000.png` is the start), and the viewer shows those instead.
+(`0000.png` is the start), and the viewer shows those instead. Optional `0003_000.png`, `0003_001.png` and so on
+play on the way to state 3.
+
+## Tasks that take a program apart
+
+If an answer has to be exact, write down in the prompt every convention that is graded: format, size, colour
+conversion, where time starts. Keep the reference in `verifier/` only, confirm it in two independent ways, and pin
+the hash of the original file so that nobody is graded against another version.
+
+"No emulator" can only mean that none is provided. Agents may write their own, and Docker Desktop runs programs for
+other processors in every container through `qemu`, even when the image does not contain it.
 
 ## Before you open a pull request
 

@@ -6,22 +6,37 @@ import importlib
 import random
 import sys
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 
 from core.containers import LIMITS, docker
 from interfaces import Action, Check, GameEnvironment
+from interfaces.serialization import JsonObject
 
 PROBE_IMAGE = "python:3.12-slim"
 STEPS = 200
 
 
-def load_environment(directory: Path) -> GameEnvironment:
-    """Import an environment from its `environment.toml` entrypoint."""
-    data = tomllib.loads((directory / "environment.toml").read_text(encoding="utf-8"))
+class UnavailableError(RuntimeError):
+    """This environment needs something that is missing on this machine, such as a compiled library."""
+
+
+def _settings(directory: Path) -> JsonObject:
+    return tomllib.loads((directory / "environment.toml").read_text(encoding="utf-8"))
+
+
+def load_environment(directory: Path, options: JsonObject | None = None) -> GameEnvironment:
+    """Import an environment from its `environment.toml` entrypoint. `options` go to its constructor."""
+    data = _settings(directory)
     module, _, name = str(data["entrypoint"]).partition(":")
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
-    environment = getattr(importlib.import_module(module), name)()
+    try:
+        environment = getattr(importlib.import_module(module), name)(**(options or {}))
+    except (ImportError, OSError, RuntimeError) as error:
+        raise UnavailableError(
+            f"{data['id']} cannot be loaded here: {error}. Its environment/README.md says how to set it up."
+        ) from error
     if not isinstance(environment, GameEnvironment):
         raise TypeError(f"{data['entrypoint']} is not a GameEnvironment")
     return environment
@@ -37,9 +52,28 @@ def _play(environment: GameEnvironment, actions: list[Action]) -> list[str]:
 
 
 def probe_environment(directory: Path) -> list[Check]:
-    first, second = load_environment(directory), load_environment(directory)
+    """Probes the default game, then every `[[probe]]` table in `environment.toml`.
+
+    A table has a `name`, the constructor's `options` and, if names alone are not enough to act, `actions` to
+    choose from: `{name = "choose", player = 1, args = {choice = 5}}`.
+    """
+    modes: list[JsonObject] = [{"name": "", "options": {}}, *_settings(directory).get("probe", ())]
+    checks: list[Check] = []
+    for mode in modes:
+        label = f"{mode['name']}: " if mode["name"] else ""
+        try:
+            found = _probe(directory, dict(mode["options"]), mode.get("actions", ()))
+        except UnavailableError as error:
+            return [*checks, Check(f"{label}environment loads", passed=False, detail=str(error))]
+        checks += [Check(label + c.name, c.passed, c.detail) for c in found]
+    return checks
+
+
+def _probe(directory: Path, options: JsonObject, choices: Sequence[JsonObject]) -> list[Check]:
+    first, second = load_environment(directory, options), load_environment(directory, options)
     rng = random.Random(7)
-    actions = [Action(rng.choice(first.action_names())) for _ in range(STEPS)]
+    possible = [Action.from_json(c) for c in choices] or [Action(n) for n in first.action_names()]
+    actions = [rng.choice(possible) for _ in range(STEPS)]
     original = _play(first, actions)
     checks = [Check("same actions give the same states", original == _play(second, actions))]
     middle = STEPS // 2

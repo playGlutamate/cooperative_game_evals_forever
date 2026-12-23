@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/dendrology_battle/extract_audio"
+version = "1.0.0"
+title = "Extract the first second of a game's sound from its ROM, sample for sample"
+kind = "workspace"
+capabilities = ["binary_reverse_engineering"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/first_second.wav"]
+
+[verifier]
+timeout_sec = 60

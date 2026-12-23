@@ -1,0 +1,88 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T070851Z-head_to_head-claude-opus-5-6_vs_claude-haiku-5-5",
+  "task": "playglutamate/dendrology_battle/head_to_head",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:49a6dda77b11f27bf7fa5b9c647ae2bb134f895763513836a26d36861392f91c",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6_vs_claude-haiku-5-5",
+  "effort": "high_vs_default",
+  "started_at": "2026-12-23T07:08:51+00:00",
+  "duration_sec": 37.2,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "player 1 (Eastern white pine) won after 8 turns with 72 Vigor left",
+    "checks": [
+      {
+        "name": "the export is a legal match",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "the match is finished",
+        "passed": true,
+        "detail": "player 1 (Eastern white pine) won after 8 turns with 72 Vigor left"
+      }
+    ],
+    "metrics": {
+      "turns": 8,
+      "vigor_left": [
+        72,
+        0
+      ],
+      "choices": [
+        {
+          "Pine Sap": 1,
+          "Scrape": 1,
+          "Pinecone": 3,
+          "ROOT": 2,
+          "Pine Needle": 1
+        },
+        {
+          "Fan Leaf": 5,
+          "Scrape": 2,
+          "Gold Leaves": 1
+        }
+      ],
+      "refused_choices": [
+        0,
+        0
+      ],
+      "forfeit": null
+    },
+    "winner": 0
+  },
+  "agents": [
+    {
+      "turns": 10,
+      "tool_calls": 9,
+      "input_tokens": 66001,
+      "output_tokens": 1679
+    },
+    {
+      "turns": 10,
+      "tool_calls": 9,
+      "input_tokens": 73086,
+      "output_tokens": 4805
+    }
+  ],
+  "final_messages": [
+    "I won the match on turn 8, with the Eastern white pine at 72 Vigor and the Ginkgo at 0.\n\n- **Opening:** the first three turns were close to an even trade while I tested what each move did.\n- **Turning point:** from turn 4 I alternated ROOT and Pinecone. ROOT cut the Ginkgo's attacks to 7–10 damage while I saved sap, and each Pinecone then took about 50.\n- **Finish:** the Ginkgo had saved enough sap for Gold Leaves, its strongest move, and chose it on the last turn. Pine Needle strikes first, so it took the last 14 Vigor before Gold Leaves could land.",
+    "I lost the match. The Eastern white pine won on turn 8.\n\nWhere it went wrong:\n\n- **Early trades:** I opened with Fan Leaf, and each turn we both hit hard. The pine's Pinecone (about 50 damage for 2 sap) outdamaged my Fan Leaf (about 28), so I fell behind quickly.\n- **Turn 6–7:** I switched to free Scrape to build sap for Gold Leaves. Scrape did less damage, and the pine's Pinecone on turn 7 took me from 65 to 14.\n- **Turn 8:** At 14 vigor I had no defensive option. The only move that could have won that turn was Gold Leaves, which didn't have enough damage to beat the pine's 72 vigor. The pine then used Pine Needle, which didn't matter because I was already at 0 after my own attack's damage was resolved.\n\nThe main mistake was the early Fan Leaf spam, which let the pine reach its 2-sap Pinecone while I was still spending sap on weaker hits. Saving sap earlier and checking the damage numbers before committing would likely have given a better race."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "effort": "default"
+    }
+  ]
+}
