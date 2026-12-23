@@ -24,6 +24,7 @@ const ctx = stage.getContext("2d");
 // of the scene. Use it for events in the story only.
 const finish = createPost(screen, {
   scenes: SCENES,
+  calm: film === "trailer",
   hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
 });
 const raw = new URLSearchParams(location.search).has("raw");
@@ -38,7 +39,8 @@ function renderAt(time) {
 }
 
 window.ready = (async () => {
-  await Promise.all(["Bungee", "Space Grotesk", "JetBrains Mono"].flatMap((f) => [`400 20px "${f}"`, `700 20px "${f}"`]).map((f) => document.fonts.load(f)));
+  const fonts = ['500 20px "Wix Madefor Display"', '600 20px "Wix Madefor Display"', ...["Bungee", "Space Grotesk", "JetBrains Mono"].flatMap((f) => [`400 20px "${f}"`, `700 20px "${f}"`])];
+  await Promise.all(fonts.map((f) => document.fonts.load(f)));
   env = await loadEnv();
   for (const scene of Object.values(scenes)) await scene.load(env);
   renderAt(0);

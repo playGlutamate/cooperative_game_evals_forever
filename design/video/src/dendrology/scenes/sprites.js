@@ -1,6 +1,6 @@
-import { chapter, stamp } from "../../lib/chapter.js";
-import { arrive, backdrop, caption } from "../../lib/cursor.js";
-import { COLOR, FONT } from "../../lib/theme.js";
+import { chapter, stamp } from "../lib/chapter.js";
+import { arrive, backdrop, caption } from "../lib/cursor.js";
+import { COLOR, FONT } from "../lib/theme.js";
 import { BEAT } from "../../timeline.js";
 import { SPRITES, rom, sprite } from "../game.js";
 

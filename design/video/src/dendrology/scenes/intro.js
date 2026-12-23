@@ -1,7 +1,7 @@
 import { image } from "../../lib/assets.js";
 import { out, ramp } from "../../lib/ease.js";
-import { slab } from "../../lib/logo.js";
-import { COLOR, FONT } from "../../lib/theme.js";
+import { slab } from "../lib/logo.js";
+import { COLOR, FONT } from "../lib/theme.js";
 import hook from "../../scenes/hook.js";
 import { BAR, BEAT, HEIGHT, WIDTH } from "../../timeline.js";
 import { SPRITES, TASKS, pace, rom, run, screen, sprite } from "../game.js";

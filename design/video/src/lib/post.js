@@ -45,7 +45,7 @@ uniform sampler2D near;
 uniform sampler2D far;
 uniform vec2 shake;
 uniform vec2 whip;
-uniform float punch, zoom, split, bloom, flash, grain, seed;
+uniform float punch, zoom, split, bloom, flash, vignette, grain, seed;
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
@@ -69,7 +69,7 @@ void main() {
   c += (texture(near, p).rgb * 0.45 + texture(far, p).rgb * 0.75) * bloom * (1.0 - c);
   c += flash * vec3(1.0, 0.86, 0.72);
   vec2 v = uv - 0.5;
-  c *= 1.0 - 0.34 * smoothstep(0.42, 0.86, length(v * vec2(1.12, 1.0)));
+  c *= 1.0 - vignette * smoothstep(0.42, 0.86, length(v * vec2(1.12, 1.0)));
   c += (hash(gl_FragCoord.xy + seed) - 0.5) * grain;
   color = vec4(c, 1.0);
 }`;
@@ -80,8 +80,8 @@ function schedule(scenes, extra) {
   return [...cuts, ...extra].sort((a, b) => a.time - b.time);
 }
 
-/** The effect settings at one moment. Kept apart from the drawing so it can be read and tested on its own. */
-export function settings(time, hits, scenes) {
+/** The effect settings at one moment. `calm` is for a bright film: only a soft push through each cut and a trace of grain. Kept apart from the drawing so it can be read and tested on its own. */
+export function settings(time, hits, scenes, calm = false) {
   let kick = 0;
   let glow = 0;
   let x = 0;
@@ -108,6 +108,11 @@ export function settings(time, hits, scenes) {
     side = dt < -1e-6 ? 1 : -1;
     smear = dt < -1e-6 ? ramp(dt, -CUT_IN, 0) ** 2 : (1 - ramp(dt, 0, CUT_OUT)) ** 2;
   }
+  if (calm) {
+    const grain = 0.012; // Just enough to keep the gradient from banding.
+    const seed = Math.floor(time * 30 + 1e-6) % 997;
+    return { shake: [0, 0], whip: [0, 0], punch: 1, zoom: 0.05 * smear, split: 0, bloom: 0, flash: 0, vignette: 0, grain, seed };
+  }
   const whips = index % 2 === 0;
   if (kick < 0.02) kick = x = y = 0;
   return {
@@ -118,13 +123,14 @@ export function settings(time, hits, scenes) {
     split: 0.005 * Math.min(kick, 1.4) + 0.004 * smear,
     bloom: 0.3 + 0.4 * Math.min(glow, 1.2),
     flash: side < 0 ? 0.1 * smear : 0,
+    vignette: 0.34,
     grain: 0.02,
     seed: Math.floor(time * 30 + 1e-6) % 997,
   };
 }
 
 /** Returns `apply(source, time)`, which draws the finished frame of `source` into `canvas`. `scenes` is the film's timeline. */
-export function createPost(canvas, { scenes, hits: extra = [] }) {
+export function createPost(canvas, { scenes, calm, hits: extra = [] }) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is needed for post.js");
   const hits = schedule(scenes, extra);
@@ -193,7 +199,7 @@ export function createPost(canvas, { scenes, hits: extra = [] }) {
     soften(nearA, farB, farA);
     soften(farA, farB, farA);
     pass(finish, { source: frame, near: nearA.image, far: farA.image }, null, (shader) => {
-      for (const [name, value] of Object.entries(settings(time, hits, scenes))) {
+      for (const [name, value] of Object.entries(settings(time, hits, scenes, calm))) {
         if (Array.isArray(value)) gl.uniform2f(shader.at(name), ...value);
         else gl.uniform1f(shader.at(name), value);
       }

@@ -1,7 +1,7 @@
-import { arrive, caption } from "../../lib/cursor.js";
+import { arrive, caption } from "../lib/cursor.js";
 import { ramp } from "../../lib/ease.js";
-import { drawLogo, slab } from "../../lib/logo.js";
-import { COLOR, FONT } from "../../lib/theme.js";
+import { drawLogo, slab } from "../lib/logo.js";
+import { COLOR, FONT } from "../lib/theme.js";
 import finale from "../../scenes/finale.js";
 import { BEAT } from "../../timeline.js";
 import { check, pace, run, screen, transcript } from "../game.js";
