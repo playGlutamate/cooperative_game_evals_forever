@@ -77,6 +77,10 @@ description = "With every fact known, find the best sequence of actions several 
 title = "Learning on a budget"
 description = "Build a program that adapts to something new from very few trials, and chooses these trials well."
 
+[capabilities.physical_intuition]
+title = "Physical intuition"
+description = "Predict how things move under forces, and correct the prediction from what actually happens."
+
 [capabilities.open_ended_level_design]
 title = "Open-ended level design"
 description = "Design a level that scores as high as possible on an exact measure with no known best answer."
