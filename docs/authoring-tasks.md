@@ -1,6 +1,10 @@
 # Authoring a task
 
-New here? [Put your first game up](first-game.md) builds a whole game and task step by step. This page is the reference.
+New here? [Your first task](first-task.md) starts from a generated game that already works, and [put your first game
+up](first-game.md) builds one by hand. This page is the reference.
+
+`uv run python -m core.cli new <user>/<environment>/<task>` creates one to start from, and the game too if there is none
+yet. With a new game it passes `check` at once; on a game that exists, you write the solution and the partial credit.
 
 ## Pick a shape
 

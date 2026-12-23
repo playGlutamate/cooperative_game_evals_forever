@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from core import containers, tasks
+from core import containers, doctor, tasks
 from core.probes import probe_environment
 from core.replay import build_gif
 from core.runner import check
@@ -164,7 +164,8 @@ def test_almost_winning_is_not_winning(root, tmp_path):
 
 @pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker")
 def test_check_passes_in_the_real_containers(root):
-    if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
-        pytest.skip("Docker is not running")
+    [docker] = doctor.NEEDS["check"]()
+    if not docker.ok:
+        pytest.skip(f"Docker {docker.detail}")
     solved, empty = check(find_task("find_the_den"))
     assert solved.passed and not empty.passed

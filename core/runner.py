@@ -13,8 +13,11 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from core.containers import InfraError, Session, Workspace, build, verify
-from core.tasks import Task, find_task
+from core.containers import Session, Workspace, build, verify
+from core.errors import InfraError
+from core.harness import AgentRun, load, plain
+from core.models import harness_label
+from core.tasks import REPO, Task, find_task
 from interfaces import (
     AgentUsage,
     ImageContent,
@@ -46,6 +49,7 @@ VIEW_IMAGE = ToolSpec(
     "Look at a PNG file in your container.",
     {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
 )
+MAX_COMMAND_BYTES = 120_000
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -84,10 +88,18 @@ class TurnTaker:
 def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> ToolResult:
     if tool == "bash":
         limit = max(1, min(int(arguments.get("timeout_sec") or 120), 600))
-        code, output = workspace.bash(str(arguments["command"]), limit)
+        command = str(arguments["command"])
+        # The system takes neither as one argument, and says so with an exception.
+        if "\0" in command or len(command.encode()) > MAX_COMMAND_BYTES:
+            return text_result(
+                f"Nothing was done: a command has at most {MAX_COMMAND_BYTES // 1000} kB and no zero bytes. "
+                "Write long files in several parts.",
+                is_error=True,
+            )
+        code, output = workspace.bash(command, limit)
         return text_result(f"{output}\n[exit code {code}]".strip())
     try:
-        data = workspace.read(str(arguments["path"]), MAX_IMAGE_BYTES + 1)
+        data = workspace.read(str(arguments["path"]).replace("\0", ""), MAX_IMAGE_BYTES + 1)
     except FileNotFoundError:
         return text_result("No such file.", is_error=True)
     if not data.startswith(PNG_MAGIC):
@@ -105,6 +117,8 @@ class Attempt:
     transcripts: tuple[list[JsonObject], ...]
     final_messages: tuple[str, ...]
     usage: tuple[AgentUsage, ...]
+    # Set when the clock did not start with the containers, because somebody had to connect first.
+    seconds: float | None = None
 
 
 type PlayerHandler = Callable[[int, str, JsonObject], Awaitable[ToolResult]]
@@ -128,8 +142,6 @@ NO_ATTEMPT = Attempt("completed", (), (), ())
 
 def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
-        from core.agent import AgentRun, run_agent
-
         runs = [AgentRun() for _ in range(task.players)]
         broken: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
@@ -143,9 +155,10 @@ def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
                         broken.set_exception(error)
                     raise
 
-            await run_agent(
-                runs[player], model=seat.model, effort=None if seat.effort == "default" else seat.effort,
-                prompt=task.instruction(player), tools=arena.tools, handler=handle, max_turns=task.max_turns,
+            await load(seat.harness)(
+                runs[player], model=seat.requested or seat.model,
+                effort=None if seat.effort == "default" else seat.effort, prompt=task.instruction(player),
+                tools=arena.tools, handler=handle, max_turns=task.max_turns,
             )  # fmt: skip
             await arena.leave(player)
 
@@ -178,7 +191,11 @@ async def oracle(task: Task, arena: Arena) -> Attempt:
     """Apply the task's own reference solution. It must always pass."""
     workspace = arena.workspace
     if workspace is not None:
-        workspace.copy_in(task.directory / "solution", "/solution")
+        with tempfile.TemporaryDirectory(prefix="cge-solution-") as name:
+            # Running the tests leaves caches there, which are not a part of the task.
+            clean = Path(name).resolve() / "solution"
+            shutil.copytree(task.directory / "solution", clean, ignore=shutil.ignore_patterns("__pycache__"))
+            workspace.copy_in(clean, "/solution")
         code, output = workspace.bash("bash /solution/solve.sh", 600)
         if code != 0:
             raise InfraError(f"reference solution failed: {output}")
@@ -249,8 +266,13 @@ def check(task: Task) -> tuple[Verdict, Verdict]:
     return solved.verdict, empty.verdict
 
 
-def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tuple[RolloutRecord, Path]:
-    """Run the models and write the rollout folder. Infrastructure failures raise and record nothing."""
+def record_rollout(
+    task: Task, lineup: Sequence[PlayerModel], runs: Path, contestant: Contestant | None = None
+) -> tuple[RolloutRecord, Path]:
+    """Run the models and write the rollout folder. Infrastructure failures raise and record nothing.
+
+    `contestant` replaces our own harnesses, for an agent that comes from outside.
+    """
     model = task.matchup(p.model for p in lineup)
     started = datetime.now(UTC)
     task_hash = task.hash()
@@ -258,9 +280,10 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
     output = (runs / run_id).resolve()
     output.mkdir(parents=True)
     clock = time.monotonic()
-    result = asyncio.run(attempt(task, model_contestant(lineup), output))
+    result = asyncio.run(attempt(task, contestant or model_contestant(lineup), output))
     if task.hash() != task_hash:
         raise InfraError("the task changed while it was being attempted; run it again")
+    seconds = result.attempt.seconds
     replay = output / "verdict" / "replay.json"
     record = RolloutRecord(
         run_id=run_id,
@@ -271,26 +294,54 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
         model=model,
         effort=task.matchup(p.effort for p in lineup),
         started_at=started.isoformat(timespec="seconds"),
-        duration_sec=round(time.monotonic() - clock, 1),
+        duration_sec=round(seconds if seconds is not None else time.monotonic() - clock, 1),
         status=result.attempt.status,
         verdict=result.verdict,
         agents=result.attempt.usage,
-        final_messages=result.attempt.final_messages,
+        final_messages=tuple(plain(m) for m in result.attempt.final_messages),
         has_replay=replay.is_file(),
         players=tuple(lineup),
+        harness=harness_label(lineup),
     )
     folder = output / "rollout"
     folder.mkdir()
     write_record(record, folder)
     for player, transcript in enumerate(result.attempt.transcripts):
         name = "transcript.jsonl" if task.players == 1 else f"transcript_player_{player + 1}.jsonl"
-        (folder / name).write_text("".join(canonical_json(e) + "\n" for e in transcript), "utf-8")
+        (folder / name).write_text("".join(canonical_json(plain(e)) + "\n" for e in transcript), "utf-8")
     if replay.is_file():
         (folder / "replay.json").write_bytes(replay.read_bytes())
         frames = output / "verdict" / "frames"
         if frames.is_dir():
             shutil.copytree(frames, folder / "frames")
     return record, folder
+
+
+def describe_outcome(record: RolloutRecord, task: Task) -> str:
+    verdict = record.verdict
+    if not task.competitive or not verdict.passed:
+        return "PASS" if verdict.passed else "fail"
+    if verdict.winner is None:
+        return "DRAW"
+    return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
+
+
+def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: bool) -> str:
+    """What to tell the person, after posting the rollout next to its task if they asked for that."""
+    lines = [
+        f"{describe_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
+        f"{record.verdict.summary}\n  {folder}"
+    ]
+    if record.agents and not all(agent.tool_calls for agent in record.agents):
+        lines.append(
+            "  NOTE: a model used no tool at all, so this may not be a real attempt. "
+            "Its server may not support tool calls: see docs/models.md"
+        )
+    if post:
+        target = task.rollouts / record.model / record.run_id
+        shutil.copytree(folder, target)
+        lines.append(f"  posted to {target.relative_to(REPO)}")
+    return "\n".join(lines)
 
 
 def regrade(run: Path) -> RolloutRecord:
