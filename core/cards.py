@@ -7,9 +7,10 @@ import io
 import math
 import sys
 from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from core.models import VERSUS
 from core.replay import display_names, open_replay, render_states, saved_frames, seat_labels
@@ -24,6 +25,8 @@ PICTURE = (720, SIZE[1])
 ENDINGS = {"timeout": "Stopped at the time limit", "infra_error": "The run broke off"}
 TITLE_SIZES = (46, 40, 34)  # the first that needs at most four lines
 FOOTER = "cooperative_game_evals_forever"
+LOOP = ((0.0, "#ffd23f"), (0.45, "#ff5a1f"), (0.75, "#ff2e63"), (1.0, "#be6eff"))
+LOGO_WIDTH = 92
 
 type Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 
@@ -65,6 +68,33 @@ def _badge(record: RolloutRecord) -> tuple[str, str]:
     if not record.verdict.passed:
         return "Not passed", FAIL
     return ("Match finished", GOLD) if VERSUS in record.model else ("Passed", WIN)
+
+
+def _logo() -> Image.Image:
+    """The endless loop of `docs/media/logo.svg`, small. Drawn here, because Pillow reads no SVG."""
+    half, steps = 200, 720
+    big = Image.new("RGBA", (2 * half + 48, 208))
+    pen = ImageDraw.Draw(big)
+    for step in range(steps):
+        turn = 2 * math.pi * step / steps
+        reach = half / (1 + math.sin(turn) ** 2)
+        x, y = reach * math.cos(turn), 1.04 * reach * math.sin(turn) * math.cos(turn)
+        # The colours run along a slanted line from the left end to the right one.
+        place = min(1.0, max(0.0, 0.5 + (x * 200 + y * 52) / (2 * (200**2 + 52**2))))
+        colour = _between(LOOP, place)
+        at_x, at_y = x + big.width / 2, y + big.height / 2
+        pen.ellipse((at_x - 23, at_y - 23, at_x + 23, at_y + 23), fill=colour)
+    return big.resize((LOGO_WIDTH, big.height * LOGO_WIDTH // big.width), Image.Resampling.LANCZOS)
+
+
+def _between(stops: Sequence[tuple[float, str]], place: float) -> tuple[int, ...]:
+    """The colour at one place of a gradient."""
+    for (start, first), (end, second) in pairwise(stops):
+        if place <= end:
+            share = (place - start) / (end - start)
+            pair = zip(ImageColor.getrgb(first), ImageColor.getrgb(second), strict=True)
+            return tuple(round(a + (b - a) * share) for a, b in pair)
+    raise ValueError(f"a place must be from 0 to 1, got {place}")
 
 
 def _players(replay: Replay, record: RolloutRecord) -> list[str]:
@@ -111,7 +141,10 @@ def draw_card(replay: Replay, record: RolloutRecord, png: bytes) -> bytes:
         write(ENDINGS[record.status], 24, GOLD, 2, 1)
     summary = record.verdict.summary
     write(summary[:1].upper() + summary[1:], 24, SOFT, 0, 3)
-    footer = [*_wrap(names["art"] or "", _font(17), width), FOOTER]
+    logo = _logo()
+    card.paste(logo, (left, SIZE[1] - EDGE + 4 - logo.height), logo)
+    left += logo.width + 16
+    footer = [*_wrap(names["art"] or "", _font(17), width - logo.width - 16), FOOTER]
     for up, line in enumerate(reversed(footer)):
         draw.text((left, SIZE[1] - EDGE - 25 * up), line, font=_font(17), fill=SOFT, anchor="ls")
     out = io.BytesIO()
