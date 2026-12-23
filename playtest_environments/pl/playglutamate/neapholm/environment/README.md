@@ -38,7 +38,10 @@ The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/te
 
 ```bash
 uv run python <environment>/play.py --seed 6 --orders "fell D5, field D6, sleep"
+uv run python -m core.cli play neapholm --moves "comb, sleep"
 ```
+
+The first prints the rules and the island in words, the second the state as JSON.
 
 ```python
 from interfaces import Action
