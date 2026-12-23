@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from core import tasks
 from core.probes import load_environment
-from core.rollouts import environment_directory, load_record, load_replay
+from core.rollouts import BAD_DATA, environment_directory, load_record, load_replay
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 
@@ -116,8 +116,13 @@ def _names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None
         game = str(tomllib.loads(settings.read_text(encoding="utf-8"))["title"])
     if record is None:
         return {"game": game, "task": None}
-    title = next((t.title for t in tasks.all_tasks() if t.id == record.task), record.task)
-    return {"game": game, "task": title}
+    # Only this task is read, so that a half-written one elsewhere cannot stop a replay.
+    environment, _, name = record.task.rpartition("/")
+    try:
+        task = tasks.load_task(environment_directory(environment).parent / "derived_tasks" / name)
+    except BAD_DATA:
+        return {"game": game, "task": record.task}
+    return {"game": game, "task": task.title}
 
 
 def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequence[Path] = ()) -> str:

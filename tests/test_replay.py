@@ -48,6 +48,8 @@ def test_the_page_says_what_people_call_the_game_and_the_task(repo):
     assert page_data(viewer.build_html(replay))["names"] == {"game": "Counter", "task": None}
     moved = dataclasses.replace(record, task="someone/counter/gone")
     assert page_data(viewer.build_html(replay, moved))["names"]["task"] == "someone/counter/gone"
+    (repo.task.path.parent / "count_together" / "task" / "task.toml").write_text("half = ", "utf-8")
+    assert page_data(viewer.build_html(replay, record))["names"]["task"] == "Count"
 
 
 def test_html_uses_the_environment_renderer_and_its_sprites(repo):
