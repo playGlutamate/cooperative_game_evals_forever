@@ -112,7 +112,8 @@ uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your o
 Running a model needs Docker and a logged-in [Claude Code](https://code.claude.com) on your own account. It uses your
 plan or credits. The agent runner only supports Claude models so far.
 
-To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
+To add your game, follow [Put your first game up](docs/first-game.md): eleven files, from an empty folder to a working
+task. [CONTRIBUTING](CONTRIBUTING.md) has the rules. To understand the design, see
 [architecture](docs/architecture.md).
 
 ## License
