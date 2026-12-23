@@ -13,6 +13,10 @@ gba_host.wasm and gba_host.mjs, the emulator:
     Source: https://github.com/mgba-emu/mgba/tree/@MGBA@/src/third-party/inih
   Emscripten @EMSCRIPTEN@, its runtime and its C library musl. MIT license.
     Source: https://github.com/emscripten-core/emscripten/tree/@EMSCRIPTEN@
+  compiler-rt, inside Emscripten, by the LLVM project. Apache License 2.0 with LLVM exceptions.
+    Source: https://github.com/emscripten-core/emscripten/tree/@EMSCRIPTEN@/system/lib/compiler-rt
+  dlmalloc, inside Emscripten, by Doug Lea. Public domain.
+    Source: https://github.com/emscripten-core/emscripten/blob/@EMSCRIPTEN@/system/lib/dlmalloc.c
   gba_host.c, ours. Apache License 2.0.
     Source: https://github.com/playGlutamate/cooperative_game_evals_forever
   To build both files again, also from a changed mGBA or blip_buf, use dendrology_battle/browser/build.sh there.
