@@ -1,11 +1,12 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
 import * as clip from "./clip.js";
+import { nearMiss, place, preview } from "./fall.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
 const SPEEDS = [[80, [92, 84, 255]], [220, [64, 178, 255]], [360, [120, 255, 226]], [500, [255, 226, 130]], [700, [255, 132, 92]]];
 const ENDS = {
-  crashed: "Crashed. Drag from the comet to try again.",
+  crashed: "Crashed. Drag to try again.",
   lost: "Lost in deep space. Try again.",
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
@@ -13,10 +14,11 @@ const ENDS = {
 // Said after a few misses on one level. Most people throw too hard at first.
 const STUCK = 4;
 const HINTS = {
-  1: "Hint: throw gently, with a power under 10, and let the comet fall back. Away from the planet works too.",
+  1: "Hint: throw gently, with a power under 10. Even away from the planet works.",
   2: "Hint: a power between 10 and 25 is slow enough to swing round both planets.",
   3: "Hint: this one needs speed. Try a power between 50 and 70.",
 };
+const TAP = 30; // Shorter drags than this are taps.
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
 const pen = canvas.getContext("2d");
@@ -25,12 +27,16 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
 let aim = { angle: 0, power: 50 };
-let flight = null; // { path, rings, end, step }
+let flight = null; // { path, rings, end, step, stop, near }
 let old = []; // Paths of earlier launches on this level.
 let threaded = new Map(); // Ring number to the time it was threaded, for its flash.
 let sparks = [];
 let taken = null; // The last flight as a video, with its name.
-let shake = 0, dragging = false, busy = false, fast = false;
+let from = null; // Where the finger or mouse went down.
+let kept = aim; // The aim before a drag, in case it is cancelled.
+let shake = 0, dragging = false, fast = false;
+let answered = Promise.resolve(); // Settles when the server has answered the last launch.
+let waiting = false;
 
 // An upright screen shows the scene turned a quarter, with the game's right at the top.
 function turnScene() {
@@ -70,11 +76,13 @@ function open(next) {
     planets[look] = null;
     picture(`/planet/${look}.png`).then((image) => { planets[look] = image; }).catch(say);
   }
-  aim = { angle: next.state.angle, power: next.state.power };
+  const { angle, power } = next.first ?? next.state;
+  aim = { angle, power };
   flight = null;
   old = [];
   threaded = new Map();
-  $("message").textContent = "Drag from the comet to aim. Let go to launch.";
+  $("message").textContent = next.first
+    ? "Tap the comet to throw it." : "Drag anywhere to aim. Let go to throw.";
   words();
 }
 
@@ -83,35 +91,56 @@ function words() {
   const count = state.launches.filter((l) => l.level === state.level).length;
   const signed = aim.angle > 180 ? aim.angle - 360 : aim.angle;
   $("title").textContent = level.title;
-  $("progress").textContent = `Level ${state.level} of ${level.count}, launch ${count}`;
+  const best = Math.max(0, ...state.launches.filter((l) => l.level === state.level).map((l) => l.rings.length));
+  const shown = count && !flying() ? `, best ${best}` : "";
+  $("progress").textContent = `Level ${state.level}/${level.count}, launch ${count}${shown}`;
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
   $("clip").hidden = taken === null || flying();
   $("next").hidden = !(state.cleared && !flying() && state.level < level.count);
 }
 
-const flying = () => flight !== null && flight.step < flight.path.length - 1;
+const flying = () => flight !== null && flight.step < flight.stop;
+
+// A comet that missed can circle for long. Stop soon after the last thing worth seeing.
+function lastStep({ path, rings, end }, near) {
+  const over = path.length - 1;
+  if (end === "cleared") return over;
+  const worth = Math.max(near?.step ?? 0, ...rings.map(([, step]) => step));
+  return Math.min(over, worth + 2 * STEPS_PER_SECOND);
+}
 
 async function launch() {
-  if (busy || flying() || view.state.cleared) return;
-  busy = true;
+  if (waiting || flying() || view.state.cleared) return;
+  const thrown = aim, { first } = view;
+  // The server gives the same flight, so there is no need to wait for it.
+  const ready = first && first.angle === thrown.angle && first.power === thrown.power;
+  waiting = true;
   try {
-    const result = await ask("/api/step", { name: "launch", args: aim });
-    if (flight) old = [...old.slice(-3), flight.path];
-    view = { state: result.state, level: result.level };
-    flight = { ...result.flight, step: 0 };
-    threaded = new Map();
-    $("message").textContent = "";
-    taken = null;
-    const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${aim.angle}-${aim.power}`;
-    clip.start((video) => { taken = { video, name }; words(); });
-    whoosh(aim.power);
-    words();
-  } catch (error) {
-    say(error);
+    await answered;
+    if (ready) begin(first, thrown);
+    const asked = ask("/api/step", { name: "launch", args: thrown }).then((result) => {
+      if (!ready) begin(result.flight, thrown);
+      view = { state: result.state, level: result.level };
+      words();
+    });
+    answered = asked.catch(say);
+    if (!ready) await answered;
   } finally {
-    busy = false;
+    waiting = false;
   }
+}
+
+function begin(flown, { angle, power }) {
+  if (flight) old = [...old.slice(-3), flight.path.slice(0, flight.stop + 1)];
+  const near = nearMiss(view.level, flown);
+  flight = { ...flown, step: 0, near, stop: lastStep(flown, near) };
+  threaded = new Map();
+  $("message").textContent = "";
+  taken = null;
+  const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${angle}-${power}`;
+  clip.start((video) => { taken = { video, name }; words(); });
+  whoosh(power);
 }
 
 function burst(x, y, colour, count, force) {
@@ -133,8 +162,10 @@ function speedColour(speed) {
 
 function advance(seconds) {
   const before = Math.floor(flight.step);
-  const end = flight.path.length - 1;
-  flight.step = Math.min(end, flight.step + seconds * STEPS_PER_SECOND * (fast ? 4 : 1.5));
+  const end = flight.stop;
+  const [cx, cy] = flight.path[before];
+  const outside = cx < -60 || cx > 1660 || cy < -60 || cy > 960;
+  flight.step = Math.min(end, flight.step + seconds * STEPS_PER_SECOND * (fast || outside ? 5 : 1.5));
   const now = Math.floor(flight.step);
   for (const [number, step] of flight.rings) {
     if (step > before && step <= now) {
@@ -149,17 +180,42 @@ function advance(seconds) {
   if (Math.random() < 0.7) sparks.push({ x, y, vx: Math.random() * 24 - 12, vy: Math.random() * 24 - 12, life: 0.8, colour: "150,215,255" });
   if (now === end) {
     clip.finish();
-    if (flight.end === "crashed") {
+    const whole = end === flight.path.length - 1;
+    if (flight.end === "crashed" && whole) {
       burst(x, y, "255,140,90", 90, 260);
       crash();
       shake = calm ? 0 : 1;
     }
     const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
-    const ending = misses >= STUCK && flight.end !== "cleared" ? HINTS[view.state.level] : ENDS[flight.end];
-    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ending;
+    const ending = misses >= STUCK && flight.end !== "cleared" ? HINTS[view.state.level] : verdict(whole);
+    const last = view.state.status === "won" ? "You cleared every level! Restart to beat your launch count." : ending;
     $("message").textContent = last;
     words();
   }
+}
+
+function verdict(whole) {
+  if (flight.end === "cleared") return ENDS.cleared;
+  const miss = flight.near?.miss ?? Infinity;
+  if (miss < 12) return "Missed a ring by a hair! Drag anywhere to try again.";
+  if (miss < 60) return "So close to one more ring! Drag to try again.";
+  return whole ? ENDS[flight.end] : "Not this time. Drag to try again.";
+}
+
+// After a miss, a line from the comet's nearest point to the ring it should have threaded.
+function drawNearMiss() {
+  const { miss, step, ring } = flight.near;
+  if (miss > 120) return;
+  const [x, y] = flight.path[step], [rx, ry] = view.level.rings[ring];
+  glow(x, y, 26, "255,140,90", 0.8);
+  pen.strokeStyle = "rgba(255,140,90,0.9)";
+  pen.lineWidth = 3;
+  pen.setLineDash([6, 6]);
+  pen.beginPath();
+  pen.moveTo(x, y);
+  pen.lineTo(rx, ry);
+  pen.stroke();
+  pen.setLineDash([]);
 }
 
 function drawPath(path, upto, strength, width) {
@@ -201,12 +257,7 @@ function drawRing([x, y, radius], when, time) {
 
 function drawPlanets(seconds) {
   for (const body of view.level.bodies) {
-    let { x, y } = body;
-    if (body.orbit) {
-      const o = body.orbit, turn = (o.phase + 360 * seconds / o.period) * Math.PI / 180;
-      x = o.x + o.radius * Math.cos(turn);
-      y = o.y - o.radius * Math.sin(turn);
-    }
+    const [x, y] = place(body, seconds);
     if (!planets[body.look]) {
       pen.fillStyle = "#2b3160";
       pen.beginPath();
@@ -220,15 +271,23 @@ function drawPlanets(seconds) {
 }
 
 function drawAim(time) {
-  const [x, y] = view.level.start, turn = aim.angle * Math.PI / 180;
-  for (let dot = 1; dot <= 10; dot++) {
-    const drift = calm ? 0 : (time / 700) % 1;
-    const reach = 22 + (dot + drift) * (9 + aim.power * 0.22);
-    pen.fillStyle = `rgba(226,232,255,${1 - (dot + drift) * 0.09})`;
+  const path = preview(view.level, aim, 1.5), gap = 11;
+  const drift = calm ? 0 : Math.floor((time / 60) % gap);
+  for (let step = 12 + drift; step < path.length; step += gap) {
+    const [x, y] = path[step], left = 1 - step / path.length;
+    pen.fillStyle = `rgba(226,232,255,${0.15 + 0.85 * left})`;
     pen.beginPath();
-    pen.arc(x + Math.cos(turn) * reach, y - Math.sin(turn) * reach, 4, 0, Math.PI * 2);
+    pen.arc(x, y, 2.5 + 2.5 * left, 0, Math.PI * 2);
     pen.fill();
   }
+  if (flight || dragging) return;
+  // Nobody has thrown yet: show where to touch.
+  const wave = calm ? 0.4 : (time / 1300) % 1;
+  pen.strokeStyle = `rgba(255,206,110,${1 - wave})`;
+  pen.lineWidth = 5;
+  pen.beginPath();
+  pen.arc(...view.level.start, 26 + 60 * wave, 0, Math.PI * 2);
+  pen.stroke();
 }
 
 function drawComet(x, y) {
@@ -268,8 +327,9 @@ function frame(time) {
       drawPath(flight.path, step, 0.16, 20);
       drawPath(flight.path, step, 1, 4.5);
     }
+    if (flight && !flying() && !dragging && !view.state.cleared && flight.near) drawNearMiss();
     pen.globalCompositeOperation = "source-over";
-    drawPlanets(step / STEPS_PER_SECOND);
+    drawPlanets(dragging ? 0 : step / STEPS_PER_SECOND);
     pen.globalCompositeOperation = "lighter";
     if (!flying() && !view.state.cleared) {
       drawAim(time);
@@ -290,29 +350,53 @@ function frame(time) {
 // Short drags change the power slowly, because gentle throws need the finest aim.
 const dragPower = (reach) => Math.round(Math.min(100, 100 * ((reach - 20) / 600) ** 1.6) * 10) / 10;
 
-function point(event) {
+function scenePoint(event) {
   const box = canvas.getBoundingClientRect();
-  const [x, y] = view.level.start;
   const across = (event.clientX - box.left) / box.width, down = (event.clientY - box.top) / box.height;
-  const [px, py] = upright.matches ? [1600 * (1 - down), 900 * across] : [1600 * across, 900 * down];
-  const dx = px - x, dy = y - py;
-  const reach = Math.hypot(dx, dy);
-  if (reach < 20) return;
+  return upright.matches ? [1600 * (1 - down), 900 * across] : [1600 * across, 900 * down];
+}
+
+// The aim follows the drag from wherever it began, so that a thumb does not have to cover the comet.
+function drag(event) {
+  const [x, y] = scenePoint(event), dx = x - from[0], dy = from[1] - y, reach = Math.hypot(dx, dy);
+  if (!dragging && reach < TAP) return;
+  if (flying()) {
+    // A new throw may begin before the last one is over, unless that one wins.
+    if (flight.end === "cleared") return;
+    flight.stop = Math.floor(flight.step);
+    clip.drop();
+  }
+  dragging = true;
+  fast = false;
   const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-  aim = { angle: Math.round(angle * 10) / 10 % 360, power: dragPower(reach) };
+  aim = { angle: Math.round(angle * 10) / 10 % 360, power: reach < TAP ? 0 : dragPower(reach) };
+  $("message").textContent = reach < TAP ? "Let go here to cancel." : "";
   words();
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (flying()) { fast = true; return; }
-  if (!view || view.state.cleared) return;
-  dragging = true;
+  if (!view || (view.state.cleared && !flying())) return;
+  from = scenePoint(event);
+  kept = aim;
+  fast = flying();
   canvas.setPointerCapture(event.pointerId);
-  point(event);
 });
-canvas.addEventListener("pointermove", (event) => { if (dragging) point(event); });
-canvas.addEventListener("pointerup", () => { fast = false; if (dragging) launch(); dragging = false; });
-canvas.addEventListener("pointercancel", () => { fast = dragging = false; });
+canvas.addEventListener("pointermove", (event) => { if (from) drag(event); });
+canvas.addEventListener("pointerup", (event) => {
+  if (!from) return;
+  const [x, y] = scenePoint(event), [sx, sy] = view.level.start;
+  const tapped = !dragging && !fast && Math.hypot(x - sx, y - sy) < 120;
+  const thrown = dragging && Math.hypot(x - from[0], y - from[1]) >= TAP;
+  if (dragging && !thrown) {
+    aim = kept;
+    $("message").textContent = "Drag anywhere to aim. Let go to throw.";
+    words();
+  }
+  from = null;
+  fast = dragging = false;
+  if (tapped || thrown) launch();
+});
+canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = false; });
 
 async function next() {
   if (!view.state.cleared || flying()) return;
