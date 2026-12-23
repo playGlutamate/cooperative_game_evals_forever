@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import random
@@ -75,7 +76,8 @@ def test_the_captain_sees_four_screens_but_not_what_is_hidden():
     "change",
     [
         {"decoy": "sideways"}, {"decoy": None}, {"decoy": ["up"]}, {"gear": "warp"}, {"gear": 3},
-        {"course": ""}, {"course": 5}, {"course": "down up down up"}, {"course": "north"}, {"log": " "},
+        {"course": ""}, {"course": ","},
+        {"course": 5}, {"course": "down up down up"}, {"course": "north"}, {"log": " "},
         {"log": "x" * 401}, {"log": None},
     ],
 )  # fmt: skip
@@ -116,6 +118,20 @@ def test_random_captains_always_get_a_valid_verdict(tmp_path):
         game.call(ToolCall("give_orders", GOOD))
         assert len(game.export()["log"]) == length
         assert "Invalid" not in grade(tmp_path, game)[0].summary
+
+
+# This task's own hash does not cover the files that it borrows from the crew's task.
+BORROWED = {
+    "shared/crew_rules.py": "876b7e95b1a28d64f048395767ab6774a35b125b73d7726e536c8fb6f29cfade",
+    "verifier/hush_verify.py": "23ccdd927dda252c3e2efea27a003e2c36aea5c242fd2f30869f24fc7fa3a955",
+}
+
+
+@pytest.mark.parametrize("name", BORROWED)
+def test_the_borrowed_grader_has_not_changed(name):
+    """If this fails, the attempts at this task were graded by something else: raise its version as well."""
+    text_of_file = (CREW / name).read_text(encoding="utf-8")
+    assert hashlib.sha256(text_of_file.encode()).hexdigest() == BORROWED[name]
 
 
 def test_the_rules_are_word_for_word_those_of_the_crew():

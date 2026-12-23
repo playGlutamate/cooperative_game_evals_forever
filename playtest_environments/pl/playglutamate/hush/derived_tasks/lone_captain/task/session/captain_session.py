@@ -109,7 +109,8 @@ class CaptainSession(GameSession):
             return _refuse(f"decoy must be one of {NO_DECOY}, {', '.join(DIRECTIONS)}")
         if not isinstance(gear, str) or gear not in tuple(Gear):
             return _refuse(f"gear must be one of {', '.join(Gear)}")
-        if not isinstance(course, str) or not course.strip():
+        steps = course.lower().replace(",", " ").split() if isinstance(course, str) else []
+        if not steps:
             return _refuse("give a course, or `stay`")
         if not isinstance(log, str) or not log.strip() or len(log) > LOG_LIMIT:
             return _refuse(f"log must have 1 to {LOG_LIMIT} characters")
@@ -117,7 +118,7 @@ class CaptainSession(GameSession):
             ("listen", {}),
             ("hold" if decoy == NO_DECOY else f"decoy_{decoy}", {}),
             (gear, {}),
-            ("steer", {"course": course.lower().replace(",", " ").split()}),
+            ("steer", {"course": steps}),
         ]
         try:
             self._carry_out(orders, log.strip())

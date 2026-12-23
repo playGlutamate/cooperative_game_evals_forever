@@ -8,8 +8,9 @@ sharing what it knew. If it fails both ways, the plan was the hard part. One att
 
 What stays hidden is hidden from the captain too: the fallen rock, and the beast after a loud round.
 
-One difference remains besides the screens: the captain gives a round's orders together, where a crew gives them one
-after another.
+Other differences remain. The captain gives a round's orders together, where a crew gives them one after another. A crew
+has four separate contexts and 80 turns for each player, where the captain has one context and 100 turns. Both have 90
+minutes.
 
 The reference dive is the scripted crew's: 17 rounds, two pings, two decoys, no bite. The best possible is 16 rounds
 without a bite. What an exact search shows about the cave is in the README of `four_stations`.
