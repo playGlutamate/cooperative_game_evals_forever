@@ -22,7 +22,7 @@ Each worm lived the same 1,000 open lives, seeds 5,000,000 to 5,000,999, and the
 | Worm | Open lives | Hidden lives | Passes |
 |---|---|---|---|
 | Lies still, all numbers 0 | 0.01 | 0.01 | no |
-| Random numbers, the best of 200 | 0.09 | not tried | no |
+| Random numbers, the best of 200 | 0.09, on other lives | not tried | no |
 | [A quick rule](baselines/first_idea.py), as first written | 0.01 | 0.02 | no |
 | The same, best of 216 settings | 0.22 | 0.23 | no |
 | [A careful design](baselines/by_reasoning.py), without a search | 0.85 | 0.84 | no |
