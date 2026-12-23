@@ -5,6 +5,7 @@ The same player as in Neapholm's `baselines/`, without its command line.
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, replace
 
@@ -14,7 +15,7 @@ from neapholm.engine import (
     HEXES,
     MAX_STAGES,
     NEIGHBOURS,
-    Built,
+    STAGES_PER_SHIP,
     Craft,
     Ground,
     Hex,
@@ -26,6 +27,9 @@ from neapholm.engine import (
     order,
     refuse,
 )
+
+# With so much timber, a hand is better in the fields than on the beach.
+PLENTY = 70
 
 type Order = tuple[Job, Hex | Craft | None]
 
@@ -96,7 +100,7 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
             return Job.COMB, None
         return Job.FELL, min(trees, key=lambda at: (at not in wall, at not in style.patch, tiles[at].height))
 
-    if style.beacon and island.idle == 1 and can(Job.BEACON):
+    if style.beacon and can(Job.BEACON):
         return Job.BEACON, None
 
     # Walls first, if the coming nights would get in.
@@ -113,7 +117,7 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
             if can(Job.DYKE, at):
                 return Job.DYKE, at
 
-    fields = sum(t.built is Built.FIELD for t in tiles.values())
+    fields = island.fields
     peak = max(night.tide for night in ahead)
     danger = flood(tiles, peak)
     grass = [at for at in HEXES if can(Job.FIELD, at) or "costs" in refuse(island, Job.FIELD, at)]
@@ -160,6 +164,15 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
     return timber()
 
 
+def spare_hands(island: Island, style: Style) -> int:
+    """How many can work today, when enough stay idle to tend the fields for tomorrow's breakfast."""
+    left = len(island.nights) - island.night
+    mouths = island.hands + island.stages // STAGES_PER_SHIP
+    stock = max(0, island.food - style.spare_food * island.hands) / min(left, 4)
+    tenders = math.ceil(max(0.0, mouths - stock) / island.field_food)
+    return max(0, island.idle - min(tenders, island.fields))
+
+
 def play(start: Island, style: Style) -> Game:
     island, orders = start.copy(), []
     while not island.over:
@@ -167,7 +180,10 @@ def play(start: Island, style: Style) -> Game:
             craft = min(island.offer, key=style.crafts.index)
             learn(island, craft)
             orders.append((Job.LEARN, craft))
-        job, at = next_order(island, style) if island.idle else (Job.SLEEP, None)
+        light = style.beacon and not refuse(island, Job.BEACON, None)
+        job, at = next_order(island, style) if light or spare_hands(island, style) else (Job.SLEEP, None)
+        if job is Job.COMB and island.timber > PLENTY and island.idle <= island.fields:
+            job = Job.SLEEP
         if refuse(island, job, at):
             job, at = Job.COMB, None
         order(island, job, at)

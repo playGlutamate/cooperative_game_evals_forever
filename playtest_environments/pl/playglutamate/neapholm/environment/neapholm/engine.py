@@ -15,7 +15,7 @@ TOP = 6
 FELL_TIMBER = 3
 QUARRY_STONE = 3
 COMB_TIMBER = 1
-FIELD_FOOD = 2
+FIELD_FOOD = 3
 FIELD_TIMBER = 1
 HOUSE_TIMBER = 4
 STAGE_TIMBER = 1
@@ -43,8 +43,8 @@ START_STAGES = 2
 # The nights from which a master may come. Each comes with the first ship after that.
 MASTER_NIGHTS = (1, 6, 12)
 CRAFT_DYKE = 2
-CRAFT_FOOD = 3
-CRAFT_BEDS = 3
+CRAFT_FOOD = 5
+CRAFT_BEDS = 4
 CRAFT_TIMBER = 6
 CRAFT_COMB = 2
 
@@ -188,6 +188,15 @@ class Island:
     @property
     def field_food(self) -> int:
         return CRAFT_FOOD if Craft.FARMER in self.known else FIELD_FOOD
+
+    @property
+    def fields(self) -> int:
+        return sum(t.built is Built.FIELD for t in self.tiles.values())
+
+    @property
+    def tended(self) -> int:
+        """Whoever has no other job looks after one field."""
+        return min(self.idle, self.fields)
 
     @property
     def dyke_rise(self) -> int:
@@ -404,7 +413,7 @@ def _sleep(island: Island) -> None:
         elif tile.salt:
             tiles[at] = replace(tile, salt=tile.salt - 1)
 
-    island.food += island.field_food * sum(t.built is Built.FIELD for t in tiles.values())
+    island.food += island.field_food * island.tended
     if island.beacon and island.night + 1 == GREAT_NIGHT:
         island.hands += GREAT_PEOPLE
         news.append(f"The great ship saw the beacon, and {GREAT_PEOPLE} people came ashore.")

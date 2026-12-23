@@ -76,7 +76,7 @@ def test_the_known_good_plan_of_the_other_task_counts(verify):
     )
     plan = [order for call in calls for order in call["arguments"]["orders"]]
     kept = verify.carry_out(6, printed(verify, plan))
-    assert (kept.people, kept.nights, kept.skipped) == (42, 24, 0)
+    assert (kept.people, kept.nights, kept.skipped) == (47, 24, 0)
 
 
 @pytest.mark.parametrize("output", [b"", b"[]\n", b'["win"]\n', json.dumps(["comb"] * 1200).encode() + b"\n"])

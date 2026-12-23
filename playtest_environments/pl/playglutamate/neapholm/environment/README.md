@@ -19,14 +19,18 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed i
 - **Low land can be saved.** The tide covers only what the water can reach. A ring of dykes keeps a field dry that lies
   well below the sea, until there is one gap. A small ring is soon safe, but 25 people need more land than it holds: push the ring out into
   the shallows, and what it closes in falls dry.
-- **Everybody has one job a day.** A dyke raised today is a field not sown, and gales wear the dykes down again.
+- **Everybody has one job a day, and a field needs somebody idle to tend it.** So a dyke raised today may cost
+  tomorrow's breakfast. Gales wear the dykes down again, and from night 18 there is one every night.
+- **The great ship** passes on night 20. A beacon of 60 timber calls in 12 people at once. They need beds and food, so it
+  can carry a well-kept island over the goal or starve a careless one. On 16 islands our search program came out about
+  even with it and without it.
 - **The lighthouse is how the island grows.** One job on the first day lights it. Ships need the lamp, the lamp needs
   timber, and settlers need beds and food.
 - **Dyker or farmer?** Three times a master comes ashore and teaches the island one of two crafts for good. You know
   from the first day who will come. The third brings back what you refused, so the question is what comes first, and
-  what you do without. For our search program, no first choice is far ahead: in
-  each pair, both keep about as many people, within a tenth (`measure.py --crafts`, few islands, so the numbers move from
-  run to run). Both agents who have played it so far took forester first.
+  what you do without. For our search program,
+  dyker and farmer first keep about 30 people, carpenter and forester about 26, and any craft won on some islands
+  (`measure.py --crafts`, 10 islands for each pair, so the numbers move from run to run). Both agents who have played it so far took forester first.
 
 The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/text.py`. The numbers are at the top of
 `neapholm/engine.py`.
@@ -37,6 +41,7 @@ The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/te
 |---|---|---|---|
 | Give a job on a tile | Click the tile, then the job | Arrow keys, then 1 to 6: each job keeps its number | `fell` `quarry` `field` `house` `dyke` `tower` with `tile` |
 | Comb the beach | Button | C | `comb` |
+| Light the beacon, on day 20 | Button on the card | Tab to it | `beacon` |
 | Learn a craft from a master | Button on the card | Tab to it | `learn` with `craft` |
 | End the day | Sleep button | Space | `sleep` |
 | Rest until something needs you, on the page only, with 25 people or more | Button | Tab to it | |

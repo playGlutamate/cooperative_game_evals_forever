@@ -175,8 +175,9 @@ function showMenu() {
 function showTides() {
   const { nights, night: tonight } = view.state;
   $("tides").replaceChildren(...nights.map(([tide, gale], n) => {
-    const cell = make("button", undefined, `night${n < tonight ? " past" : n === tonight ? " now" : ""}`);
-    cell.title = `Night ${n + 1}: tide ${tide}${gale ? `, gale from the ${gale}` : ""}`;
+    const cell = make("button", undefined, `night${n < tonight ? " past" : n === tonight ? " now" : ""}${n + 1 === view.ship.night ? " great" : ""}`);
+    cell.title = `Night ${n + 1}: tide ${tide}${gale ? `, gale from the ${gale}` : ""}` +
+      (n + 1 === view.ship.night ? ", and the great ship passes" : "");
     cell.setAttribute("aria-label", cell.title);
     if (gale) cell.append(make("span", ARROWS[gale], "gale"));
     cell.append(make("b", tide));
@@ -195,6 +196,19 @@ let folded = false;
 let letWait = false;
 $("later").onclick = () => { folded = true; refresh(); };
 $("master").querySelector("h2").onclick = () => { folded = !folded; refresh(); };
+
+let passed = -1;
+$("pass").onclick = () => { passed = view.state.night; refresh(); };
+$("beacon").onclick = () => give("beacon");
+
+function showShip() {
+  const { today, lit, people, timber, refused, beds_free: free } = view.ship;
+  $("ship").hidden = busy || !today || lit || passed === view.state.night || !$("master").hidden;
+  $("ship").querySelector("p").textContent = `${people} people would come ashore at once. ` +
+    `${free > 0 ? `${free} beds are free` : "No bed is free"}, and there is food for ${view.state.food}.`;
+  $("beacon").querySelector("small").textContent = refused || `${timber} timber and one job`;
+  $("beacon").disabled = Boolean(refused);
+}
 
 function showMaster() {
   const { offer, status } = view.state;
@@ -221,7 +235,7 @@ function refresh() {
   $("next").textContent = view.next && `Next: ${view.next}`;
   const stores = [
     ["People", state.hands, `goal ${goal}, ${beds} beds`],
-    ["Food", state.food, `+${fields * view.yields.field} −${state.hands} a day`],
+    ["Food", state.food, `+${view.food} −${state.hands} a day`],
     ["Timber", state.timber, ""],
     ["Stone", state.stone, ""],
     ["Lighthouse", state.stages, `stages, ${Math.floor(state.stages / 3)} a night`],
@@ -233,10 +247,11 @@ function refresh() {
     dd.append(make("small", note));
     return [make("dt", label), dd];
   }));
-  $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} still idle` : "Everyone is busy";
+  $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} idle, ${Math.min(state.idle, fields)} tend fields` : "Everyone is busy";
   $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
   $("comb").querySelector("small").textContent = `+${view.yields.comb} timber`;
   showMaster();
+  showShip();
   $("comb").disabled = busy || over || !state.idle;
   $("sleep").disabled = busy || over;
   $("rest").hidden = over || view.rest < 2;
