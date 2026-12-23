@@ -21,7 +21,7 @@ def main() -> None:
         sys.exit(__doc__)
     rom = (ENVIRONMENT / "rom" / "dendrology_battle.gba").read_bytes()
     try:
-        result = clock.play(rom, clock.read_run(Path(sys.argv[1]).read_text(encoding="ascii")))
+        result = clock.play(rom, clock.read_run(clock.read_file(Path(sys.argv[1]))))
     except (OSError, ValueError, emulator.EmulatorError) as error:
         sys.exit(f"cannot play this: {error}")
     seconds = round(result.frames / clock.FRAME_RATE, 2)

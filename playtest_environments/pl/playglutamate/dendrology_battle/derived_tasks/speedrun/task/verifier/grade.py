@@ -6,7 +6,7 @@ import io
 import json
 from pathlib import Path
 
-from clock import FRAME_RATE, MAX_BYTES, BadRunError, Result, play, read_run
+from clock import FRAME_RATE, BadRunError, Result, play, read_file, read_run
 from gba import HEIGHT, WIDTH, Emulator, Key
 from PIL import Image
 
@@ -15,17 +15,6 @@ from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict
 ENVIRONMENT_ID, ENVIRONMENT_VERSION = "playglutamate/dendrology_battle", "1.0.0"
 PASS_FRAMES, FULL_MARKS_FRAMES = 1300, 1000
 PICTURE_EVERY = 20  # frames, a third of a second
-
-
-def read_file(path: Path) -> str:
-    if path.is_symlink() or not path.is_file():
-        raise BadRunError("run.txt is missing or is not an ordinary file")
-    if path.stat().st_size > MAX_BYTES:
-        raise BadRunError(f"run.txt has more than {MAX_BYTES} bytes")
-    try:
-        return path.read_bytes().decode("ascii")
-    except UnicodeDecodeError:
-        raise BadRunError("run.txt is not plain text") from None
 
 
 def film(rom: bytes, held: list[Key], output: Path) -> Result:

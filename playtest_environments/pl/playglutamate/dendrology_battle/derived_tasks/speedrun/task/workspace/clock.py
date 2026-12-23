@@ -36,6 +36,17 @@ class Result:
     outcome: str
 
 
+def read_file(path: Path) -> str:
+    if path.is_symlink() or not path.is_file():
+        raise BadRunError(f"{path.name} is missing or is not an ordinary file")
+    if path.stat().st_size > MAX_BYTES:
+        raise BadRunError(f"{path.name} has more than {MAX_BYTES} bytes")
+    try:
+        return path.read_bytes().decode("ascii")
+    except UnicodeDecodeError:
+        raise BadRunError(f"{path.name} is not plain text") from None
+
+
 def read_run(text: str) -> list[Key]:
     """The buttons held in each frame."""
     held: list[Key] = []
@@ -76,7 +87,7 @@ def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     try:
-        result = play(ROM.read_bytes(), read_run(Path(sys.argv[1]).read_text(encoding="ascii")))
+        result = play(ROM.read_bytes(), read_run(read_file(Path(sys.argv[1]))))
     except (OSError, ValueError) as error:
         sys.exit(f"cannot play this: {error}")
     seconds = round(result.frames / FRAME_RATE, 2)

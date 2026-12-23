@@ -12,8 +12,8 @@ as often as you like. The same buttons always give the same battle, so a run tha
 - `clock.py` times a run exactly as we do. Its source shows when the clock stops: at the first frame after which the
   battle is over.
 - The ROM. There is no source code, and no network.
-- Python 3.12 with Pillow, numpy and capstone. You have one processor and one hour. A command may take two minutes, so
-  run longer work in the background.
+- Python 3.12 with Pillow, numpy and capstone. You have one processor and one hour. A command is stopped after two
+  minutes unless you ask for more, up to ten, so run longer work in the background.
 - An emulator that can save the whole console and go back to it:
 
 ```python
