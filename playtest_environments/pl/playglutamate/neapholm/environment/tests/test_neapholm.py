@@ -260,8 +260,9 @@ def test_the_page_always_has_a_next_goal():
     far = ((1, ""),) * 8 + ((3, ""),)
     grown = {"beds": True, "nights": far, "hands": 1, "food": 90}
     assert goal(**grown).startswith("food for the next settler")
-    assert goal(hands=15, food=90) == "keep all 15 fed and dry until night 9. With 18 it is a village."
-    assert goal(hands=30, food=900) == "keep all 30 fed and dry until night 9."
+    held = "keep all 25 fed and dry until night 9. With 32 it is an island they will sing about."
+    assert goal(hands=25, food=900) == held
+    assert goal(hands=40, food=900) == "keep all 40 fed and dry until night 9."
 
 
 def with_masters(**changes):
@@ -314,13 +315,13 @@ def test_what_the_crafts_do():
     put(island, "D5", built=Built.HOUSE)
     put(island, "D4", built=Built.FIELD)
     put(island, "E4", ground=Ground.WOOD)
-    assert island.beds == 6
+    assert island.beds == 7
     order(island, Job.DYKE, NAMES["F4"])
     order(island, Job.FELL, NAMES["E4"])
     order(island, Job.COMB)
     assert island.tiles[NAMES["F4"]].height == 4 and island.timber == 9 + 6 + 2
     order(island, Job.SLEEP)
-    assert island.food == 20 + 3 - 5
+    assert island.food == 20 + 5 - 5
 
 
 def test_a_dyke_never_passes_the_top():
@@ -375,3 +376,114 @@ def test_the_page_can_rest_and_take_it_back(url):
     quiet = ask(url, "/api/rest", {})
     assert quiet["changed"] and quiet["view"]["state"]["night"] > 1
     assert ask(url, "/api/undo", {})["state"] == start["state"]
+
+
+def test_the_page_points_out_to_sea_when_the_land_is_full():
+    island = flat(height=1, nights=((1, ""),) * 3 + ((2, ""),) * 9, food=60, timber=9, stages=3)
+    put(island, "E5", height=3)
+    assert next_goal(island).startswith("more land. Raise dykes further out, even in the shallows")
+    put(island, "D5", height=3)
+    assert next_goal(island).startswith("a bed for the next settler")
+
+
+def test_a_field_feeds_only_if_somebody_is_idle():
+    def breakfast(idle, fields):
+        island = flat(food=30, idle=idle)
+        for name in ("D4", "D5", "E6")[:fields]:
+            put(island, name, built=Built.FIELD)
+        order(island, Job.SLEEP)
+        return island.food - 30 + 3
+
+    assert [breakfast(idle, 2) for idle in (0, 1, 2, 3)] == [0, 3, 6, 6]
+    assert breakfast(3, 0) == 0
+
+
+def at_day_twenty(**changes):
+    island = flat(nights=((1, ""),) * 24, **({"food": 90, "timber": 70, "night": 19} | changes))
+    for name in ("D4", "D5"):
+        put(island, name, built=Built.HOUSE)
+    return island
+
+
+def test_the_great_ship_comes_to_the_beacon_ready_or_not():
+    island = at_day_twenty()
+    order(island, Job.BEACON)
+    assert island.beacon and island.timber == 10 and island.idle == 2
+    with pytest.raises(OrderError, match="ready"):
+        order(island, Job.BEACON)
+    order(island, Job.SLEEP)
+    assert island.hands == island.beds == 7 and island.food == 90 + 12 - 7
+    crowded = at_day_twenty(food=0, hands=7, idle=7)
+    order(crowded, Job.BEACON)
+    order(crowded, Job.SLEEP)
+    assert crowded.hands == 7 and crowded.food == 12 - 7
+    dark = at_day_twenty()
+    order(dark, Job.SLEEP)
+    assert dark.hands == 3
+
+
+@pytest.mark.parametrize(
+    ("changes", "why"),
+    [
+        ({"night": 18}, "day 20"),
+        ({"night": 20}, "day 20"),
+        ({"timber": 59}, "costs 60"),
+        ({"idle": 0}, "idle"),
+    ],
+)
+def test_when_the_beacon_cannot_be_lit(changes, why):
+    with pytest.raises(OrderError, match=why):
+        order(at_day_twenty(**changes), Job.BEACON)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_gales_come_more_and_more_often(seed):
+    gales = [bool(night.gale) for night in make_island(seed).nights]
+    assert not any(gales[:6]) and all(gales[17:]) and sum(gales[6:11]) <= 2 and sum(gales[11:17]) == 3
+
+
+def test_rest_stops_on_the_day_of_the_great_ship():
+    island = at_day_twenty(night=17)
+    assert rest(island) == 2 and island.night == 19
+    assert rest(island) == 0
+    order(island, Job.BEACON)
+    assert rest(island) > 0
+
+
+def test_the_words_name_the_fields_and_the_beacon():
+    island = at_day_twenty()
+    put(island, "E6", built=Built.FIELD)
+    assert " 1 fields" in describe(island) and "The beacon is lit" not in describe(island)
+    order(island, Job.BEACON)
+    assert "The beacon is lit" in describe(island)
+
+
+def test_a_second_floor_doubles_the_beds():
+    island = flat(timber=30)
+    put(island, "D5", built=Built.HOUSE)
+    order(island, Job.HOUSE, NAMES["D5"])
+    assert island.beds == 3 + 4 and island.timber == 10
+    with pytest.raises(OrderError, match="not empty grass"):
+        order(island, Job.HOUSE, NAMES["D5"])
+    island.known = (Craft.CARPENTER,)
+    assert island.beds == 3 + 8
+    poor = flat(timber=19)
+    put(poor, "D5", built=Built.HOUSE)
+    with pytest.raises(OrderError, match="costs 20 timber"):
+        order(poor, Job.HOUSE, NAMES["D5"])
+    drowned = flat(timber=30, nights=((3, ""),))
+    put(drowned, "D5", built=Built.BIG_HOUSE)
+    order(drowned, Job.SLEEP)
+    assert "the big house at D5" in " ".join(drowned.news)
+
+
+def test_only_a_single_field_may_be_let_go():
+    def warning(*fields):
+        island = flat(height=2, nights=((1, ""), (3, "")), stages=0, food=90)
+        put(island, "E5", height=3)
+        for name in fields:
+            put(island, name, built=Built.FIELD)
+        return next_goal(island)
+
+    assert "or let it go" in warning("D4")
+    assert "A ring of dykes does it." in warning("D4", "D5")
