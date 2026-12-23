@@ -2,10 +2,12 @@
 
 import io
 import itertools
+import os
 
+import pytest
 from PIL import Image
 
-from core import gallery
+from core import first_look, gallery, scaffold
 from core.brush import Board
 from tests.conftest import ENVIRONMENT_ID
 
@@ -45,17 +47,39 @@ def test_light_fades_to_nothing_before_its_edge_and_may_leave_the_board():
     assert drawn(board).getpixel((20, 20))[0] > 240
 
 
+def card(environment_id=ENVIRONMENT_ID):
+    return next(game for game in gallery.games() if game.id == environment_id)
+
+
 def test_a_game_without_a_poster_shows_itself_on_its_card(repo):
-    card = next(game for game in gallery.games() if game.id == ENVIRONMENT_ID)
-    data = gallery.poster(card)
+    data = gallery.poster(card())
     assert gallery.kind_of(data) == "image/png"
     assert Image.open(io.BytesIO(data)).size == gallery.POSTER
 
 
-def test_a_game_that_cannot_draw_yet_still_has_a_card(repo, monkeypatch):
-    def broken(directory):
-        raise NameError("somebody is still writing this")
+@pytest.mark.parametrize(
+    "line", ["raise SystemExit", "raise NameError('unfinished')", "return b'no picture'", "while True: pass"]
+)
+def test_a_card_survives_a_game_that_is_being_written_and_sees_the_repair(repo, monkeypatch, line):
+    monkeypatch.setattr(first_look, "TIME_LIMIT", 2)
+    file, game = repo.environment / "cge_test_counter.py", card()
+    works = file.read_text(encoding="utf-8")
+    drawing = "def render_png(self):\n"
+    assert works.count(drawing) == 1
+    file.write_text(works.replace(drawing, f"{drawing}        {line}\n"), encoding="utf-8")
+    assert gallery.kind_of(gallery.poster(game)) == "image/svg+xml"
+    file.write_text(works, encoding="utf-8")
+    later = file.stat().st_mtime_ns + 10**9
+    os.utime(file, ns=(later, later))
+    assert gallery.kind_of(gallery.poster(game)) == "image/png"
 
-    monkeypatch.setattr(gallery, "load_environment", broken)
-    card = next(game for game in gallery.games() if game.id == ENVIRONMENT_ID)
-    assert gallery.kind_of(gallery.poster(card)) == "image/svg+xml"
+
+def test_a_game_whose_code_does_not_load_leaves_the_others_alone(repo):
+    folder, _ = scaffold.create("someone/half_done")
+    environment = folder.parent.parent / "environment"
+    (environment / "half_done" / "env.py").write_text("class HalfDone(\n", encoding="utf-8")
+    broken = card("someone/half_done")
+    assert broken.fix.startswith("Its code does not load: SyntaxError")
+    assert "SyntaxError" in gallery._actions(broken, []) and 'class="problem"' in gallery._actions(broken, [])
+    assert not card().fix
+    assert gallery.kind_of(gallery.poster(broken)) == "image/svg+xml"

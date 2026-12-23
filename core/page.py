@@ -10,6 +10,7 @@ import html
 import json
 import os
 import sys
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
@@ -29,6 +30,8 @@ body { box-sizing: border-box; min-height: 100vh; margin: 0; padding: clamp(16px
   background: linear-gradient(transparent, #0b0d12 420px), #0b0d12
     repeating-conic-gradient(#3a7a3e2e 0 25%, transparent 0 50%) 0 0 / 128px 128px }
 h1 { margin: 0 0 16px; font-size: clamp(30px, 6vw, 48px); line-height: 1; letter-spacing: -.03em }
+:root { --tall: 62vh }
+@media (max-height: 480px) { :root { --tall: 46vh } h1 { margin: 0 0 8px; font-size: 26px } }
 img { display: block; margin: auto; border-radius: 10px }
 .won img { box-shadow: 0 0 0 4px var(--gold), 0 0 60px #ffd23f66; transition: box-shadow .4s }
 #status { min-height: 1.5em; margin: 12px 0; font-size: 20px }
@@ -50,13 +53,13 @@ details { max-width: 640px; margin: 16px auto 0; color: #b5b8c2; font-size: 15px
 const keys = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right"};
 const signs = {up: "\u2191", down: "\u2193", left: "\u2190", right: "\u2192"};
 const picture = document.getElementById("picture");
-let actions = [], shown = 0;
+let actions = [], shown = 0, waiting = 0;
 // A game that cannot draw itself yet shows its state in words.
 picture.onerror = () => { picture.hidden = true; document.getElementById("state").hidden = false; };
 // Pixel art stays crisp when it grows. A larger picture is smooth already.
 picture.onload = () => {
   const shape = picture.naturalWidth / picture.naturalHeight;
-  picture.style.width = `min(100%, ${62 * shape}vh, ${640 * shape}px)`;
+  picture.style.width = `min(100%, calc(var(--tall) * ${shape}), ${640 * shape}px)`;
   picture.style.imageRendering = picture.naturalWidth > 320 ? "auto" : "pixelated";
 };
 function show(reply) {
@@ -73,15 +76,23 @@ function show(reply) {
     JSON.stringify([{player: 0, tool: "act", arguments: {actions: reply.moves}}]);
 }
 // One after the other, so that fast fingers cannot change the order of the moves.
-let last = fetch("/api/state").then(r => r.json()).then(reply => {
+let last = Promise.resolve();
+function queue(work) {
+  waiting++;
+  // Whatever goes wrong with one move, the next one still gets its turn.
+  last = last.then(work).catch(() => {
+    document.getElementById("status").textContent = "That did not work. The terminal may say why.";
+  }).finally(() => waiting--);
+}
+queue(async () => {
+  const reply = await (await fetch("/api/state")).json();
   actions = reply.actions;
   for (const name of actions) button(signs[name] || name, name, () => send("/api/step", {name}));
   button("New game", "new game", () => send("/api/reset", {})).className = "again";
   show(reply);
 });
 function send(path, body) {
-  last = last.then(() => fetch(path, {method: "POST", body: JSON.stringify(body)}))
-    .then(reply => reply.json()).then(show);
+  queue(async () => show(await (await fetch(path, {method: "POST", body: JSON.stringify(body)})).json()));
 }
 function button(label, name, act) {
   const b = document.createElement("button");
@@ -93,9 +104,13 @@ function button(label, name, act) {
 }
 addEventListener("keydown", event => {
   const name = keys[event.key];
+  // Before the first answer nobody knows the actions, so such a key waits.
   if (!name || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (actions.length && !actions.includes(name)) return;
   event.preventDefault();
-  last = last.then(() => { if (actions.includes(name)) send("/api/step", {name}); });
+  // A held key must not pile up moves that go on after it is let go.
+  if (event.repeat && waiting) return;
+  queue(() => { if (actions.includes(name)) send("/api/step", {name}); });
 });
 </script></body></html>
 """
@@ -172,8 +187,9 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self._send(404, "text/plain", b"not found")
                 return
-        except (ValueError, KeyError, TypeError, AttributeError) as error:
-            message = f"that did not work: {error}"
+        except Exception as error:  # noqa: BLE001 - whatever a game that is still being written may raise
+            traceback.print_exc()
+            message = f"that did not work: {type(error).__name__}: {error}"
         self._send_state(message)
 
     def _send_state(self, message: str) -> None:

@@ -36,8 +36,9 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from core import cards, doctor, films, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
+from core.first_look import first_look
 from core.listing import Facts, facts, starters
-from core.probes import UnavailableError, load_environment
+from core.probes import UnavailableError
 from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
 from core.tasks import Task
 from interfaces.serialization import JsonObject
@@ -170,21 +171,19 @@ def poster(game: GameCard) -> bytes:
     file = game.home / "poster.jpg"
     if file.is_file():
         return file.read_bytes()
-    return _first_moment(game.home / "environment") or drawn(game.name, game.title)
+    look = first_look(game.home / "environment")
+    return (_framed(look) if look else None) or drawn(game.name, game.title)
 
 
-@cache
-def _first_moment(environment: Path) -> bytes | None:
-    """A game before the first move, whole, in front of itself out of focus. None if it cannot draw."""
+def _framed(look: bytes) -> bytes | None:
+    """The whole picture, in front of itself out of focus. None if it is not a picture."""
     try:
-        game = load_environment(environment)
-        game.reset()
-        with Image.open(io.BytesIO(game.render_png())) as image:
+        with Image.open(io.BytesIO(look)) as image:
             whole = image.convert("RGB")
-    except Exception:  # noqa: BLE001 - a game that somebody is still writing must not take the page down
+    except (OSError, ValueError):
         return None
-    blurred = ImageOps.fit(whole, POSTER).filter(ImageFilter.GaussianBlur(30))
-    out = ImageEnhance.Brightness(blurred).enhance(0.6)
+    out = ImageOps.fit(whole, POSTER).filter(ImageFilter.GaussianBlur(30))
+    out = ImageEnhance.Brightness(out).enhance(0.6)
     # Small pictures are pixel art, and stay crisp when they grow.
     how = Image.Resampling.LANCZOS if whole.width > 320 else Image.Resampling.NEAREST
     front = ImageOps.contain(whole, POSTER, how)
@@ -428,6 +427,8 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
     if game.web is not None:
         if not game.web and (game.in_browser or game.in_terminal):
             command = _command("Play it on your own machine.", f"{doctor.CLI} play {game.name}")
+    elif game.fix.startswith(doctor.BROKEN):
+        command = f'<p class="problem">{escape(game.fix)}</p>'
     elif game.fix and (game.in_browser or game.in_terminal):
         # `doctor` puts what the command needs behind it, in brackets.
         fix, _, needs = game.fix.partition("    (")

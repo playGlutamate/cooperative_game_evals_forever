@@ -128,6 +128,14 @@ def test_the_page_plays_the_game_and_refuses_strangers(empty):
         assert "did not work" in json.loads(ask("/api/step", {"name": "fly"}))["message"]
         assert "did not work" in json.loads(ask("/api/step", []))["message"]
         assert json.loads(ask("/api/reset", {}))["state"]["moves"] == 0
+
+        def unfinished(action):
+            raise IndexError("a bug that a beginner writes")
+
+        step, game.step = game.step, unfinished
+        assert "did not work: IndexError" in json.loads(ask("/api/step", {"name": "right"}))["message"]
+        game.step = step
+        assert json.loads(ask("/api/step", {"name": "right"}))["state"]["moves"] == 1
         for path, body, headers in (
             ("/", None, {"Host": "evil.test"}),
             ("/api/reset", {}, {"Origin": "http://evil.test"}),
