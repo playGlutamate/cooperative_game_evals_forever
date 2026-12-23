@@ -34,6 +34,7 @@ button {
   color: inherit;
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation; /* Quick taps must not zoom the page. */
 }
 button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
 #next, #share, #reply { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
@@ -80,7 +81,7 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
 #sending { width: min(94vw, 28rem); }
 #sending h2 { margin-bottom: 0.9rem; font-size: 1.25rem; font-weight: 500; }
 #sending label { display: grid; gap: 0.25rem; margin-bottom: 0.8rem; color: #a2acd4; }
-#sending input { padding: 0.55rem 0.7rem; border: 1px solid #55619b; border-radius: 0.5rem; background: #0b0e24; color: #e2e8ff; font: inherit; }
+#sending input { width: 100%; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid #55619b; border-radius: 0.5rem; background: #0b0e24; color: #e2e8ff; font: inherit; }
 #sending p { margin: 0.6rem 0; }
 #sending .small { color: #a2acd4; font-size: 0.9rem; }
 #sending a { color: #ffce6e; }
@@ -126,7 +127,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* While you make a level, the buttons stand below the picture, so that everything in it can be reached. */
 @media (min-aspect-ratio: 101/100) {
   .making { place-items: start center; }
-  .making #stage { width: min(100vw, (100vh - 3.4em) * 16 / 9); overflow: visible; }
-  .making nav { position: fixed; inset: auto 0 0.5em; flex-direction: row; justify-content: center; gap: 0.35em; }
+  .making #stage { width: min(100vw, (100vh - 56px) * 16 / 9); overflow: visible; }
+  .making nav { position: fixed; inset: auto 0 9px; flex-direction: row; justify-content: center; gap: 0.35em; }
+  .making nav button { min-height: 38px; }
   .making #message { bottom: 3.5%; }
 }

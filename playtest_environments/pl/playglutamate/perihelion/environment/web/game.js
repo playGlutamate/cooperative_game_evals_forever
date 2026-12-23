@@ -42,6 +42,7 @@ let threaded = new Map(); // Ring number to the time it was threaded, for its fl
 let sparks = [];
 let taken = null; // The last flight as a video, with its name.
 let from = null; // Where the finger or mouse went down.
+let finger = null; // Which one it was. A second finger changes nothing.
 let kept = aim; // The aim before a drag, in case it is cancelled.
 let shake = 0, dragging = false, fast = false;
 let answered = Promise.resolve(); // Settles when the server has answered the last launch.
@@ -629,6 +630,8 @@ function moveThing(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
+  if (from) return;
+  finger = event.pointerId;
   if (made) {
     const [x, y] = scenePoint(event), thing = maker.hit(made, x, y);
     chosen = thing && { kind: thing.kind, n: thing.n, grip: [thing.at[0] - x, thing.at[1] - y] };
@@ -647,9 +650,9 @@ canvas.addEventListener("pointerdown", (event) => {
   fast = flying();
   canvas.setPointerCapture(event.pointerId);
 });
-canvas.addEventListener("pointermove", (event) => { if (from) (made && chosen ? moveThing : drag)(event); });
+canvas.addEventListener("pointermove", (event) => { if (from && event.pointerId === finger) (made && chosen ? moveThing : drag)(event); });
 canvas.addEventListener("pointerup", (event) => {
-  if (!from) return;
+  if (!from || event.pointerId !== finger) return;
   if (made && chosen) {
     const tapped = !moving && chosen.kind === "start";
     from = null;
@@ -669,7 +672,10 @@ canvas.addEventListener("pointerup", (event) => {
   fast = dragging = false;
   if (tapped || thrown) launch();
 });
-canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = moving = false; });
+canvas.addEventListener("pointercancel", (event) => {
+  if (event.pointerId !== finger) return;
+  from = null; fast = dragging = moving = false;
+});
 
 async function next() {
   if (!view.state.cleared || flying() || !hasNext()) return;
