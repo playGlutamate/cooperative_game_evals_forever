@@ -13,6 +13,7 @@ Each page works on its own, and its code is tested.
 
 | You want to | Read |
 |---|---|
+| Beat a record, by hand, with a program or with your coding agent | [Beat a record](records.md) |
 | Help with something small, code or no code | [First contributions](first-contributions.md) |
 | Look up how tasks work, and make one that is hard to fake | [Authoring a task](authoring-tasks.md) |
 | Choose a model, and see which have been tried | [Choosing a model](models.md) |

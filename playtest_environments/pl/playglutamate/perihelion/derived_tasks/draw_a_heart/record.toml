@@ -1,0 +1,25 @@
+schema = "cge-record/1"
+title = "The truest heart"
+goal = "How far a comet's trail strays from a perfect heart, on average."
+make = "planets whose gravity makes one comet draw a heart"
+programs = ["search"]  # entries by programs of ours, not by people
+unit = "units off"
+better = "less"
+mark = 5.0
+digits = ".2f"
+suffix = ".json"
+measure = "measure_drawing.py"
+key = "distance"
+look = "measure_drawing.py"
+look_at = "heart.local.png"
+start = """
+{
+  "start": [800, 300],
+  "angle": 110,
+  "power": 25,
+  "seconds": 8,
+  "planets": [
+    {"x": 640, "y": 260, "radius": 40, "mass": 1500000, "look": "rose"}
+  ]
+}
+"""
