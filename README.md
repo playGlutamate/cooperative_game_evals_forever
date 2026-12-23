@@ -78,8 +78,8 @@ short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.m
 
 <img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
-**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, or design a crueler sheep level
-than this one, which takes 341 moves. Search programs hold all three records. You, or your coding agent, need one command and
+**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you
+can save, or a crueler sheep level than this one, which takes 341 moves. Search programs hold all four records. You, or your coding agent, need one command and
 one small file: [here is how](docs/records.md).
 
 Or pick another way in, the quickest first:
