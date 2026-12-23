@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +22,8 @@ RECORDS = sorted((TASK / "records").glob("*.txt"))
 
 @pytest.fixture(scope="session")
 def judge(tmp_path_factory):
+    if shutil.which("g++") is None and not os.environ.get("CI"):
+        pytest.skip("needs a C++ compiler, g++")
     built = tmp_path_factory.mktemp("judge") / "judge"
     source = TASK / "task" / "workspace" / "judge.cpp"
     subprocess.run(["g++", "-std=c++20", "-O2", "-o", built, source], check=True)

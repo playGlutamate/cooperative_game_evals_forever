@@ -22,9 +22,11 @@ from core import (
     replay,
     rollouts,
     scaffold,
+    seal,
     tasks,
     training,
 )
+from core.affected import affected, changed_files
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
@@ -72,7 +74,13 @@ def cmd_probe(args: argparse.Namespace) -> bool:
         print(directory.parent.relative_to(tasks.ENVIRONMENTS))
         ok &= _report(probe_environment(directory))
     if not args.no_docker and not args.game:
-        doctor.require("check")
+        try:
+            doctor.require("check")
+        except InfraError as error:
+            raise InfraError(
+                f"the games were probed, but not the sandbox: {error}\n"
+                "To leave the sandbox out: probe --no-docker"
+            ) from None
         ok &= _report(probe_sandbox())
     return ok
 
@@ -92,6 +100,13 @@ def cmd_check(args: argparse.Namespace) -> bool:
     ok = True
     left_out = {find_task(name).id for name in args.without}
     chosen = [task for task in _select(args.task) if task.id not in left_out]
+    if args.changed_since:
+        chosen, reason = affected(changed_files(args.changed_since), chosen)
+        _say(f"Checking {reason}")
+        if not chosen:
+            return True
+    # The longest first, so that none of them is still running alone at the end.
+    chosen.sort(key=lambda task: -task.verifier_timeout_sec)
     doctor.require("check")
     _say("Building and running containers. The first time can take several minutes.")
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -188,6 +203,11 @@ def main() -> int:
     checking.add_argument(
         "--without", action="append", default=[], metavar="TASK", help="leave this task out"
     )
+    checking.add_argument(
+        "--changed-since",
+        metavar="COMMIT",
+        help="only tasks that can be affected by what changed since then, for example `main`",
+    )
     checking.set_defaults(run=cmd_check)
 
     run = commands.add_parser("run", help="have a model attempt a task")
@@ -224,6 +244,7 @@ def main() -> int:
     replay.add_commands(commands)
     cards.add_commands(commands)
     rollouts.add_commands(commands)
+    seal.add_commands(commands)
 
     args = parser.parse_args()
     if "run" not in args:

@@ -13,8 +13,9 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from core import seal
 from core.containers import Session, Workspace, build, verify
-from core.errors import InfraError
+from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
 from core.models import harness_label
 from core.tasks import REPO, Task, find_task
@@ -314,6 +315,9 @@ def record_rollout(
         frames = output / "verdict" / "frames"
         if frames.is_dir():
             shutil.copytree(frames, folder / "frames")
+    shown = output / "verdict" / "shown"
+    if shown.is_dir():
+        shutil.copytree(shown, folder / "shown")
     return record, folder
 
 
@@ -340,6 +344,10 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)
+        try:
+            seal.seal(task.environment_dir)
+        except UsageError as error:
+            lines.append(f"  NOTE: {error}")
         lines.append(f"  posted to {target.relative_to(REPO)}")
     return "\n".join(lines)
 

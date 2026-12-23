@@ -95,11 +95,16 @@ The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are co
 and may be missing. Links are left out, so they cannot lead to your reference. So is anything over 256 MB or with
 folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/solution`.
 
+A workspace container that has stopped counts as the agent's doing, because the agent can stop it: its files are
+missing and the attempt is graded.
+
 ## Verifiers
 
 Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
 submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
 verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
+If no game was played, write what a page about the attempt would need, such as the answer as you read it, to
+`/verdict/shown/`. It is kept with the attempt, so keep it small.
 If the shipped environment cannot draw those states, also write one PNG per state to `/verdict/frames/`
 (`0000.png` is the start), and the viewer shows those instead. Optional `0003_000.png`, `0003_001.png` and so on
 play on the way to state 3.
@@ -133,3 +138,22 @@ uv run python -m core.cli check <task>
 ```
 
 The reference solution must pass and an empty attempt must fail.
+
+If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
+affect. CI does the same for a pull request, and checks all tasks once it is on main.
+
+## After it is released
+
+Once a task has rollouts, two things are frozen, or old and new attempts stop being comparable:
+
+- **Everything in `task/`.** Each rollout stores a hash of that folder, and `validate` fails if it changes.
+- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The
+  game's `seal.json` records those from an `environment/`, and `validate` fails if one changes. To see which they are:
+
+```bash
+grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile
+```
+
+So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies. If a
+frozen file has to change, raise the version of every task that uses it, remove their rollouts and run new ones. See
+[the life of a task](architecture.md#life-of-a-task-and-its-rollouts).

@@ -1,0 +1,72 @@
+:root { --ink: #1c2c38; --paper: #f7f1e2; --faint: #67757a; --sea: #56a0aa; --warn: #d0543e; --gold: #e8c25c; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+h2:focus { outline: none; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #184e68; color: var(--ink); font: 15px/1.4 Inter, system-ui, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; cursor: pointer; touch-action: manipulation; }
+h1, h2 { font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; font-weight: 600; margin: 0; }
+header { position: fixed; top: 20px; left: 24px; color: var(--paper); pointer-events: none; text-shadow: 0 1px 8px #0a2836aa; }
+h1 { font-size: 40px; line-height: 1; letter-spacing: -.01em; }
+#goal { margin: 6px 0 16px; opacity: .9; }
+#stores { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; width: max-content; align-items: baseline; }
+#stores dt { opacity: .8; }
+#stores dd { margin: 0; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#stores small { font-size: 13px; font-weight: 400; opacity: .8; }
+nav { position: fixed; top: 20px; right: 24px; display: flex; gap: 8px; }
+button { font: inherit; font-weight: 600; color: var(--ink); background: var(--paper); border: 0; border-radius: 9px; padding: 9px 14px; cursor: pointer; }
+button:hover:not(:disabled) { background: #fff; }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+button small { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
+#news { position: fixed; left: 50%; bottom: 142px; transform: translateX(-50%); max-width: min(680px, 90vw); margin: 0; padding: 9px 16px; border-radius: 10px; background: #12303fe6; color: var(--paper); text-align: center; pointer-events: none; }
+#news:empty { display: none; }
+footer { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 20px; align-items: end; justify-content: space-between; background: var(--paper); border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 30px #06202c55; }
+#tides { touch-action: none; flex: 1 1 0; min-width: 0; max-width: 760px; display: flex; gap: 4px; align-items: end; height: 84px; }
+.night { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: end; align-items: center; font-size: 11px; color: var(--faint); cursor: help; padding: 0; background: none; border-radius: 4px; font-weight: 400; }
+.night i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--sea); }
+.night b { font-weight: 600; font-size: 12px; color: var(--ink); }
+.night.past { opacity: .35; cursor: default; }
+.night.now i { background: var(--warn); }
+.night:hover:not(.past) i { filter: brightness(.85); }
+.gale { font-size: 13px; line-height: 1; color: var(--ink); }
+#acts { display: flex; gap: 10px; align-items: center; }
+#plan { margin: 0; width: 250px; font-size: 13px; line-height: 1.35; } #plan b { display: block; font-size: 15px; } #ahead { color: var(--faint); }
+#acts button { background: #e9e0c8; text-align: left; white-space: nowrap; }
+#acts button:hover:not(:disabled) { background: #dfd3b3; }
+#acts #sleep { background: var(--ink); color: var(--paper); }
+#acts #sleep small { color: #b9c9cc; }
+#acts #sleep:hover:not(:disabled) { background: #2a4557; }
+#menu { position: fixed; width: 236px; background: var(--paper); border-radius: 12px; padding: 8px; box-shadow: 0 10px 34px #06202c77; }
+#menu h3 { margin: 4px 8px 6px; font-size: 14px; }
+#menu h3 span { font-weight: 400; color: var(--faint); }
+#menu button { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; padding: 7px 8px; }
+#menu button:hover:not(:disabled) { background: #e9e0c8; }
+#menu button small { font-size: 13px; text-align: right; }
+#menu p { margin: 4px 8px 6px; color: var(--faint); font-size: 14px; }
+dialog { border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); max-width: 560px; padding: 28px 32px; box-shadow: 0 20px 80px #06202caa; }
+dialog::backdrop { background: #0a283666; }
+dialog h2 { font-size: 27px; line-height: 1.15; }
+dialog li { margin: 7px 0; }
+dialog ul { padding-left: 18px; }
+.brief ul, dialog:not(.brief) #more { display: none; }
+dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
+dialog button { background: #e9e0c8; }
+dialog button:first-child { background: var(--ink); color: var(--paper); }
+dialog button:first-child:hover { background: #2a4557 !important; }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  header { top: 12px; left: 14px; } h1 { font-size: 27px; } #goal { margin: 3px 0 8px; }
+  #stores { grid-template-columns: repeat(3, auto auto); gap: 2px 8px; font-size: 13px; } #stores dd { font-size: 15px; } #stores small { display: none; }
+  nav { top: 10px; right: 12px; gap: 5px; } nav button { padding: 6px 9px; font-size: 13px; }
+  footer { flex-direction: column; align-items: stretch; left: 8px; right: 8px; bottom: 8px; gap: 10px; padding: 10px; }
+  #tides { height: 66px; flex: none; gap: 2px; } #acts { flex-wrap: wrap; justify-content: space-between; } #plan { flex: 1 1 100%; } #acts button { flex: 1; } #news { bottom: 210px; width: 90vw; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  header { top: 8px; left: 12px; } h1 { font-size: 22px; display: inline; } #goal { display: inline; margin: 0 0 0 10px; }
+  #stores { grid-template-columns: auto auto; gap: 1px 8px; margin-top: 6px; font-size: 12px; } #stores dd { font-size: 13px; }
+  nav { top: 8px; right: 8px; width: 236px; gap: 4px; } nav button { flex: 1; padding: 6px 4px; font-size: 12px; white-space: nowrap; }
+  footer { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; left: auto; right: 8px; top: 44px; bottom: 8px; width: 236px; padding: 10px; }
+  #tides { flex: 0 1 90px; min-height: 60px; gap: 1px; } .night { font-size: 9px; } .night b { font-size: 10px; } .gale { font-size: 10px; }
+  #acts { flex-wrap: wrap; gap: 6px; } #plan { flex: 1 1 100%; font-size: 12px; } #plan b { font-size: 13px; } #acts button { flex: 1; padding: 7px 8px; font-size: 13px; white-space: normal; }
+  #news { left: 12px; right: 256px; bottom: 8px; width: auto; max-width: none; transform: none; font-size: 13px; }
+  dialog { padding: 16px 20px; max-height: 94vh; } dialog h2 { font-size: 20px; }
+}
