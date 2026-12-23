@@ -483,6 +483,8 @@ def test_a_film_of_two_shows_both():
     recorder.frame()
     frame = recorder.film()["frames"][-1]
     assert [p["act"] for p in frame["players"]] == ["hold", "idle"]
-    assert frame["players"][0] == frame["player"] | {"said": "mine"}
+    assert frame["players"][0] == frame["player"] | {"said": "mine", "target": [20, 5, 20]}
+    assert "said" not in frame["players"][1]
+    assert recorder.film()["player_count"] == 2
     assert frame["shell"] == "open"
     assert {"kind": "say", "text": "mine", "player": 0} in frame["events"]

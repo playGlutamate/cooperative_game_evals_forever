@@ -110,6 +110,7 @@ class Player:
     strain: int = 0
     slipped: bool = False
     gripped: int = -10  # the last step in which this player held the heartroot
+    grip: int = -1  # index of the heartroot block held in that step
     said: str = ""
 
 
@@ -432,6 +433,7 @@ class Game:
             return self._refuse("your hands need rest until the strain is 0")
         self._aim(p, spot)
         p.held, p.act, p.gripped = "", "hold", self.step_count
+        p.grip = spot[0] + ROW * spot[2] + LAYER * spot[1]
         p.strain += 1
         if p.strain >= GRIP_LIMIT:
             p.slipped = True
@@ -1082,7 +1084,7 @@ _RING = ((6, 0), (4, 4), (0, 6), (-4, 4), (-6, 0), (-4, -4), (0, -6), (4, -4))
 _PLAYER_NUMBERS = (
     "x", "y", "z", "yaw", "pitch", "health", "food", "held", "act", "fallen", "ready", "target", "progress",
 )  # fmt: skip
-_TOGETHER_FIELDS = ("strain", "slipped", "gripped", "said")
+_TOGETHER_FIELDS = ("strain", "slipped", "gripped", "grip", "said")
 _DO: dict[str, Callable[[Game, Player, JsonObject], bool]] = {
     "move": Game._move,
     "mine": Game._mine,

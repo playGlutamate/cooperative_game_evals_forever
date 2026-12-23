@@ -52,7 +52,7 @@ class Recorder:
         if game.events:
             frame["events"] = [dict(e) for e in game.events]
         if game.together:
-            frame["players"] = [self._look(q) | {"said": q.said} for q in game.players]
+            frame["players"] = [self._look(q) | self._extras(q, n) for n, q in enumerate(game.players)]
             if game.shell_open:
                 frame["shell"] = "open"
         for number, q in enumerate(game.players):
@@ -64,6 +64,17 @@ class Recorder:
             if game.together:
                 frame["players"][number]["inventory"] = dict(q.inventory)
         self._frames.append(frame)
+
+    def _extras(self, p: Player, number: int) -> JsonObject:
+        """Films of several players also show what somebody works on, and words in the step they are said."""
+        found: JsonObject = {}
+        i = p.grip if p.act == "hold" else p.target if p.act == "mine" else -1
+        if i >= 0:
+            found["target"] = [i % ROW, i // LAYER, i // ROW % SZ]
+        for event in self._game.events:
+            if event["kind"] == "say" and event["player"] == number:
+                found["said"] = event["text"]
+        return found
 
     @staticmethod
     def _look(p: Player) -> JsonObject:
@@ -83,6 +94,7 @@ class Recorder:
             "schema": FILM_SCHEMA,
             "seed": game.seed,
             "size": [SX, SY, SZ],
+            **({"player_count": len(game.players)} if game.together else {}),
             "palette": list(PALETTE),
             "blocks": self._start,
             "frames": self._frames,
