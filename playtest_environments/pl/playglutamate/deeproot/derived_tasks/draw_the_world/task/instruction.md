@@ -46,7 +46,7 @@ nothing.
 
 `x`, `y`, `z` is the place of the lens. It is never inside a solid block, but may be outside the world. `yaw` is in degrees
 clockwise from north, seen from above: 0 looks toward smaller `z`, 90 toward larger `x`. `pitch` is in degrees, above 0 looks
-up. `fov` is the angle in degrees from the bottom to the top of the picture. `sun` is a direction **toward** the sun; its
+up. `fov` is the angle in degrees from the bottom to the top of the picture. `sun` is `[x, y, z]`, a direction **toward** the sun; its
 length means nothing. `width` and `height` count pixels.
 
 With all angles in radians:
@@ -84,7 +84,7 @@ beside that face, from which the ray came. It may lie outside the world.
   begins in the front cell, meets no solid block. Otherwise it is 0. Water does not stop the sun.
 - `lamp` is the lamp light in the front cell. A block with a `glow` has that much. Lamp light spreads from there to the six
   neighbours of a cell and loses 1 with each step. It goes through clear and water cells of the world. It does not enter solid
-  blocks, nor leave the world: a front cell outside the world has 0. Where light arrives in several ways, the
+  blocks, not even glowing ones, nor leave the world: a front cell outside the world has 0. Where light arrives in several ways, the
   strongest counts.
 
 **4. The colour of a face.** A block with a `glow` shows its plain colour. Any other shows

@@ -13,7 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ENVIRONMENT = HERE.parent / "environment"
 REPOSITORY = next(p for p in HERE.parents if (p / "interfaces").is_dir())
-sys.path[:0] = [p for p in (str(ENVIRONMENT), str(REPOSITORY)) if p not in sys.path]
+PAGE = HERE.parent / "page"
+sys.path[:0] = [str(p) for p in (PAGE, ENVIRONMENT, REPOSITORY) if str(p) not in sys.path]
 
 from carrot_count_sheep.engine import DIRECTIONS, PEN, SOLID, WALL, Board, Position, move, parse_level  # noqa: E402
 from carrot_count_sheep.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION, CarrotCountSheepEnv  # noqa: E402
@@ -248,14 +249,13 @@ def report(file: Path, *, spoil: bool = False) -> None:
 
 
 def play(file: Path, port: int) -> None:
-    from carrot_count_sheep.server import GameServer
+    from carrot_page import PageServer
 
     level = open_level(file)
     try:
-        server = GameServer(port)
+        server = PageServer(port, file)
     except OSError as error:
         raise LevelError(f"cannot use port {port}: {error.strerror}. Try another with --port") from error
-    server.env = CarrotCountSheepEnv(file)
     with server:
         print(f"{level.title} is at http://127.0.0.1:{server.server_port} (Ctrl+C stops it)", flush=True)
         try:

@@ -22,12 +22,19 @@ START_SEC = 30
 
 
 def games() -> dict[str, Path]:
-    """Every environment that ships an `environment/play.py`, by folder name."""
-    return {p.parent.parent.name: p for p in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/play.py"))}
+    """Every game that ships an `environment/play.py`, by folder name.
+
+    A `page/play.py` beside `environment/` comes first. There a page can change without changing any task.
+    """
+    found: dict[str, Path] = {}
+    for folder in ("environment", "page"):
+        found |= {p.parent.parent.name: p for p in sorted(tasks.ENVIRONMENTS.glob(f"*/*/*/{folder}/play.py"))}
+    return found
 
 
 def _controls(script: Path) -> set[str]:
-    settings = tomllib.loads((script.parent / "environment.toml").read_text(encoding="utf-8"))
+    file = script.parent.parent / "environment" / "environment.toml"
+    settings = tomllib.loads(file.read_text(encoding="utf-8"))
     return set(settings.get("controls", ()))
 
 

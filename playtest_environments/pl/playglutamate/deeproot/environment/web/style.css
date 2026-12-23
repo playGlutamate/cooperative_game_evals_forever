@@ -99,6 +99,25 @@ body.idle footer, body.idle #brand { opacity: 0; }
 #choice th, #choice td { padding: 5px 14px; text-align: left; font-weight: 500; } #choice tr:first-child > * { padding-top: 12px; } #choice tr:last-child > * { padding-bottom: 12px; }
 #choice td:last-child { width: 42%; } #choice td i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--gold); }
 #choice td.wins { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+/* An attempt: the film on one side, and what the agent did on the other. A transform makes the body the frame of all that is fixed. */
+:root { --side: clamp(320px, 30vw, 460px); }
+body.beside { width: calc(100vw - var(--side)); height: 100dvh; transform: translateZ(0); }
+#beside { position: fixed; inset: 0 0 0 auto; width: var(--side); display: flex; flex-direction: column; background: #16122b; color: var(--ink); border-left: 2px solid #0d0b1a; }
+#beside header { position: static; display: block; padding: 16px 18px 12px; border-bottom: 1px solid #fff2; pointer-events: auto; text-shadow: none; }
+#beside h1 { margin: 0; font-size: 20px; } #beside h1::first-letter { text-transform: uppercase; } #beside header p { margin: 4px 0 0; }
+#beside .passed { color: var(--leaf); font-weight: 700; } #beside .failed { color: #ffab91; font-weight: 700; }
+.goals { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; } .goals li::before { content: "✓ "; color: var(--leaf); font-weight: 800; } .goals .no::before { content: "✗ "; color: #ffab91; }
+.goals.many { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; font-size: 12px; }
+.calls, .games { flex: 1; min-height: 0; margin: 0; padding: 10px 12px 40vh; overflow-y: auto; list-style: none; }
+.calls li { margin: 0 0 8px; padding: 6px; border: 2px solid transparent; border-radius: 9px; opacity: .72; } .calls li.now { border-color: var(--gold); background: #ffffff0d; opacity: 1; }
+.calls .call { width: 100%; text-align: left; font-weight: 400; overflow-wrap: anywhere; } .calls .call small { margin-right: 8px; opacity: .7; font-variant-numeric: tabular-nums; } .calls .refused .call { border-color: #ffab91; }
+.calls pre { margin: 5px 4px 0; max-height: 5.8em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; } .calls .now pre { max-height: 40vh; }
+.calls .thought { margin: 0 4px 6px; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.2em; overflow: auto; } .calls .now .thought { max-height: 14em; }
+.games { padding-bottom: 20px; } .games li { display: grid; grid-template-columns: 5.4em 1fr 4em; gap: 2px 10px; align-items: center; padding: 5px 8px; border-radius: 7px; } .games li.now { outline: 2px solid var(--gold); } .games div { height: 10px; border-radius: 5px; background: #fff2; } .games i { display: block; height: 100%; border-radius: 5px; background: #a8a0c8; } .games .won i { background: var(--leaf); } .games b { text-align: right; } .games small { grid-column: 1 / -1; color: #ffab91; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  body.beside { width: 100vw; height: 56dvh; } #beside { inset: 56dvh 0 0; width: auto; border: 0; border-top: 2px solid #0d0b1a; } #beside header { padding: 8px 14px; } #beside h1 { display: none; }
+  .beside .bag li:nth-child(n + 7) { display: none; } .beside #controls { flex-wrap: wrap; gap: 5px; } .beside #controls button { min-height: 34px; padding: 3px 8px; font-size: 13px; } .beside #where, .beside .gap { display: none; } .calls { padding-bottom: 20vh; } .goals.many { display: none; } .beside #card { bottom: 45%; }
+}
 /* Live games. */
 body.live #track, body.live #play, body.live .gap, body.live #director, body.live #length, body.live #speed { display: none; }
 #tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; justify-content: flex-end; }

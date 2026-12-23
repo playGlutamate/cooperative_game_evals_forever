@@ -64,7 +64,8 @@ def build_page(film: bytes, note: str = "") -> str:
 def build_live_page() -> str:
     """The same page without a film. It asks the server it came from (`live.py`) for a game."""
     policy = POLICY.replace("default-src 'none'", "default-src 'none'; connect-src 'self'")
-    return assemble('<script type="text/plain" id="live"></script>', policy)
+    page = assemble('<script type="text/plain" id="live"></script>', policy)
+    return page.replace("<title>Deeproot film<", "<title>Deeproot<", 1)
 
 
 def main() -> None:

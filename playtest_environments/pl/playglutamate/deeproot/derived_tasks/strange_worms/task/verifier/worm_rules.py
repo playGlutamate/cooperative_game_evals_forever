@@ -4,7 +4,7 @@ BUDGET = 300  # steps of practice with each worm
 TESTS = 20  # fights that count, with each worm
 PASS = 0.64  # share of these fights that must be won
 SECONDS = 10.0  # for all of a learner's thinking about one worm
-# Too large to be found by trying.
+# Drawn at random. Do not choose others because of a score.
 SEEDS = (
     193489709482858, 20688534024268, 130264045002267, 204480893615327, 115738512561868, 80241879149217,
     220202284835931, 68389942818660, 112214141182806, 120845943917510, 185433602383358, 151032799571735,
