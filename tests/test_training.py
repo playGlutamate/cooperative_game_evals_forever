@@ -1,0 +1,58 @@
+import argparse
+import json
+
+import pytest
+
+from core import training
+from core.errors import UsageError
+
+SCRIPT = """
+import json, sys
+from pathlib import Path
+folder = Path(sys.argv[sys.argv.index("--out") + 1])
+folder.mkdir(parents=True, exist_ok=True)
+(folder / "told.json").write_text(json.dumps(sys.argv[1:]))
+sys.exit(3 if "--new" in sys.argv else 0)
+"""
+
+
+@pytest.fixture
+def game(repo):
+    (repo.environment / "learn.py").write_text(SCRIPT, encoding="utf-8")
+    with (repo.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('\n[train]\nscript = "learn.py"\n')
+    return repo
+
+
+def run(*words):
+    parser = argparse.ArgumentParser()
+    training.add_commands(parser.add_subparsers(required=True))
+    args = parser.parse_args(["train", *map(str, words)])
+    return args.run(args)
+
+
+def test_the_trainer_of_the_game_gets_the_folder_and_the_options(game, tmp_path):
+    folder = tmp_path / "bot"
+    assert run("counter", "--quick", "--rounds", 3, "--seed", 7, "--out", folder)
+    told = json.loads((folder / "told.json").read_text())
+    assert told == ["--out", str(folder), "--seed", "7", "--rounds", "3", "--quick"]
+
+
+def test_a_trainer_that_fails_is_not_a_success(game, tmp_path):
+    assert not run("counter", "--new", "--out", tmp_path / "bot")
+
+
+def test_a_game_without_a_trainer_is_refused(repo):
+    with pytest.raises(UsageError, match="no bot can be trained"):
+        run("counter")
+
+
+def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path, monkeypatch):
+    """The page here ends by itself, as if somebody had stopped it."""
+    page = "import sys\nfrom pathlib import Path\nPath(sys.argv[1] + '.page').write_text(' '.join(sys.argv[2:]))\n"
+    (game.environment / "page.py").write_text(page, encoding="utf-8")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('page = "page.py"\n')
+    port = training.play.free_port()
+    assert run("counter", "--out", tmp_path / "bot", "--port", port, "--no-open")
+    assert (tmp_path / "bot.page").read_text() == f"--port {port}"

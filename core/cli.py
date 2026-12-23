@@ -23,6 +23,7 @@ from core import (
     rollouts,
     scaffold,
     tasks,
+    training,
 )
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
@@ -169,6 +170,7 @@ def main() -> int:
 
     doctor.add_commands(commands)
     play.add_commands(commands)
+    training.add_commands(commands)
     gallery.add_commands(commands)
 
     listing.add_commands(commands)
