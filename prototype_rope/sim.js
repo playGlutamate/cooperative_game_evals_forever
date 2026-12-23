@@ -30,13 +30,21 @@ export function start(from = 0) {
     p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from, best: from, left: 0 }, { x: h[side].x, y: h[side].y, vx: 0, vy: 0, on: side, best: side, left: 0 }],
   };
 }
+// Whose turn it is to fly while both hold on: the lower one. On one lantern they take turns, lantern by lantern.
+export function turn(s) {
+  const [a, b] = s.p;
+  if (a.on === null || b.on === null || a.on === level.top && b.on === level.top) return null;
+  if (a.on !== b.on) return a.y < b.y ? 0 : 1;
+  return level.holds.filter((h, k) => h.kind === "lantern" && k < a.on).length % 2 === 0 ? 1 : 0;
+}
 // How much a pull is worth right now, 0 to 1: the page colours the rope with it. Only while the partner passes below.
-export const LOW = { part: 0.7 };
+export const LOW = { down: 0.5, up: 0.8, early: 0.12, from: 0.4 };
 export function glow(s) {
   const i = s.p[0].on !== null ? 0 : 1, me = s.p[i], o = s.p[1 - i];
   if (me.on === null || o.on !== null || !s.taut || s.rope < SHORT + 8) return 0;
-  const dx = o.x - me.x, dy = o.y - me.y, d = Math.sqrt(dx * dx + dy * dy);
-  return dy > -LOW.part * d ? 0 : Math.max(0, Math.min(1, (s.pull / now.G - 0.4) / 1.6));
+  const dx = o.x + o.vx * LOW.early - me.x, dy = o.y + o.vy * LOW.early - me.y, d = Math.sqrt(dx * dx + dy * dy);
+  // It begins while they still come down, because eyes and hands need a moment.
+  return dy > -(o.vy < 0 ? LOW.down : LOW.up) * d ? 0 : Math.max(0, Math.min(1, (s.pull / now.G - LOW.from) / 1.6 + 0.3 * (s.pull > LOW.from * now.G)));
 }
 export const copy = (s) => ({ ...s, wear: [...s.wear], gone: [...s.gone], p: s.p.map((q) => ({ ...q })) });
 // input: [{ hold: bool, lean: -1..1, reel: -1 out, 0, 1 in }, ...]

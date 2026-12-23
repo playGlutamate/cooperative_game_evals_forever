@@ -1,4 +1,4 @@
-import { copy as clone, level, step, LONG, DT, now } from "./sim.js";
+import { copy as clone, level, step, turn, LONG, DT, now } from "./sim.js";
 const H = level.holds;
 // The hold that this pair should take next, seen from the one who holds: the highest in reach that is above.
 export function goal(s, holder, soon = false) {
@@ -32,10 +32,7 @@ export const gap = (s) => { const h = s.p.find((q) => q.on !== null), f = s.p.fi
 export function bot(s, i) {
   const me = s.p[i], other = s.p[1 - i], act = { hold: true, lean: 0, reel: 0 };
   if (me.on !== null && other.on !== null) {
-    // The lower one flies. On the same height the second one does.
-    const lower = me.y < other.y - 5 || (Math.abs(me.y - other.y) <= 5 && i === 1);
-    if (lower && s.p.some((q) => q.on !== level.top)) act.hold = false;
-    act.reel = 0;
+    act.hold = turn(s) !== i;
     return act;
   }
   if (me.on !== null) { // Pull while it glows, and let go together when that lands on the lantern.
@@ -46,6 +43,8 @@ export function bot(s, i) {
     act.reel = me.on === level.top || s.taut && dy < -low * d && s.pull > 0.6 * now.G && !enough ? 1 : 0;
     // Fast enough, but on too long a rope? Then bring them onto the circle that passes the hold.
     if (enough && k !== null && s.rope > Math.sqrt((H[k].x - me.x) ** 2 + (H[k].y - me.y) ** 2) + 25) act.reel = 1;
+    // The last gap. Playing for blue, it brings its partner up and then flies itself: letting go is the best moment of the climb.
+    if (gap(s) && i === 1 && me.on > other.best) { act.reel = 1; return act; }
     if (gap(s) && leap(s, i)) act.hold = false;
     return act;
   }

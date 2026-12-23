@@ -96,13 +96,16 @@ function frame(t) {
   }
   // The rope is bright while a pull adds speed: the partner passes below, and fast.
   hot += (glow(s) - hot) * 0.45;
+  // Side by side when both are on one lantern.
+  const spot = (i) => [s.p[i].x + (a.on !== null && a.on === b.on ? i * 48 - 24 : 0), Y(s.p[i].y)];
   const far = Math.hypot(a.x - b.x, a.y - b.y), slack = Math.sqrt(Math.max(0, s.rope ** 2 - far ** 2)) * 0.8;
   const line = () => { g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke(); };
   if (hot > 0.05) { g.strokeStyle = `rgba(255,214,90,${hot * 0.35})`; g.lineWidth = 10 + 16 * hot; line(); }
   g.strokeStyle = `rgb(${110 + 145 * hot},${114 + 110 * hot},${124 - 10 * hot})`; g.lineWidth = 4 + 3 * hot; line();
-  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(q.x, Y(q.y), q.on === null ? 17 : 22, 0, 7); g.fill(); });
-  // Both hold: a ring around the lower one, whose turn it is.
-  if (a.on !== null && b.on !== null && a.on !== b.on && !s.won) { const i = a.y < b.y ? 0 : 1, q = s.p[i]; g.strokeStyle = COLOUR[i]; g.lineWidth = 3; g.globalAlpha = 0.5 + 0.5 * Math.sin(t / 160); g.beginPath(); g.arc(q.x, Y(q.y), 34, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(...spot(i), q.on === null ? 17 : 22, 0, 7); g.fill(); });
+  // Both hold: a ring around the one whose turn it is.
+  const next = s.won ? null : turn(s);
+  if (next !== null) { const [x, y] = spot(next); g.strokeStyle = "#fff"; g.lineWidth = 4; g.globalAlpha = 0.55 + 0.45 * Math.sin(t / 160); g.beginPath(); g.arc(x, y, 33, 0, 7); g.stroke(); g.globalAlpha = 1; }
   $("say").textContent = `${s.time.toFixed(0)} s, falls ${s.falls}`;
   if (s.won && !rope.paused) { rope.paused = true; $("head").textContent = `Up in ${s.time.toFixed(0)} seconds, ${s.falls} ${s.falls === 1 ? "fall" : "falls"}!`; $("menu").hidden = false; }
   requestAnimationFrame(frame);
