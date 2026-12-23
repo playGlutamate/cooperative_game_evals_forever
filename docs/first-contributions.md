@@ -34,23 +34,16 @@ fails, or fix the sentence that misled you.
 **Write one that plays.** [Your first bot](first-bot.md) goes in seven small steps from a bot that does nothing to one that beats
 our `greedy` player at a card game. No Docker, key or account.
 
-## A little code: the games
+## A little code: a game
 
-These two need a browser and some JavaScript. Stay inside the `web/` folder: the other files of these games are built into
-tasks, and changing them would make old results worthless.
+This needs a browser and some JavaScript. Stay inside the `web/` folder: the game's other files are built into a task, and
+changing them would make old results worthless.
 
 **Share a dive.** You escape from HUSH by a hair, close the page, and nobody will ever see it.
 - Where: `go()` and `reveal()` in `playtest_environments/pl/playglutamate/hush/environment/web/game.js`. The game has no chance in
   it, so the same orders always give the same dive.
 - Done when: a button at the end of a dive copies a link that holds its orders, opening that link in a running game plays the dive
   with the beast shown, and a broken link says so instead of stopping the page.
-
-**Keep a picture of your flight.** A cleared level of Perihelion looks like a poster. You can save it as a video, but not as a
-picture.
-- Where: `playtest_environments/pl/playglutamate/perihelion/environment/web/`. `clip.js` already draws a frame with the title on a
-  canvas of its own, and `toBlob()` turns a canvas into a file.
-- Done when: a button beside "Save clip" appears after a cleared level and saves a PNG with the full trail, the level's title
-  and the number of launches.
 
 ## A little code: the replays
 
