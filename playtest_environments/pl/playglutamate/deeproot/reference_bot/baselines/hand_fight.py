@@ -1,6 +1,6 @@
-"""BASELINE: the bot of today, untrained, with the hand-written fight of the first bot.
+"""BASELINE: today's bot, untrained, with the hand-written fight of the first bot.
 
-"""BASELINE: today's bot, untrained, with the first bot's hand-written fight and not the learned one.
+It has all later repairs, so the distance from here to the trained bot is what training gave.
 """
 
 from __future__ import annotations
