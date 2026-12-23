@@ -41,6 +41,16 @@ uv run python -m core.cli card <rollout folder> card.png --step 12
 It is 1200 by 630 pixels, the size of a link preview. Without `--step` it shows the middle of the game. It credits
 the art with the `author` and `art_license` in the game's `environment.toml`. The art keeps that license.
 
+To put all of it on the web, or to send it to somebody:
+
+```bash
+uv run python -m core.cli site my_site --url https://you.github.io/my_site
+```
+
+This writes the gallery, every replay and every card into a new folder as plain files, about 20 MB. Open its `index.html`,
+or let GitHub Pages or any other host serve it. `--url` is optional: with it, a link to an attempt shows its card as the
+preview. Nothing is published by the command itself.
+
 Replays store states, so the viewer holds no game rules. It draws them with the environment's
 `web/render.js`, a module without imports that exports two functions:
 

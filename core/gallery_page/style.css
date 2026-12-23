@@ -14,7 +14,7 @@ h1 { font-size: clamp(40px, 5.6vw, 76px); line-height: .95; font-weight: 800; le
 header > p { max-width: 60ch; margin-top: 12px; color: var(--soft); font-size: clamp(17px, 1.6vw, 20px); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px 22px; margin-top: 24px; }
 .tile > a { display: block; text-decoration: none; } .tile img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px; } .tile strong { display: block; margin-top: 10px; font-size: 21px; line-height: 1.2; } .tile > a:hover strong { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
-.tile .buttons { margin-top: 10px; gap: 8px; } .tile .button { min-height: 44px; padding-inline: 14px; } .tile .play { padding-inline: 22px; } .tile .state { min-height: 0; }
+.tile .buttons { margin-top: 10px; gap: 8px; } .tile .button { min-height: 44px; padding-inline: 11px; font-size: 16px; } .tile .play { padding-inline: 22px; } .tile .state { min-height: 0; }
 .game { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(28px, 4vw, 64px); padding-block: clamp(32px, 4vw, 56px); border-top: 1px solid var(--line); }
 .game .front { position: sticky; top: 24px; align-self: start; }
 .poster { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px; box-shadow: 0 18px 40px #0007; }
