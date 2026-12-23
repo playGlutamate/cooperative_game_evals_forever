@@ -47,6 +47,12 @@ Nobody opens the issues before the owner agrees.
 Nobody types rows in docs/results.md. After adding a task or posting an attempt, run
 `uv run python -m core.cli results`. On a merge conflict in a table, keep either side and run it again.
 
+## Posted attempts (since #97)
+
+The attempts on main are frozen: `validate` fails if one is edited, copied or gets a file added. A new attempt needs the
+`submission.tar` that `run` writes, and `rollouts/` may hold no links. taxonomy.toml is in alphabetical order; add a new
+capability at its place.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
