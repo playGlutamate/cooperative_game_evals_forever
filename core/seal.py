@@ -89,8 +89,8 @@ def problem(environment: Path) -> str | None:
     if changed := [t.name for t in attempted if t.name in kept and kept[t.name] != digest(t, environment)]:
         return (
             f"files in environment/ that {', '.join(changed)} copies are not those of version {now}. Undo "
-            f"the change, or raise `version` in environment.toml and run {seal_it}. Rollouts of these tasks at "
-            "the old version then stop counting"
+            f"the change, or raise `version` in environment.toml and run {seal_it}. Rollouts of these tasks "
+            "at the old version then stop counting"
         )
     if new := [t.name for t in attempted if t.name not in kept]:
         return f"{', '.join(new)} at version {now} is not sealed. Run {seal_it}"
