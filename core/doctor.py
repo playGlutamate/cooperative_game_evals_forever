@@ -42,6 +42,8 @@ NEXT: dict[Goal, str] = {
     "run": f"{CLI} run basic_play_test --model <model>",
 }
 WAIT_SEC = 20
+# The most letters that a path may have on Windows, and what the longest file in this repository has.
+WINDOWS_LONGEST_PATH, LONGEST_FILE = 259, 220
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +67,16 @@ def _python() -> Need:
     return Need("Python 3.12 or newer", sys.version_info >= (3, 12), found, "uv python install 3.12")
 
 
+def _short_path(root: Path = tasks.REPO, platform: str = sys.platform) -> list[Need]:
+    """Windows refuses long paths unless it is told otherwise, and Git and Python then miss some files."""
+    room = WINDOWS_LONGEST_PATH - LONGEST_FILE - 1
+    if platform != "win32" or len(str(root)) <= room:
+        return []
+    fix = f"move this folder to a path of at most {room} letters, such as C:\\src\\evals"
+    detail = "some recorded attempts may not open"
+    return [Need("Short path", ok=False, detail=detail, fix=fix, optional=True)]
+
+
 def _package(name: str, module: str) -> Need:
     if importlib.util.find_spec(module) is None:
         return Need(name, ok=False, fix="uv sync --all-extras")
@@ -77,6 +89,8 @@ def _unset_game(name: str, file: Path, problem: str) -> Need:
     if "setup" not in settings:
         return Need(name, ok=False, detail=problem, optional=True)
     script = (file.parent / str(settings["setup"])).relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+    if sys.platform == "win32" and script.endswith(".sh"):
+        return Need(name, ok=False, detail="its setup needs Linux, macOS or WSL", optional=True)
     needs = f"    (needs {settings['setup_needs']})" if "setup_needs" in settings else ""
     return Need(name, ok=False, detail="needs a one-time setup", fix=script + needs, optional=True)
 
@@ -145,8 +159,8 @@ def _login() -> Need:
 
 
 def _play_needs() -> list[Need]:
-    base = [_python(), _package("pillow", "PIL")]
-    return [*base, *game_needs()] if all(n.ok for n in base) else base
+    base = [_python(), *_short_path(), _package("pillow", "PIL")]
+    return [*base, *game_needs()] if ready(base) else base
 
 
 def _model_count(reply: JsonObject) -> str:

@@ -42,7 +42,7 @@ def test_a_new_game_passes_the_linter_and_its_own_tests(empty, name):
         ["pytest", "-p", "no:cacheprovider", "playtest_environments"],
     ):
         done = subprocess.run(
-            [sys.executable, "-m", *command], cwd=empty, env=clean, capture_output=True, text=True
+            [sys.executable, "-m", *command], cwd=empty, env=clean, capture_output=True, encoding="utf-8"
         )
         assert done.returncode == 0, done.stdout + done.stderr
 

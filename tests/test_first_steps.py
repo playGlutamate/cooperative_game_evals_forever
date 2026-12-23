@@ -1,7 +1,9 @@
 """What a newcomer types first, and what they see when something is missing or misspelled."""
 
+import os
 import subprocess
 import sys
+from pathlib import PureWindowsPath
 
 import pytest
 
@@ -195,7 +197,7 @@ def test_a_game_without_a_page_says_so(repo):
 
 def test_a_game_is_played_from_the_terminal():
     words = [sys.executable, "-m", "core.cli", "play", "--moves", "URR"]
-    done = subprocess.run(words, cwd=REPO, capture_output=True, text=True)
+    done = subprocess.run(words, cwd=REPO, capture_output=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
     assert '"moves": 3' in done.stdout
 
@@ -208,8 +210,49 @@ def test_a_taken_port_is_avoided(monkeypatch):
         assert play.free_port() != play.PORT
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell and head, as on Linux and macOS")
 def test_output_can_be_cut_short():
     script = f"{sys.executable} -u -m core.cli list | head -n 1"
-    done = subprocess.run(["bash", "-c", script], cwd=REPO, capture_output=True, text=True)
+    done = subprocess.run(["bash", "-c", script], cwd=REPO, capture_output=True, encoding="utf-8")
     assert done.stdout.count("\n") == 1
     assert done.stderr == ""
+
+
+def test_a_letter_that_the_console_does_not_know_stops_nothing():
+    """What Windows does when output goes to a file or another program: an old encoding, and no mercy."""
+    code = "from core.cli import _never_fail_to_print as f; f(); print('\u2603 ok')"
+    env = os.environ | {"PYTHONIOENCODING": "cp1252:strict"}
+    done = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True)
+    assert done.stdout.split() == [b"\\u2603", b"ok"], done.stderr
+
+
+def test_a_port_that_was_asked_for_must_be_free():
+    with play.socket.socket() as busy:
+        busy.bind((play.HOST, 0))
+        busy.listen()
+        port = str(busy.getsockname()[1])
+        words = [sys.executable, "-m", "core.cli", "play", "--no-open", "--port", port]
+        done = subprocess.run(words, cwd=REPO, capture_output=True, encoding="utf-8")
+    assert done.returncode == 1
+    assert f"port {port} is already in use" in done.stderr
+
+
+def test_paths_stay_short_enough_for_windows():
+    """A longer file would not open on Windows for people whose folder is as long as `doctor` allows."""
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True)
+    assert max(map(len, done.stdout.decode().split("\0"))) <= doctor.LONGEST_FILE
+
+
+def test_doctor_warns_of_a_long_folder_on_windows_only():
+    short, long = (
+        PureWindowsPath("C:/src/evals"),
+        PureWindowsPath("C:/Users/somebody/Documents/projects/evals"),
+    )
+    assert doctor._short_path(short, "win32") == []
+    assert doctor._short_path(long, "linux") == []
+    [need] = doctor._short_path(long, "win32")
+    assert need.optional and "at most 38 letters" in need.fix
+
+
+def test_git_keeps_the_line_ends_that_task_hashes_are_made_of():
+    assert (REPO / ".gitattributes").read_text("utf-8") == "* text=auto eol=lf\n"

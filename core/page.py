@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
@@ -62,6 +63,7 @@ addEventListener("keydown", event => {
 
 class PageServer(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
 
     def __init__(self, game: GameEnvironment, title: str, port: int) -> None:
         super().__init__((HOST, port), _Handler)

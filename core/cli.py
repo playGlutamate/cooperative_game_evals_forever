@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -127,7 +128,15 @@ def cmd_chart(args: argparse.Namespace) -> bool:
     return True
 
 
+def _never_fail_to_print() -> None:
+    """Output to a file on Windows may not know every letter. It then shows the letter's code."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def main() -> int:
+    _never_fail_to_print()
     parser = argparse.ArgumentParser(
         prog="python -m core.cli", epilog=START, formatter_class=argparse.RawDescriptionHelpFormatter
     )

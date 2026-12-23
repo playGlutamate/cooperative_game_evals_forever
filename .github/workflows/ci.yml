@@ -19,6 +19,29 @@ jobs:
       - run: uv run pytest -n auto
       - run: uv run python -m core.cli probe --no-docker
       - run: uv run python -m core.cli validate
+  # The part that a newcomer needs first, which works without Docker. The emulator is not built here.
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Windows refuses the names of some recorded attempts without this.
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-extras
+      - run: uv run python -m core.cli doctor play
+      - run: uv run python -m core.cli list
+      - run: uv run python -m core.cli play --moves URR
+      - run: uv run python -m core.cli play wickerwood --moves "1,1,1"
+      - run: uv run python -m core.cli replay --gif four_carrots.local.gif
+      - run: uv run python -m core.cli replay deeproot --html deeproot.local.html
+      # Fails if the line ends of any task were changed, because its attempts would not match it any more.
+      - run: uv run python -m core.cli validate
+      - run: uv run pytest -n auto tests
+      - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment
   tasks:
     runs-on: ubuntu-latest
     steps:

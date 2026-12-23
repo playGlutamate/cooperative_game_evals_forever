@@ -14,7 +14,7 @@ Run this in the root of the repository:
 
 ```bash
 uv sync --all-extras
-uv run python -m core.cli play wickerwood --moves 1,1,1
+uv run python -m core.cli play wickerwood --moves "1,1,1"
 ```
 
 You should see a fight, and a list that starts with `Pick one:`. A walk through the wood is a row of such picks. You cross 20

@@ -40,7 +40,7 @@ Set these in your shell. Never put a key in a file in this repository.
 | [Ollama](https://docs.ollama.com/api/openai-compatibility) | `http://localhost:11434/v1` | leave it out |
 | [vLLM](https://docs.vllm.ai/en/stable/features/tool_calling.html) | the address you serve at, ending in `/v1` | only if you set one |
 
-For example, with Ollama:
+For example, with Ollama. In PowerShell on Windows, the first line is `$env:OPENAI_BASE_URL = "http://localhost:11434/v1"`:
 
 ```bash
 export OPENAI_BASE_URL=http://localhost:11434/v1
