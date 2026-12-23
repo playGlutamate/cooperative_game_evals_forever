@@ -1,0 +1,31 @@
+schema = "cge-environment/1"
+id = "playglutamate/neapholm"
+version = "1.0.0"
+title = "Neapholm"
+description = "Keep a small island above a rising sea for 24 nights, and light the ships home."
+author = "playGlutamate"
+entrypoint = "neapholm.env:Neapholm"
+controls = ["mouse", "keyboard", "api"]
+code_license = "Apache-2.0"
+art_license = "Apache-2.0"
+
+# Names alone cannot act on a tile, so this mode gives the probe real orders to choose from.
+[[probe]]
+name = "orders"
+options = {}
+actions = [
+  { name = "sleep" },
+  { name = "comb" },
+  { name = "field", args = { tile = "D5" } },
+  { name = "field", args = { tile = "E6" } },
+  { name = "field", args = { tile = "F5" } },
+  { name = "fell", args = { tile = "D4" } },
+  { name = "fell", args = { tile = "E4" } },
+  { name = "fell", args = { tile = "F4" } },
+  { name = "quarry", args = { tile = "D6" } },
+  { name = "quarry", args = { tile = "E3" } },
+  { name = "dyke", args = { tile = "C3" } },
+  { name = "dyke", args = { tile = "G4" } },
+  { name = "house", args = { tile = "F6" } },
+  { name = "tower", args = { tile = "D3" } },
+]
