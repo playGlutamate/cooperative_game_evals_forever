@@ -277,11 +277,61 @@ function introduce({ title, by }) {
   document.querySelector("#order").textContent = order.join(", ");
 }
 
+const THUMB_TILE = 48; // Far more than is shown, so that the small picture is smooth.
+const DRAW_YOURS = "https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md";
+
+async function choose(id) {
+  try {
+    await api("level", { id });
+    location.reload();
+  } catch (error) {
+    message.textContent = `That level could not be opened: ${error.message}`;
+    message.dataset.status = "lost";
+  }
+}
+
+/** A picture, a title and a name for every level in community_levels/, and a place for the reader's own. */
+function showShelf(levels) {
+  const cards = levels.map(({ id, title, by, state: start, playing, file, error }) => {
+    if (error) {
+      const draft = Object.assign(document.createElement("div"), { className: "draft" });
+      const name = Object.assign(document.createElement("strong"), { textContent: file });
+      draft.append(name, Object.assign(document.createElement("span"), { textContent: error }));
+      return draft;
+    }
+    const picture = document.createElement("canvas");
+    [picture.width, picture.height] = [start.grid[0].length * THUMB_TILE, start.grid.length * THUMB_TILE];
+    drawState(picture.getContext("2d"), start, sprites, { tile: THUMB_TILE, frame: 0 });
+    const card = Object.assign(document.createElement("button"), { type: "button" });
+    const name = Object.assign(document.createElement("strong"), { textContent: title });
+    card.append(picture, name, Object.assign(document.createElement("span"), { textContent: `by ${by}` }));
+    if (playing) card.setAttribute("aria-current", "true");
+    card.addEventListener("click", () => choose(id));
+    return card;
+  });
+  const yours = Object.assign(document.createElement("a"), { href: DRAW_YOURS, target: "_blank", rel: "noopener" });
+  yours.append(
+    Object.assign(document.createElement("strong"), { textContent: "Your level here" }),
+    Object.assign(document.createElement("span"), { textContent: "Draw it in a text file" }),
+  );
+  document.querySelector("#levels").replaceChildren(...[...cards, yours].map((card) => {
+    const item = document.createElement("li");
+    item.append(card);
+    return item;
+  }));
+  document.querySelector("#shelf").hidden = false;
+  const whole = levels.filter((level) => !level.error);
+  const next = whole[whole.findIndex((level) => level.playing) + 1];
+  const button = document.querySelector("#next");
+  button.hidden = !next;
+  if (next) button.onclick = () => choose(next.id);
+}
+
 function resize() {
   const [columns, rows] = [state.grid[0].length, state.grid.length];
-  // Beside the text the board has the whole height. Upright it gets what the text above and the buttons below leave.
+  // Beside the text the board leaves a strip, so that the other levels show below it. Upright it gets what the text above and the buttons below leave.
   const above = stage.offsetTop - stage.parentElement.offsetTop;
-  const free = innerHeight - 40 - (sideways.matches ? 0 : above + document.querySelector(".buttons").offsetHeight + 20);
+  const free = innerHeight - 40 - (sideways.matches ? Math.min(110, innerHeight * 0.14) : above + document.querySelector(".buttons").offsetHeight + 20);
   const size = Math.min(MAX_TILE, (stage.clientWidth - 16) / columns, Math.max(200, free) / rows);
   tile = Math.max(1, Math.floor(size * devicePixelRatio));
   canvas.width = columns * tile;
@@ -304,23 +354,21 @@ function listen() {
     if (!event.repeat || waiting === 0) act(name);
   });
   stage.addEventListener("animationend", () => stage.classList.remove("shake"));
-  let finger = null; // Where a swipe started. One swipe is one move, and it swallows the click that follows.
-  let swiped = false;
+  let finger = null; // Where a touch began, until it becomes a swipe. One swipe is one move.
+  let touched = false; // Whether the last press was a finger or a pen, which pointerup handles.
   canvas.addEventListener("pointerdown", (event) => {
-    swiped = false;
-    finger = event.pointerType === "mouse" ? null : [event.clientX, event.clientY];
+    touched = event.pointerType !== "mouse";
+    finger = touched ? [event.clientX, event.clientY] : null;
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!finger || watching) return;
     const [dx, dy] = [event.clientX - finger[0], event.clientY - finger[1]];
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
     finger = null;
-    swiped = true;
     if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? "right" : "left");
     else act(dy > 0 ? "down" : "up");
   });
-  canvas.addEventListener("click", (event) => {
-    if (swiped) return;
+  const press = (event) => {
     if (watching) {
       stopWatching();
       return;
@@ -331,7 +379,14 @@ function listen() {
     const [x, y] = state.players[0];
     const step = Object.entries(DELTAS).find(([, [dx, dy]]) => x + dx === column && y + dy === row);
     if (step) act(step[0]);
+  };
+  // A finger that lifts without a swipe is a tap. Browsers send no click for one made soon after a swipe.
+  canvas.addEventListener("pointerup", (event) => {
+    if (finger) press(event);
+    finger = null;
   });
+  canvas.addEventListener("pointercancel", () => (finger = null));
+  canvas.addEventListener("click", (event) => touched || press(event));
   for (const [id, name] of [["#undo", "undo"], ["#restart", "reset"], ["#again", "reset"]]) {
     document.querySelector(id).addEventListener("click", () => (watching ? stopWatching() : act(name)));
   }
@@ -339,13 +394,15 @@ function listen() {
 
 try {
   [sprites, state] = await Promise.all([loadSprites("assets/"), api("state")]);
-  attempts = await api("attempts").catch(() => null);
   introduce(await api("level"));
   showText();
   resize();
   showResult();
   listen();
   requestAnimationFrame(draw);
+  // The game can be played before these arrive, and without them.
+  api("attempts").then((found) => { attempts = found; showText(); }).catch(() => {});
+  api("levels").then(({ levels }) => showShelf(levels)).catch(() => {});
 } catch (error) {
   message.textContent = `The game could not start: ${error.message}`;
 }

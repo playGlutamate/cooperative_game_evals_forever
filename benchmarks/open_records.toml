@@ -1,8 +1,10 @@
 schema = "cge-benchmark/1"
 title = "Open records"
-version = "1.0.0"
+version = "1.2.0"
 description = "Tasks with an exact score and no known best answer. People can enter too."
 tasks = [
   "playglutamate/carrot_count_sheep_level_1/cruel_level",
   "playglutamate/dendrology_battle/speedrun",
+  "playglutamate/neapholm/outwit_the_keeper",
+  "playglutamate/perihelion/draw_a_heart",
 ]

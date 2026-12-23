@@ -59,6 +59,7 @@ def test_a_step_adds_a_frame_to_the_film(start):
     _, film = ask("/film.json")
     assert len(film["frames"]) == 2
     _, page = ask("/film")
+    assert ask("/api/film") == (200, page), "the site passes on only what is under /api/"
     assert 'data-note="Played by hand"' in page
 
 
@@ -101,3 +102,41 @@ def test_a_bot_plays_and_a_new_world_starts_it_afresh(start, tmp_path):
     state = ask("/api/new", {"seed": 9})[1]
     assert state["film"]["seed"] == 9
     assert len(state["film"]["frames"]) == 1
+
+
+def test_the_bot_plays_beside_a_person_and_both_are_in_the_film(start):
+    ask = start(seed=3)
+    _, alone = ask("/api/state")
+    assert alone["can_pair"] is True
+    assert "partner" not in alone["news"]
+    _, state = ask("/api/new", {"seed": 3, "together": True})
+    assert state["film"]["player_count"] == 2
+    assert state["news"]["partner"]["phase"] == "way"
+    _, answer = ask("/api/step", {"name": "wait", "args": {"say": "stay"}})
+    [frame] = answer["frames"]
+    assert [player.get("said") for player in frame["players"]] == ["stay", None]
+    assert answer["news"]["partner"]["doing"] == "Waits here, as you said"
+    assert "together with our bot" in ask("/film")[1]
+    # Another world goes on in the same company, unless one asks to be alone.
+    assert ask("/api/new", {})[1]["film"]["player_count"] == 2
+    assert "player_count" not in ask("/api/new", {"together": False})[1]["film"]
+
+
+def test_your_own_message_is_not_replaced_by_that_of_the_bot(start):
+    ask = start(seed=3)
+    ask("/api/new", {"seed": 3, "together": True})
+    _, answer = ask("/api/step", {"name": "craft", "args": {"item": "workbench"}})
+    assert "needs 6 plank" in answer["news"]["message"]
+
+
+def test_without_our_bot_nobody_can_play_together(start, monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "PARTNERS", tmp_path)
+    ask = start(seed=3)
+    assert ask("/api/state")[1]["can_pair"] is False
+    assert ask("/api/new", {"together": True})[0] == 400
+
+
+def test_a_bot_that_is_watched_plays_alone(start, tmp_path):
+    (tmp_path / "bot_alone.py").write_text(BOT)
+    ask = start(seed=3, bot=tmp_path / "bot_alone.py")
+    assert ask("/api/state")[1]["can_pair"] is False

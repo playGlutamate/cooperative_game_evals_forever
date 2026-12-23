@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import stat
 import subprocess
@@ -39,9 +40,17 @@ test "$(du -sb "$1" | cut -f1)" -le "$3"
 """
 
 
+def _environment() -> dict[str, str]:
+    """By default every build adds a note of its own to the image, so that building it again replaces it.
+
+    While that happens the image has no name for a moment, and an attempt that starts then does not find it.
+    """
+    return {**os.environ, "BUILDX_NO_DEFAULT_ATTESTATIONS": "1"}
+
+
 def docker(*args: str, timeout: float = 120) -> subprocess.CompletedProcess[bytes]:
     try:
-        done = subprocess.run(["docker", *args], capture_output=True, timeout=timeout)
+        done = subprocess.run(["docker", *args], capture_output=True, timeout=timeout, env=_environment())
     except (subprocess.TimeoutExpired, FileNotFoundError) as error:
         raise InfraError(f"docker {args[0]}: {error}") from error
     if done.returncode != 0:
@@ -208,7 +217,10 @@ def keep_plain_files(path: Path) -> bool:
             # A closed folder could hide a link from us, but not from a verifier that runs as root.
             item.chmod(0o755)
             waiting += item.iterdir()
-        elif not stat.S_ISREG(mode):
+        elif stat.S_ISREG(mode):
+            # Nor could we post a file that we cannot read.
+            item.chmod(stat.S_IMODE(mode) | stat.S_IRUSR | stat.S_IWUSR)
+        else:
             item.unlink()
     return path.exists()
 

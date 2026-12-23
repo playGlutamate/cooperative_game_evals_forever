@@ -5,7 +5,7 @@ const INK = {
   rubbleRim: [176, 122, 84], sub: "#ffc93d", subDark: "#a8621a", beast: "#2a0a24", beastRim: "#c22a66",
   glow: "#ff3b6b", diver: "#b9ffd8", exit: "#a5ecff", decoy: "#ffae2b", text: "#d9f3f5", quiet: "#7fa3ab",
 };
-const SOUND_COLOURS = { engine: "#4fe3d2", ping: "#8ff4ff", decoy: "#ffae2b", winch: "#ff7b4a", bump: "#ffffff" };
+const SOUND_COLOURS = { engine: "#4fe3d2", ping: "#8ff4ff", decoy: "#ffae2b", winch: "#ff7b4a", bump: "#ffffff", vent: "#ff9d5c" };
 export const STATION_COLOURS = { sonar: "#8ff4ff", chart: "#b8f06a", engine: "#ffae2b", helm: "#ff8fc0" };
 const STATIONS = ["sonar", "chart", "engine", "helm"];
 const BANNERS = { won: "ESCAPED", sunk: "SUNK", no_air: "OUT OF AIR" };
@@ -108,6 +108,20 @@ function along(path, amount) {
   const [a, b] = [path[i], path[i + 1]];
   const f = place - i;
   return [a[0] + (b[0] - a[0]) * f + 0.5, a[1] + (b[1] - a[1]) * f + 0.5, b[0] - a[0], b[1] - a[1]];
+}
+
+/** Embers rise from a crack in the floor, and a fountain of them when it roars. */
+function drawVent(ctx, T, [x, y], clock, roaring) {
+  const [cx, floor] = [(x + 0.5) * T, (y + 0.98) * T];
+  glow(ctx, cx, floor, T * (roaring ? 1.6 : 0.6), SOUND_COLOURS.vent, roaring ? 0.9 : 0.55);
+  for (let i = 0; i < (roaring ? 40 : 7); i++) {
+    const age = (clock * (roaring ? 1.6 : 0.35) + hash(i, x + y)) % 1;
+    const drift = (hash(i, 9) - 0.5) * T * (roaring ? 1.6 : 0.5) * age + Math.sin(clock * 3 + i) * T * 0.05;
+    ctx.fillStyle = rgba(i % 3 ? SOUND_COLOURS.vent : "#ffe3b0", (1 - age) * 0.8);
+    ctx.beginPath();
+    ctx.arc(cx + drift, floor - age * T * (roaring ? 2.2 : 0.9), T * (0.03 + 0.05 * hash(i, 4)), 0, TAU);
+    ctx.fill();
+  }
 }
 
 /** How far a sound carries is counted in steps, so its front is a diamond. */
@@ -367,7 +381,7 @@ function drawHud(ctx, T, columns, rows, state) {
   bar("AIR", state.air, ROUNDS, state.air <= 5 ? INK.glow : INK.exit);
   bar("BATTERY", state.battery, 20, state.battery <= 4 ? INK.glow : STATION_COLOURS.chart);
   bar("HULL", state.hull, 2, state.hull < 2 ? INK.glow : INK.sub);
-  bar("DECOYS", state.decoys, 3, INK.decoy);
+  if (!state.vents) bar("DECOYS", state.decoys, 3, INK.decoy);
   bar("DIVERS", state.rescued, state.all_divers.length, INK.diver);
   const label = `ROUND ${Math.min(ROUNDS, state.round - (state.status === "playing" ? 0 : 1))}`;
   ctx.fillStyle = INK.text;
@@ -420,6 +434,29 @@ function drawReach(ctx, T, { at, loudness, source }, clock) {
   ctx.setLineDash([]);
 }
 
+/** A step that cannot be taken: the course knocks against the rock, in red. `age` runs from 0 to 1. */
+function drawRefusal(ctx, T, { from, to, age }) {
+  const knock = 0.5 + 0.12 * Math.sin(age * Math.PI * 5) * (1 - age);
+  const end = [0, 1].map((n) => (from[n] + (to[n] - from[n]) * knock + 0.5) * T);
+  ctx.save();
+  ctx.globalAlpha = 1 - age ** 3;
+  ctx.strokeStyle = INK.glow;
+  ctx.lineWidth = T * 0.12;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo((from[0] + 0.5) * T, (from[1] + 0.5) * T);
+  ctx.lineTo(...end);
+  ctx.stroke();
+  const size = T * 0.17;
+  ctx.beginPath();
+  ctx.moveTo(end[0] - size, end[1] - size);
+  ctx.lineTo(end[0] + size, end[1] + size);
+  ctx.moveTo(end[0] + size, end[1] - size);
+  ctx.lineTo(end[0] - size, end[1] + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Which of the rocks fell after the chart was drawn. */
 function rubbleOf(grid, chart) {
   return grid.map((row, y) => [...row].map((c, x) => (c === "#" && chart[y][x] !== "#" ? "#" : ".")).join(""));
@@ -432,9 +469,9 @@ function rubbleOf(grid, chart) {
  * animate pass `clock` in seconds, and `t` from 0 to 1 while the last round plays out: the submarine moves,
  * the sounds spread, the beast answers. `crew` hides what the crew cannot know:
  * `{ rocks: [rows], fallen: [rows], beast: { at: [x, y], age } | null }`. `reach` lists sounds not made yet, as
- * `{ at, loudness, source }`, to show who would hear them.
+ * `{ at, loudness, source }`, to show who would hear them. `refused` is a step into rock, as `{ from, to, age }`.
  */
-export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], reach = [], hud = true } = {}) {
+export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], reach = [], refused = null, hud = true } = {}) {
   const T = tile;
   const [columns, rows] = [state.grid[0].length, state.grid.length];
   const [width, height] = [columns * T, rows * T];
@@ -491,6 +528,8 @@ export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = f
     const [bx, by] = along(state.beast_path.length > 1 ? state.beast_path : [state.beast, state.beast], hunt);
     glow(light, bx * T, by * T, T * 3.2, INK.glow, state.mood === "asleep" ? 0.35 : 0.8);
   }
+  const roaring = state.sounds.some((sound) => sound.source === "vent") && t < 1;
+  for (const [x, y] of state.vents ?? []) glow(light, (x + 0.5) * T, (y + 0.7) * T, T * (roaring ? 4 : 2), SOUND_COLOURS.vent, roaring ? 1 : 0.5);
   if (state.decoy) glow(light, (state.decoy[0] + 0.5) * T, (state.decoy[1] + 0.5) * T, T * 3.4, INK.decoy, 0.8);
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(dark, 0, 0, width, height);
@@ -512,10 +551,12 @@ export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = f
   ctx.fill();
   glow(ctx, sx * T, sy * T, T * 1.3, INK.sub, 0.32);
 
+  for (const cell of state.vents ?? []) drawVent(ctx, T, cell, clock, roaring);
+
   // Sounds. Fresh ones spread with `t`; a decoy that still rings and a ping just sent go on with the clock.
   if (t < 1) {
     for (const { source, at, loudness } of state.sounds) {
-      const early = source === "ping" || source === "decoy";
+      const early = ["ping", "decoy", "vent"].includes(source);
       wave(ctx, T, at, loudness, SOUND_COLOURS[source], early ? clamp(t / 0.6) : spread);
     }
   } else {
@@ -572,6 +613,7 @@ export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = f
     ctx.fillStyle = STATION_COLOURS.helm;
     ctx.fill();
   }
+  if (refused) drawRefusal(ctx, T, refused);
   const tilt = moved && t < 0.42 ? clamp(along(state.sub_path, part(t, 0, 0.42))[3], -1, 1) * 0.35 : 0;
   drawSub(ctx, T, sx, sy, facing, tilt, state, clock);
 

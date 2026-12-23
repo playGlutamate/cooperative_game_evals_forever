@@ -18,6 +18,7 @@ note = "The reference bot, with numbers set by hand, before any training."
 
 [train]
 script = "../reference_bot/train_whole.py"
+page = "web/training_page.py"
 
 [train.parts]
 fight = "../reference_bot/train_live.py"

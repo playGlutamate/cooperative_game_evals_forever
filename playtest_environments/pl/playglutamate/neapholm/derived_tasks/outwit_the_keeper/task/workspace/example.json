@@ -1,0 +1,17 @@
+{
+  "map": [
+    "        0~  0~  0~  1g  1w",
+    "      1g  1g  0~  1g  2g  1g",
+    "    0~  1g  1g  2g  2w  1g  1g",
+    "  0~  0~  1w  2w  3g  2w  2g  1g",
+    "0~  0~  1w  2g  4H  3T  3g  3g  1w",
+    "  0~  0~  0~  2g  2w  3g  3r  2g",
+    "    0~  0~  0~  1g  2g  3r  2g",
+    "      0~  0~  0~  2w  2g  1w",
+    "        0~  0~  0~  1w  1w"
+  ],
+  "phase": 2,
+  "winds": ["south-east", "south-east", "south-west", "south-east", "south-east", "south-east", "south-east", "east", "south-east", "south-west", "south-west"],
+  "masters": ["farmer", "carpenter", "forester", "dyker"],
+  "plan": ["fell C5", "quarry F7", "field E4", "sleep", "tower E6", "field D5", "comb", "sleep"]
+}

@@ -1,7 +1,8 @@
 schema = "cge-benchmark/1"
 title = "HUSH"
-version = "1.0.0"
-description = "One dive in which nobody sees enough alone."
+version = "1.1.0"
+description = "One dive, by a crew of four who each see one screen, and by a captain who sees them all."
 tasks = [
   "playglutamate/hush/four_stations",
+  "playglutamate/hush/lone_captain",
 ]

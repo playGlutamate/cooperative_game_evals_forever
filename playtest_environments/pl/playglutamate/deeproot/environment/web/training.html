@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16122b">
+<title>Deeproot: a bot is learning</title>
+<link rel="stylesheet" href="training.css">
+</head>
+<body>
+<header>
+  <canvas id="logo" role="img" aria-label="Deeproot"></canvas>
+  <h1 id="title">Waiting for the training to begin</h1>
+  <p id="state" role="status"></p>
+</header>
+<main>
+  <article id="now" aria-label="The newest film"><p id="film-wait">The first film comes as soon as the bot has played before any training.</p></article>
+  <div id="side">
+    <article id="first" aria-label="The same world before training" hidden></article>
+    <section id="curve">
+      <h2 id="curve-title">Worlds won</h2>
+      <p id="curve-note"></p>
+      <div id="chart"></div>
+      <div id="test" hidden></div>
+    </section>
+  </div>
+  <section id="plan" hidden>
+    <h2 id="plan-title"></h2>
+    <ol id="wishes"></ol>
+  </section>
+  <section id="climb" hidden>
+    <h2 id="crowd-title"></h2>
+    <p id="crowd-note"></p>
+    <canvas id="crowd" role="img"></canvas>
+  </section>
+</main>
+<footer>
+  <button id="play" type="button">Pause films</button>
+  <button id="newest" type="button" hidden>Back to the newest round</button>
+  <p id="learns"></p>
+  <p id="slow" hidden>Without a graphics card the films move slowly, to leave the processor to the training.</p>
+</footer>
+<script src="src/math.js"></script>
+<script src="src/film.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/actors.js"></script>
+<script src="src/particles.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/director.js"></script>
+<script src="src/player.js"></script>
+<script src="src/several.js"></script>
+<script src="src/crowd.js"></script>
+<script src="src/training.js"></script>
+</body>
+</html>

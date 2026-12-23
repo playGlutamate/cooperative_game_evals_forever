@@ -1,0 +1,154 @@
+:root {
+  color-scheme: dark;
+  --page: #040d14;
+  --panel: #0b1c27;
+  --edge: #1f4352;
+  --text: #def3f5;
+  --quiet: #8fb0b8;
+  --go: #ffc93d;
+  --bad: #ff6f91;
+}
+[data-station="sonar"] { --colour: #8ff4ff; }
+[data-station="chart"] { --colour: #b8f06a; }
+[data-station="engine"] { --colour: #ffae2b; }
+[data-station="helm"] { --colour: #ff8fc0; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.4 system-ui, sans-serif; }
+main { max-width: 72rem; margin: 0 auto; padding: 0.6rem; }
+header { display: flex; align-items: center; gap: 1rem; }
+h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.3em; }
+h2 { margin: 0; font-size: 1.05rem; }
+p { margin: 0.4rem 0; }
+#round { flex: 1; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.quiet { color: var(--quiet); }
+
+select { min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid var(--edge); border-radius: 0.5rem; background: #12303f; color: var(--text); font: inherit; }
+#which { margin-bottom: 0.6rem; }
+#which select { width: 100%; }
+
+button, input { min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 0.5rem; color: inherit; font: inherit; }
+button { padding: 0 0.9rem; background: #12303f; cursor: pointer; touch-action: manipulation; }
+input { width: 100%; padding: 0 0.7rem; background: #071722; font-size: 1rem; }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #8ff4ff; outline-offset: 2px; }
+.main { background: var(--go); border-color: var(--go); color: #1d1303; font-weight: 700; }
+header button { min-height: 2.25rem; }
+
+#join { display: grid; gap: 0.9rem; max-width: 22rem; margin: 12vh auto 0; }
+#join p { font-size: 1.3rem; text-wrap: balance; }
+label { display: grid; gap: 0.25rem; color: var(--quiet); }
+label input { color: var(--text); }
+
+#lobby { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; }
+#invite { text-align: center; }
+#qr { width: 100%; max-width: 15rem; border-radius: 0.6rem; }
+#link { font-size: 0.85rem; overflow-wrap: anywhere; }
+#seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin: 0.8rem 0; }
+#seats button { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border-left: 4px solid var(--colour); text-align: left; }
+#seats b { color: var(--colour); }
+#seats small { color: var(--quiet); }
+#seats [aria-pressed="true"] { background: #1b4a5e; border-color: var(--colour); }
+#start { width: 100%; }
+details { margin-top: 1rem; color: var(--quiet); }
+summary { cursor: pointer; }
+ul { padding-left: 1.2rem; }
+li { margin: 0.3rem 0; }
+
+#news { min-height: 1.4em; font-weight: 600; text-align: center; text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  #news.fresh { animation: fresh 1.2s ease-out; }
+}
+@keyframes fresh { from { color: var(--go); transform: scale(1.08); } }
+#crew { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin-bottom: 0.6rem; }
+#crew div {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--edge);
+  border-top: 3px solid var(--colour);
+  border-radius: 0.35rem;
+  font-size: 0.78rem;
+  text-align: center;
+}
+#crew span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#crew .is-ready { background: var(--colour); color: #06131b; font-weight: 700; }
+#crew .is-away { border-color: var(--bad); color: var(--bad); }
+#crew button { min-height: 2.2rem; padding: 0; color: var(--text); font-size: 0.78rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+
+#stations { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; }
+article {
+  display: flex;
+  flex: 1 1 19rem;
+  flex-direction: column;
+  align-items: center;
+  max-width: 34rem;
+  padding: 0.7rem;
+  border: 1px solid var(--edge);
+  border-top: 4px solid var(--colour);
+  border-radius: 0.6rem;
+  background: var(--panel);
+}
+article h2 { color: var(--colour); letter-spacing: 0.1em; text-transform: uppercase; }
+article canvas { width: min(100%, 17rem); margin-top: 0.4rem; touch-action: manipulation; }
+article[data-station="chart"] canvas { width: 100%; border-radius: 0.3rem; cursor: crosshair; }
+.says { min-height: 2.8em; font-size: 0.95rem; text-align: center; text-wrap: balance; }
+.key { margin: 0.35rem 0 0; color: var(--quiet); font-size: 0.85rem; }
+.key b { color: var(--text); }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.2rem 0 0.6rem; }
+.controls [aria-pressed="true"] { background: var(--colour); border-color: var(--colour); color: #06131b; font-weight: 700; }
+#gears button { display: grid; padding: 0.4rem 0.7rem; }
+#gears small { font-size: 0.75rem; opacity: 0.85; }
+.ready { width: 100%; margin-top: auto; }
+.ready[aria-pressed="true"] { background: transparent; color: var(--go); }
+#gauges { display: grid; gap: 0.5rem; width: 100%; margin-top: 0.6rem; }
+#gauges div { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 2rem; align-items: center; gap: 0.5rem; }
+#gauges meter { width: 100%; height: 1.1rem; }
+#gauges b { font-variant-numeric: tabular-nums; text-align: right; }
+article.is-ready canvas, article.is-ready #gauges { opacity: 0.55; }
+
+#cave { display: block; width: 100%; max-height: 62vh; border-radius: 0.5rem; object-fit: contain; }
+#said { min-height: 4.4em; text-align: center; white-space: pre-line; }
+#over .controls { margin-top: 0.6rem; }
+
+#talk { max-width: 34rem; margin: 0.8rem auto 0; }
+#chat { max-height: 9rem; margin: 0 0 0.4rem; padding: 0; overflow-y: auto; list-style: none; }
+#chat li { overflow-wrap: anywhere; }
+#chat b { color: var(--go); }
+.ai {
+  padding: 0 0.3em;
+  border-radius: 0.25em;
+  background: #c9a7ff;
+  color: #1a0b33;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 800;
+}
+#say { display: flex; gap: 0.4rem; }
+/* Always in sight, also when the button that was refused is far down the page. */
+#problem {
+  position: fixed;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--bad);
+  border-radius: 0.5rem;
+  background: #2b0d18;
+  text-align: center;
+}
+#problem:empty { display: none; }
+
+@media (max-width: 640px) {
+  #lobby { grid-template-columns: minmax(0, 1fr); }
+  #invite { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 0.8rem; text-align: left; }
+  article { flex-basis: 100%; }
+  article canvas { width: min(100%, 14rem); }
+  #invite.no-code { display: block; }
+  header { gap: 0.6rem; }
+  #round { font-size: 0.85rem; white-space: nowrap; }
+}

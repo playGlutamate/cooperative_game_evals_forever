@@ -4,11 +4,13 @@ Throw one comet. Let gravity carry it through every ring.
 
 ![One launch threads all five rings of the third level](../../../../../docs/media/perihelion.gif)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
-uv run python playtest_environments/pl/playglutamate/perihelion/environment/play.py
+uv run python playtest_environments/pl/playglutamate/perihelion/page/play.py
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
+Open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
 picks another port.
 
 ## Rules
@@ -21,14 +23,26 @@ picks another port.
 There is no randomness and no limit on launches. The colour of the trail is the comet's speed, from slow blue to fast
 orange.
 
+## The daily level
+
+The **Daily** button opens one more level, the same for everybody on that date. Throw as often as you like until you thread
+every ring. Then **Share result** gives you a few lines to paste into a chat: how many launches you needed and how many rings
+each one threaded, but not how. [How the days are made](../page/README.md).
+
+## Levels by players
+
+The **Levels** button shows every level that somebody sent in, with their name. Yours can be next: it is
+[one text file](../community_levels/README.md), and a program helps you to place the rings.
+
 ## Controls
 
 | Action | Mouse or touch | Keyboard |
 |---|---|---|
-| Aim | Drag away from the comet | Arrow keys, with Shift for tenths |
-| Launch | Let go | Space |
-| Fast forward | Hold during a flight | Hold Space |
+| Aim | Drag anywhere. The dots show how the flight begins | Arrow keys, with Shift for tenths |
+| Launch | Let go, or tap the comet. Go back to where the drag began to cancel | Space |
+| Fast forward | Hold during a flight. A new drag starts the next throw at once | Hold Space |
 | Next level | Button | Enter |
+| Save the last flight as a video, with sound | Button | S |
 | Restart, sound | Buttons | R, M |
 
 ## Headless
@@ -46,6 +60,12 @@ The local server answers `GET /api/state`, `GET /api/frame.png`, `POST /api/rese
 ```bash
 curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.1:8000/api/step
 ```
+
+## Tasks
+
+- [`by_eye`](../derived_tasks/by_eye): clear all three levels from pictures alone.
+- [`dark_planet`](../derived_tasks/dark_planet): find a planet nobody can see, then use its gravity.
+- [`draw_a_heart`](../derived_tasks/draw_a_heart): design a solar system whose gravity draws a heart. Beat the record.
 
 ## Add a level
 

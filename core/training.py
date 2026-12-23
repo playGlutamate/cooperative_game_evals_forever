@@ -9,16 +9,20 @@ A game with such a trainer names it in its `environment.toml`:
     [train.parts]                              # optional: what `--only NAME` trains instead
     fight = "../reference_bot/train_live.py"
 
-All are programs of their own, so Ctrl+C reaches them as it does in the terminal.
+All are programs of their own, so Ctrl+C reaches them as it does in the terminal. An agent that
+runs this in the background stops it with a signal to this process alone, which then ends both.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import signal
 import subprocess
 import sys
 import threading
 import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,13 +50,36 @@ def trainers() -> dict[str, Course]:
     return found
 
 
+@contextlib.contextmanager
+def _hearing_every_stop() -> Iterator[None]:
+    """A shell script starts background programs deaf to Ctrl+C, and `kill` alone would leave the page."""
+
+    def stop(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = {s: signal.signal(s, stop) for s in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:  # or processes that are forked later would not end when they are told to
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
 def _wait(process: subprocess.Popen[bytes]) -> tuple[int, bool]:
-    """Its exit code, and whether Ctrl+C came. The process heard that too, and gets time to end well."""
+    """Its exit code, and whether a stop came. The process gets time to end well."""
     try:
         return process.wait(), False
     except KeyboardInterrupt:
         try:
-            return process.wait(timeout=20), True
+            try:
+                return process.wait(timeout=3), True
+            except subprocess.TimeoutExpired:  # only this process was told
+                if sys.platform != "win32":
+                    process.send_signal(signal.SIGINT)
+                return process.wait(timeout=60), True
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             process.kill()
             return process.wait(), True
@@ -75,24 +102,25 @@ def cmd_train(args: argparse.Namespace) -> bool:
     options = ["--out", str(folder), "--seed", str(args.seed)]
     options += ["--rounds", str(args.rounds)] if args.rounds is not None else []
     options += [f"--{word}" for word in ("quick", "new") if getattr(args, word)]
-    shown = None
-    if page is not None and not args.no_page:
-        port = args.port or play.free_port()
-        if play.listening(port):
-            raise UsageError(f"port {port} is already in use. Try another with --port, or leave it out")
-        shown = subprocess.Popen([sys.executable, str(page), str(folder), "--port", str(port)])
-        print(f"Watch it learn: http://{play.HOST}:{port}/", flush=True)
-        if not args.no_open:
-            threading.Thread(target=play._open_when_ready, args=(port,), daemon=True).start()
-    try:
-        code, stopped = _wait(subprocess.Popen([sys.executable, str(script), *options]))
-        if shown is not None and code == 0 and not stopped:
-            print("The page stays open until you press Ctrl+C.", flush=True)
-            _wait(shown)
-    finally:
-        if shown is not None and shown.poll() is None:
-            shown.terminate()
-            shown.wait()
+    with _hearing_every_stop():
+        shown = None
+        if page is not None and not args.no_page:
+            port = args.port or play.free_port()
+            if play.listening(port):
+                raise UsageError(f"port {port} is already in use. Try another with --port, or leave it out")
+            shown = subprocess.Popen([sys.executable, str(page), str(folder), "--port", str(port)])
+            print(f"Watch it learn: http://{play.HOST}:{port}/", flush=True)
+            if not args.no_open:
+                threading.Thread(target=play._open_when_ready, args=(port,), daemon=True).start()
+        try:
+            code, stopped = _wait(subprocess.Popen([sys.executable, str(script), *options]))
+            if shown is not None and code == 0 and not stopped:
+                print("The page stays open until you press Ctrl+C.", flush=True)
+                _wait(shown)
+        finally:
+            if shown is not None and shown.poll() is None:
+                shown.terminate()
+                shown.wait()
     return code == 0
 
 

@@ -46,8 +46,8 @@ def test_the_lines_say_what_training_md_promises(whole):
     assert all(row["plan"] == in_order(row["numbers"]) for row in rounds)
     first = [row for row in middle if row["kind"] == "member" and row["round"] == 1]
     assert [row["member"] for row in first[: SMALL.crowd]] == [*range(SMALL.crowd)]
-    again = first[SMALL.crowd :]  # the best have a second line, with all their worlds
-    assert [row["games"] for row in again] == [1 + SMALL.worlds] * SMALL.again
+    again = first[SMALL.crowd :]  # the best have a second line, with the worlds that count
+    assert [row["games"] for row in again] == [SMALL.worlds] * SMALL.again
     assert set(rounds[1]["kept"]) <= {row["member"] for row in again}
     assert all(len(row["reached"]) == 9 for row in first)
     told = (HERE / "TRAINING.md").read_text()
@@ -80,9 +80,9 @@ def test_it_starts_from_dice():
 def test_children_stay_within_the_limits():
     rng = random.Random(1)
     plans = [train_whole.dice(rng) for _ in range(4)]
-    refusals = [{"ingot": {"coal": 1, "furnace": 1}, "iron_pick": {"ingot": 4}}] * 4
+    lessons = [("ingot", {"coal": 1, "furnace": 1}), ("iron_pick", {"ingot": 4}), ("to live", {"food": 1})]
     for _ in range(300):
-        new = train_whole.child(rng, plans, refusals)
+        new = train_whole.heed(rng, train_whole.child(rng, plans), *rng.choice(lessons))
         assert set(new) == set(plans[0])
         assert len(in_order(new)) == len(set(in_order(new))) <= len(WISHES)
         assert all(low <= new[name] <= high for name, (low, high) in LIMITS.items())
@@ -96,12 +96,27 @@ def test_the_bot_learns_what_is_missing_from_the_game_alone():
         action = bot.act(game.observe())
         game.step(action["name"], action.get("args"))
     assert bot.refusals == {"workbench": {"plank": 6}}
-    new = train_whole.heed(random.Random(0), plan, ["workbench"], bot.refusals)
-    assert sorted(new) == ["plank", "workbench"]
+    new = train_whole.heed(random.Random(0), plan, "workbench", bot.refusals["workbench"])
+    assert in_order(new) == ["plank", "workbench"]
+    # Told once more, it wishes for more planks.
+    more = train_whole.heed(random.Random(0), new, "workbench", bot.refusals["workbench"])
+    assert in_order(more) == in_order(new)
+    assert more["much.plank"] >= 6 > new["much.plank"]
     source = (HERE / "wishes.py").read_text() + (HERE / "train_whole.py").read_text()
     assert "deeproot.blocks import MILESTONES" in source
     assert not re.search(r"RECIPES|import blocks", source)
     assert len(RECIPES) == 16
+
+
+def test_one_life_teaches_a_senseless_plan_something():
+    """It begins with a wish for a stone pick and nothing else, and ends with the way to it."""
+    plan = train_whole.with_wishes(dict.fromkeys(LIMITS, 8.0) | dict.fromkeys(FIGHT, 0.0), ["stone_pick"])
+    assert train_whole.life((plan, 1003, 3000, 1500))["reached"] == 0
+    taught = plan
+    for seed in range(1003, 1006):
+        _, taught = train_whole.lesson((taught, seed, 3000, 1500, seed))
+    assert {"stone", "plank", "workbench", "stone_pick"} <= set(in_order(taught))
+    assert taught != plan
 
 
 def test_a_wish_in_vain_is_set_aside():

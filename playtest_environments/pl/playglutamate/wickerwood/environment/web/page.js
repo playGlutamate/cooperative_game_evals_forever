@@ -29,7 +29,7 @@ async function ask(path, body) {
   if (!answer.ok) throw new Error(data.error);
   return data;
 }
-function tell(text) { $("say").textContent = text; $("say").classList.add("on"); clearTimeout(tell.timer); tell.timer = setTimeout(() => $("say").classList.remove("on"), 2600); }
+function tell(text, long = 2600) { $("say").textContent = text; $("say").classList.add("on"); clearTimeout(tell.timer); tell.timer = setTimeout(() => $("say").classList.remove("on"), long); }
 
 async function pick(option) {
   if (watching || busy || !option) return;
@@ -44,7 +44,7 @@ async function pick(option) {
 }
 async function again() {
   if (now.phase !== "won" && now.phase !== "lost" && now.floor > 0 && !confirm("Leave this wood? The walk so far is lost.")) return;
-  now = await ask("/api/new", {}); chosen = null; draw();
+  now = await ask("/api/new", {}); chosen = taught = null; draw();
 }
 
 // --- small pieces ---
@@ -79,7 +79,7 @@ const optionsFor = (test) => now.options.filter(test);
 // --- the fight ---
 
 // On a narrow screen the cards of a hand overlap. The first tap lifts one to be read, and the second plays it.
-const narrow = matchMedia("(max-width: 760px)");
+const narrow = matchMedia("(max-width: 760px), (max-height: 480px)");
 function lift(e) { for (const c of document.querySelectorAll(".hand .card")) c.classList.toggle("lifted", c === e && !c.classList.contains("lifted")); }
 function choose(key, e) {
   if (watching || busy) return;
@@ -108,12 +108,17 @@ function foe(f) {
   e.addEventListener("click", () => (chosen ? aim(f.place) : tell(`After this, ${f.name} will ${f.later.join("; then ")}`)));
   return e;
 }
+let taught = null; // the floor whose fight has told the lesson about seasons
 function fightScene() {
   const f = now.fight, end = optionsFor((o) => o.does === "end")[0];
   const stage = el("section", { className: `stage ${f.foes.length > 1 ? "many" : ""}` }, art(wood(f.season, f.night), "wood"),
     el("div", { className: "walker" }, art(body("walker"), "body"), barkBar(now.bark, now.max_bark, f.guard), el("ul", { className: "chips" }, ...["vigour", "roots", "thorns", "damp", "cracked"].map((m) => chip(m, f[m])))),
     el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("p", {}, el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` }))),
     el("div", { className: "foes" }, ...f.foes.map(foe)));
+  // A new walker's cards have no season, so nothing would explain the wheel. A small screen has no room for a line.
+  const plain = !watching && [...f.hand, ...f.draw, ...f.aside].every(([key]) => !book.cards[key].season);
+  const lesson = `Cards that bloom in ${f.season} do more now. You have none yet`;
+  if (plain && narrow.matches && f.turn === 1 && taught !== now.floor) { taught = now.floor; tell(lesson, 6000); }
   const hand = f.hand.flatMap(([key, n]) => Array.from({ length: n }, () => key));
   const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
   const row = el("div", { className: "hand", style: `--n:${hand.length}` }, ...hand.map((key, i) => {
@@ -124,7 +129,7 @@ function fightScene() {
   }));
   const over = el("button", { type: "button", className: "main", textContent: "End turn" });
   over.addEventListener("click", () => pick(end));
-  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${hand.length} in hand` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
+  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${plain && !narrow.matches ? lesson : `${hand.length} in hand`}` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
 }
 const nextSeason = (s) => book.seasons[(book.seasons.indexOf(s) + 1) % 4];
 
@@ -186,6 +191,9 @@ function mapScene() {
     board.append(node);
   }));
   const scroll = el("div", { className: "scroll", tabIndex: 0, ariaLabel: "Map" }, board);
+  // An edge that fades says that the map goes on there.
+  const edges = () => { scroll.classList.toggle("before", scroll.scrollLeft > 4); scroll.classList.toggle("after", scroll.scrollLeft < scroll.scrollWidth - scroll.clientWidth - 4); };
+  scroll.addEventListener("scroll", edges, { passive: true }); new ResizeObserver(edges).observe(scroll);
   requestAnimationFrame(() => { scroll.scrollLeft = X(now.floor) - scroll.clientWidth * 0.35; });
   const choices = el("div", { className: "choices" }, ...[...ahead.values()].map((o) => choice(o, now.map[now.floor][o.place].kind)));
   return [el("section", { className: "sheet" }, el("h2", { textContent: now.floor ? `Floor ${now.floor} is behind you. Where to?` : "Twenty floors of willow, and the Feller at the end" }), scroll, choices, bundle())];

@@ -12,6 +12,7 @@
 <header>
   <h1>Neapholm</h1>
   <p id="goal"></p>
+  <p id="next"></p>
   <dl id="stores"></dl>
 </header>
 <nav>
@@ -19,6 +20,8 @@
   <button id="new">New island</button>
   <button id="help" title="H">How to play</button>
 </nav>
+<section id="master" hidden aria-label="A master is here"><h2>A master came ashore</h2><p></p><div></div><button id="later" type="button">Look at the island first</button></section>
+<section id="ship" hidden aria-label="The great ship passes tonight"><h2>The great ship passes tonight</h2><p></p><div><button id="beacon" type="button">Light the beacon<small></small></button><button id="pass" type="button">Let it pass<small>keep the timber</small></button></div></section>
 <div id="menu" hidden></div>
 <p id="news" role="status"></p>
 <footer>
@@ -26,6 +29,7 @@
   <div id="acts">
     <p id="plan"><b id="idle"></b><span id="ahead"></span></p>
     <button id="comb" title="C">Comb the beach<small>+1 timber</small></button>
+    <button id="rest" hidden>Rest<small></small></button>
     <button id="sleep" title="Space">Sleep<small id="tonight"></small></button>
   </div>
 </footer>
@@ -35,12 +39,15 @@
   morning comes. Click a tile to put somebody to work.</p>
   <ul>
     <li><b>Click a tile</b> to put somebody to work. Each person does one job a day.</li>
-    <li><b>Fields</b> feed two. <b>Houses</b> sleep two. People who are hungry or have no bed leave.</li>
+    <li><b>Fields</b> feed three, if somebody idle is there to tend them. <b>Houses</b> sleep two,
+    and a second floor doubles that. People who are hungry or have no bed leave.</li>
     <li><b>The lighthouse</b> is the only way to get more people: every three stages bring one ship each night, and one settler from each ship if there is a
     bed and food. The lamp burns one timber a night.</li>
+    <li><b>Masters</b> come three times, and each teaches the island one of two crafts. You choose which.</li>
     <li><b>Dykes:</b> the tide covers any land lower than itself that it can reach. A ring of dykes keeps out the sea,
     even around land that lies lower.</li>
-    <li><b>Gales</b> wear down dykes on the side the wind comes from.</li>
+    <li><b>Gales</b> wear down dykes on the side the wind comes from. From night 18 there is one every night.</li>
+    <li><b>The great ship</b> passes on night 20. A beacon of 60 timber calls it in, with 12 people.</li>
     <li><b>Point at a night</b> in the tide table to see what it would cover as things stand.</li>
   </ul>
   <form method="dialog"><button>Start</button><button type="button" id="more">How to play</button></form>

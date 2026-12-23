@@ -3,10 +3,30 @@
 from __future__ import annotations
 
 from . import engine as e
-from .engine import Built, Ground, Hex, Island
+from .engine import Built, Craft, Ground, Hex, Island
 
 LETTERS = {Ground.GRASS: "g", Ground.WOOD: "w", Ground.ROCK: "r", Ground.SHALLOWS: "~"}
-BUILT_LETTERS = {Built.HALL: "H", Built.HOUSE: "h", Built.FIELD: "f", Built.DYKE: "d", Built.TOWER: "T"}
+BUILT_LETTERS = {
+    Built.HALL: "H",
+    Built.HOUSE: "h",
+    Built.BIG_HOUSE: "b",
+    Built.FIELD: "f",
+    Built.DYKE: "d",
+    Built.TOWER: "T",
+}
+
+CRAFTS = {
+    Craft.DYKER: f"a day's work raises a dyke by {e.CRAFT_DYKE} instead of 1",
+    Craft.FARMER: f"a tended field gives {e.CRAFT_FOOD} food instead of {e.FIELD_FOOD}",
+    Craft.CARPENTER: f"every house has {e.CRAFT_BEDS} beds instead of {e.HOUSE_BEDS}, old ones too",
+    Craft.FORESTER: (
+        f"a wood gives {e.CRAFT_TIMBER} timber instead of {e.FELL_TIMBER}, "
+        f"and the beach {e.CRAFT_COMB} instead of {e.COMB_TIMBER}"
+    ),
+}
+_CRAFT_LINES = "\n".join(f"  {craft:<11}{what}" for craft, what in CRAFTS.items())
+
+_MASTER_NIGHTS = ", ".join(map(str, e.MASTER_NIGHTS[:-1])) + f" and {e.MASTER_NIGHTS[-1]}"
 
 RULES = f"""\
 NEAPHOLM: keep a small island above a rising sea for {e.NIGHTS} nights.
@@ -19,14 +39,28 @@ BY DAY every person does one job:
   fell TILE    cut down a wood: +{e.FELL_TIMBER} timber, and the tile becomes grass
   quarry TILE  +{e.QUARRY_STONE} stone from bare rock, which gets 1 lower. Rock of height 1 gives no more
   comb         +{e.COMB_TIMBER} timber from the beach
-  field TILE   on empty grass without salt, for {e.FIELD_TIMBER} timber. +{e.FIELD_FOOD} food every morning
-  house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}
+  field TILE   on empty grass without salt, for {e.FIELD_TIMBER} timber. If tended, {e.FIELD_FOOD} food a day
+  house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}.
+               On a house: a second floor for {e.FLOOR_TIMBER} timber, which doubles its beds
   dyke TILE    raise a tile by 1, up to {e.TOP}, for nothing but the work. It must have no wood and
                no building. Nothing else can be built on a dyke, and a rock with a dyke
                on it gives no more stone. You can start a dyke in the shallows
   tower TILE   add one stage to the lighthouse, for {e.STAGE_TIMBER} timber and {e.STAGE_STONE} stone.
                There is only one lighthouse, on empty grass or bare rock, with {e.MAX_STAGES} stages at most
-  sleep        end the day, even if some people are idle
+  beacon       for {e.BEACON_TIMBER} timber, on day {e.GREAT_NIGHT} only. See THE GREAT SHIP
+  sleep        end the day. Whoever is idle tends one field, and only a tended field gives food
+An old lighthouse with {e.START_STAGES} stages already stands on the island. One more lights the lamp.
+
+THE MASTERS. Three times a master comes ashore, who can teach the whole island one of two crafts for good:
+{_CRAFT_LINES}
+  learn CRAFT  choose. It takes nobody's time, and the master waits as long as you like
+They come with the first ship from night {_MASTER_NIGHTS} on, but never while another is waiting.
+The third brings back the two crafts that you refused. So you can know three of the four in the end, and
+what you decide is the order, and which one to do without.
+
+THE GREAT SHIP passes on night {e.GREAT_NIGHT}. If the beacon was lit that day,
+{e.GREAT_PEOPLE} people come ashore before breakfast with {e.GREAT_FOOD} food, whether you are ready or not.
+They need beds and food like everybody else.
 
 BY NIGHT, in this order:
   1. The tide comes in from the edge of the map. It covers a tile if the tile is lower than the tide AND the
@@ -41,9 +75,9 @@ BY NIGHT, in this order:
      Without timber the lamp is out and no ship comes.
   4. Shallows that stayed dry become salty grass. That night is the first of the {e.SALT_NIGHTS} dry ones.
 IN THE MORNING:
-  5. Fields give food. People without a bed leave. Everyone eats 1 food, and people without food leave.
+  5. Tended fields give food. People without a bed leave. Everyone eats 1 food, and people without food leave.
   6. One person from each ship stays, if there is a bed and 1 more food left over for each of them.
-     They work from that day on. Nobody arrives in any other way.
+     They work from that day on. Apart from the great ship, nobody arrives in any other way.
 
 Nothing is random. The tide table below is exact for the whole game."""
 
@@ -64,8 +98,8 @@ def draw_map(island: Island) -> str:
 
 
 LEGEND = (
-    "number = height, g grass, w wood, r rock, ~ shallows, H hall, h house, f field, d dyke, T lighthouse, "
-    "* salty. Each row starts at 1 in the west."
+    "number = height, g grass, w wood, r rock, ~ shallows, H hall, h house, b big house, f field, d dyke, "
+    "T lighthouse, * salty. Each row starts at 1 in the west."
 )
 
 
@@ -82,6 +116,19 @@ def tide_table(island: Island) -> str:
     return ", ".join(coming)
 
 
+def _masters(island: Island) -> list[str]:
+    lines = []
+    if island.known:
+        lines.append(f"Crafts you know: {', '.join(island.known)}.")
+    if island.offer:
+        lines.append(f"A master is here. Learn one: {' or '.join(island.offer)}.")
+    for number in range(island.met, len(e.MASTER_NIGHTS)):
+        pair = island.masters[2 * number : 2 * number + 2]
+        teaches = " or ".join(pair) if pair else "one of the two crafts that you refused"
+        lines.append(f"Master to come, from night {e.MASTER_NIGHTS[number]}: {teaches}.")
+    return lines
+
+
 def describe(island: Island) -> str:
     """All there is to know, since nothing is hidden."""
     parts = [*island.news, draw_map(island), LEGEND]
@@ -93,8 +140,11 @@ def describe(island: Island) -> str:
         return "\n".join(parts)
     parts.append(
         f"Day {island.night + 1} of {e.NIGHTS}. {island.hands} people ({island.idle} idle), "
-        f"{island.beds} beds, {stock}, {built}."
+        f"{island.beds} beds, {island.fields} fields, {stock}, {built}."
     )
+    parts.extend(_masters(island))
+    if island.beacon and island.night < e.GREAT_NIGHT:
+        parts.append("The beacon is lit for the great ship.")
     parts.append(f"Tides, night:height: {tide_table(island)}")
     wet = e.flood(island.tiles, island.nights[island.night].tide)
     land = [at for at in e.HEXES if at in wet and island.tiles[at].ground is not Ground.SHALLOWS]

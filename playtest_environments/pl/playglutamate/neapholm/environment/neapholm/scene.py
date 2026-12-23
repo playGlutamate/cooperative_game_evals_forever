@@ -6,7 +6,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from .engine import STAGES_PER_SHIP, Built, Ground, Hex, Island, Tile, flood, name_of
+from .engine import HOUSE_BEDS, STAGES_PER_SHIP, Built, Ground, Hex, Island, Tile, flood, name_of
 
 WIDTH, HEIGHT = 1200, 760
 SIZE = 58.0
@@ -85,6 +85,10 @@ def shade(colour: Colour, by: float) -> Colour:
     return r, g, b
 
 
+# Where the boat of a master waits.
+MOORING = (5, -2)
+
+
 def paint(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 0, reach: int = 8) -> Scene:
     """`sea` is the height of the water, `reach` how far it goes, and `ships` how many are coming home."""
     scene = Scene(dusk)
@@ -101,7 +105,7 @@ def paint(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 
         luck = random.Random(at[0] * 1009 + at[1] * 9176 + 7)
         if tile is None:
             _open_sea(scene, at, sea, luck, wet, island)
-            if at in fleet and fleet[at] < ships:
+            if (at in fleet and fleet[at] < ships) or (at == MOORING and island.offer):
                 _ship(scene, spot(at, sea))
             continue
         scene.tops[name_of(at)] = spot(at, max(tile.height, sea) if at in wet else tile.height)
@@ -174,9 +178,16 @@ def _things(scene: Scene, island: Island, tile: Tile, at: Hex, luck: random.Rand
     match tile.built:
         case Built.FIELD:
             _field(scene, at, tile.height)
+        case Built.BIG_HOUSE:
+            _house(scene, (x - 17, y), 1.05, shade(TILE_ROOF, 0.92), 2)
+            _house(scene, (x + 16, y + 6), 1.05, TILE_ROOF, 2)
+            if island.house_beds > HOUSE_BEDS:
+                _house(scene, (x - 8, y + 16), 0.7, shade(TILE_ROOF, 1.1))
         case Built.HOUSE:
             _house(scene, (x - 13, y + 1), 1.0, TILE_ROOF)
             _house(scene, (x + 17, y + 9), 0.8, shade(TILE_ROOF, 0.88))
+            if island.house_beds > HOUSE_BEDS:
+                _house(scene, (x - 20, y + 15), 0.62, shade(TILE_ROOF, 1.1))
         case Built.HALL:
             _house(scene, (x, y + 3), 1.75, THATCH)
             _flag(scene, (x + 25, y - 30))
@@ -237,10 +248,10 @@ def _boulder(scene: Scene, foot: Point, size: float) -> None:
     scene.shape(shade(STONE, 0.74), [back, right, low])
 
 
-def _house(scene: Scene, foot: Point, scale: float, roof: Colour) -> None:
+def _house(scene: Scene, foot: Point, scale: float, roof: Colour, floors: int = 1) -> None:
     """A gabled box seen from the south: the gable on the left, the long wall on the right."""
     x, y = foot
-    w, d, h, p = 11 * scale, 17 * scale, 12 * scale, 12 * scale
+    w, d, h, p = 11 * scale, 17 * scale, (3 + 9 * floors) * scale, 12 * scale
     front, left = (x - 3 * scale, y + 7 * scale), (x - 3 * scale - w, y + scale)
     right = (front[0] + d, front[1] - 7 * scale)
 
@@ -270,17 +281,18 @@ def _house(scene: Scene, foot: Point, scale: float, roof: Colour) -> None:
             (door[0] - dw, door[1] - dh - 1.4),
         ],
     )
-    for share in (0.3, 0.7):
-        wx, wy = front[0] + d * share, front[1] - 7 * scale * share - h * 0.42
-        size = 1.9 * scale
-        window = [
-            (wx - size, wy - size + 1),
-            (wx + size, wy - size - 1),
-            (wx + size, wy + size - 1),
-            (wx - size, wy + size + 1),
-        ]
-        scene.shape(mix((104, 134, 148), LAMP, min(1.0, scene.dusk * 1.6)), window, lit=1.0)
-        scene.glow((wx, wy), 26 * scale, (255, 176, 84), 0.42)
+    for floor in range(floors):
+        for share in (0.3, 0.7):
+            wx, wy = front[0] + d * share, front[1] - 7 * scale * share - (5 + 9 * floor) * scale
+            size = 1.9 * scale
+            window = [
+                (wx - size, wy - size + 1),
+                (wx + size, wy - size - 1),
+                (wx + size, wy + size - 1),
+                (wx - size, wy + size + 1),
+            ]
+            scene.shape(mix((104, 134, 148), LAMP, min(1.0, scene.dusk * 1.6)), window, lit=1.0)
+            scene.glow((wx, wy), 26 * scale, (255, 176, 84), 0.42)
 
 
 def _flag(scene: Scene, foot: Point) -> None:

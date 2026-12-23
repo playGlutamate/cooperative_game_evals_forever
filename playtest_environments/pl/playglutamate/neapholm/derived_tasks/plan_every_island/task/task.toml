@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/neapholm/plan_every_island"
+version = "1.1.0"
+title = "Write a planner that keeps islands it has never seen above a rising sea"
+kind = "workspace"
+capabilities = ["long_horizon_bot_building", "exact_planning"]
+
+[agent]
+players = 1
+max_turns = 300
+timeout_sec = 7200
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/planner"]
+
+[verifier]
+timeout_sec = 900

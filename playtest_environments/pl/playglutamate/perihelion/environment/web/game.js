@@ -1,26 +1,53 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
+import * as clip from "./clip.js";
+import { keep, link, load, share, shareText, streak, today, untilNext } from "./daily.js";
+import { nearMiss, place, preview } from "./fall.js";
+import * as shelf from "./levels.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
 const SPEEDS = [[80, [92, 84, 255]], [220, [64, 178, 255]], [360, [120, 255, 226]], [500, [255, 226, 130]], [700, [255, 132, 92]]];
 const ENDS = {
-  crashed: "Crashed. Drag from the comet to try again.",
+  crashed: "Crashed. Drag to try again.",
   lost: "Lost in deep space. Try again.",
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
+// After this many misses on one level, a miss comes with a hint. It is true of that very throw.
+const STUCK = 4;
+const WON = {
+  daily: "You cleared every level! More: tap Daily or Levels.",
+  plain: "You cleared every level! Restart to beat your launch count.",
+};
+const TAP = 30; // Shorter drags than this are taps.
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
 const pen = canvas.getContext("2d");
+const upright = matchMedia("(max-aspect-ratio: 1/1)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
+let day = null; // While the daily level is open: { date, number, played }.
+let guest = null; // While a player's level is open: { id, by, proven, played }.
+let hasMore = false; // The plain game's own server has only its three levels.
 let aim = { angle: 0, power: 50 };
-let flight = null; // { path, rings, end, step }
+let flight = null; // { path, rings, end, step, stop, near }
 let old = []; // Paths of earlier launches on this level.
 let threaded = new Map(); // Ring number to the time it was threaded, for its flash.
 let sparks = [];
-let shake = 0, dragging = false, busy = false, fast = false;
+let taken = null; // The last flight as a video, with its name.
+let from = null; // Where the finger or mouse went down.
+let kept = aim; // The aim before a drag, in case it is cancelled.
+let shake = 0, dragging = false, fast = false;
+let answered = Promise.resolve(); // Settles when the server has answered the last launch.
+let waiting = false;
+
+// An upright screen shows the scene turned a quarter, with the game's right at the top.
+function turnScene() {
+  [canvas.width, canvas.height] = upright.matches ? [900, 1600] : [1600, 900];
+}
+upright.addEventListener("change", turnScene);
+turnScene();
 
 const picture = (url) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -38,7 +65,13 @@ async function ask(path, body) {
   return data;
 }
 
-function open(next) {
+function open(next, daily = null, shared = null) {
+  // Space throws now, and no longer presses the button that opened this level.
+  if (!$("shelf").open && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  clip.drop();
+  taken = null;
+  day = daily;
+  guest = shared;
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -51,44 +84,168 @@ function open(next) {
     planets[look] = null;
     picture(`/planet/${look}.png`).then((image) => { planets[look] = image; }).catch(say);
   }
-  aim = { angle: next.state.angle, power: next.state.power };
+  const { angle, power } = next.first ?? next.state;
+  aim = { angle, power };
   flight = null;
   old = [];
   threaded = new Map();
-  $("message").textContent = "Drag from the comet to aim. Let go to launch.";
+  $("message").textContent = next.first
+    ? "Tap the comet to throw it." : "Drag anywhere to aim. Let go to throw.";
   words();
+}
+
+// The most rings that one flight has threaded on this level.
+function best() {
+  const { launches, level } = view.state;
+  return Math.max(0, ...launches.filter((l) => l.level === level).map((l) => l.rings.length));
+}
+
+// Another level in the same form as the server's own state. Its sky is one of the three that are drawn already.
+function stateOf({ number, played }) {
+  const level = 1 + number % 3;
+  const launches = played.launches.map((count) => ({ level, rings: Array(count).fill(0), end: "" }));
+  return { level, launches, cleared: played.won !== null, status: "playing" };
+}
+
+async function openDaily() {
+  remember("#daily");
+  $("message").textContent = "Loading today's level";
+  const { date, number, level, first } = await ask(`/api/daily?date=${today()}`);
+  const daily = { date, number, played: load(date) };
+  open({ state: { ...stateOf(daily), ...first }, level, first: null }, daily);
+  $("message").textContent = `Everybody gets this level today. Thread all ${level.rings.length} rings!`;
+  words();
+  if (!daily.played.won) return;
+  // Solved already: show the winning flight again.
+  const flown = await ask("/api/daily", { date, ...daily.played.won });
+  if (day !== daily) return;
+  const stop = flown.path.length - 1;
+  aim = daily.played.won;
+  flight = { ...flown, step: stop, stop, near: null };
+  threaded = new Map(flown.rings.map(([ring]) => [ring, -Infinity]));
+  $("message").textContent = solved();
+  words();
+}
+
+async function throwDaily(thrown) {
+  const { date, played } = day, flown = await ask("/api/daily", { date, ...thrown });
+  played.launches.push(flown.rings.length);
+  if (flown.end === "cleared") played.won = thrown;
+  keep(date, played);
+  return { flight: flown, state: stateOf(day), level: view.level };
+}
+
+async function openGuest(id) {
+  const { levels } = await ask("/api/levels"), number = levels.findIndex((l) => l.id === id), found = levels[number];
+  if (!found?.level) throw new Error(found ? `${found.file}: ${found.error}` : "There is no such level here.");
+  remember(`#level=${id}`);
+  const after = levels.slice(number + 1).find((l) => l.level)?.id;
+  const shared = { id, by: found.by, proven: found.proven, after, number, played: { launches: [], won: null } };
+  open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
+  $("message").textContent = "Tap the comet to throw it, or drag anywhere to aim.";
+}
+
+async function throwGuest(thrown) {
+  const shared = guest, { id, played } = shared, flown = await ask("/api/levels", { id, ...thrown });
+  played.launches.push(flown.rings.length);
+  if (flown.end === "cleared") {
+    played.won = thrown;
+    shelf.keep(id, played.launches.length);
+  }
+  return { flight: flown, state: stateOf(shared), level: view.level };
+}
+
+function wonGuest() {
+  const { id, proven, played } = guest, count = played.launches.length, best = shelf.record(id) ?? count;
+  if (!proven) return `You won it! Add this line to your file: win angle=${played.won.angle} power=${played.won.power}`;
+  return `Won in ${shelf.launchesText(count)}!${best < count ? ` Your best is ${best}.` : ""}`;
+}
+
+// The address says which level is open, so that reloading the page opens it again.
+// On the site the game sits in a frame, and people copy the address of the page around it.
+function remember(hash) {
+  for (const page of new Set([window, parent])) {
+    try {
+      page.history.replaceState(null, "", hash || page.location.pathname + page.location.search);
+    } catch { /* Another site's page, or a sealed frame. The level opens all the same. */ }
+  }
+}
+
+function solved() {
+  const count = day.played.launches.length, days = streak(day.date);
+  const row = days > 1 ? ` ${days} days in a row.` : "";
+  return `Solved in ${count} ${count === 1 ? "launch" : "launches"}!${row} Next level in ${untilNext()}.`;
 }
 
 function words() {
   const { state, level } = view;
   const count = state.launches.filter((l) => l.level === state.level).length;
   const signed = aim.angle > 180 ? aim.angle - 360 : aim.angle;
-  $("title").textContent = level.title;
-  $("progress").textContent = `Level ${state.level} of ${level.count}, launch ${count}`;
+  $("title").textContent = day ? `Daily ${day.number}` : level.title;
+  const shown = count && !flying() ? `, best ${best()}` : "";
+  const where = day || guest ? "Launch" : `Level ${state.level}/${level.count}, launch`;
+  $("progress").textContent = `${where} ${count}${shown}`;
+  $("by").hidden = !guest;
+  $("by").textContent = guest ? `by ${guest.by}` : "";
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
-  $("next").hidden = !(state.cleared && !flying() && state.level < level.count);
+  $("clip").hidden = taken === null || flying();
+  $("next").hidden = !(state.cleared && !flying() && hasNext());
+  $("share").hidden = !day || !state.cleared || flying();
+  $("restart").hidden = Boolean(day);
+  $("daily").hidden = !hasMore || Boolean(day);
+  $("levels").hidden = !hasMore;
 }
 
-const flying = () => flight !== null && flight.step < flight.path.length - 1;
+const hasNext = () => (guest ? Boolean(guest.after) : !day && view.state.level < view.level.count);
+
+const flying = () => flight !== null && flight.step < flight.stop;
+
+// A comet that missed can circle for long. Stop soon after the last thing worth seeing.
+function lastStep({ path, rings, end }, near) {
+  const over = path.length - 1;
+  if (end === "cleared" || (guest && !guest.proven)) return over; // Who writes a level wants to see it all.
+  const worth = Math.max(near?.step ?? 0, ...rings.map(([, step]) => step));
+  return Math.min(over, worth + 2 * STEPS_PER_SECOND);
+}
 
 async function launch() {
-  if (busy || flying() || view.state.cleared) return;
-  busy = true;
+  if (waiting || flying() || view.state.cleared) return;
+  const thrown = aim, { first } = view;
+  // The server gives the same flight, so there is no need to wait for it.
+  const ready = first && first.angle === thrown.angle && first.power === thrown.power;
+  waiting = true;
   try {
-    const result = await ask("/api/step", { name: "launch", args: aim });
-    if (flight) old = [...old.slice(-3), flight.path];
-    view = { state: result.state, level: result.level };
-    flight = { ...result.flight, step: 0 };
-    threaded = new Map();
-    $("message").textContent = "";
-    whoosh(aim.power);
-    words();
-  } catch (error) {
-    say(error);
+    await answered;
+    const playing = view.level;
+    if (ready) begin(first, thrown);
+    const request = day ? throwDaily(thrown) : guest ? throwGuest(thrown) : ask("/api/step", { name: "launch", args: thrown });
+    const asked = request.then((result) => {
+      if (view.level !== playing) return; // Another level was opened in the meantime.
+      if (!ready) begin(result.flight, thrown);
+      view = { state: result.state, level: result.level };
+      words();
+    });
+    answered = asked.catch(say);
+    if (!ready) await answered;
   } finally {
-    busy = false;
+    waiting = false;
   }
+}
+
+function begin(flown, { angle, power }) {
+  if (flight) old = [...old.slice(-3), flight.path.slice(0, flight.stop + 1)];
+  const near = nearMiss(view.level, flown);
+  flight = { ...flown, step: 0, near, stop: lastStep(flown, near) };
+  const { launches, level } = view.state; // Without this throw, which the state does not have yet.
+  const stuck = launches.filter((l) => l.level === level).length + 1 >= STUCK;
+  if (hasMore && stuck && flown.end !== "cleared") flight.hint = askHint(flown);
+  threaded = new Map();
+  $("message").textContent = "";
+  taken = null;
+  const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${angle}-${power}`;
+  clip.start((video) => { taken = { video, name }; words(); });
+  whoosh(power);
 }
 
 function burst(x, y, colour, count, force) {
@@ -110,8 +267,10 @@ function speedColour(speed) {
 
 function advance(seconds) {
   const before = Math.floor(flight.step);
-  const end = flight.path.length - 1;
-  flight.step = Math.min(end, flight.step + seconds * STEPS_PER_SECOND * (fast ? 4 : 1.5));
+  const end = flight.stop;
+  const [cx, cy] = flight.path[before];
+  const outside = cx < -60 || cx > 1660 || cy < -60 || cy > 960;
+  flight.step = Math.min(end, flight.step + seconds * STEPS_PER_SECOND * (fast || outside ? 5 : 1.5));
   const now = Math.floor(flight.step);
   for (const [number, step] of flight.rings) {
     if (step > before && step <= now) {
@@ -125,15 +284,59 @@ function advance(seconds) {
   const [x, y] = flight.path[now];
   if (Math.random() < 0.7) sparks.push({ x, y, vx: Math.random() * 24 - 12, vy: Math.random() * 24 - 12, life: 0.8, colour: "150,215,255" });
   if (now === end) {
-    if (flight.end === "crashed") {
+    clip.finish();
+    const whole = end === flight.path.length - 1;
+    if (flight.end === "crashed" && whole) {
       burst(x, y, "255,140,90", 90, 260);
       crash();
       shake = calm ? 0 : 1;
     }
-    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ENDS[flight.end];
+    const other = day ? solved : guest ? wonGuest : null;
+    const ending = other && flight.end === "cleared" ? other() : verdict(whole);
+    const last = view.state.status === "won" ? WON[hasMore ? "daily" : "plain"] : ending;
     $("message").textContent = last;
     words();
+    // It was asked for when the comet left, so there is nothing to wait for.
+    const missed = flight;
+    flight.hint?.then((hint) => {
+      if (hint && flight === missed && !dragging) $("message").textContent = hint.includes("very close") ? hint : `${closeCall()}${hint}`;
+    });
   }
+}
+
+function closeCall() {
+  const miss = flight.near?.miss ?? Infinity;
+  return miss < 12 ? "By a hair! " : miss < 60 ? "So close! " : "";
+}
+
+// Resolves to words that are true of this very throw, or to nothing.
+async function askHint({ angle, power }) {
+  const where = day ? { date: day.date } : guest ? { id: guest.id } : { level: view.state.level };
+  return ask("/api/hint", { angle, power, ...where }).then(({ hint }) => hint, () => "");
+}
+
+function verdict(whole) {
+  if (flight.end === "cleared") return ENDS.cleared;
+  const miss = flight.near?.miss ?? Infinity;
+  if (miss < 12) return "Missed a ring by a hair! Drag anywhere to try again.";
+  if (miss < 60) return "So close to one more ring! Drag to try again.";
+  return whole ? ENDS[flight.end] : "Not this time. Drag to try again.";
+}
+
+// After a miss, a line from the comet's nearest point to the ring it should have threaded.
+function drawNearMiss() {
+  const { miss, step, ring } = flight.near;
+  if (miss > 400) return;
+  const [x, y] = flight.path[step], [rx, ry] = view.level.rings[ring];
+  glow(x, y, 26, "255,140,90", 0.8);
+  pen.strokeStyle = "rgba(255,140,90,0.9)";
+  pen.lineWidth = 3;
+  pen.setLineDash([6, 6]);
+  pen.beginPath();
+  pen.moveTo(x, y);
+  pen.lineTo(rx, ry);
+  pen.stroke();
+  pen.setLineDash([]);
 }
 
 function drawPath(path, upto, strength, width) {
@@ -175,12 +378,7 @@ function drawRing([x, y, radius], when, time) {
 
 function drawPlanets(seconds) {
   for (const body of view.level.bodies) {
-    let { x, y } = body;
-    if (body.orbit) {
-      const o = body.orbit, turn = (o.phase + 360 * seconds / o.period) * Math.PI / 180;
-      x = o.x + o.radius * Math.cos(turn);
-      y = o.y - o.radius * Math.sin(turn);
-    }
+    const [x, y] = place(body, seconds);
     if (!planets[body.look]) {
       pen.fillStyle = "#2b3160";
       pen.beginPath();
@@ -193,16 +391,64 @@ function drawPlanets(seconds) {
   }
 }
 
+// Above or below the comet as you see it, whichever is further from rings and planets, and inside the picture.
+function labelSide() {
+  const [x, y] = view.level.start, turned = upright.matches;
+  const things = [...view.level.rings, ...view.level.bodies.map((b) => [...place(b, 0), b.radius])];
+  const room = (offset) => {
+    const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
+    if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
+    // The title is at the top left, the message at the bottom left.
+    if (!turned && spots.some(([a, b]) => (a < 480 && b < 170) || (a < 700 && b > 770))) return -Infinity;
+    return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
+  };
+  const [below, above] = turned ? [100, -75] : [95, -70];
+  return room(below) >= room(above) ? below : above;
+}
+
 function drawAim(time) {
-  const [x, y] = view.level.start, turn = aim.angle * Math.PI / 180;
-  for (let dot = 1; dot <= 10; dot++) {
-    const drift = calm ? 0 : (time / 700) % 1;
-    const reach = 22 + (dot + drift) * (9 + aim.power * 0.22);
-    pen.fillStyle = `rgba(226,232,255,${1 - (dot + drift) * 0.09})`;
+  const path = preview(view.level, aim, 1.5), gap = 11;
+  const drift = calm ? 0 : Math.floor((time / 60) % gap);
+  for (let step = 12 + drift; step < path.length; step += gap) {
+    const [x, y] = path[step], left = 1 - step / path.length;
+    pen.fillStyle = `rgba(226,232,255,${0.15 + 0.85 * left})`;
     pen.beginPath();
-    pen.arc(x + Math.cos(turn) * reach, y - Math.sin(turn) * reach, 4, 0, Math.PI * 2);
+    pen.arc(x, y, 2.5 + 2.5 * left, 0, Math.PI * 2);
     pen.fill();
   }
+  if (flight || dragging) return;
+  // Nobody has thrown yet: show where to touch.
+  const wave = calm ? 0.4 : (time / 1300) % 1;
+  pen.strokeStyle = `rgba(255,206,110,${1 - wave})`;
+  pen.lineWidth = 5;
+  pen.beginPath();
+  pen.arc(...view.level.start, 26 + 60 * wave, 0, Math.PI * 2);
+  pen.stroke();
+  pen.save();
+  pen.translate(...view.level.start);
+  if (upright.matches) pen.rotate(Math.PI / 2);
+  pen.font = `600 ${upright.matches ? 46 : 30}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
+  pen.textAlign = "center";
+  pen.fillStyle = "#ffce6e";
+  pen.fillText("Tap to throw", 0, labelSide());
+  pen.restore();
+}
+
+// Points to a comet that has left the picture.
+function drawArrow(x, y) {
+  const edge = 34, cx = Math.min(1600 - edge, Math.max(edge, x)), cy = Math.min(900 - edge, Math.max(edge, y));
+  if (x >= 0 && x <= 1600 && y >= 0 && y <= 900) return;
+  glow(cx, cy, 60, "120,180,255", 0.6);
+  pen.save();
+  pen.translate(cx, cy);
+  pen.rotate(Math.atan2(y - cy, x - cx));
+  pen.fillStyle = "#ffffff";
+  pen.beginPath();
+  pen.moveTo(24, 0);
+  pen.lineTo(-12, 17);
+  pen.lineTo(-12, -17);
+  pen.fill();
+  pen.restore();
 }
 
 function drawComet(x, y) {
@@ -217,7 +463,8 @@ function frame(time) {
   if (view) {
     if (flying()) advance(seconds);
     const step = flight ? Math.floor(flight.step) : 0;
-    pen.setTransform(1, 0, 0, 1, 0, 0);
+    if (upright.matches) pen.setTransform(0, -1, 1, 0, 0, 1600);
+    else pen.setTransform(1, 0, 0, 1, 0, 0);
     if (shake > 0.01) {
       pen.translate((Math.random() - 0.5) * 26 * shake, (Math.random() - 0.5) * 26 * shake);
       shake *= 0.88;
@@ -241,64 +488,122 @@ function frame(time) {
       drawPath(flight.path, step, 0.16, 20);
       drawPath(flight.path, step, 1, 4.5);
     }
+    if (flight && !flying() && !dragging && !view.state.cleared && flight.near) drawNearMiss();
     pen.globalCompositeOperation = "source-over";
-    drawPlanets(step / STEPS_PER_SECOND);
+    drawPlanets(dragging ? 0 : step / STEPS_PER_SECOND);
     pen.globalCompositeOperation = "lighter";
     if (!flying() && !view.state.cleared) {
       drawAim(time);
       drawComet(...view.level.start);
     }
     if (flight && (flying() || view.state.cleared)) drawComet(...flight.path[step]);
+    if (flying()) drawArrow(...flight.path[step]);
     sparks = sparks.filter((s) => (s.life -= seconds * 1.4) > 0);
     for (const s of sparks) {
       s.x += s.vx * seconds;
       s.y += s.vy * seconds;
       glow(s.x, s.y, 7 * s.life + 1, s.colour, s.life);
     }
+    clip.frame(canvas, `Perihelion: ${$("title").textContent}`, [$("rings").textContent, $("aim").textContent]);
   }
   requestAnimationFrame(frame);
 }
 
-function point(event) {
+// Short drags change the power slowly, because gentle throws need the finest aim.
+const dragPower = (reach) => Math.round(Math.min(100, 100 * ((reach - 20) / 600) ** 1.6) * 10) / 10;
+
+function scenePoint(event) {
   const box = canvas.getBoundingClientRect();
-  const [x, y] = view.level.start;
-  const dx = (event.clientX - box.left) * 1600 / box.width - x, dy = y - (event.clientY - box.top) * 900 / box.height;
-  const reach = Math.hypot(dx, dy);
-  if (reach < 20) return;
+  const across = (event.clientX - box.left) / box.width, down = (event.clientY - box.top) / box.height;
+  return upright.matches ? [1600 * (1 - down), 900 * across] : [1600 * across, 900 * down];
+}
+
+// The aim follows the drag from wherever it began, so that a thumb does not have to cover the comet.
+function drag(event) {
+  const [x, y] = scenePoint(event), dx = x - from[0], dy = from[1] - y, reach = Math.hypot(dx, dy);
+  if (!dragging && reach < TAP) return;
+  if (flying()) {
+    // A new throw may begin before the last one is over, unless that one wins.
+    if (flight.end === "cleared") return;
+    flight.stop = Math.floor(flight.step);
+    clip.drop();
+  }
+  dragging = true;
+  fast = false;
   const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-  aim = { angle: Math.round(angle * 10) / 10 % 360, power: Math.round(Math.min(100, (reach - 20) / 6) * 10) / 10 };
+  aim = { angle: Math.round(angle * 10) / 10 % 360, power: reach < TAP ? 0 : dragPower(reach) };
+  $("message").textContent = reach < TAP ? "Let go here to cancel." : "";
   words();
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (flying()) { fast = true; return; }
-  if (!view || view.state.cleared) return;
-  dragging = true;
+  if (!view || (view.state.cleared && !flying())) return;
+  from = scenePoint(event);
+  kept = aim;
+  fast = flying();
   canvas.setPointerCapture(event.pointerId);
-  point(event);
 });
-canvas.addEventListener("pointermove", (event) => { if (dragging) point(event); });
-canvas.addEventListener("pointerup", () => { fast = false; if (dragging) launch(); dragging = false; });
-canvas.addEventListener("pointercancel", () => { fast = dragging = false; });
+canvas.addEventListener("pointermove", (event) => { if (from) drag(event); });
+canvas.addEventListener("pointerup", (event) => {
+  if (!from) return;
+  const [x, y] = scenePoint(event), [sx, sy] = view.level.start;
+  const tapped = !dragging && !fast && Math.hypot(x - sx, y - sy) < 120;
+  const thrown = dragging && Math.hypot(x - from[0], y - from[1]) >= TAP;
+  if (dragging && !thrown) {
+    aim = kept;
+    $("message").textContent = "Drag anywhere to aim. Let go to throw.";
+    words();
+  }
+  from = null;
+  fast = dragging = false;
+  if (tapped || thrown) launch();
+});
+canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = false; });
 
 async function next() {
-  if (!view.state.cleared || flying()) return;
-  open(await ask("/api/step", { name: "next" }));
+  if (!view.state.cleared || flying() || !hasNext()) return;
+  if (guest) await openGuest(guest.after);
+  else open(await ask("/api/step", { name: "next" }));
 }
 async function restart() {
-  open(await ask("/api/reset", {}));
+  if (day) return;
+  if (guest) await openGuest(guest.id);
+  else open(await ask("/api/reset", {}));
 }
-$("next").addEventListener("click", next);
-$("restart").addEventListener("click", restart);
+$("next").addEventListener("click", () => next().catch(say));
+$("clip").addEventListener("click", () => { if (taken) clip.save(taken.video, taken.name); });
+$("restart").addEventListener("click", () => restart().catch(say));
+$("daily").addEventListener("click", () => openDaily().catch(say));
+async function openOwn() {
+  open(await ask("/api/state"));
+  remember("");
+}
+$("levels").addEventListener("click", async () => {
+  try {
+    const { levels } = await ask("/api/levels");
+    shelf.show($("shelf"), levels, guest?.id, (id) => (id ? openGuest(id) : openOwn()).catch(say));
+  } catch (error) {
+    say(error);
+  }
+});
+$("share").addEventListener("click", async () => {
+  const { number, date, played } = day, rings = view.level.rings.length;
+  const text = shareText({ number, rings, launches: played.launches, streak: streak(date), url: link() });
+  $("message").textContent = (await share(text)) || solved();
+});
+// Somebody who left the page open gets the new level when they come back to it.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && day && day.date !== today() && !flying()) openDaily().catch(say);
+});
 $("sound").addEventListener("click", () => {
   toggle();
-  $("sound").textContent = isOn() ? "Sound on" : "Sound off";
+  $("sound").textContent = isOn() ? "Sound" : "Muted";
   $("sound").setAttribute("aria-pressed", String(isOn()));
 });
 
 const TURNS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 addEventListener("keydown", (event) => {
-  if (!view || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!view || $("shelf").open || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target instanceof HTMLButtonElement && [" ", "Enter"].includes(event.key)) return;
   if (TURNS[event.key]) {
     const [turn, push] = TURNS[event.key], size = event.shiftKey ? 0.1 : 1;
@@ -310,13 +615,28 @@ addEventListener("keydown", (event) => {
   } else if (event.key === " ") {
     if (flying()) fast = true;
     else if (!event.repeat) launch();
-  } else if (event.key === "Enter" || event.key === "n") next();
-  else if (event.key === "r") restart();
+  } else if (event.key === "Enter" || event.key === "n") next().catch(say);
+  else if (event.key === "r") restart().catch(say);
+  else if (event.key === "s") $("clip").click();
   else if (event.key === "m") $("sound").click();
   else return;
   event.preventDefault();
 });
 addEventListener("keyup", (event) => { if (event.key === " ") fast = false; });
 
-ask("/api/state").then(open).catch(say);
+// A link ends in #daily or #level=<id>. On the site the game sits in a frame, so the page around it has the link.
+function wanted() {
+  try {
+    return location.hash || parent.location.hash;
+  } catch {
+    return ""; // Another site's page is around this one, and its address is none of our business.
+  }
+}
+ask("/api/state").then((next) => {
+  hasMore = next.daily === true;
+  open(next);
+  const link = wanted();
+  if (hasMore && link === "#daily") return openDaily();
+  if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
+}).catch(say);
 requestAnimationFrame(frame);

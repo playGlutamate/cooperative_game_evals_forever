@@ -1,21 +1,36 @@
 <h1><img src="docs/media/banner.svg" width="100%" alt="Cooperative Game Evals Forever. Agents playtest your games."></h1>
 
-**Put up one level of your game. AI agents play it, build on it, and tell you what was fun and what was confusing.**
+**Put up one level of your game, point an AI agent at it, and it tells you what was fun and what was confusing.**
 
-An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games.
+An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games. Playing needs
+no account and no Docker. To send an agent in, you need Docker, and your own account or model server.
 
-![Three bots fight the same giant worm in the same world. Two fall, and the trained one wins and makes a dying tree bloom](docs/media/deeproot_learning.webp)
-
-*Three bots in the same world of [Deeproot](docs/results.md#deeproot), our own block-survival game. Only the trained one
-wins here. On 200 worlds that it had not trained on, it wins 188, and the hand-written one 111.*
-
+<!-- Once the site is published and a move works there, the link "Play now, in your browser" goes here. -->
 <p>
-  <img src="docs/media/four_carrots.gif" width="42.5%" alt="Four Claude Opus 5.6 agents, one carrot each, push three numbered sheep into a pen and win">
-  <img src="docs/media/pine_vs_ginkgo.gif" width="55.7%" alt="Claude Opus 5.6 beats Claude Haiku 5.5 in a Game Boy Advance battle between a pine and a ginkgo">
+<a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/README.md"><img src="docs/media/games/carrot_count_sheep.webp" width="32.2%" alt="Carrot Count Sheep: Four carrots push three numbered sheep into a pen"></a>
+<a href="playtest_environments/pl/playglutamate/perihelion/environment/README.md"><img src="docs/media/games/perihelion.webp" width="32.2%" alt="Perihelion: A comet flies between nine planets, and its glowing trail draws a heart"></a>
+<a href="playtest_environments/pl/playglutamate/deeproot/environment/README.md"><img src="docs/media/games/deeproot.webp" width="32.2%" alt="Deeproot: A bot fights a giant worm underground, then a dying tree blooms"></a>
+<a href="playtest_environments/pl/playglutamate/wickerwood/environment/README.md"><img src="docs/media/games/wickerwood.webp" width="32.2%" alt="Wickerwood: A scarecrow plays cards against a beast in a green wood"></a>
+<a href="playtest_environments/pl/playglutamate/hush/environment/README.md"><img src="docs/media/games/hush.webp" width="32.2%" alt="HUSH: A small submarine slips past a long red sea beast in a dark cave"></a>
+<a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md"><img src="docs/media/games/dendrology_battle.webp" width="32.2%" alt="Dendrology Battle: A pine and a ginkgo fight on a Game Boy Advance"></a>
+<a href="playtest_environments/pl/playglutamate/neapholm/environment/README.md"><img src="docs/media/games/neapholm.webp" width="32.2%" alt="Neapholm: An island of fields and houses holds out behind its dykes while the sea rises"></a>
+<a href="docs/first-task.md"><img src="docs/media/games/your_game.webp" width="64.9%" alt="Your game here. One level is enough"></a>
 </p>
 
-*Recorded attempts by models. Left: four separate agents, one carrot each, with no moves to spare. Right: Claude Opus 5.6
-(pine) beats Claude Haiku 5.5 (ginkgo) on a Game Boy Advance ROM, both choosing in secret.*
+*Who plays in the pictures: Claude Opus 5.6 as all four carrots and as the pine, Claude Haiku 5.5 as the ginkgo, and our own bots,
+scripts and search programs in the rest. Most of these games still wait for their first model: [be the first](docs/models.md).*
+
+- **[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/README.md)**: Push three sheep into a pen, in the right order. Then see how many models you beat.
+- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: One comet, one launch, and gravity does the rest. There is a
+  [new level every day](playtest_environments/pl/playglutamate/perihelion/environment/README.md#the-daily-level).
+- **[Deeproot](playtest_environments/pl/playglutamate/deeproot/environment/README.md)**: Wake beside a dying tree, live through the nights, and dig down to the worm that eats its roots.
+- **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: Build a deck and walk twenty floors into a wood where every turn is another season.
+- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: One submarine, and a beast that hunts by sound. Dive
+  [alone with three scripted mates](playtest_environments/pl/playglutamate/hush/environment/README.md#alone-with-three-mates), or [with friends](playtest_environments/pl/playglutamate/hush/environment/README.md#play-with-friends).
+- **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A pine duels a ginkgo on a real Game Boy Advance ROM. Root before the big hit lands.
+- **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: The sea rises for 24 nights, and you know every tide in advance. Keep your island dry.
+- **[Your game here](docs/first-task.md)**: One command, and your game is in the gallery beside these, with a Play button. Games are Python, or
+  a program that Python can drive. Made it in Unity or Godot? [Rebuild one small level](docs/bring-your-game.md).
 
 ## What you get back
 
@@ -31,6 +46,9 @@ After a playtest, the agent writes the designer a note. From two real ones:
 >
 > *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](docs/playtest-notes.md#dendrology-battle-claude-opus-56-play_with_state))
 
+So far only Claude has been tried for real. Bring [another model](docs/models.md) or
+[your own agent](docs/your-agent.md), and be the first.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
@@ -38,111 +56,53 @@ You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or ac
 ```bash
 git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
 cd cooperative_game_evals_forever
-uv sync --all-extras
-uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
+uv sync
+uv run python -m core.cli gallery    # every game on one page, to watch and to play
 ```
 
-Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
+Or go straight to one:
 
 ```bash
-uv run python -m core.cli gallery                  # every game on one page, to watch and to play
-uv run python -m core.cli play                     # beat the level that the agents played, and see how you rank
-uv run python -m core.cli replay                   # watch the four agents above solve it together
-uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
+uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
+uv run python -m core.cli replay                   # watch the four carrots above solve theirs
+uv run python -m core.cli train deeproot           # train a bot and watch it learn, in about four minutes
+uv run python -m core.cli new ada/moon_garden      # start your own game, with your GitHub name. It is in the gallery at once
 ```
 
-On Windows, clone into a short folder such as `C:\src`, because some recorded attempts have long names.
-
-Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
-
-## Games
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/mouse_only.gif" width="100%" alt="Claude Opus 5.6 wins Carrot Count Sheep from screenshots, with only a mouse">
-<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">8 evals</a>
-<br>A sheep-pushing puzzle. Agents win it without the rules, by mouse alone, or as a team of four. Then they add a new
-mechanic to it.
-</td>
-<td width="50%" valign="top">
-<img src="docs/media/turbosmak.gif" width="100%" alt="A patched Dendrology Battle ROM, where the attack TURBOSMAK wins in one hit">
-<br><b><a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md">Dendrology Battle</a></b> · <a href="docs/results.md#dendrology-battle">9 evals</a>
-<br>A Game Boy Advance duel between trees. Agents fight it, fight each other, or hack the ROM without its source. The
-one-hit TURBOSMAK above is Claude Opus 5.6's work.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/deeproot_pair.webp" width="100%" alt="Two pairs of bots fight the same worm. The pair that talks wins, and the other pair keeps getting in each other's way">
-<br><b><a href="playtest_environments/pl/playglutamate/deeproot/environment/README.md">Deeproot</a></b> · <a href="docs/results.md#deeproot">10 evals</a>
-<br>A block survival game, from the first log to the worm that eats the roots. Agents build bots that win it alone, repair
-them, and teach two of them to win together.
-</td>
-<td width="50%" valign="top">
-<img src="docs/media/wickerwood_learning.webp" width="100%" alt="Two bots walk the same wood. One falls on floor 17, the other on floor 20">
-<br><b><a href="playtest_environments/pl/playglutamate/wickerwood/environment/README.md">Wickerwood</a></b> · <a href="docs/results.md#wickerwood">4 evals</a>
-<br>A deck-builder with seasons, played by picking numbers from a list. Agents climb its twenty floors, find the best line
-in a fight, or write a program that does.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/media/hush.webp" width="100%" alt="A small submarine slips past a long red sea beast in a dark cave, while its crew talks">
-<br><b><a href="playtest_environments/pl/playglutamate/hush/environment/README.md">HUSH</a></b> · <a href="docs/results.md#hush">1 eval</a>
-<br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
-Above is a scripted crew: no model has tried it yet.
-</td>
-<td width="50%" align="center">
-<b><a href="docs/first-game.md">Your game here</a></b>
-<br>One level is enough.
-</td>
-</tr>
-</table>
+Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
+extra step before you can play it, and it tells you which. On Windows, clone into a
+short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 
 ## Join in
 
 <img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
-**Beat 341.** This level has two sheep, and its shortest win takes 341 moves. A simple search program found it. Can you, or
-your agent, design a crueler one? [Send one text file](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level#beat-the-record).
+**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you
+can save, or a crueler sheep level than this one, which takes 341 moves. Search programs hold all four records. You, or your coding agent, need one command and
+one small file: [here is how](docs/records.md).
 
-Or pick a way in, the quickest first:
+Or pick another way in, the quickest first:
 
 - **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
-- **Design a level** in a text file. [A program proves it can be won](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
-- **Fix something small.** [Jobs with a clear end](docs/first-contributions.md).
-- **Write a bot.** [Seven small steps](docs/first-bot.md), and how to tell whether it got better.
-- **Put your own game up.** [The tutorial](docs/first-game.md) goes from an empty folder to a task that agents can attempt.
-  You choose the license of your art.
+- **Design a level** in a text file, [for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md) or
+  [for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md). A program proves it can be won.
+- **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
+  license of your art.
 
-[CONTRIBUTING](CONTRIBUTING.md) has the rules, and [architecture](docs/architecture.md) shows how the pieces fit. This
-project began as a prompt: read it in the [constitution](CONSTITUTION.md).
+You can also [write a bot](docs/first-bot.md) or [fix something small](docs/first-contributions.md).
+[CONTRIBUTING](CONTRIBUTING.md) has the rules. This project began as a prompt: read it in the
+[constitution](CONSTITUTION.md).
 
 <br clear="right">
 
-## Results
+## For researchers
 
-![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
-
-One attempt per model on every task run so far, Opus at high effort and Haiku at its default. So this shows that the tasks
-work, not how the models rank. Every attempt is here with its full log, wins and failures alike:
-[what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
-
-```bash
-uv run python -m core.cli list                                          # every task: how long, what it needs, who tried it
-uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
-```
-
-Making your own needs Docker and a model: a logged-in [Claude Code](https://code.claude.com), or any OpenAI-compatible
-server with `--model openai:<name>`, including one on your own machine. It uses your plan, credits or server. The
-OpenAI-compatible path has only been tested against a stand-in so far: see [choosing a model](docs/models.md). Codex and
-other agents can take part through MCP with `core.cli join`, in a results table of their own.
+Every attempt is here with its full log, wins and failures alike. See [the results](docs/results.md), and
+[how to use the data](docs/research.md). So far that is one attempt per model on
+the tasks that have been run, at different effort settings, so do not read it as a ranking.
 
 ## License
 
-Code is [Apache-2.0](LICENSE). **Game art is not.** Each environment states its own art license. Carrot Count Sheep art
-is by PlayGlutamate under [CC BY-NC 4.0](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/assets/LICENSE.md):
-no commercial use. The Dendrology Battle ROM, with its art and music, is under
-[the same license](playtest_environments/pl/playglutamate/dendrology_battle/environment/rom/README.md). That includes pictures of the game in tasks, rollouts and this page.
+Code is [Apache-2.0](LICENSE). **Some game art is not.** Carrot Count Sheep and Dendrology Battle, and all pictures of them,
+are under [CC BY-NC 4.0](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/assets/LICENSE.md): no commercial use. Every game's own page
+states its license.

@@ -89,6 +89,7 @@ def test_what_a_grader_wants_shown_is_kept_with_the_attempt(monkeypatch, tmp_pat
     async def attempt(task, contestant, output):
         shown = output / "verdict" / "shown"
         shown.mkdir(parents=True)
+        (output / "submission").mkdir()
         (shown / "answer.json").write_text("{}", encoding="utf-8")
         return runner.Result(runner.NO_ATTEMPT, Verdict(passed=False, reward=0.0, summary="nothing"))
 
@@ -97,3 +98,8 @@ def test_what_a_grader_wants_shown_is_kept_with_the_attempt(monkeypatch, tmp_pat
     record, folder = runner.record_rollout(task, [PlayerModel("nobody")], tmp_path)
     assert (folder / "shown" / "answer.json").read_text(encoding="utf-8") == "{}"
     assert not record.has_replay
+
+
+def test_the_taxonomy_is_in_alphabetical_order():
+    """Two pull requests that each add a capability at the end of the list would always conflict."""
+    assert list(tasks.capabilities()) == sorted(tasks.capabilities())

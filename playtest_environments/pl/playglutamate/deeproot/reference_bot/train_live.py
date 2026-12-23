@@ -417,9 +417,9 @@ def told(line: Line) -> str:
         text = f"{minutes}  Test: won {line['wins']} of {line['games']} new worlds. "
         text += f"Over many more worlds it would win {line['low']:.0%} to {line['high']:.0%}."
         if known := line["others"]:
-            text += f"\n      On the same worlds: {known['untrained']} before training, "
-            text += f"{known['by_hand']} with a fight written by hand, "
-            text += f"{known['shipped']} for the bot that we trained for longer."
+            text += "\n      On the same worlds, bots with a plan written by hand won "
+            text += f"{known['untrained']} with an untrained fight, {known['by_hand']} with a fight written "
+            text += f"by hand, and {known['shipped']} after training."
         if line["times_tested"] > 1:
             text += f"\n      This is test number {line['times_tested']} on these worlds. "
             text += "Picking the best of several tests flatters."
@@ -454,6 +454,7 @@ def train(folder: Path, rounds: int, settings: Any, trainer_of: type[Trainer] = 
             if not trainer.tested():
                 trainer.test()
         except KeyboardInterrupt:
+            ignore_ctrl_c()  # a second one must not break off the clean end
             pool.terminate()
             training.add({"kind": "stop"})
             print("\nStopped. The same command goes on after the last finished round.", flush=True)
@@ -479,6 +480,8 @@ def start(about: str | None, trainer: type[Trainer], full: type[Any], quick: Any
     parser.add_argument("--seed", type=int, default=0, help="another number gives another training")
     parser.add_argument("--out", type=Path, required=True, help="the folder to write to")
     args = parser.parse_args()
+    # A shell script starts background programs with Ctrl+C switched off.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     if args.rounds is not None and args.rounds < 1:
         parser.error("--rounds must be at least 1")
     if args.new:

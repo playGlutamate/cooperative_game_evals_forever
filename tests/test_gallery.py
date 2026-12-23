@@ -1,4 +1,5 @@
 import http.client
+import io
 import json
 import re
 import shutil
@@ -11,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from core import gallery, scaffold, tasks
 
@@ -230,3 +232,72 @@ def test_good_first_tasks_lead_and_long_lists_can_be_opened():
         first = ["Good first task" in card for card in cards]
         assert first == sorted(first, reverse=True)
         assert ('<details class="more">' in section) == (len(cards) > gallery.SHOWN)
+
+
+def test_levels_that_players_sent_in_are_counted(repo):
+    assert "more level" not in gallery.Gallery().html()
+    for maker, level in (("ann", "one"), ("ann", "two"), ("bob", "three")):
+        folder = repo.environment.parent / "community_levels" / maker[:2] / maker
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{level}.txt").write_text("", encoding="utf-8")
+        page = gallery.Gallery().html()
+        assert ("by 2 players" in page) == (maker == "bob"), "one maker alone is not a crowd"
+    assert "3 more levels by 2 players" in page
+
+
+def test_the_first_screen_gets_small_pictures(repo, ask):
+    big = io.BytesIO()
+    Image.effect_noise((1600, 1000), 60).convert("RGB").save(big, "JPEG")
+    (repo.environment.parent / "poster.jpg").write_bytes(big.getvalue())
+    ask("GET", "/")
+    with Image.open(io.BytesIO(gallery.thumb(gallery.Gallery().games[COUNTER]))) as small:
+        assert small.size == (gallery.THUMB_WIDTH, gallery.THUMB_WIDTH * 5 // 8)
+    assert ask("GET", f"/thumb/{COUNTER}")[2].getheader("Content-Type") == "image/jpeg"
+
+
+BOARD = """schema = "cge-record/1"
+title = "The biggest pebble"
+goal = "Its weight."
+make = "a pebble"
+unit = "grams"
+better = "more"
+mark = 10.0
+digits = "04.0f"
+suffix = ".txt"
+measure = "measure.py"
+key = "size"
+start = "3"
+programs = ["digger"]
+"""
+
+
+def test_records_are_shown_with_who_holds_them(repo):
+    assert "Records to beat" not in gallery.Gallery().html()
+    folder = repo.task.path / "records"
+    folder.mkdir()
+    (repo.task.path / "record.toml").write_text(BOARD, encoding="utf-8")
+    assert "Records to beat" not in gallery.Gallery().html(), "nobody has entered yet"
+    (folder / "0050_digger.txt").write_text("", encoding="utf-8")
+    page = gallery.Gallery().html()
+    assert "<b>50</b> grams" in page and "core.cli record count_up" in page
+    assert "No person has beaten it yet" in page and "by digger" not in page
+    (folder / "0051_ann.txt").write_text("", encoding="utf-8")
+    page = gallery.Gallery().html()
+    assert "<b>51</b> grams" in page and "by ann" in page and "No person" not in page
+
+
+def test_a_half_written_board_does_not_hide_the_games(repo):
+    whole, broken = repo.task.path, repo.task.path.parent / "count_together"
+    (whole / "records").mkdir()
+    (whole / "records" / "0050_ann.txt").write_text("", encoding="utf-8")
+    shutil.copytree(whole / "records", broken / "records")
+    (whole / "record.toml").write_text(BOARD, encoding="utf-8")
+    for words in ("title = ", BOARD.replace('"Its weight."', "7"), BOARD + "extra = 1"):
+        (broken / "record.toml").write_text(words, encoding="utf-8")
+        page = gallery.Gallery().html()
+        assert "Counter" in page and page.count("The biggest pebble") == 1, words
+    shutil.rmtree(broken / "records")
+    (broken / "record.toml").write_text(BOARD, encoding="utf-8")
+    assert gallery.Gallery().html().count("The biggest pebble") == 1, "no folder of entries yet"
+    shutil.rmtree(whole / "task")  # A board without its task has no picture to show.
+    assert "Records to beat" not in gallery.Gallery().html()

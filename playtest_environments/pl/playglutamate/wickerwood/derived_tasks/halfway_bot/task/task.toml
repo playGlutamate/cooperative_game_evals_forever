@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/wickerwood/halfway_bot"
+version = "1.0.0"
+title = "Improve a small bot until it crosses half the wood"
+kind = "workspace"
+capabilities = ["improving_by_testing"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 2400

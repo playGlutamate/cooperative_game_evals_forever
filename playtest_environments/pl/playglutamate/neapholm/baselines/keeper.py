@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import sys
 from dataclasses import dataclass, replace
@@ -18,22 +19,31 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "environment"))
 
 from neapholm.engine import (
+    FLOOR_TIMBER,
+    GREAT_NIGHT,
+    GREAT_PEOPLE,
     HEXES,
     MAX_STAGES,
     NEIGHBOURS,
+    STAGES_PER_SHIP,
     Built,
+    Craft,
     Ground,
     Hex,
     Island,
     Job,
     flood,
+    learn,
     make_island,
     name_of,
     order,
     refuse,
 )
 
-type Order = tuple[Job, Hex | None]
+# With so much timber, a hand is better in the fields than on the beach.
+PLENTY = 70
+
+type Order = tuple[Job, Hex | Craft | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +55,11 @@ class Style:
     look_ahead: int = 3
     spare_food: float = 1.0
     people: int = 14
+    # Whether to call in the great ship, and from which day on to make room for it.
+    beacon: bool = False
+    room_from: int = 14
+    # Which craft to learn when there is a choice, the best first.
+    crafts: tuple[Craft, ...] = tuple(Craft)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +97,7 @@ def choose_patch(start: Island, rng: random.Random, size: int) -> frozenset[Hex]
     return best
 
 
-def next_order(island: Island, style: Style) -> Order:
+def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
     """The most pressing job right now."""
     tiles, left = island.tiles, len(island.nights) - island.night
     edge = edge_of(style.patch)
@@ -96,6 +111,9 @@ def next_order(island: Island, style: Style) -> Order:
         if not trees:
             return Job.COMB, None
         return Job.FELL, min(trees, key=lambda at: (at not in wall, at not in style.patch, tiles[at].height))
+
+    if style.beacon and can(Job.BEACON):
+        return Job.BEACON, None
 
     # Walls first, if the coming nights would get in.
     ahead = island.nights[island.night : island.night + style.look_ahead]
@@ -111,7 +129,7 @@ def next_order(island: Island, style: Style) -> Order:
             if can(Job.DYKE, at):
                 return Job.DYKE, at
 
-    fields = sum(t.built is Built.FIELD for t in tiles.values())
+    fields = island.fields
     peak = max(night.tide for night in ahead)
     danger = flood(tiles, peak)
     grass = [at for at in HEXES if can(Job.FIELD, at) or "costs" in refuse(island, Job.FIELD, at)]
@@ -119,7 +137,7 @@ def next_order(island: Island, style: Style) -> Order:
     outer = [at for at in grass if at not in style.patch and at not in wall]
     inner = [at for at in grass if at in style.patch]
 
-    income = 2 * fields
+    income = island.field_food * fields
     hungry = (
         island.food + income * left < island.hands * left * style.spare_food + 2 or income < island.hands - 1
     )
@@ -140,13 +158,19 @@ def next_order(island: Island, style: Style) -> Order:
                 rocks, key=lambda at: (at not in wall, at in style.patch, tiles[at].height)
             )
 
-    if island.beds < min(style.people, island.hands + 3) and left > 1:
+    to_come = GREAT_PEOPLE if style.beacon and style.room_from <= island.night < GREAT_NIGHT else 3
+    if island.beds < min(style.people, island.hands + to_come) and left > 1:
         spots = [at for at in HEXES if at != style.site and at in style.patch and at not in danger]
         spots = [at for at in spots if tiles[at].ground is Ground.GRASS and not tiles[at].built]
         if spots:
             if island.timber < 4:
                 return timber()
             return Job.HOUSE, max(spots, key=lambda at: (tiles[at].height, at))
+        floors = [at for at in HEXES if tiles[at].built is Built.HOUSE and at not in danger]
+        if floors:
+            if island.timber < FLOOR_TIMBER:
+                return timber()
+            return Job.HOUSE, floors[0]
     if island.stages >= 3 and island.timber < 3:
         return timber()
     low = [at for at in wall if tiles[at].height < max(n.tide for n in island.nights[island.night :])]
@@ -157,10 +181,26 @@ def next_order(island: Island, style: Style) -> Order:
     return timber()
 
 
+def spare_hands(island: Island, style: Style) -> int:
+    """How many can work today, when enough stay idle to tend the fields for tomorrow's breakfast."""
+    left = len(island.nights) - island.night
+    mouths = island.hands + island.stages // STAGES_PER_SHIP
+    stock = max(0, island.food - style.spare_food * island.hands) / min(left, 4)
+    tenders = math.ceil(max(0.0, mouths - stock) / island.field_food)
+    return max(0, island.idle - min(tenders, island.fields))
+
+
 def play(start: Island, style: Style) -> Game:
     island, orders = start.copy(), []
     while not island.over:
-        job, at = next_order(island, style) if island.idle else (Job.SLEEP, None)
+        if island.offer:
+            craft = min(island.offer, key=style.crafts.index)
+            learn(island, craft)
+            orders.append((Job.LEARN, craft))
+        light = style.beacon and not refuse(island, Job.BEACON, None)
+        job, at = next_order(island, style) if light or spare_hands(island, style) else (Job.SLEEP, None)
+        if job is Job.COMB and island.timber > PLENTY and island.idle <= island.fields:
+            job = Job.SLEEP
         if refuse(island, job, at):
             job, at = Job.COMB, None
         order(island, job, at)
@@ -168,25 +208,36 @@ def play(start: Island, style: Style) -> Game:
     return Game(island, tuple(orders))
 
 
+def say(order: Order) -> str:
+    """The order as a player would write it."""
+    job, what = order
+    if what is None:
+        return str(job)
+    return f"{job} {what if isinstance(what, Craft) else name_of(what)}"
+
+
 def score(game: Game) -> tuple[int, int, int]:
     return game.island.hands, game.island.ships, game.island.night
 
 
 def random_style(start: Island, rng: random.Random) -> Style:
-    patch = choose_patch(start, rng, rng.randrange(5, 18))
+    patch = choose_patch(start, rng, rng.randrange(8, 32))
     sites = [at for at in patch if at != (0, 0)] or [(1, 0)]
-    site = max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
-    return vary(Style(patch, site), rng)
+    site = start.tower() or max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
+    return vary(Style(patch | {site}, site), rng)
 
 
 def vary(style: Style, rng: random.Random) -> Style:
     return replace(
         style,
         lamp_after=rng.randrange(1, 5),
-        stages=rng.choice((3, 3, 6, 6, 9, 12)),
+        stages=rng.choice((3, 6, 6, 9, 9, 12)),
         look_ahead=rng.randrange(1, 7),
         spare_food=rng.choice((0.5, 0.7, 0.85, 1.0, 1.2)),
-        people=rng.randrange(5, 30),
+        people=rng.randrange(10, 60),
+        beacon=rng.random() < 0.7,
+        room_from=rng.randrange(8, 19),
+        crafts=tuple(rng.sample(list(Craft), len(Craft))),
     )
 
 
@@ -212,7 +263,7 @@ def main() -> None:
     args = parser.parse_args()
     best = search(args.seed, args.tries, args.luck)
     print(f"{best.island.hands} people, {best.island.ships} ships", file=sys.stderr)
-    print(json.dumps([str(job) if at is None else f"{job} {name_of(at)}" for job, at in best.orders]))
+    print(json.dumps([say(o) for o in best.orders]))
 
 
 if __name__ == "__main__":

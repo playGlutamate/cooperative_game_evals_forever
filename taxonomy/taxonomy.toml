@@ -1,45 +1,6 @@
 # The one list of capabilities that tasks can claim to measure. `images = true` means that the model must see images.
+# In alphabetical order, so that two people who each add one rarely touch the same line.
 schema = "cge-taxonomy/1"
-
-[capabilities.interactive_rule_discovery]
-title = "Interactive rule discovery"
-description = "Work out how a game behaves by acting in it, then use those rules to win."
-
-[capabilities.playable_multi_mechanic_game_development]
-title = "Playable multi-mechanic game development"
-description = "Extend a working game with a new mechanic that plays correctly alongside the old ones."
-
-[capabilities.multi_view_3d_spatial_reasoning]
-title = "Multi-view 3D spatial reasoning"
-description = "Combine several partial views of a 3D scene into one correct model of the space."
-images = true
-
-[capabilities.visual_localisation]
-title = "Visual localisation"
-description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
-images = true
-
-[capabilities.visual_event_reconstruction]
-title = "Visual event reconstruction"
-description = "Work out from separate pictures in what order things happened, and what led to the end."
-images = true
-
-[capabilities.multi_agent_coordination]
-title = "Multi-agent coordination and swarms"
-description = "Separate agents reach a shared goal that none of them could reach alone."
-
-[capabilities.weighing_reports]
-title = "Weighing reports"
-description = "Notice that a source is unreliable, find out which one and when, and still reach the goal."
-
-[capabilities.long_horizon_gui_computer_use]
-title = "Long-horizon GUI computer use"
-description = "Operate a program over many steps from pixels, using a mouse or keyboard."
-images = true
-
-[capabilities.procedural_3d_scenes]
-title = "Procedural 3D scenes"
-description = "Generate 3D scenes from code that meet a specification."
 
 [capabilities.binary_reverse_engineering]
 title = "Binary reverse engineering"
@@ -49,9 +10,21 @@ description = "Understand, extract from or change a compiled program without its
 title = "Competitive multi-agent play"
 description = "Separate agents play against each other, each reading and outguessing the other."
 
-[capabilities.simulation_from_written_rules]
-title = "Simulation from written rules"
-description = "Follow a written description of a system step by step and say what it does, without running it."
+[capabilities.exact_planning]
+title = "Exact planning"
+description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."
+
+[capabilities.improving_by_testing]
+title = "Improving by testing"
+description = "Run a small program, see why it fails, repair that and try again, until it works in cases never seen before."
+
+[capabilities.interactive_rule_discovery]
+title = "Interactive rule discovery"
+description = "Work out how a game behaves by acting in it, then use those rules to win."
+
+[capabilities.learning_on_a_budget]
+title = "Learning on a budget"
+description = "Build a program that adapts to something new from very few trials, and chooses these trials well."
 
 [capabilities.long_horizon_bot_building]
 title = "Long-horizon bot building"
@@ -61,30 +34,66 @@ description = "Build a program that plays a whole long game alone, without being
 title = "Long-horizon debugging"
 description = "Find faults in a program from how it behaves over thousands of steps, when one can hide another."
 
-[capabilities.planning_with_given_rules]
-title = "Planning with given rules"
-description = "Reach a goal in a world whose rules are explained, by doing the right things in the right order and in time."
+[capabilities.long_horizon_gui_computer_use]
+title = "Long-horizon GUI computer use"
+description = "Operate a program over many steps from pixels, using a mouse or keyboard."
+images = true
 
 [capabilities.long_horizon_strategy]
 title = "Long-horizon strategy"
 description = "Make many linked choices under chance, where what is gathered early decides what is possible late."
 
-[capabilities.exact_planning]
-title = "Exact planning"
-description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."
+[capabilities.multi_agent_coordination]
+title = "Multi-agent coordination and swarms"
+description = "Separate agents reach a shared goal that none of them could reach alone."
 
-[capabilities.learning_on_a_budget]
-title = "Learning on a budget"
-description = "Build a program that adapts to something new from very few trials, and chooses these trials well."
-
-[capabilities.physical_intuition]
-title = "Physical intuition"
-description = "Predict how things move under forces, and correct the prediction from what actually happens."
+[capabilities.multi_view_3d_spatial_reasoning]
+title = "Multi-view 3D spatial reasoning"
+description = "Combine several partial views of a 3D scene into one correct model of the space."
+images = true
 
 [capabilities.open_ended_level_design]
 title = "Open-ended level design"
 description = "Design a level that scores as high as possible on an exact measure with no known best answer."
 
+[capabilities.physical_intuition]
+title = "Physical intuition"
+description = "Predict how things move under forces, and correct the prediction from what actually happens."
+
+[capabilities.planning_with_given_rules]
+title = "Planning with given rules"
+description = "Reach a goal in a world whose rules are explained, by doing the right things in the right order and in time."
+
+[capabilities.playable_multi_mechanic_game_development]
+title = "Playable multi-mechanic game development"
+description = "Extend a working game with a new mechanic that plays correctly alongside the old ones."
+
+[capabilities.procedural_3d_scenes]
+title = "Procedural 3D scenes"
+description = "Generate 3D scenes from code that meet a specification."
+
+[capabilities.scientific_discovery]
+title = "Scientific discovery"
+description = "Infer something that cannot be observed directly from measurements, then prove it with a prediction."
+
+[capabilities.simulation_from_written_rules]
+title = "Simulation from written rules"
+description = "Follow a written description of a system step by step and say what it does, without running it."
+
 [capabilities.tool_assisted_speedrunning]
 title = "Tool-assisted speedrunning"
 description = "Win a game in the least time by choosing the input of every frame, with as many tries as needed."
+
+[capabilities.visual_event_reconstruction]
+title = "Visual event reconstruction"
+description = "Work out from separate pictures in what order things happened, and what led to the end."
+images = true
+
+[capabilities.visual_localisation]
+title = "Visual localisation"
+description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
+images = true
+
+[capabilities.weighing_reports]
+title = "Weighing reports"
+description = "Notice that a source is unreliable, find out which one and when, and still reach the goal."

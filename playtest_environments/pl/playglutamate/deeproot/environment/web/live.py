@@ -3,7 +3,8 @@
 Python owns the rules; the page draws frames and sends actions.
 
     python3 live.py --seed 3
-    python3 live.py --seed 3 --bot ../../reference_bot/bot.py
+    python3 live.py --seed 3 --bot ../../reference_bot/bot.py    # watch a bot
+    python3 live.py --seed 3 --together                         # play with our bot beside you
 
 A bot is a Python file with a class `Bot` whose `act(observation)` returns `{"name": ..., "args": {...}}`.
 It runs as ordinary code on this machine, so only open bots you trust.
@@ -37,6 +38,7 @@ DEFAULT_PORT = 8000
 MAX_BODY = 4096
 BOT_STEPS = 40  # the most steps a bot takes in one request
 SEEDS = 1_000_000
+PARTNERS = WEB.parents[1] / "reference_bot"  # `partner.py` there plays beside a person
 
 
 class Player(Protocol):
@@ -56,20 +58,38 @@ def load_bot(path: Path) -> type[Player]:
     return bot
 
 
+def load_partner() -> Any:
+    """The bot that plays beside a person. It is loaded only when somebody asks for it."""
+    if str(PARTNERS) not in sys.path:
+        sys.path.append(str(PARTNERS))
+    return importlib.import_module("partner").Partner()
+
+
 class Session:
     """One game, and the film of it so far."""
 
-    def __init__(self, seed: int, bot: type[Player] | None = None, bot_name: str = "") -> None:
+    def __init__(
+        self, seed: int, bot: type[Player] | None = None, bot_name: str = "", *, together: bool = False
+    ) -> None:
         self.bot_class, self.bot_name = bot, bot_name
-        self.restart(seed)
+        self.can_pair = bot is None and (PARTNERS / "partner.py").is_file()
+        self.restart(seed, together=together)
 
-    def restart(self, seed: int) -> None:
-        self.game = Game(seed)
+    def restart(self, seed: int, *, together: bool = False) -> None:
+        if together and not self.can_pair:
+            raise ValueError("there is no bot here that could play beside you")
+        self.partner = load_partner() if together else None
+        self.game = Game(seed, 2 if together else 1)
+        self.message = ""
         self.recorder = Recorder(self.game)
         self.bot = self.bot_class() if self.bot_class else None
 
     def step(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         done = self.game.step(name, args)
+        self.message = self.game.message
+        if self.partner:
+            action = self.partner.act(self.game.observe(1))
+            self.game.step(action["name"], action.get("args"), 1)
         self.recorder.frame()
         return self.recorder.film()["frames"][-1] | {"mining": self._mining(), "done": done}
 
@@ -109,34 +129,91 @@ class Session:
     def news(self) -> dict[str, Any]:
         """What the page needs besides the frames."""
         return {
-            "message": self.game.message,
+            "message": self.message,
             "status": self.game.status,
+            **({"partner": self._partner()} if self.partner else {}),
             "steps_left": MAX_STEPS - self.game.step_count,
             "recipes": self.recipes(),
         }
 
+    def _partner(self) -> dict[str, Any]:
+        """What it is doing, in words, and which words of yours make sense to it now."""
+        reached, galls = self.game.milestones, self.game.galls_left
+        phase = "way"
+        if "boss_down" in reached:
+            phase = "home"
+        elif not galls:
+            phase = "fight"
+        elif galls == 1:
+            phase = "lair"
+        return {"doing": self.partner.sentence, "phase": phase}
+
     def everything(self) -> dict[str, Any]:
         rules = {"reach": REACH, "placeable": list(PLACEABLE), "food": list(FOOD)}
-        return {"film": self.recorder.film(), "bot": self.bot_name, "rules": rules, "news": self.news()}
+        return {"film": self.recorder.film(), "bot": self.bot_name, "rules": rules, "news": self.news()} | {
+            "can_pair": self.can_pair
+        }
 
     def film_page(self) -> bytes:
-        who = f"Played by {self.bot_name}" if self.bot_name else "Played by hand"
+        who = (
+            f"Played by {self.bot_name}"
+            if self.bot_name
+            else ("Played by hand, together with our bot" if self.partner else "Played by hand")
+        )
         return build_page(json.dumps(self.recorder.film()).encode(), who).encode()
 
 
-class LiveServer(ThreadingHTTPServer):
+class LocalServer(ThreadingHTTPServer):
+    """Listens on this machine only."""
+
     daemon_threads = True
 
-    def __init__(self, port: int, session: Session) -> None:
-        super().__init__((HOST, port), Handler)
-        self.session = session
-        self.lock = Lock()
+    def __init__(self, port: int, handler: type[BaseHTTPRequestHandler]) -> None:
+        super().__init__((HOST, port), handler)
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
 
 
-class Handler(BaseHTTPRequestHandler):
-    server: LiveServer
+class LocalHandler(BaseHTTPRequestHandler):
+    server: LocalServer
     timeout = 10
+
+    def _is_local(self) -> bool:
+        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
+        origin = self.headers.get("Origin")
+        local = self.headers.get("Host") in self.server.hosts
+        if local and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
+            return True
+        self._send_error(HTTPStatus.FORBIDDEN, "only this machine's own page may use this server")
+        return False
+
+    def _send_json(self, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+        self._send(status, "application/json", json.dumps(data, separators=(",", ":")).encode())
+
+    def _send_error(self, status: HTTPStatus, message: str) -> None:
+        self._send_json({"error": message}, status)
+
+    def _send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Stay quiet: a line per step is noise."""
+
+
+class LiveServer(LocalServer):
+    def __init__(self, port: int, session: Session) -> None:
+        super().__init__(port, Handler)
+        self.session = session
+        self.lock = Lock()
+
+
+class Handler(LocalHandler):
+    server: LiveServer
 
     def do_GET(self) -> None:
         if not self._is_local():
@@ -148,7 +225,7 @@ class Handler(BaseHTTPRequestHandler):
         with self.server.lock:
             if path == "/api/state":
                 body, kind = json.dumps(session.everything()).encode(), "application/json"
-            elif path == "/film":
+            elif path in ("/film", "/api/film"):
                 body, kind = session.film_page(), "text/html; charset=utf-8"
             elif path == "/film.json":
                 body, kind = json.dumps(session.recorder.film()).encode(), "application/json"
@@ -184,7 +261,10 @@ class Handler(BaseHTTPRequestHandler):
                 seed = random.randrange(SEEDS)
             if type(seed) is not int or not 0 <= seed < SEEDS:
                 raise ValueError(f"seed must be a whole number from 0 to {SEEDS - 1}")
-            session.restart(seed)
+            together = data.get("together", session.partner is not None)
+            if type(together) is not bool:
+                raise ValueError("together must be true or false")
+            session.restart(seed, together=together)
             return session.everything()
         if path == "/api/step":
             name, args = data.get("name"), data.get("args") or {}
@@ -200,15 +280,6 @@ class Handler(BaseHTTPRequestHandler):
             return {"frames": session.play_bot(steps), "news": session.news()}
         return None
 
-    def _is_local(self) -> bool:
-        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
-        origin = self.headers.get("Origin")
-        local = self.headers.get("Host") in self.server.hosts
-        if local and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
-            return True
-        self._send_error(HTTPStatus.FORBIDDEN, "only this machine's own page may use this server")
-        return False
-
     def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", 0))
         if not 0 < length <= MAX_BODY:
@@ -218,34 +289,20 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("expected a JSON object")
         return data
 
-    def _send_json(self, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
-        self._send(status, "application/json", json.dumps(data, separators=(",", ":")).encode())
 
-    def _send_error(self, status: HTTPStatus, message: str) -> None:
-        self._send_json({"error": message}, status)
-
-    def _send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, format: str, *args: object) -> None:
-        """Stay quiet: a line per step is noise."""
-
-
-def make_server(port: int, seed: int | None = None, bot: Path | None = None) -> LiveServer:
+def make_server(
+    port: int, seed: int | None = None, bot: Path | None = None, *, together: bool = False
+) -> LiveServer:
     seed = random.randrange(SEEDS) if seed is None else seed
-    session = Session(seed, load_bot(bot), bot.name) if bot else Session(seed)
+    session = Session(seed, load_bot(bot), bot.name) if bot else Session(seed, together=together)
     return LiveServer(port, session)
 
 
-def serve(port: int = DEFAULT_PORT, seed: int | None = None, bot: Path | None = None) -> None:
+def serve(
+    port: int = DEFAULT_PORT, seed: int | None = None, bot: Path | None = None, *, together: bool = False
+) -> None:
     try:
-        server = make_server(port, seed, bot)
+        server = make_server(port, seed, bot, together=together)
     except (OSError, OverflowError) as error:
         why = getattr(error, "strerror", None) or "it must be from 0 to 65535"
         sys.exit(f"cannot use port {port}: {why}. Try another with --port.")
@@ -266,8 +323,11 @@ def main() -> None:
     parser.add_argument(
         "--bot", type=Path, help="a Python file with a class Bot, to watch instead of playing"
     )
+    parser.add_argument("--together", action="store_true", help="play with our bot beside you")
     args = parser.parse_args()
-    serve(args.port, args.seed, args.bot)
+    if args.bot and args.together:
+        parser.error("--bot plays alone. Leave it out to play together")
+    serve(args.port, args.seed, args.bot, together=args.together)
 
 
 if __name__ == "__main__":

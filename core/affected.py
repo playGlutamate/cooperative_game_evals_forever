@@ -11,6 +11,7 @@ import posixpath
 import subprocess
 from collections.abc import Iterable, Sequence
 from fnmatch import fnmatchcase
+from pathlib import Path
 
 from core import tasks
 from core.errors import UsageError
@@ -18,20 +19,33 @@ from core.seal import sources
 from core.tasks import Task
 
 # No container and no part of `check` reads these. `quick` tests them in every pull request.
-HARMLESS_FOLDERS = ("benchmarks/", "design/", "docs/", "taxonomy/", "tests/", ".devcontainer/")
-HARMLESS_FILES = ("LICENSE", "CITATION.cff", ".gitignore")
+HARMLESS_FOLDERS = (
+    "benchmarks/", "design/", "docs/", "taxonomy/", "tests/", ".devcontainer/", ".github/ISSUE_TEMPLATE/",
+)  # fmt: skip
+HARMLESS_FILES = (
+    "LICENSE", "CITATION.cff", ".gitignore", ".github/pull_request_template.md",
+    ".github/workflows/devcontainer.yml", ".github/workflows/site.yml",
+)  # fmt: skip
 # Parts of this program that show things and never take part in a check. A test makes sure of that.
 SHOWING = (
+    "browser",
     "cards",
     "chart",
+    "clicks",
     "films",
     "gallery",
     "gallery_page",
     "listing",
     "page",
+    "picks",
     "play",
+    "records",
     "replay",
     "replay_viewer",
+    "results",
+    "site",
+    "site_page",
+    "training",
 )
 
 
@@ -63,12 +77,29 @@ def _touches(source: str, file: str) -> bool:
     return all(fnmatchcase(part, wanted) for part, wanted in zip(parts, pattern, strict=False))
 
 
-def _reaches_every_task(file: str) -> bool:
+def changed_attempts(changed: Iterable[str]) -> list[Path]:
+    """The posted attempts that a change adds or edits."""
+    # playtest_environments/<ab>/<owner>/<game>/derived_tasks/<task>/rollouts/<model>/<run>/<file>
+    parts = [file.split("/") for file in changed if file.startswith("playtest_environments/")]
+    names = {"/".join(p[:9]) for p in parts if len(p) > 9 and (p[4], p[6]) == ("derived_tasks", "rollouts")}
+    root = tasks.ENVIRONMENTS.parent
+    folders = {root / name for name in names if (root / name / "rollout.json").is_file()}
+    # Git names a linked game by its folder alone, so any attempt in there may be new.
+    linked = [root.joinpath(*p) for p in parts if root.joinpath(*p).is_dir()]
+    folders |= {f.parent for link in linked for f in link.rglob("rollouts/*/*/rollout.json")}
+    return sorted(folders)
+
+
+def is_harmless(file: str) -> bool:
+    is_page = "/" not in file and file.endswith(".md")
+    return is_page or file in HARMLESS_FILES or file.startswith(HARMLESS_FOLDERS)
+
+
+def reaches_every_task(file: str) -> bool:
     if file.startswith("playtest_environments/"):
         return False  # Only Dockerfiles bring these into a container.
-    is_page = "/" not in file and file.endswith(".md")
     is_shown = any(file == f"core/{name}.py" or file.startswith(f"core/{name}/") for name in SHOWING)
-    return not (is_page or is_shown or file in HARMLESS_FILES or file.startswith(HARMLESS_FOLDERS))
+    return not (is_shown or is_harmless(file))
 
 
 def affected(changed: Iterable[str], among: Sequence[Task]) -> tuple[list[Task], str]:
@@ -76,7 +107,7 @@ def affected(changed: Iterable[str], among: Sequence[Task]) -> tuple[list[Task],
     files = list(changed)
     if not files:
         return list(among), "every task, because no change was found"
-    if wide := [file for file in files if _reaches_every_task(file)]:
+    if wide := [file for file in files if reaches_every_task(file)]:
         return list(among), f"every task, because of {wide[0]}"
     chosen: list[Task] = []
     root = tasks.ENVIRONMENTS.parent

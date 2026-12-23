@@ -304,7 +304,7 @@ class WholeTrainer(Trainer):
             game, plans[i] = lessons.next(timeout=24 * 3600)
             t.add(self.head(number, "whole game", i) | summary([game]))
             first[i] = game["score"]
-        # The best of them, and the old ones, now play the same other worlds, with plans that stay as they are.
+        # The best of them, and the old ones, now play the same other worlds, with fixed plans.
         best = [*range(old), *sorted(first, key=lambda i: -first[i])[: s.again]]
         measured = self.pool.imap(life, [(plans[i], seed, limit, stall) for i in best for seed in seeds[1:]])
         games: dict[int, list[Line]] = {}

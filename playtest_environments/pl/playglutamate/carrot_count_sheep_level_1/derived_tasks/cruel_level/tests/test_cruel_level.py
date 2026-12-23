@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import importlib.util
+import json
 import os
 import random
 import re
@@ -141,3 +143,29 @@ def test_a_record_is_worth_what_its_name_says(judge, file):
     assert verdict.metrics.get("moves") == int(name[1]), verdict.summary
     assert verdict.passed, f"a record needs {PASS_MOVES} moves or more"
     assert replay.initial_state["countdown"] == load_level(file).countdown
+    said = [step.message for step in replay.steps if step.message]
+    assert said[0].startswith("The judge plays the shortest win")
+    assert sum("goes into the pen" in words for words in said) == load_level(file).countdown
+
+
+def test_without_a_compiler_the_search_in_python_agrees(tmp_path, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("measure_level", TASK / "measure_level.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "build", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["measure_level.py", str(RECORDS[0])])
+    module.main()
+    assert json.loads(capsys.readouterr().out)["moves"] == int(RECORDS[0].name[:4])
+    file = tmp_path / "level.txt"
+    for text, why in (
+        ("@.P.\n", "cannot be won"),
+        ("@.@.P.\n", "one carrot"),
+        ("@.s1s1s1s1s1P.\n", "at most 4"),
+        ("@." + ".." * 8 + "\n", "8 by 8"),
+        ("; countdown=0\n@.P.\n", "from 1 to 9"),
+        ("@.xxP.\n", "unknown cell"),
+    ):
+        file.write_text(text)
+        monkeypatch.setattr(sys, "argv", ["measure_level.py", str(file)])
+        with pytest.raises(SystemExit, match=why):
+            module.main()

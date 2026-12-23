@@ -1,7 +1,6 @@
 # Authoring a task
 
-New here? [Your first task](first-task.md) starts from a generated game that already works, and [put your first game
-up](first-game.md) builds one by hand. This page is the reference.
+New here? Start with [Your first task](first-task.md). This page is the reference.
 
 `uv run python -m core.cli new <user>/<environment>/<task>` creates one to start from, and the game too if there is none
 yet. With a new game it passes `check` at once; on a game that exists, you write the solution and the partial credit.
@@ -18,6 +17,12 @@ yet. With a new game it passes `check` at once; on a game that exists, you write
 | Workshop | `kind = "workspace"` | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) |
 
 ## The files
+
+![Three boxes: the model calls tools, the game answers from a container without a network, and a separate grader replays the moves](media/attempt.svg)
+
+You write three things: a **game**, a **session** that lets an agent play it, and a **grader** that plays the recorded moves
+again. In a workshop, a container with a shell takes the place of the session. The agent never touches the game itself, and
+saying "I won" is worth nothing.
 
 A task lives at `playtest_environments/<shard>/<user>/<environment>/derived_tasks/<task>/`:
 
@@ -36,6 +41,11 @@ README.md
 Docker builds use the **repository root** as context. Copy `interfaces/`, any `core/` file you need and the
 environment by full path. Containers run with no network, 768 MB of memory, one CPU and 256 processes.
 Session containers also have a read-only filesystem.
+
+The game itself is a class in `environment/` that extends `interfaces.GameEnvironment`. It must run without a display, and the same
+seed and moves must always give the same game. `controls` in `environment.toml` tells `core.cli play` how people play it:
+`keyboard`, `mouse` or `terminal`. For a page of your own, change `play.py`, which takes `--port` and, if you can, `--moves`. If the
+game must be built first, name the script as `setup`, and `core.cli doctor` tells people to run it.
 
 ## task.toml
 
@@ -139,21 +149,33 @@ uv run python -m core.cli check <task>
 
 The reference solution must pass and an empty attempt must fail.
 
+If your game is in [docs/results.md](results.md), `uv run python -m core.cli results` adds the task to its table. Never type a row
+yourself. A new game does not have to be there.
+
 If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
 affect. CI does the same for a pull request, and checks all tasks once it is on main.
 
+## Give people something to beat
+
+A task with a number that can always get better, such as moves, frames or a distance, can keep a board of records. The
+gallery and the site then show the best entry, and `core.cli record` leads people through beating it. Add:
+
+- `record.toml` beside `task/`, which names the program that measures a file, and says what the number counts. Copy
+  [this one](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/record.toml). List your own
+  search programs under `programs`, so that nobody takes them for people;
+- `records/`, with at least one entry: `<number>_<GitHub name>.<ending>`, such as `0341_ada.txt`;
+- a section called "Beat the record" in the task's README, and a test that measures every entry again.
+
+See [records.md](records.md) for what a person then sees.
+
 ## After it is released
 
-Once a task has rollouts, two things are frozen, or old and new attempts stop being comparable:
-
-- **Everything in `task/`.** Each rollout stores a hash of that folder, and `validate` fails if it changes.
-- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The
-  game's `seal.json` records those from an `environment/`, and `validate` fails if one changes. To see which they are:
+Then `task/` and the game files that it copies must stay as they are: [Rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts)
+explains why, and what to do if one has to change. To see what your tasks copy:
 
 ```bash
 grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile
 ```
 
-So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies. If a
-frozen file has to change, raise the version of every task that uses it, remove their rollouts and run new ones. See
-[the life of a task](architecture.md#life-of-a-task-and-its-rollouts).
+So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies, such as
+`page/`.
