@@ -2,6 +2,7 @@
 // Follows a training while it runs. All numbers come from the trainer's lines; only sums and averages are worked out here. What a bot wins in training, on fixed worlds and in the last test stay three things.
 // Text from the data only ever reaches the page through textContent.
 
+const NEAR_END = 0.85; // the part of a film after which it is played out
 const ASK = 1000, QUIET = 300; // milliseconds between two questions; seconds without news before the page says so
 const BUDGET = 0.2, FREE = 2; // how many processor cores drawing the films may take, during the training and after it
 const several = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
@@ -21,17 +22,9 @@ class Story {
   get now() { return this.members[0]?.round > (this.last?.round ?? -1) ? this.members[0].round : this.last?.round; }
 }
 
-// The first trainer told of all members at once, inside the line of their round.
-function inPieces(line, keep) {
-  if (line.kind === "start") return [{ rounds: line.fight_rounds, ...line }];
-  if (line.kind !== "round" || !line.members) return [line];
-  const { round, stage, members, seeds } = line, best = members.map((_, i) => i).sort((a, b) => members[b].score - members[a].score);
-  return [...members.map((m, i) => ({ kind: "member", round, stage, member: i, games: seeds.length, wins: m.wins, reached: [m.milestones * seeds.length] })), { ...line, kept: best.slice(0, keep) }];
-}
-
 const isFight = (member) => member.stage === "fight";
 // In which column a member stands, and what the columns mean.
-const reachedBy = (member) => Object.values(member.reached).reduce((a, b) => a + b, 0) / member.games;
+const reachedBy = (member) => member.reached.reduce((a, b) => a + b, 0) / member.games;
 const columnsOf = (member) => (isFight(member) ? Array.from({ length: member.games + 1 }, (_, n) => several(n, "win")) : ["None", ...NINE.map((name) => titleOf(name)[0])]);
 const columnOf = (member) => (isFight(member) ? member.wins : Math.round(reachedBy(member)));
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -43,18 +36,21 @@ class Films {
     if (this.calm) this.playing = false;
   }
 
-  // `rounds`: every round with a film. The newest one waits until the films on the screen have ended.
+  // `rounds`: every round with a film. All show the same world, so the newest bot takes over at the step where the
+  // films are. Close to their end they are played out first.
   offer(rounds) {
     this.rounds = rounds;
-    const soon = !this.views.length || (this.views.length === 1 && rounds.length > 1);
-    if (soon) this.show();
+    const [view] = this.views;
+    if (!view || (this.picked === undefined && this.next !== view.number && this.frame < view.film.count * NEAR_END)) this.show(this.frame);
   }
+
+  get frame() { return this.clock ? Math.floor(this.clock.frame(this.second)) : 0; }
 
   get next() { return this.picked ?? this.rounds?.at(-1)?.round; }
 
   pick(round) { this.picked = round; this.show(); }
 
-  async show() {
+  async show(from = 0) {
     if (this.loading) return;
     const next = this.next, first = this.rounds[0].round;
     this.loading = true;
@@ -62,12 +58,12 @@ class Films {
       const wanted = [...new Set([next, first])], films = [];
       for (const n of wanted) { if (!this.films.has(n)) this.films.set(n, await this.get(n)); films.push(this.films.get(n)); }
       for (const n of this.films.keys()) if (!wanted.includes(n)) this.films.delete(n);
-      this.#stage(wanted, films);
+      this.#stage(wanted, films, from);
     } catch (error) { console.error(error); this.trouble = next; if ($("film-wait")) $("film-wait").textContent = `The film of round ${next} cannot be shown: ${error.message}`; } finally { this.loading = false; }
     if (this.next !== next && this.picked !== undefined) this.show();
   }
 
-  #stage(numbers, films) {
+  #stage(numbers, films, from) {
     const events = films.flatMap((f) => [...f.events, ...(f.json.result?.status === "lost" ? [{ kind: "kill", name: "", frame: f.count - 1 }] : [])]);
     this.clock = new Timeline({ count: Math.max(...films.map((f) => f.count)), events, bloomFrame: Math.min(...films.map((f) => f.bloomFrame)), fight: [Infinity, Infinity] }, true);
     const before = this.views;
@@ -81,7 +77,7 @@ class Films {
     // The newest run in the large place, and the one before training beside it.
     this.views.forEach((v, i) => { const place = $(i ? "first" : "now"); place.replaceChildren(...v.nodes); place.dataset.bot = v.number === this.rounds[0].round ? "zero" : "trained"; place.hidden = false; });
     if (numbers.length === 1) $("first").hidden = true;
-    this.seek(this.calm ? this.clock.length : 0);
+    this.seek(this.calm ? this.clock.length : from ? this.clock.second(from) : 0);
     this.changed();
   }
 
@@ -104,7 +100,7 @@ class Films {
   }
 
   words() {
-    const frame = Math.floor(this.clock.frame(this.second));
+    const { frame } = this;
     for (const { film, pips, end, now } of this.views) {
       const reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1);
       [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
@@ -123,7 +119,7 @@ class Films {
       this.seek(0);
     }
     const began = performance.now(), view = this.views[this.views.length > 1 && this.turn++ % 3 === 2 ? 1 : 0];
-    for (const { player } of this.views) { player.second = this.second; player.advance(dt); }
+    for (const { player } of this.views) { player.second = this.second; player.advance(Math.min(0.25, dt)); }
     view.since = Math.min(0.5, (view.since ?? 0) + dt); view.player.draw(view.since * (this.views.length > 1 ? 1.5 : 1)); view.since = 0;
     // Without a graphics card the drawing itself is the cost, and only waiting for it tells how much.
     if (this.soft) { const { gl } = view.player.renderer; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
@@ -149,8 +145,7 @@ class Page {
   take(lines, at_once = false) {
     if (!lines.length) return;
     const { story, crowd } = this;
-    const { keep } = (lines.find((l) => l.kind === "start") ?? story.start).settings;
-    for (const line of lines.flatMap((l) => inPieces(l, keep))) {
+    for (const line of lines) {
       story.take(line);
       if (line.kind === "member") {
         if (crowd.round !== line.round) { crowd.begin(line.stage, columnsOf(line)); crowd.round = line.round; }
@@ -235,7 +230,7 @@ class Page {
       if (!this.crowd.busy) crowdAt = now;
       if (past < wait) return;
       before = now;
-      const spent = this.films.tick(Math.min(1, past / 1000));
+      const spent = this.films.tick(Math.min(2, past / 1000));
       // At most 30 pictures a second, and never more than its share of the processor.
       this.cost = this.cost === undefined ? spent : this.cost * 0.9 + spent * 0.1;
       wait = Math.max(32, this.cost / (this.over ? FREE : BUDGET)) - 4;
