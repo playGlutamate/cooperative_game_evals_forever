@@ -14,7 +14,7 @@ New here? [Get the repository](../../../../../README.md#try-it) first: three com
 ```bash
 uv run python -m core.cli play deeproot            # play it in the browser, in 3D
 uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to win
-uv run python -m core.cli train deeproot           # train one yourself, in about four minutes
+uv run python -m core.cli train deeproot           # watch one learn the whole game from nothing, in about 25 minutes
 ```
 
 **[GAME.md](GAME.md) has the goal, the rules and the interface for programs.** In short: nine milestones in a fixed

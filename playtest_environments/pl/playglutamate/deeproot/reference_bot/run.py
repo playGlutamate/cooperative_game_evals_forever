@@ -13,10 +13,10 @@ HERE = Path(__file__).resolve().parent
 REPOSITORY = next(p for p in HERE.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(HERE), str(HERE.parent / "environment"), str(REPOSITORY)]
 
-from bot import Bot  # noqa: E402
 from deeproot.__main__ import write_film  # noqa: E402
 from deeproot.engine import MAX_STEPS, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
+from train_live import bot_for  # noqa: E402
 
 
 def play(
@@ -27,7 +27,7 @@ def play(
     actions: Path | None = None,
 ) -> str:
     numbers = json.loads(checkpoint.read_text(encoding="utf-8")) if checkpoint else None
-    game, bot, start = Game(seed), Bot(numbers), time.perf_counter()
+    game, bot, start = Game(seed), bot_for(numbers), time.perf_counter()
     recorder = Recorder(game) if film else None
     taken, reached = [], []
     while game.status == "playing" and game.step_count < limit:

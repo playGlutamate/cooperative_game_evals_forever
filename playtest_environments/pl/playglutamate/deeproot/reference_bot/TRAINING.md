@@ -14,17 +14,43 @@ The bot has a list of wishes, such as `log`, `stone_pick`, `shut_in_at_night` or
 is still open. At the start the list is made with dice.
 
 **Learned:** which wishes are on the list, in which order, how much of everything, when to eat, hide and rest, how deep to dig
-for ore, and how to move in the fight with the worm. **Written by hand:** how to find a way, how to do each single thing on the
-list, that a wish without success is set aside for a while, and to strike a creature within reach.
+for ore, and how to move in the fight with the worm.
 
-No recipe is given to it. It finds out by trying, and from what the game says when it refuses: after "ingot needs 1 coal", a new
-plan may put coal on its list.
+**Written by hand:** how to find a way, how to do each single thing on the list, that a wish without success is set aside for a
+while, that hunger is about food, that a search in vain is about the depth, and to strike a creature within reach.
 
-A round tries 128 plans in one world, and the best 20 in six more. The best 14 stay, and the others make way for changed copies of
-them. A plan scores 1 for each milestone and 0.25 for each kind of thing that it had for the first time. Once the plans wake the
-worm, some rounds train the fight instead.
+No recipe is given to it. It finds out by trying, and from what the game says when it refuses:
 
-*How far it gets, and how long that takes, is still being measured.*
+- Every round makes about 116 new plans: copies of good ones, changed a little with dice.
+- Each new plan has one life to learn from. After "ingot needs 1 coal", its bot puts coal before the ingot on its list.
+- The best 16 of them, and the 12 plans kept from the round before, then play the same 5 other worlds without changing. The best 12
+  are kept.
+- A plan scores 1 for each milestone, 0.25 for each kind of thing that it had for the first time, and more for hurting the worm and
+  for winning. Dying costs 1.
+- Once the plans wake the worm, some rounds train the fight instead.
+
+### What to expect
+
+We fixed the rules first: random seeds 0, 1 and 2, 25 rounds each, one test each, all reported. Then we took all three on to 30 rounds,
+which is the default now. The test worlds are the same 200 every time, and no training used them:
+
+| `--seed` | Won after 25 rounds | Won after 30 rounds |
+|---|---|---|
+| 0 | 35 | 157 |
+| 1 | 157 | 157 |
+| 2 | 184 | 137 |
+
+On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
+training of the fight. So a plan learned from nothing can come close to ours, but does not do so every time.
+
+- **It takes about 20 minutes** for 25 rounds on four cores, and 25 for 30, with the test. Most milestones come early: after five
+  minutes the three reached 6.7, 6.4 and 5.3 of the 9 on average. Their first wins came after 11, 13 and 14 minutes.
+- **It goes up and down.** Seed 2 fell from 184 to 137 wins in its last five rounds. A round compares plans in 5 worlds, and that is not
+  many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
+- `--rounds 8` is over in about five minutes, and shows most of the way but no win.
+
+[`training/whole_game.json`](training/whole_game.json) has every round of the three, and the numbers of the six bots tested. To see one
+play: `run.py --checkpoint` with its `numbers` in a file.
 
 ## Only the fight
 
