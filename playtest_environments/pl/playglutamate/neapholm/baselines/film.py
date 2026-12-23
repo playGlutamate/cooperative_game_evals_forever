@@ -9,8 +9,8 @@ import argparse
 import json
 from pathlib import Path
 
-from keeper import Island, Job, make_island, order, search
-from neapholm.engine import NAMES, STAGES_PER_SHIP
+from keeper import Island, Job, learn, make_island, order, search
+from neapholm.engine import NAMES, STAGES_PER_SHIP, Craft
 from neapholm.picture import draw_scene, night_sea
 from neapholm.scene import DAY_SEA, paint
 from PIL import Image
@@ -78,7 +78,10 @@ def main() -> None:
                     ships = island.stages // STAGES_PER_SHIP if share == 1 else 0
                     frames.append(shoot(island, DAY_SEA + (tide - DAY_SEA) * share, 0.82 * share, ships))
                     times.append(900 if share == 1 else 130)
-        order(island, Job(job), NAMES.get(tile))
+        if job == Job.LEARN:
+            learn(island, Craft(tile))
+        else:
+            order(island, Job(job), NAMES.get(tile))
     frames.append(shoot(island))
     times.append(2200)
     rest = frames[1:]

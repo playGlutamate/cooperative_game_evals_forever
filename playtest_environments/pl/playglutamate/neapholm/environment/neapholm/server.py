@@ -14,15 +14,16 @@ from interfaces import Action
 from interfaces.serialization import JsonObject
 
 from .engine import (
-    FIELD_FOOD,
     FIELD_TIMBER,
     GOAL,
     HEXES,
     HOUSE_TIMBER,
+    MASTER_NIGHTS,
     STAGE_STONE,
     STAGE_TIMBER,
     STAGES_PER_SHIP,
     Built,
+    Craft,
     Ground,
     Island,
     Job,
@@ -34,6 +35,7 @@ from .engine import (
 from .env import Neapholm
 from .picture import night_sea
 from .scene import DAY_SEA, paint
+from .text import CRAFTS
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -46,6 +48,7 @@ CONTENT_TYPES = {
     ".js": "text/javascript; charset=utf-8",
 }
 REACH = 12
+WITHOUT_TILE = (Job.COMB, Job.LEARN, Job.SLEEP)
 DARK = 0.82
 SOON, IN_TIME = 3, 6
 RISING, STANDING, FALLING = 20, 10, 14
@@ -84,8 +87,12 @@ def next_goal(island: Island) -> str:
     """One thing worth doing next, for somebody who plays for the first time. It is advice, not a rule."""
     if island.over:
         return ""
+    if island.offer:
+        last = island.met == len(MASTER_NIGHTS)
+        what = "You will do without the other one." if last else "The other craft comes back later."
+        return f"choose what the master teaches. {what}"
     fields = sum(t.built is Built.FIELD for t in island.tiles.values())
-    income = fields * FIELD_FOOD
+    income = fields * island.field_food
     danger, at_risk = _first_danger(island)
     # A field is cheap to sow again, so a wall for it may not be worth the work.
     way = (
@@ -98,13 +105,14 @@ def next_goal(island: Island) -> str:
     house, field = f"A house costs {HOUSE_TIMBER} timber.", f"A field costs {FIELD_TIMBER} timber."
     if at_risk and danger - island.night <= SOON:
         return warning
-    if island.food + SOON * (income - island.hands) < 0:
+    dark = island.stages < STAGES_PER_SHIP
+    if island.food + (1 if dark else SOON) * (income - island.hands) < 0:
         return f"more food, before people leave. {field}"
-    if island.stages < STAGES_PER_SHIP:
-        cost = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
-        return (
-            f"light the lamp. {STAGES_PER_SHIP} stages, each {cost} ({island.stages} of {STAGES_PER_SHIP})."
-        )
+    if dark:
+        missing = STAGES_PER_SHIP - island.stages
+        how_many = "One more stage" if missing == 1 else f"{missing} more stages, each"
+        each = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
+        return f"light the old lighthouse. {how_many} for {each}, and ships come."
     if island.timber == 0:
         return "timber for the lamp. It burns 1 a night."
     if island.hands >= GOAL:
@@ -140,7 +148,7 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
     """Everything the page shows. Nothing in this game is hidden."""
     island = game.island
     jobs = {
-        name_of(at): {job.value: refuse(island, job, at) for job in Job if job not in (Job.COMB, Job.SLEEP)}
+        name_of(at): {job.value: refuse(island, job, at) for job in Job if job not in WITHOUT_TILE}
         for at in HEXES
     }
     covered = [
@@ -157,6 +165,14 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "covered": covered,
         "ahead": ahead(island),
         "next": next_goal(island),
+        "crafts": {craft.value: CRAFTS[craft] for craft in Craft},
+        "yields": {
+            "fell": island.fell_timber,
+            "comb": island.comb_timber,
+            "field": island.field_food,
+            "house": island.house_beds,
+            "dyke": island.dyke_rise,
+        },
         "scene": picture_of(island),
     }
 
@@ -203,13 +219,14 @@ class GameServer(ThreadingHTTPServer):
         return view(self.game, self.seed, can_undo=bool(self.past))
 
     def order(self, data: JsonObject) -> JsonObject:
-        name, tile = data.get("name"), data.get("tile")
-        if not isinstance(name, str) or not isinstance(tile, str | None):
-            raise ValueError('expected {"name": string, "tile": string}')
+        name = data.get("name")
+        args = {key: data[key] for key in ("tile", "craft") if key in data}
+        if not isinstance(name, str) or not all(isinstance(value, str) for value in args.values()):
+            raise ValueError('expected {"name": string} with a "tile" or a "craft"')
         before = self.game.state()
         sleeping = name == Job.SLEEP and not self.game.island.over
         frames = nightfall(self.game.island) if sleeping else []
-        result = self.game.step(Action(name, args={} if tile is None else {"tile": tile}))
+        result = self.game.step(Action(name, args=args))
         if result.changed:
             self.past.append(before)
         if sleeping:

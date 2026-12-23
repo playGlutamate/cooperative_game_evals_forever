@@ -14,6 +14,7 @@ from neapholm.engine import (
     NAMES,
     NEIGHBOURS,
     Built,
+    Craft,
     Ground,
     Island,
     Job,
@@ -21,6 +22,7 @@ from neapholm.engine import (
     OrderError,
     Tile,
     flood,
+    learn,
     make_island,
     name_of,
     order,
@@ -242,8 +244,13 @@ def test_the_page_always_has_a_next_goal():
             put(island, "D5", built=Built.HOUSE)
         return next_goal(island)
 
-    assert goal(stages=1).startswith("light the lamp. 3 stages, each 1 timber and 2 stone (1 of 3)")
+    one_more = "light the old lighthouse. One more stage for 1 timber and 2 stone, and ships come."
+    assert goal(stages=2) == one_more
+    assert "2 more stages, each for" in goal(stages=1)
     assert goal(stages=0, food=0).startswith("more food")
+    offer = (Craft.DYKER, Craft.FARMER)
+    assert goal(offer=offer, met=1).endswith("The other craft comes back later.")
+    assert goal(offer=offer, met=3).endswith("You will do without the other one.")
     assert goal(timber=0).startswith("timber for the lamp")
     assert goal().startswith("a bed for the next settler")
     assert goal(beds=True).startswith("food for the next settler")
@@ -253,4 +260,99 @@ def test_the_page_always_has_a_next_goal():
     far = ((1, ""),) * 8 + ((3, ""),)
     grown = {"beds": True, "nights": far, "hands": 1, "food": 90}
     assert goal(**grown).startswith("food for the next settler")
-    assert goal(hands=12, food=90) == "keep all 12 fed and dry until night 9."
+    assert goal(hands=15, food=90) == "keep all 15 fed and dry until night 9."
+
+
+def with_masters(**changes):
+    masters = (Craft.DYKER, Craft.FARMER, Craft.CARPENTER, Craft.FORESTER)
+    stores = {"timber": 40, "food": 200, "stages": 3, "masters": masters}
+    island = flat(nights=((1, ""),) * 20, **(stores | changes))
+    put(island, "D4", built=Built.TOWER)
+    return island
+
+
+def sleep(island, nights):
+    for _ in range(nights):
+        order(island, Job.SLEEP)
+
+
+def test_masters_come_three_times_and_bring_back_what_was_refused():
+    island = with_masters()
+    assert not island.offer
+    sleep(island, 1)
+    assert island.offer == (Craft.DYKER, Craft.FARMER)
+    with pytest.raises(OrderError, match="dyker or farmer"):
+        learn(island, Craft.CARPENTER)
+    learn(island, Craft.FARMER)
+    with pytest.raises(OrderError, match="No master"):
+        learn(island, Craft.DYKER)
+    sleep(island, 5)
+    assert island.offer == (Craft.CARPENTER, Craft.FORESTER)
+    learn(island, Craft.CARPENTER)
+    sleep(island, 6)
+    assert set(island.offer) == {Craft.DYKER, Craft.FORESTER}
+    learn(island, Craft.DYKER)
+    sleep(island, 7)
+    assert not island.offer and island.met == 3 and len(island.known) == 3
+
+
+def test_a_master_waits_and_needs_a_ship():
+    dark = with_masters(timber=0)
+    sleep(dark, 3)
+    assert not dark.offer and dark.met == 0
+    island = with_masters()
+    sleep(island, 9)
+    assert island.offer == (Craft.DYKER, Craft.FARMER) and island.met == 1
+    learn(island, Craft.DYKER)
+    sleep(island, 1)
+    assert island.offer == (Craft.CARPENTER, Craft.FORESTER)
+
+
+def test_what_the_crafts_do():
+    island = flat(timber=9, food=20, known=tuple(Craft), hands=5, idle=5)
+    put(island, "D5", built=Built.HOUSE)
+    put(island, "D4", built=Built.FIELD)
+    put(island, "E4", ground=Ground.WOOD)
+    assert island.beds == 6
+    order(island, Job.DYKE, NAMES["F4"])
+    order(island, Job.FELL, NAMES["E4"])
+    order(island, Job.COMB)
+    assert island.tiles[NAMES["F4"]].height == 4 and island.timber == 9 + 6 + 2
+    order(island, Job.SLEEP)
+    assert island.food == 20 + 3 - 5
+
+
+def test_a_dyke_never_passes_the_top():
+    island = flat(height=5, known=(Craft.DYKER,))
+    order(island, Job.DYKE, NAMES["F4"])
+    assert island.tiles[NAMES["F4"]].height == 6
+    with pytest.raises(OrderError, match="as high as it goes"):
+        order(island, Job.DYKE, NAMES["F4"])
+
+
+BAD_LESSONS = ({}, {"craft": "baker"}, {"craft": 5}, {"craft": ["dyker"]}, {"tile": "E5"})
+
+
+@pytest.mark.parametrize("args", [*BAD_LESSONS, {"craft": "dyker", "tile": "E5"}])
+def test_bad_lessons_change_nothing(args):
+    game = Neapholm()
+    game.island = with_masters(offer=(Craft.DYKER, Craft.FARMER))
+    before = game.state_hash()
+    assert not game.step(Action("learn", args=args)).changed and game.state_hash() == before
+    assert game.step(Action("learn", args={"craft": "dyker"})).changed
+
+
+def test_the_night_says_what_the_dykes_saved():
+    island = flat(height=1, nights=((2, ""),))
+    for at in NEIGHBOURS[MIDDLE]:
+        island.tiles[at] = Tile(3, Ground.GRASS, Built.DYKE)
+    order(island, Job.SLEEP)
+    assert "The dykes kept the sea off the hall at E5." in island.news
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_one_job_lights_the_old_lighthouse(seed):
+    island = make_island(seed)
+    order(island, Job.TOWER, island.tower())
+    order(island, Job.SLEEP)
+    assert island.ships == 1 and island.offer

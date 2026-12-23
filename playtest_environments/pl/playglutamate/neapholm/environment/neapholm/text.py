@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 from . import engine as e
-from .engine import Built, Ground, Hex, Island
+from .engine import Built, Craft, Ground, Hex, Island
 
 LETTERS = {Ground.GRASS: "g", Ground.WOOD: "w", Ground.ROCK: "r", Ground.SHALLOWS: "~"}
 BUILT_LETTERS = {Built.HALL: "H", Built.HOUSE: "h", Built.FIELD: "f", Built.DYKE: "d", Built.TOWER: "T"}
+
+CRAFTS = {
+    Craft.DYKER: f"a day's work raises a dyke by {e.CRAFT_DYKE}",
+    Craft.FARMER: f"every field gives {e.CRAFT_FOOD} food",
+    Craft.CARPENTER: f"every house has {e.CRAFT_BEDS} beds, also those that stand already",
+    Craft.FORESTER: f"a wood gives {e.CRAFT_TIMBER} timber, and the beach {e.CRAFT_COMB}",
+}
+_CRAFT_LINES = "\n".join(f"  {craft:<11}{what}" for craft, what in CRAFTS.items())
+
+_MASTER_NIGHTS = ", ".join(map(str, e.MASTER_NIGHTS[:-1])) + f" and {e.MASTER_NIGHTS[-1]}"
 
 RULES = f"""\
 NEAPHOLM: keep a small island above a rising sea for {e.NIGHTS} nights.
@@ -27,6 +37,14 @@ BY DAY every person does one job:
   tower TILE   add one stage to the lighthouse, for {e.STAGE_TIMBER} timber and {e.STAGE_STONE} stone.
                There is only one lighthouse, on empty grass or bare rock, with {e.MAX_STAGES} stages at most
   sleep        end the day, even if some people are idle
+An old lighthouse with {e.START_STAGES} stages already stands on the island. One more lights the lamp.
+
+THE MASTERS. Three times a master comes ashore, who can teach the whole island one of two crafts for good:
+{_CRAFT_LINES}
+  learn CRAFT  choose. It takes nobody's time, and the master waits as long as you like
+They come with the first ship from night {_MASTER_NIGHTS} on, but never while another is waiting.
+The third brings back the two crafts that you refused. So in the end you know three of the four, and what you
+decide is the order, and which one to do without.
 
 BY NIGHT, in this order:
   1. The tide comes in from the edge of the map. It covers a tile if the tile is lower than the tide AND the
@@ -82,6 +100,19 @@ def tide_table(island: Island) -> str:
     return ", ".join(coming)
 
 
+def _masters(island: Island) -> list[str]:
+    lines = []
+    if island.known:
+        lines.append(f"Crafts you know: {', '.join(island.known)}.")
+    if island.offer:
+        lines.append(f"A master is here. Learn one: {' or '.join(island.offer)}.")
+    for number in range(island.met, len(e.MASTER_NIGHTS)):
+        pair = island.masters[2 * number : 2 * number + 2]
+        teaches = " or ".join(pair) if pair else "one of the two crafts that you refused"
+        lines.append(f"Master to come, from night {e.MASTER_NIGHTS[number]}: {teaches}.")
+    return lines
+
+
 def describe(island: Island) -> str:
     """All there is to know, since nothing is hidden."""
     parts = [*island.news, draw_map(island), LEGEND]
@@ -95,6 +126,7 @@ def describe(island: Island) -> str:
         f"Day {island.night + 1} of {e.NIGHTS}. {island.hands} people ({island.idle} idle), "
         f"{island.beds} beds, {stock}, {built}."
     )
+    parts.extend(_masters(island))
     parts.append(f"Tides, night:height: {tide_table(island)}")
     wet = e.flood(island.tiles, island.nights[island.night].tide)
     land = [at for at in e.HEXES if at in wet and island.tiles[at].ground is not Ground.SHALLOWS]

@@ -1,7 +1,7 @@
 # Neapholm
 
 Three people live on a small island, and the sea is rising. Keep them fed and dry for 24 nights, and light the ships
-home: every ship brings somebody who may stay. You win with 12 people on the last morning.
+home: every ship brings somebody who may stay. You win with 15 people on the last morning.
 
 ![24 days on Neapholm: fields and a lighthouse go up, then a ring of dykes, and the highest tides come in around it](../../../../../docs/media/neapholm.webp)
 
@@ -19,7 +19,12 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed i
 - **Low land can be saved.** The tide covers only what the water can reach. A ring of dykes keeps a field dry that lies
   well below the sea, until there is one gap.
 - **Everybody has one job a day.** A dyke raised today is a field not sown, and gales wear the dykes down again.
-- **The lighthouse is how the island grows.** Ships need the lamp, the lamp needs timber, and settlers need beds and food.
+- **The lighthouse is how the island grows.** One job on the first day lights it. Ships need the lamp, the lamp needs
+  timber, and settlers need beds and food.
+- **Dyker or farmer?** Three times a master comes ashore and teaches the island one of two crafts for good. You know
+  from the first day who will come. The third brings back what you refused, so the question is what comes first, and
+  what you do without. When our search program plays for the best, no craft is clearly the right first one: starting
+  with the wrong one costs it about 1 of 20 people.
 
 The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/text.py`. The numbers are at the top of
 `neapholm/engine.py`.
@@ -30,6 +35,7 @@ The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/te
 |---|---|---|---|
 | Give a job on a tile | Click the tile, then the job | Arrow keys, then 1 to 6: each job keeps its number | `fell` `quarry` `field` `house` `dyke` `tower` with `tile` |
 | Comb the beach | Button | C | `comb` |
+| Learn a craft from a master | Button on the card | Tab to it | `learn` with `craft` |
 | End the day | Sleep button | Space | `sleep` |
 | See what a night would cover | Point at it in the tide table | Tab to it | |
 | Undo, on the page only | Button | Z | |
@@ -61,7 +67,7 @@ The server listens on 127.0.0.1 only and refuses requests from other sites.
 | Request | Response |
 |---|---|
 | `GET /api/view` | The state, the jobs open on each tile, and the drawing |
-| `POST /api/order` with `{"name": "field", "tile": "D6"}` | `changed`, `message`, the new view, and the frames of the night |
+| `POST /api/order` with `{"name": "field", "tile": "D6"}` or `{"name": "learn", "craft": "farmer"}` | `changed`, `message`, the new view, and the frames of the night |
 | `POST /api/undo` with `{}` | The view one order earlier |
 | `POST /api/reset` with `{"seed": 7}` | The view of a new island |
 | `GET /api/frame.png` | The island as a picture |

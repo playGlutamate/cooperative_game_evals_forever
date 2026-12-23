@@ -7,8 +7,7 @@ import random
 import sys
 import time
 
-from keeper import Game, play, random_style, score, vary
-from neapholm.engine import name_of
+from keeper import Game, play, random_style, say, score, vary
 from neapholm.env import from_json
 
 START = time.monotonic()
@@ -16,7 +15,7 @@ SECONDS = 7.0
 
 
 def show(game: Game) -> None:
-    print(json.dumps([job if at is None else f"{job} {name_of(at)}" for job, at in game.orders]), flush=True)
+    print(json.dumps([say(order) for order in game.orders]), flush=True)
 
 
 def main() -> None:

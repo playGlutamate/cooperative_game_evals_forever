@@ -13,16 +13,19 @@ from neapholm.engine import (
     MAX_STAGES,
     NEIGHBOURS,
     Built,
+    Craft,
     Ground,
     Hex,
     Island,
     Job,
     flood,
+    learn,
+    name_of,
     order,
     refuse,
 )
 
-type Order = tuple[Job, Hex | None]
+type Order = tuple[Job, Hex | Craft | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +37,8 @@ class Style:
     look_ahead: int = 3
     spare_food: float = 1.0
     people: int = 14
+    # Which craft to learn when there is a choice, the best first.
+    crafts: tuple[Craft, ...] = tuple(Craft)
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +76,7 @@ def choose_patch(start: Island, rng: random.Random, size: int) -> frozenset[Hex]
     return best
 
 
-def next_order(island: Island, style: Style) -> Order:
+def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
     """The most pressing job right now."""
     tiles, left = island.tiles, len(island.nights) - island.night
     edge = edge_of(style.patch)
@@ -108,7 +113,7 @@ def next_order(island: Island, style: Style) -> Order:
     outer = [at for at in grass if at not in style.patch and at not in wall]
     inner = [at for at in grass if at in style.patch]
 
-    income = 2 * fields
+    income = island.field_food * fields
     hungry = (
         island.food + income * left < island.hands * left * style.spare_food + 2 or income < island.hands - 1
     )
@@ -149,12 +154,24 @@ def next_order(island: Island, style: Style) -> Order:
 def play(start: Island, style: Style) -> Game:
     island, orders = start.copy(), []
     while not island.over:
+        if island.offer:
+            craft = min(island.offer, key=style.crafts.index)
+            learn(island, craft)
+            orders.append((Job.LEARN, craft))
         job, at = next_order(island, style) if island.idle else (Job.SLEEP, None)
         if refuse(island, job, at):
             job, at = Job.COMB, None
         order(island, job, at)
         orders.append((job, at))
     return Game(island, tuple(orders))
+
+
+def say(order: Order) -> str:
+    """The order as a player would write it."""
+    job, what = order
+    if what is None:
+        return str(job)
+    return f"{job} {what if isinstance(what, Craft) else name_of(what)}"
 
 
 def score(game: Game) -> tuple[int, int, int]:
@@ -164,8 +181,8 @@ def score(game: Game) -> tuple[int, int, int]:
 def random_style(start: Island, rng: random.Random) -> Style:
     patch = choose_patch(start, rng, rng.randrange(5, 18))
     sites = [at for at in patch if at != (0, 0)] or [(1, 0)]
-    site = max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
-    return vary(Style(patch, site), rng)
+    site = start.tower() or max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
+    return vary(Style(patch | {site}, site), rng)
 
 
 def vary(style: Style, rng: random.Random) -> Style:
@@ -175,5 +192,6 @@ def vary(style: Style, rng: random.Random) -> Style:
         stages=rng.choice((3, 3, 6, 6, 9, 12)),
         look_ahead=rng.randrange(1, 7),
         spare_food=rng.choice((0.5, 0.7, 0.85, 1.0, 1.2)),
-        people=rng.randrange(5, 30),
+        people=rng.randrange(5, 40),
+        crafts=tuple(rng.sample(list(Craft), len(Craft))),
     )

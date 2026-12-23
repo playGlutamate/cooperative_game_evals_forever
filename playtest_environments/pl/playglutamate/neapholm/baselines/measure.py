@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from statistics import mean, median
 
-from keeper import HEXES, Job, make_island, order, play, random_style, refuse, score, vary
+from keeper import HEXES, Job, learn, make_island, order, play, random_style, refuse, score, vary
 from neapholm.engine import GOAL
 
 
@@ -20,11 +20,14 @@ def at_random(seed: int, luck: int) -> int:
     """Any job that is possible now, then any tile for it."""
     rng, island = random.Random(luck), make_island(seed)
     while not island.over:
+        if island.offer:
+            learn(island, rng.choice(island.offer))
         options = {
             job: tiles
             for job in Job
             if (tiles := [at for at in HEXES if not refuse(island, job, at)])
             and (job is not Job.SLEEP or island.idle == 0)
+            and job is not Job.LEARN
         }
         job = rng.choice(list(options))
         order(island, job, rng.choice(options[job]))

@@ -43,6 +43,13 @@ footer { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; 
 #menu button:hover:not(:disabled) { background: #e9e0c8; }
 #menu button small { font-size: 13px; text-align: right; }
 #menu p { margin: 4px 8px 6px; color: var(--faint); font-size: 14px; }
+#master { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); width: min(560px, 94vw); padding: 16px 20px 18px; border-radius: 16px; background: var(--paper); box-shadow: 0 14px 50px #06202c99; text-align: center; }
+#master h2 { font-size: 23px; } #master p { margin: 4px 0 12px; color: var(--faint); }
+#master div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#master button { background: var(--ink); color: var(--paper); padding: 12px; font-size: 18px; text-transform: capitalize; }
+#master button:hover { background: #2a4557; } #master button small { margin-top: 3px; font-size: 13px; color: #c3d2d4; text-transform: none; }
+#master #later { margin-top: 10px; padding: 4px 10px; background: none; color: var(--faint); font-size: 14px; text-transform: none; }
+#master.folded { width: auto; padding: 8px 18px; cursor: pointer; } #master.folded > :not(h2) { display: none; } #master.folded h2 { font-size: 17px; }
 dialog { border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); max-width: 560px; padding: 28px 32px; box-shadow: 0 20px 80px #06202caa; }
 dialog::backdrop { background: #0a283666; }
 dialog h2 { font-size: 27px; line-height: 1.15; }
@@ -69,5 +76,6 @@ dialog button:first-child:hover { background: #2a4557 !important; }
   #tides { flex: 0 1 90px; min-height: 60px; gap: 1px; } .night { font-size: 9px; } .night b { font-size: 10px; } .gale { font-size: 10px; }
   #acts { flex-wrap: wrap; gap: 6px; } #plan { flex: 1 1 100%; font-size: 12px; } #plan b { font-size: 13px; } #acts button { flex: 1; padding: 7px 8px; font-size: 13px; white-space: normal; }
   #news { left: 12px; right: 256px; bottom: 8px; width: auto; max-width: none; transform: none; font-size: 13px; }
+  #master { top: 48px; left: 12px; transform: none; width: calc(100vw - 268px); padding: 10px 12px; } #master h2 { font-size: 18px; } #master p { display: none; } #master button { font-size: 15px; padding: 8px; }
   dialog { padding: 16px 20px; max-height: 94vh; } dialog h2 { font-size: 20px; }
 }

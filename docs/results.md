@@ -63,7 +63,7 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
-| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
+| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 15 people | Not run yet | Not run yet |
 | [`plan_every_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island) | Write a program that plans all 24 days for islands it has never seen, in 10 seconds each | Not run yet | Not run yet |
 
 ## Deeproot

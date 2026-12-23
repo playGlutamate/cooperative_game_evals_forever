@@ -15,7 +15,7 @@ You have Python 3.12 with its standard library only, one CPU, 768 MB of memory a
 
 - It reads one line of JSON from standard input: a new island, as `to_json(make_island(seed))` in `neapholm/env.py`
   writes it. `from_json` turns it back into an island.
-- It prints a plan on one line: a JSON list of orders such as `["field D5", "comb", "sleep"]`, at most 1200 of them.
+- It prints a plan on one line: a JSON list of orders such as `["field D5", "comb", "sleep", "learn farmer"]`, at most 1200 of them.
 - It may print better plans later, each on a line of its own. **The last complete line counts**, also if the program is
   stopped because its time is up. End every plan with a new line and flush it. If the last complete line is not a valid
   plan, the island gets no plan at all, whatever came before it. Printing more than 4 MB raises an error in your program.
@@ -31,7 +31,7 @@ threads or other processes. Only the folder `/workspace/planner` is there, and i
 is not there**: if your program needs any of it, put a copy into your folder, up to 200 files and 20 MB together.
 
 An island counts as many people as wake up there after the 24th night, and 0 if nobody does. **You pass if the 12
-islands have 10 people or more on average and at least one of them has 12, which wins that game.** The reward is that average, out of 20.
+islands have 15 people or more on average.**  The reward is that average, out of 30.
 
 The grader's computer may be slower than this one, so leave some room. Nobody will tell you how well you are doing: make
 islands of your own and measure.

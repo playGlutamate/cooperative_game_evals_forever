@@ -14,8 +14,8 @@ Deeproot's [`build_the_bot`](../../../deeproot/derived_tasks/build_the_bot) and 
 |---|---|
 | Tools | `bash` in a container with the game's rules and Python 3.12 |
 | Collected | The folder `planner/` |
-| Pass | 10 people or more on the last morning, on average over the 12 hidden islands, and one island with 12, which wins its game |
-| Reward | That average, out of 20 |
+| Pass | 15 people or more on the last morning, on average over the 12 hidden islands. 15 is also what wins one game |
+| Reward | That average, out of 30 |
 | Verdict | People, nights, ships and skipped orders for each island, and the best game as a replay |
 
 The program runs as a user without rights in a jail that holds neither the game nor the seeds. The last plan it printed
@@ -28,13 +28,14 @@ On islands 1000 to 1047, which are not the hidden ones, from
 
 | Planner | People, on average | Worst and best island |
 |---|---|---|
-| Any possible job, at random | 0.8 | |
-| The [keeper](../../baselines/keeper.py), which builds rings of dykes, with random settings | 1.4 | 0 and 5 |
-| The best of 0.5 seconds of such games | 6.7 | 0 and 13 |
-| The best of 2 seconds | 9.6 | 3 and 15 |
-| The best of 7 seconds | 12.0 | 6 and 19 |
+| Any possible job, at random | 1.1 | |
+| The [keeper](../../baselines/keeper.py), which builds rings of dykes, with random settings | 1.7 | 0 and 9 |
+| The best of 0.5 seconds of such games | 12.6 | 3 and 21 |
+| The best of 2 seconds | 17.4 | 9 and 24 |
+| The best of 7 seconds | 20.0 | 15 and 26 |
 
-The reference solution is the last of these. On the hidden islands it kept 11.8 on average. We do not know the most that is
+The reference solution is the last of these, and kept 20.3 on average on the hidden islands. The mark is well below
+that, so that a slow computer does not fail a good program. We do not know the most that is
 possible. Search times depend on the computer, so your numbers will differ a little. No model has run this task yet.
 
 ```bash
