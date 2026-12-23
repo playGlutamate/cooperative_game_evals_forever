@@ -96,7 +96,7 @@ a key into the chat, and never write one into a file.
 
 ## 7. Change something
 
-To add a game, [docs/first-task.md](docs/first-task.md) leads you through it in eight small steps. It starts with the commands
+To add a game, [docs/first-task.md](docs/first-task.md) leads you through it in nine small steps. It starts with the commands
 below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
 
 ```bash
