@@ -47,6 +47,105 @@ def test_a_new_game_passes_the_linter_and_its_own_tests(empty, name):
         assert done.returncode == 0, done.stdout + done.stderr
 
 
+def run_tests(root, folder):
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST")}
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", str(folder)]
+    done = subprocess.run(command, cwd=root, env=clean, capture_output=True, encoding="utf-8")
+    return done.returncode, done.stdout + done.stderr
+
+
+EVERY_SEED = """
+from {game}.env import {name}
+
+from interfaces import Action, Status
+
+
+def test_every_seed_can_be_won():
+    for seed in range(20):
+        game = {name}()
+        game.reset(seed)
+        for x, y in game.state()["stones"]:
+            while (at := game.state()["player"]) != [x, y]:
+                way = "right" if at[0] < x else "left" if at[0] > x else "down" if at[1] < y else "up"
+                game.step(Action(way))
+        assert game.status() is Status.WON
+"""
+
+
+def every_seed_can_be_won(root, environment, name):
+    """In a process of its own, for a game that still has the stones of the example."""
+    text = EVERY_SEED.format(game=environment.parent.name, name=name)
+    (environment / "tests" / "test_every_seed.py").write_text(text, encoding="utf-8")
+    code, said = run_tests(root, environment / "tests" / "test_every_seed.py")
+    assert code == 0 and "1 passed" in said, said
+
+
+def test_every_seed_of_a_new_game_can_be_won(empty):
+    folder, _ = scaffold.create("someone/stone_seeds")
+    every_seed_can_be_won(empty, folder.parent.parent / "environment", "StoneSeeds")
+
+
+OTHER_RULES = '''"""Light three lamps. Nothing is left of the example."""
+
+from interfaces import Action, GameEnvironment, Status, StepResult
+
+
+class LampRow(GameEnvironment):
+    def __init__(self):
+        self.reset()
+
+    def reset(self, seed=0):
+        self._lit = 0
+        return self.state()
+
+    def step(self, action: Action):
+        if action.name not in self.action_names():
+            raise ValueError(action.name)
+        if action.name == "fly" and self._lit < 3:
+            self._lit += 1
+        return StepResult(self.state(), self.status(), True, "")
+
+    def state(self):
+        return {"lit": self._lit}
+
+    def load_state(self, state):
+        self._lit = state["lit"]
+
+    def status(self):
+        return Status.WON if self._lit == 3 else Status.PLAYING
+
+    def action_names(self):
+        return ("wait", "fly")
+
+    def render_png(self):
+        from core.brush import Board
+
+        return Board(3, 1, "#000000").png()
+'''
+
+
+def test_after_new_rules_the_tests_say_which_file_to_change(empty):
+    folder, _ = scaffold.create("someone/lamp_row")
+    environment = folder.parent.parent / "environment"
+    (environment / "lamp_row" / "env.py").write_text(OTHER_RULES, encoding="utf-8")
+    code, said = run_tests(empty, environment)
+    assert code == 0, said
+
+    code, said = run_tests(empty, folder)
+    assert code == 1 and "task/solution/actions.json does not win your game" in said
+    sentence = (
+        "progress() in task/shared/win_lamp_row_rules.py does not fit the game's state(): KeyError: 'found'"
+    )
+    assert sentence in said and "Traceback" not in said
+
+    rules = folder / "task" / "shared" / "win_lamp_row_rules.py"
+    rules.write_text(rules.read_text("utf-8").replace('state["found"]', 'state["lit"]'), encoding="utf-8")
+    solution = [{"tool": "act", "arguments": {"actions": ["fly"] * 3}}]
+    (folder / scaffold.SOLUTION).write_text(json.dumps(solution), encoding="utf-8")
+    code, said = run_tests(empty, folder.parent.parent)
+    assert code == 0, said
+
+
 @needs_docker
 def test_a_new_game_passes_check_in_the_real_containers(empty):
     folder, new_game = scaffold.create("someone/stone_walk")

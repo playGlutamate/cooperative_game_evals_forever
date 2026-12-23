@@ -179,7 +179,7 @@ You should see two lines that start with `ok`. If not, the line says which field
 
 ## 4. Replace what still talks about stones
 
-Four more files know the old game, so until you have changed them `pytest` and `check` fail. First its test. Keep the first check and write what must be true of yours:
+Three more files know the old game, so until you have changed them `pytest` and `check` fail. But first, test your own. Keep the first check and write what must be true of yours:
 
 `playtest_environments/ad/ada/marble_tray/environment/tests/test_marble_tray.py`
 
