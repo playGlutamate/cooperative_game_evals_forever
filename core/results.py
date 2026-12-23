@@ -24,6 +24,7 @@ PAGE = REPO / "docs" / "results.md"
 COMMAND = "uv run python -m core.cli results"
 START, END = "<!-- tasks: {} -->", "<!-- end of tasks -->"
 BLOCK = re.compile(r"<!-- tasks: (\S+) -->\n(.*?)<!-- end of tasks -->", re.DOTALL)
+MARKDOWN = re.compile(r"[\\`*_\[\]!~]")
 CLAUDE = re.compile(r"claude-([a-z]+)-(\d+)-(\d+)")
 
 
@@ -35,8 +36,10 @@ def _model(player: PlayerModel) -> str:
 
 
 def _plain(text: str) -> str:
-    """Words from a record, so that nothing in them can end a cell or become a tag."""
-    return escape(" ".join(text.split()), quote=False).replace("|", "&#124;")
+    """Words from a record, shown as they are: no tag, link, picture or bold type, and no new cell."""
+    text = MARKDOWN.sub(r"\\\g<0>", escape(" ".join(text.split()), quote=False))
+    # GitHub also makes links out of bare addresses.
+    return text.replace("|", "&#124;").replace("://", "&#58;//").replace("www.", "www&#46;")
 
 
 def _players(record: RolloutRecord) -> tuple[PlayerModel, ...]:

@@ -78,6 +78,33 @@ def test_outside_agents_are_marked_and_cannot_break_the_table(catalog):
     assert "a &#124; &lt;b&gt; c" in row(table(match, DUEL), "head_to_head")
 
 
+@pytest.mark.parametrize(
+    ("summary", "shown"),
+    [
+        ("[free](https://bad.example)", r"\[free\](https&#58;//bad.example)"),
+        ("![](https://bad.example/x.png)", r"\!\[\](https&#58;//bad.example/x.png)"),
+        ("**passed**, `x` _y_ ~~z~~", r"\*\*passed\*\*, \`x\` \_y\_ \~\~z\~\~"),
+        (r"\[a](b) www.bad.example", r"\\\[a\](b) www&#46;bad.example"),
+        ("<!-- end of tasks -->", r"&lt;\!-- end of tasks --&gt;"),
+    ],
+)
+def test_a_summary_is_only_words(catalog, summary, shown):
+    changed = with_records(
+        catalog, "play_visual", lambda r: replace(r, verdict=replace(r.verdict, summary=summary))
+    )
+    cell = row(table(changed, CARROT), "play_visual")
+    assert f"failed, {shown} (" in cell
+    assert summary not in cell
+
+
+def test_a_model_name_is_only_words(catalog):
+    def change(record):
+        return replace(record, players=(PlayerModel("[x](https://bad.example)", harness="openai-chat"),))
+
+    cell = row(table(with_records(catalog, "play_visual", change), CARROT), "play_visual")
+    assert r"\[x\](https&#58;//bad.example) (openai-chat)" in cell
+
+
 def test_words_around_the_tables_stay(catalog):
     text = f"before\n{START.format(CARROT)}\nold\n{END}\nafter\n"
     new = fill(text, catalog)
