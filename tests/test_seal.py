@@ -1,6 +1,7 @@
 """A game must not change unseen under tasks that have rollouts."""
 
 import json
+import re
 
 import pytest
 
@@ -20,9 +21,10 @@ def test_no_game_has_changed_under_its_posted_rollouts():
 def test_every_dockerfile_is_understood():
     """Tasks whose Dockerfile names the environment must have copied files, or a change would go unseen."""
     for task in all_tasks():
-        marker = task.environment_dir.relative_to(ENVIRONMENTS.parent).as_posix()
-        named = any(marker in f.read_text("utf-8") for f in task.directory.rglob("Dockerfile"))
-        assert bool(seal.copied_files(task.path, task.environment_dir)) == named, task.id
+        text = "".join(f.read_text("utf-8") for f in task.directory.rglob("Dockerfile"))
+        named = set(re.findall(rf"{ENVIRONMENTS.name}/([^/\s]+/[^/\s]+/[^/\s]+)/environment\b", text))
+        copied = {f.relative_to(ENVIRONMENTS).parts[:3] for f in seal.copied_files(task.path)}
+        assert {"/".join(parts) for parts in copied} == named, task.id
 
 
 @pytest.fixture
@@ -65,6 +67,24 @@ def test_only_the_files_that_a_task_copies_count(game):
     assert seal.problem(environment) is None
     (environment / "counter" / "new.py").write_text("", "utf-8")
     assert "the change, or raise" in seal.problem(environment)
+
+
+def test_files_of_another_game_count_too(game):
+    environment = game.environment
+    seal.seal(environment)
+    before = seal.digest(game.task.path, environment)
+    other = environment.parent.parent / "other_game" / "environment" / "counter"
+    other.mkdir(parents=True)
+    (other / "rules.py").write_text("ONE = 1\n", "utf-8")
+    assert seal.digest(game.task.path, environment) == before  # not copied yet
+
+    home = other.relative_to(environment.parents[4]).as_posix()
+    dockerfile = game.task.directory / "verifier" / "Dockerfile"
+    dockerfile.write_text(dockerfile.read_text("utf-8") + f"COPY {home}/rules.py /other/\n", "utf-8")
+    first = seal.digest(game.task.path, environment)
+    (other / "rules.py").write_text("ONE = 2\n", "utf-8")
+    assert len({before, first, seal.digest(game.task.path, environment)}) == 3
+    assert "of this game or another" in seal.problem(environment)
 
 
 def test_a_change_needs_a_new_version_and_ends_the_old_rollouts(game):
