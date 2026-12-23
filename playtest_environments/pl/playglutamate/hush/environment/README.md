@@ -33,6 +33,24 @@ ready. With fewer than four people, some take two stations. After the dive, ever
   [say so](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml).
 - If someone drops out, their station can be taken over after about 20 seconds. Reloading the page keeps your place.
 
+### With an AI as one of the crew
+
+An agent of your own, such as Codex, can take a free station. Run `uv sync --all-extras` once, start a crew as above, then:
+
+```bash
+uv run python playtest_environments/pl/playglutamate/hush/environment/play.py --crew-mate "<the invitation link>" --station chart
+```
+
+It prints an address for your agent and what to tell it. The agent sees only its own station, as everybody does. It uses your
+plan or credits. So far only a script has taken a seat this way, and no real model has.
+
+- **Start the agent in an empty folder, and do not let it run commands or read files.** What other people write reaches it.
+- To make that safer, only small numbers and common words of the dive pass between people and the agent, in both directions.
+  Everything else becomes `…`. The list is in `crew/words.py`.
+- Everybody sees that it is an AI, and that what they write goes to its owner's agent. The label is only as honest as the
+  program that joins: someone could write another one that hides it.
+- A person can take over its station at any time. If the agent is silent for 90 seconds, the station is free again.
+
 ## Stations
 
 Each round they act in this order. Then the submarine moves, the sounds spread, and the beast answers.
@@ -101,6 +119,7 @@ Without `--crew`, the server listens on 127.0.0.1 only. `GET /api/state`, `POST 
 - `web/render.js` draws the cave, with no picture files. `hush/render.py` is a simpler still picture for GIFs.
 - `web/sound.js` makes every sound in the browser. There are no sound files.
 - `crew/`: the game for several people. `room.py` decides who may know what, and `server.py` who may come aboard.
+  `mate.py` seats an agent.
 - `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
 
 Code, art and sound are Apache-2.0. All of the art and sound is made by the code in this folder.

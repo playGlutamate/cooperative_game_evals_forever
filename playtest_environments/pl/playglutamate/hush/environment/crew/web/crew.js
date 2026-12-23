@@ -65,16 +65,18 @@ const element = (name, text, attributes = {}) => {
   Object.entries(attributes).forEach(([key, value]) => made.setAttribute(key, value));
   return made;
 };
-const person = (number) => view.people.find((p) => p.number === number);
+const person = (number) => view.people.find((p) => p.number === number) ?? null;
+/** The badge comes from the server and not from the name, so nobody can put it on or take it off. */
+const called = ({ number, name, agent }) => (number === view.you ? "you" : (agent ? "AI " : "") + name);
 
 function showLobby() {
   $("#seats").replaceChildren(...Object.entries(STATIONS).map(([station, [name, what]]) => {
     const holder = view.seats[station] === null ? null : person(view.seats[station]);
     const mine = holder?.number === view.you;
     const button = element("button", "", { type: "button", "data-station": station, "aria-pressed": String(mine) });
-    const who = mine ? "You" : holder ? holder.name + (holder.away ? " (away)" : "") : "Free";
+    const who = mine ? "You" : holder ? called(holder) + (holder.away ? " (away)" : "") : "Free";
     button.append(element("b", name), element("span", who), element("small", what));
-    button.disabled = Boolean(holder) && !mine && !holder.away;
+    button.disabled = Boolean(holder) && !mine && !holder.away && !holder.agent;
     button.onclick = () => act("sit", { station });
     return button;
   }));
@@ -85,11 +87,13 @@ function showCrew() {
   $("#crew").replaceChildren(...Object.entries(STATIONS).map(([station, [name]]) => {
     const holder = person(view.seats[station]);
     const ready = view.ready.includes(station);
-    const box = element("div", `${name}: ${holder.number === view.you ? "you" : holder.name}`, { "data-station": station });
-    box.className = holder.away ? "is-away" : ready ? "is-ready" : "";
+    const box = element("div", "", { "data-station": station });
+    box.append(element("span", `${name}: ${holder ? called(holder) : "nobody"}`));
+    const gone = !holder || holder.away;
+    box.className = gone ? "is-away" : ready ? "is-ready" : "";
     box.title = ready ? "Ready" : "Not ready";
-    if (holder.away && holder.number !== view.you) {
-      box.append(" ", element("button", "Take over", { type: "button" }));
+    if (gone && holder?.number !== view.you || holder?.agent) {
+      box.append(element("button", "Take over", { type: "button" }));
       box.lastChild.onclick = () => act("sit", { station });
     }
     return box;
@@ -197,6 +201,7 @@ function showChat() {
     line.append(element("b", `${name}: `), text);
     return line;
   });
+  $("#agents").hidden = !view.people.some((p) => p.agent);
   $("#chat").replaceChildren(...lines);
   $("#chat").scrollTop = $("#chat").scrollHeight;
 }
