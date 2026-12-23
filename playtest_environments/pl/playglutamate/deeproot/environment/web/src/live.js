@@ -5,7 +5,7 @@
 const PACE_LIVE = 0.15; // seconds that one step takes to show
 const EYES = 1; // the game measures reach from this height above the feet
 const HINTS = {
-  wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft planks, then a workbench.",
+  wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft a workbench.",
   stone_tools: "Put the workbench down. Craft a wooden pick, mine stone, then craft a stone pick.",
   first_night: "Live to see the dawn. Light keeps husks away, and so do walls.",
   iron: "Craft a furnace. Iron lies deep, and so does the coal that smelts it.", armour: "Craft an iron helm, plate and boots.",
@@ -281,10 +281,17 @@ class Live extends Player {
 
   #tell(text) { this.say.textContent = text; this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
 
+  // What to do for the first workbench, in the numbers of the server.
+  #hint(next) {
+    const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0];
+    if (next !== "workbench" || have >= needed) return HINTS[next];
+    return recipe(name).ready ? `Craft planks: ${have} of ${needed}.` : `Cut one more log: ${have} of ${needed} planks.`;
+  }
+
   #showNews() {
     const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
     if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1));
-    this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : HINTS[next])] : []));
+    this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
     if (status !== "playing" && this.end.hidden) {
       const by = this.film.events.findLast((e) => e.kind === "death")?.name;
       this.end.children[0].textContent = status === "won" ? "The tree blooms" : "The keeper falls";
