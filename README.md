@@ -23,7 +23,8 @@ New here? Read the [constitution](CONSTITUTION.md), the prompt this project bega
 You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
 
 ```bash
-git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
+git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
+cd cooperative_game_evals_forever
 uv sync --all-extras
 uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
@@ -35,6 +36,9 @@ uv run python -m core.cli replay    # watch the four agents above solve it toget
 uv run python -m core.cli play      # play that level yourself
 uv run python -m core.cli gallery   # or see every game on one page, and start it from there
 ```
+
+On Windows, clone into a short folder such as `C:\src`, because some recorded attempts have long names. We have run
+all of this on Linux only so far. Windows and macOS should work, and if something does not, please open an issue.
 
 Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 
@@ -87,6 +91,7 @@ These are programs, not models. The rules are in the [game's README](playtest_en
 | [`two_bots_one_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into two that win together: one opens the worm's shell, the other strikes. They must win 17 of 40 hidden worlds | |
 | [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
 | [`what_went_wrong`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
+| [`twelve_wells`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells) | As a team of four, find water in twelve fields with few readings each, relying on what the others report | |
 | [`draw_the_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world) | Write a program that draws any world from any camera by an exact rule. 98% of the pixels must be right in 18 of 20 hidden pictures | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="240" alt="Four pictures in flat colours: an island from above, a lake, a glowing cave and a wood"> |
 
 No model has been run on these tasks yet.

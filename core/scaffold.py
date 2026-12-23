@@ -88,7 +88,8 @@ def create(name: str) -> tuple[Path, bool]:
         files[folder / SOLUTION] = "[]\n"
     for path, text in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        # Not the line ends of Windows: they would change the hash of a task, and stop its shell scripts.
+        path.write_text(text, encoding="utf-8", newline="\n")
     return folder, new_game
 
 

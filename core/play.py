@@ -82,6 +82,9 @@ def cmd_play(args: argparse.Namespace) -> bool:
     elif not _has_page(script):
         options = []
     else:
+        if args.port and listening(args.port):
+            # On Windows two programs can hold one port, so the game itself would not notice.
+            raise UsageError(f"port {args.port} is already in use. Try another with --port, or leave it out")
         port = args.port or free_port()
         options = ["--port", str(port)]
         if not args.no_open:

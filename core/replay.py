@@ -8,6 +8,7 @@ import io
 import json
 import math
 import mimetypes
+import os
 import re
 import webbrowser
 from collections.abc import Iterator, Sequence
@@ -220,7 +221,10 @@ def make_server(html: str, port: int = 0) -> HTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             """Requests for one local page are not worth printing."""
 
-    return HTTPServer(("127.0.0.1", port), Page)
+    class Server(HTTPServer):
+        allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
+
+    return Server(("127.0.0.1", port), Page)
 
 
 def find_film(name: str) -> tuple[Player, Path] | None:

@@ -28,6 +28,10 @@ images = true
 title = "Multi-agent coordination and swarms"
 description = "Separate agents reach a shared goal that none of them could reach alone."
 
+[capabilities.weighing_reports]
+title = "Weighing reports"
+description = "Notice that a source is unreliable, find out which one and when, and still reach the goal."
+
 [capabilities.long_horizon_gui_computer_use]
 title = "Long-horizon GUI computer use"
 description = "Operate a program over many steps from pixels, using a mouse or keyboard."

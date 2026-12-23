@@ -42,7 +42,9 @@ def follow(root):
                 words = shlex.split(command)
                 assert words[:2] == ["uv", "run"]
                 words = words[3:] if words[2] == "python" else ["-m", *words[2:]]
-                done = subprocess.run([sys.executable, *words], cwd=root, capture_output=True, text=True)
+                done = subprocess.run(
+                    [sys.executable, *words], cwd=root, capture_output=True, encoding="utf-8"
+                )
                 assert done.returncode == 0, f"{command}\n{done.stdout}{done.stderr}"
                 printed[command] = done.stdout
     return printed

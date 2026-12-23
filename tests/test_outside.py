@@ -193,7 +193,9 @@ def test_ctrl_c_grades_what_there_is():
         "--model",
         "none",
     ]
-    with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, text=True, env=os.environ) as process:
+    with subprocess.Popen(
+        command, cwd=REPO, stdout=subprocess.PIPE, encoding="utf-8", env=os.environ
+    ) as process:
         address = next(line.strip() for line in process.stdout if line.startswith("  http"))
 
         async def begin():
@@ -206,3 +208,24 @@ def test_ctrl_c_grades_what_there_is():
     assert process.returncode == 0
     assert "fail playglutamate/carrot_count_sheep_level_1/basic_play_test none" in rest
     shutil.rmtree(Path(rest.splitlines()[-1].strip()).parent)
+
+
+def test_ctrl_c_ends_an_attempt_on_windows_too():
+    """Its event loop takes no signal handlers, which a loop that refuses them stands in for."""
+
+    async def wait_for_the_key():
+        over, loop = asyncio.Event(), asyncio.get_running_loop()
+
+        def refuse(*_):
+            raise NotImplementedError
+
+        loop.add_signal_handler = refuse
+        outside._on_interrupt(loop, over.set)
+        loop.call_later(0.05, signal.raise_signal, signal.SIGINT)
+        await asyncio.wait_for(over.wait(), 5)
+
+    before = signal.getsignal(signal.SIGINT)
+    try:
+        asyncio.run(wait_for_the_key())
+    finally:
+        signal.signal(signal.SIGINT, before)
