@@ -100,7 +100,7 @@ With two players, the worm's shell opens only while one holds the glowing root, 
 that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
 before either pair had played it, and each shows a part of its own fight.
 
-Or train the bot yourself, and watch it learn while it does. This took three minutes on four cores, and needs no Docker, key or
+Or train the bot yourself, and watch it learn while it does. This took three and a half minutes on four cores, and needs no Docker, key or
 account:
 
 ```bash

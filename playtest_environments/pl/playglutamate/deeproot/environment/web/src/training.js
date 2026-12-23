@@ -189,7 +189,7 @@ class Page {
   curve() {
     const { rounds, start, test, last } = this.story, box = $("chart");
     if (!rounds.length || !box.clientWidth) return;
-    const { games, seeds: [from, to] } = rounds[0].check, most = Math.max(start.rounds, last.round), wide = box.clientWidth, high = box.clientHeight, left = 26, right = 16, top = 24, bottom = 22;
+    const { games, seeds: [from, to] } = rounds[0].check, most = Math.max(start.rounds, last.round), wide = box.clientWidth, high = box.clientHeight, left = 26, right = 16, top = 34, bottom = 22;
     $("curve-note").textContent = `After each round the bot plays the same ${games} worlds, ${from} to ${to}. Training never does. With so few worlds, a few wins more or less are chance.`;
     $("curve-note").hidden = Boolean(test);
     const x = (n) => left + (n / most) * (wide - left - right), y = (w) => high - bottom - (w / games) * (high - top - bottom);
@@ -208,7 +208,9 @@ class Page {
       svg.append(hit);
     }
     const at = x(last.round), end = at > wide - 90, falls = rounds.length > 1 && rounds.at(-2).check.wins > last.check.wins && y(last.check.wins) < high - bottom - 34;
-    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(last.check.wins) + 28 : Math.max(18, y(last.check.wins) - 11), "text-anchor": end ? "end" : "start" }, `${last.check.wins} of ${games}`));
+    // Beside the point, or above the top line if it would sit on it.
+    const beside = y(last.check.wins) - 11, above = beside < top + 20 ? top - 8 : beside;
+    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(last.check.wins) + 28 : above, "text-anchor": end ? "end" : "start" }, `${last.check.wins} of ${games}`));
     const focus = [...box.querySelectorAll(".hit")].indexOf(document.activeElement);
     box.replaceChildren(svg);
     if (focus >= 0) box.querySelectorAll(".hit")[focus]?.focus();
