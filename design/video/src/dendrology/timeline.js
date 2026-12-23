@@ -2,15 +2,15 @@
 import { plan, print } from "../timeline.js";
 
 export const DENDROLOGY = plan([
-  ["intro", 2.5],
-  ["blind", 2.5],
+  ["intro", 3.5],
+  ["blind", 3],
   ["eyes", 3],
-  ["sound", 2.5],
-  ["screen", 1.5],
-  ["sprites", 1.5],
+  ["sound", 3],
+  ["screen", 2],
+  ["sprites", 2],
   ["duel", 3.5],
-  ["change", 2.5],
-  ["outro", 3],
+  ["change", 3],
+  ["outro", 2.5],
 ]);
 
 print(import.meta.url, DENDROLOGY);
