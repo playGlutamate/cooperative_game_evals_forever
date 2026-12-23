@@ -4,6 +4,7 @@ import base64
 import gzip
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -242,3 +243,15 @@ def test_what_was_drawn_is_kept_as_it_was(verify, score, tmp_path):
     verify.keep(verify.base64.b64encode(noise.tobytes()), noise.shape, 7)
     with Image.open(tmp_path / "shown" / "picture_07.png") as image:
         assert np.array_equal(np.asarray(image), noise[::2, ::2])
+
+
+def test_a_painter_that_closes_its_pipes_and_runs_on_only_loses(verify):
+    """The process that ends too late used to stop the grader itself."""
+
+    class Undead:
+        def wait(self, seconds):
+            raise subprocess.TimeoutExpired("painter", seconds)
+
+    program = object.__new__(verify.Program)
+    program._process = Undead()
+    assert "went on running" in program._last_words()
