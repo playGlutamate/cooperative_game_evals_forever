@@ -2,16 +2,13 @@ import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { drawDiff, recordedEdit } from "../lib/diff.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { backdrop, card, say } from "../lib/type.js";
-import { veil } from "../lib/versus.js";
+import { backdrop, card, fade, say } from "../lib/type.js";
 import { BEAT, SCENES } from "../timeline.js";
 
 const START = SCENES.find((s) => s.id === "holes").start;
 const beat = (n) => n * BEAT;
 const CODE = 1.08;
 const PLAY = 1.3;
-// `say` needs a number here to fade its words in.
-const STAYS = 99;
 const OPEN = beat(4);
 const PUSH = beat(5);
 const DROP = PUSH + 0.13;
@@ -134,19 +131,14 @@ export default {
     art = { hole, fall, close, digits: whitened(env.sprites.digits) };
   },
   draw(ctx, t, env) {
-    const now = START + t;
-    backdrop(ctx, now);
+    backdrop(ctx, START + t);
     if (t > CODE) {
-      if (t > PLAY) {
-        board(ctx, t, env);
-        veil(ctx, now, 1 - out(ramp(t, PLAY, PLAY + 0.4)));
-      }
-      editor(ctx, t);
-      veil(ctx, now, 1 - out(ramp(t, CODE, CODE + 0.35)));
-      say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 268, size: 44, align: "left", leave: STAYS });
+      fade(ctx, out(ramp(t, PLAY, PLAY + 0.4)), (layer) => board(layer, t, env));
+      fade(ctx, out(ramp(t, CODE, CODE + 0.35)), (layer) => editor(layer, t));
+      say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 268, size: 44, align: "left" });
       const before = run.steps[MOVE - 2].state;
       const sum = `${before.sheep[0][2]} - ${before.holes[0][2]} = *${run.steps[MOVE - 1].state.sheep[0][2]}*`;
-      say(ctx, t - RISE + 0.1, [sum], { x: 541, y: 750, size: 110, stagger: 0.03, leave: STAYS });
+      say(ctx, t - RISE + 0.1, [sum], { x: 541, y: 750, size: 110, stagger: 0.03 });
       stamp(ctx, t - VERDICT, { x: 541, y: 880, passed: true, note: "All 15 features work" });
     }
     chapter(ctx, t, 4, "Implement new game mechanic");

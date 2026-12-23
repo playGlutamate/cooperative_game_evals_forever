@@ -1,8 +1,8 @@
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { inOut, out, ramp } from "../lib/ease.js";
 import { COLOR } from "../lib/theme.js";
-import { backdrop, card, quote, say } from "../lib/type.js";
-import { lookHere, moveAt, tween, veil } from "../lib/versus.js";
+import { backdrop, card, fade, quote, say } from "../lib/type.js";
+import { lookHere, moveAt, tween } from "../lib/versus.js";
 import { BEAT, SCENES } from "../timeline.js";
 
 const START = SCENES.find((s) => s.id === "multiplayer").start;
@@ -11,8 +11,6 @@ const MOVE_TIMES = [3, 3.4, 3.7, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.3,
 const [THIRD, LAST] = MOVE_TIMES.slice(16);
 const RESULT = beat(9);
 const SORRY = beat(9.95);
-// `say` needs a number here to fade its words in.
-const STAYS = 99;
 const TILE = 110;
 // The walkable part of the level. The rest is water and wall.
 const CROP = { x: 1, y: 1, columns: 6, rows: 5 };
@@ -104,28 +102,28 @@ export default {
     runs = { haiku, opus };
   },
   draw(ctx, t, env) {
-    const now = START + t;
-    backdrop(ctx, now);
+    backdrop(ctx, START + t);
     if (t > ENTER) {
-      const { n } = moveAt(t, MOVE_TIMES);
-      side(ctx, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku });
-      side(ctx, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus });
-      say(ctx, 9, ["Moves left"], { y: 470, size: 44, color: COLOR.quiet });
-      say(ctx, 9, [String(18 - n)], { y: 640, size: 190 });
-      lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.45), { color: COLOR.win, radius: 76 });
-      lookHere(ctx, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.35, RESULT), { color: COLOR.fail, radius: 76 });
-
       const middle = (left) => left + WIDTH / 2;
       const y = TOP + HEIGHT;
-      stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y, passed: true, note: "3 of 3 sheep" });
-      veil(ctx, now, 0.5 * inOut(ramp(t, SORRY - 0.12, SORRY + 0.2)), SIDES.haiku + WIDTH + 60, 180, 1920, 900);
-      stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y, passed: false, note: "2 of 3 sheep" });
-      veil(ctx, now, 1 - out(ramp(t, ENTER, ENTER + 0.35)));
+      fade(ctx, out(ramp(t, ENTER, ENTER + 0.35)), (all) => {
+        side(all, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku });
+        lookHere(all, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.35, RESULT), { color: COLOR.fail, radius: 76 });
+        stamp(all, t - RESULT, { x: middle(SIDES.haiku), y, passed: false, note: "2 of 3 sheep" });
+        // Everything but Haiku's board steps back for the apology.
+        fade(all, 1 - 0.5 * inOut(ramp(t, SORRY - 0.12, SORRY + 0.2)), (rest) => {
+          side(rest, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus });
+          say(rest, 9, ["Moves left"], { y: 470, size: 44, color: COLOR.quiet });
+          say(rest, 9, [String(18 - moveAt(t, MOVE_TIMES).n)], { y: 640, size: 190 });
+          lookHere(rest, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.45), { color: COLOR.win, radius: 76 });
+          stamp(rest, t - RESULT, { x: middle(SIDES.opus), y, passed: true, note: "3 of 3 sheep" });
+        });
+      });
 
       message(ctx, t, CHECKED, { x: 834, width: 990, label: "Opus 5.6, agent P2 to its team" });
       message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team", size: 52 });
-      say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right", leave: STAYS });
-      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 30, align: "right", color: COLOR.quiet, stagger: 0.03, leave: STAYS });
+      say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right" });
+      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 30, align: "right", color: COLOR.quiet, stagger: 0.03 });
     }
     chapter(ctx, t, 3, "Multi-agent coordination");
   },

@@ -1,23 +1,9 @@
 import { clamp, lerp, out, ramp } from "./ease.js";
 import { COLOR } from "./theme.js";
-import { backdrop } from "./type.js";
 
 const MOVES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export const alpha = (hex, a) => hex + Math.round(clamp(a) * 255).toString(16).padStart(2, "0");
-
-let sheet;
-
-/** Lays the scene's background over part of the picture. `k` 1 hides it, so things can ease in, out or back. */
-export function veil(ctx, time, k, x = 0, y = 0, width = 1920, height = 1080) {
-  if (k <= 0) return;
-  sheet ??= new OffscreenCanvas(1920, 1080);
-  backdrop(sheet.getContext("2d"), time);
-  ctx.save();
-  ctx.globalAlpha *= clamp(k);
-  ctx.drawImage(sheet, x, y, width, height, x, y, width, height);
-  ctx.restore();
-}
 
 /** A ring that closes in on `x, y` to say "look here". `k` runs 0 to 1. */
 export function lookHere(ctx, x, y, k, { color = COLOR.gold, radius = 70 } = {}) {
