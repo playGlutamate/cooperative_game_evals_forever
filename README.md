@@ -21,9 +21,8 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted.
 - **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours.
 - **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet and let gravity carry it through every ring. This flight is scripted.
-- **[Your game here](docs/first-task.md)**: one level is enough.
-
-[Every eval on every game, and who has tried it](docs/results.md).
+- **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
+  like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
 
 ## What you get back
 
@@ -38,6 +37,9 @@ After a playtest, the agent writes the designer a note. From two real ones:
 > so the second half had little tension.
 >
 > *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](docs/playtest-notes.md#dendrology-battle-claude-opus-56-play_with_state))
+
+**You run the agent yourself**, on your own machine and your own account or server. It needs Docker. So far only Claude has
+been tried for real: [choosing a model](docs/models.md).
 
 ## Try it
 
@@ -72,38 +74,23 @@ Or pick a way in, the quickest first:
 
 - **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
 - **Design a level** in a text file. [A program proves it can be won](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
-- **Fix something small.** [Jobs with a clear end](docs/first-contributions.md).
-- **Write a bot.** [Seven small steps](docs/first-bot.md), and how to tell whether it got better.
 - **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
   license of your art.
 
-[CONTRIBUTING](CONTRIBUTING.md) has the rules, and [architecture](docs/architecture.md) shows how the pieces fit. This
-project began as a prompt: read it in the [constitution](CONSTITUTION.md).
+You can also [write a bot](docs/first-bot.md) or [fix something small](docs/first-contributions.md).
+[CONTRIBUTING](CONTRIBUTING.md) has the rules. This project began as a prompt: read it in the
+[constitution](CONSTITUTION.md).
 
 <br clear="right">
 
-## Results
+## For researchers
 
-![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
-
-One attempt per model on every task run so far, Opus at high effort and Haiku at its default. So this shows that the tasks
-work, not how the models rank. Every attempt is here with its full log, wins and failures alike:
-[what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
-
-```bash
-uv run python -m core.cli list                                          # every task
-uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
-```
-
-Making your own needs Docker and a model, and uses your plan, credits or server. Claude works through a logged-in
-[Claude Code](https://code.claude.com), and every attempt here was made that way. There are also routes for
-OpenAI-compatible servers, and for Codex and other agents, but nobody has tried those with a real model yet:
-[choosing a model](docs/models.md). Be the first.
+Every attempt is here with its full log, wins and failures alike. See [the results](docs/results.md), and
+[how to use the data](docs/research.md). So far that is one attempt per model on
+the tasks that have been run, at different effort settings, so do not read it as a ranking.
 
 ## License
 
-Code is [Apache-2.0](LICENSE). **Game art is not.** Each environment states its own art license. Carrot Count Sheep art
-is by PlayGlutamate under [CC BY-NC 4.0](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/assets/LICENSE.md):
-no commercial use. The Dendrology Battle ROM, with its art and music, is under
-[the same license](playtest_environments/pl/playglutamate/dendrology_battle/environment/rom/README.md). That includes pictures of the game in tasks, rollouts and this page.
+Code is [Apache-2.0](LICENSE). **Some game art is not.** Carrot Count Sheep and Dendrology Battle, and all pictures of them,
+are under [CC BY-NC 4.0](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/assets/LICENSE.md): no commercial use. Every game's own page
+states its license.

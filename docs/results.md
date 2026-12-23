@@ -4,7 +4,15 @@ One attempt per model on every task run so far, Claude Opus 5.6 at high effort a
 shows that the tasks work, not how the models rank: see [before you compare models](research.md#before-you-compare-models).
 Every attempt, won or lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
-For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
+![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](media/results.svg)
+
+```bash
+uv run python -m core.cli catalog                                       # pass counts, straight from the logs
+uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+```
+
+Making your own needs Docker and a model, and uses your own plan, credits or server: see [choosing a model](models.md).
 
 ## Carrot Count Sheep, level 1
 
