@@ -211,7 +211,7 @@ def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
         if attempt.record.has_replay or replay.find_watcher(attempt.path):
             link = f"/attempt/{attempt.record.run_id}"
             text = f'<a href="{escape(link)}" target="_blank" rel="noopener">{text}</a>'
-        if attempt.record.has_replay and not replay.find_watcher(attempt.path):
+        if attempt.record.has_replay and not films.watcher(task):
             card = escape(f"/card/{attempt.record.run_id}")
             text += (
                 f'<a class="share" href="{card}" target="_blank" rel="noopener">Picture to share'
