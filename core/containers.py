@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import stat
 import subprocess
 import uuid
 from collections.abc import Sequence
@@ -19,6 +20,16 @@ from interfaces.serialization import JsonObject, canonical_json
 LIMITS = ("--network", "none", "--memory", "768m", "--cpus", "1", "--pids-limit", "256", "--label", "cge=1")
 MAX_LINE = 32 * 1024 * 1024
 OUTPUT_LIMIT = 16_000
+SESSION_TIMEOUT = 60.0
+TIMED_OUT = 124
+MAX_DEPTH = 64
+MAX_COPY_BYTES = 256 * 1024 * 1024
+# Checked before copying: a sparse file that takes no room in the container would fill the disk outside it.
+CAN_BE_COPIED = """
+test -f "$1" || test -d "$1" || exit 1
+test -z "$(find "$1/" -mindepth "$2" -print -quit 2>/dev/null)" || exit 1
+test "$(du -sb "$1" | cut -f1)" -le "$3"
+"""
 
 
 def docker(*args: str, timeout: float = 120) -> subprocess.CompletedProcess[bytes]:
@@ -64,17 +75,31 @@ class Session:
             await self._process.wait()
 
     async def request(self, payload: JsonObject) -> JsonObject:
+        # Arguments that are not JSON, such as NaN, are the agent's mistake and must not end the run.
+        line = canonical_json(payload).encode() + b"\n"
+        # An agent that runs out of time mid-call must not leave its reply for the next request to read.
+        return await asyncio.shield(asyncio.ensure_future(self._exchange(line)))
+
+    async def _exchange(self, line: bytes) -> JsonObject:
         process = self._process
         if process is None or process.stdin is None or process.stdout is None or process.stderr is None:
             raise InfraError("session is not running")
         async with self._lock:
-            process.stdin.write(canonical_json(payload).encode() + b"\n")
-            await process.stdin.drain()
-            line = await asyncio.wait_for(process.stdout.readline(), timeout=60)
-            if not line:
+            try:
+                process.stdin.write(line)
+                await process.stdin.drain()
+                answer = await asyncio.wait_for(process.stdout.readline(), timeout=SESSION_TIMEOUT)
+            except TimeoutError as error:
+                raise InfraError(f"session did not answer in {SESSION_TIMEOUT:.0f} seconds") from error
+            except (OSError, ValueError) as error:
+                raise InfraError(f"session cannot be reached: {error}") from error
+            if not answer:
                 detail = (await process.stderr.read()).decode(errors="replace")[-2000:]
                 raise InfraError(f"session exited: {detail}")
-        reply: JsonObject = json.loads(line)
+        try:
+            reply: JsonObject = json.loads(answer)
+        except ValueError as error:
+            raise InfraError(f"session wrote something that is not JSON: {answer[:200]!r}") from error
         return reply
 
     async def tools(self) -> list[ToolSpec]:
@@ -111,18 +136,20 @@ class Workspace:
 
     def bash(self, command: str, timeout_sec: int = 120) -> tuple[int, str]:
         """Run a command. The time limit is enforced inside the container, so nothing is left behind."""
-        done = docker_exec(
-            self._name, ["timeout", "-k", "5", str(timeout_sec), "bash", "-lc", command], timeout_sec + 30
-        )
+        done = self._exec(["timeout", "-k", "5", str(timeout_sec), "bash", "-lc", command], timeout_sec + 30)
+        if done is None:
+            return TIMED_OUT, "The command did not end in time."
         text = (done.stdout + done.stderr).decode(errors="replace")
         if len(text) > OUTPUT_LIMIT:
             half = OUTPUT_LIMIT // 2
             text = f"{text[:half]}\n[{len(text) - OUTPUT_LIMIT} characters cut]\n{text[-half:]}"
         return done.returncode, text
 
-    def read(self, path: str) -> bytes:
-        done = docker_exec(self._name, ["cat", "--", path], 30)
-        if done.returncode != 0:
+    def read(self, path: str, max_bytes: int) -> bytes:
+        """At most `max_bytes` of an ordinary file. Pipes and devices may never end, so they do not count."""
+        script = 'test -f "$1" && exec timeout 20 head -c "$2" -- "$1"'
+        done = self._exec(["sh", "-c", script, "read", path, str(max_bytes)], 30)
+        if done is None or done.returncode != 0:
             raise FileNotFoundError(path)
         return done.stdout
 
@@ -130,11 +157,48 @@ class Workspace:
         docker("cp", str(source), f"{self._name}:{target}")
 
     def copy_out(self, source: str, target: Path) -> bool:
-        """False when the agent never made the file."""
-        if docker_exec(self._name, ["test", "-e", source], 30).returncode != 0:
+        """False when the agent never made the file, or made something that cannot be collected."""
+        limits = [str(MAX_DEPTH), str(MAX_COPY_BYTES)]
+        found = self._exec(["sh", "-c", CAN_BE_COPIED, "copy", source, *limits], 30)
+        if found is None or found.returncode != 0:
             return False
-        docker("cp", f"{self._name}:{source}", str(target))
-        return True
+        try:
+            docker("cp", f"{self._name}:{source}", str(target))
+        except InfraError:
+            self._require_answer()
+            subprocess.run(["rm", "-rf", str(target)], check=True)
+            return False
+        return keep_plain_files(target)
+
+    def _exec(self, command: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes] | None:
+        """None if it did not end in time. That is up to the agent, unless the container is gone or stuck."""
+        try:
+            return docker_exec(self._name, command, timeout)
+        except InfraError:
+            self._require_answer()
+            return None
+
+    def _require_answer(self) -> None:
+        if docker_exec(self._name, ["true"], 30).returncode != 0:
+            raise InfraError("the workspace container no longer answers")
+
+
+def keep_plain_files(path: Path) -> bool:
+    """Remove everything but ordinary files and folders. False when `path` itself had to go.
+
+    `docker cp` keeps links as they are, so a submitted one could lead to the verifier's own reference answer.
+    """
+    waiting = [path]
+    while waiting:
+        item = waiting.pop()
+        mode = item.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            # A closed folder could hide a link from us, but not from a verifier that runs as root.
+            item.chmod(0o755)
+            waiting += item.iterdir()
+        elif not stat.S_ISREG(mode):
+            item.unlink()
+    return path.exists()
 
 
 def docker_exec(name: str, command: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes]:

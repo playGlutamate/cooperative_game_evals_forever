@@ -271,3 +271,27 @@ def test_a_wrong_name_does_not_list_every_task():
         replay.find_rollout("nope")
     assert "`replay` also takes a rollout folder" in str(error.value)
     assert len(str(error.value)) < 250
+
+
+def test_a_task_has_the_same_hash_where_paths_sort_without_regard_to_capitals(monkeypatch):
+    task = next(t for t in load_catalog().tasks if t.id.endswith("/multi_agent_4p"))
+    here = task.hash()
+    paths = type(task.directory)
+    monkeypatch.setattr(paths, "__lt__", lambda a, b: PureWindowsPath(a) < PureWindowsPath(b))
+    files = [p for p in task.directory.rglob("*") if p.is_file()]
+    assert sorted(files) != sorted(files, key=lambda p: p.relative_to(task.directory).parts)
+    assert task.hash() == here
+
+
+def test_a_page_opens_at_once_where_looking_up_names_is_slow():
+    code = """
+import socket, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from core import cli
+socket.getfqdn = lambda name="": sys.exit("looked up a name")
+cli._serve_without_looking_up_names()
+with ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as server:
+    print(server.server_name, server.server_port == server.server_address[1])
+"""
+    done = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, timeout=60)
+    assert done.stdout.split() == ["127.0.0.1", "True"], done.stderr

@@ -88,7 +88,9 @@ class Task:
     def hash(self) -> str:
         """Covers every file in `task/`, so a rollout is tied to the exact task it attempted."""
         digest = hashlib.sha256()
-        for file in sorted(p for p in self.directory.rglob("*") if p.is_file()):
+        files = (p for p in self.directory.rglob("*") if p.is_file())
+        # By parts. Windows sorts whole paths without regard to capitals, which would change the hash there.
+        for file in sorted(files, key=lambda p: p.relative_to(self.directory).parts):
             if "__pycache__" in file.parts or file.name == ".DS_Store":
                 continue
             digest.update(file.relative_to(self.directory).as_posix().encode() + b"\0")

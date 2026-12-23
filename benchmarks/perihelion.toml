@@ -1,0 +1,7 @@
+schema = "cge-benchmark/1"
+title = "Perihelion"
+version = "1.0.0"
+description = "Gravity as a playground: throw a comet through every ring."
+tasks = [
+  "playglutamate/perihelion/by_eye",
+]

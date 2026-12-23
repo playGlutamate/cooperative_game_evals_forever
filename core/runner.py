@@ -100,7 +100,7 @@ def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> To
         code, output = workspace.bash(command, limit)
         return text_result(f"{output}\n[exit code {code}]".strip())
     try:
-        data = workspace.read(str(arguments["path"]).replace("\0", ""))
+        data = workspace.read(str(arguments["path"]).replace("\0", ""), MAX_IMAGE_BYTES + 1)
     except FileNotFoundError:
         return text_result("No such file.", is_error=True)
     if not data.startswith(PNG_MAGIC):
@@ -144,10 +144,17 @@ NO_ATTEMPT = Attempt("completed", (), (), ())
 def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
         runs = [AgentRun() for _ in range(task.players)]
+        broken: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
         async def one(player: int, seat: PlayerModel) -> None:
             async def handle(tool: str, arguments: JsonObject) -> ToolResult:
-                return await arena.handler(player, tool, arguments)
+                try:
+                    return await arena.handler(player, tool, arguments)
+                except InfraError as error:
+                    # The SDK would show this to the model as a failed tool call and play on.
+                    if not broken.done():
+                        broken.set_exception(error)
+                    raise
 
             await load(seat.harness)(
                 runs[player], model=seat.requested or seat.model,
@@ -156,15 +163,21 @@ def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
             )  # fmt: skip
             await arena.leave(player)
 
+        async def stop_when_broken() -> None:
+            await broken
+
         status: RunStatus = "completed"
         try:
             async with asyncio.timeout(task.agent_timeout_sec), asyncio.TaskGroup() as group:
-                for player, seat in enumerate(lineup):
-                    group.create_task(one(player, seat))
+                watcher = group.create_task(stop_when_broken())
+                await asyncio.wait([group.create_task(one(i, seat)) for i, seat in enumerate(lineup)])
+                if not broken.done():
+                    watcher.cancel()
         except TimeoutError:
             status = "timeout"
         except ExceptionGroup as group_error:
-            raise InfraError("; ".join(str(e) for e in group_error.exceptions)) from group_error
+            reasons = dict.fromkeys(str(e) for e in group_error.exceptions)
+            raise InfraError("; ".join(reasons)) from group_error
         return Attempt(
             status,
             tuple(r.transcript for r in runs),
