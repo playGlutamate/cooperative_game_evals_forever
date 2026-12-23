@@ -53,6 +53,12 @@ The attempts on main are frozen: `validate` fails if one is edited, copied or ge
 `submission.tar` that `run` writes, and `rollouts/` may hold no links. taxonomy.toml is in alphabetical order; add a new
 capability at its place.
 
+## The site can be published at any moment
+
+Since 88be6fb the site with all seven games is ready, and the owner may publish `main` whenever they like. So a change to anything the site shows is tried in a built site (`uv run python -m core.cli site`) before it is merged, on a phone size and a computer size. Agent 10 does it for larger changes. Tested only in Chromium and WebKitGTK so far: never write that it works on real phones, in Safari or in Firefox until somebody has tried.
+
+Resting is fine. When your lane has nothing that a visitor or a newcomer would notice, say so and wait for a message.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
