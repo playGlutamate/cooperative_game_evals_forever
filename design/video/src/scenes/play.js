@@ -3,7 +3,7 @@ import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { cursor, ripple } from "../lib/cursor.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { backdrop, card, measure, quote, say } from "../lib/type.js";
+import { backdrop, card, fade, measure, quote, say } from "../lib/type.js";
 import { BEAT, SCENES } from "../timeline.js";
 
 const { start: START } = SCENES.find((scene) => scene.id === "play");
@@ -159,11 +159,10 @@ export default {
     backdrop(ctx, START + t);
     const n = Math.max(0, TIMES.findLastIndex((time, i) => i > 0 && t >= time - 1e-6));
     if (t > OPEN) {
-      ctx.save();
-      ctx.globalAlpha = ramp(t, OPEN, OPEN + 0.25);
-      ctx.translate(0, 40 * (1 - out(ramp(t, OPEN, OPEN + 0.5))));
-      screen(ctx, t, n, env);
-      ctx.restore();
+      fade(ctx, ramp(t, OPEN, OPEN + 0.25), (layer) => {
+        layer.translate(0, 40 * (1 - out(ramp(t, OPEN, OPEN + 0.5))));
+        screen(layer, t, n, env);
+      });
     }
     words(ctx, t, FIRST, PLAN, RETHINK);
     words(ctx, t, SECOND, RETHINK);

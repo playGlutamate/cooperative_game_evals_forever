@@ -2,12 +2,12 @@ import { VIEWS, createBoard3d, inPicture } from "../lib/board3d.js";
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { inOut, lerp, noise, out, outBack, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { backdrop, card, say } from "../lib/type.js";
+import { backdrop, card, fade, say } from "../lib/type.js";
 import { SCENES } from "../timeline.js";
 
 const { start: START } = SCENES.find((scene) => scene.id === "multiview");
-const OPEN = 1.05;
-const FOLD = [1.12, 1.72];
+const OPEN = 1.12;
+const FOLD = [1.18, 1.75];
 const POP = (i) => 1.45 + i * 0.02;
 const FLASH = (i) => 1.64 + i * 0.08;
 const GIVEN = 1.25;
@@ -74,13 +74,12 @@ export default {
 
   draw(ctx, t, env) {
     backdrop(ctx, START + t);
-    if (t > OPEN && t < BLACKOUT + 0.2) board3d(ctx, t, env);
+    if (t > OPEN && t < BLACKOUT + 0.2) {
+      fade(ctx, ramp(t, OPEN, OPEN + 0.2) * (1 - ramp(t, BLACKOUT, BLACKOUT + 0.2)), (layer) => board3d(layer, t, env));
+    }
     piles(ctx, t);
     if (t >= BLACKOUT) {
-      ctx.save();
-      ctx.globalAlpha = ramp(t, BLACKOUT, BLACKOUT + 0.2);
-      map(ctx, t, env);
-      ctx.restore();
+      fade(ctx, ramp(t, BLACKOUT, BLACKOUT + 0.2), (layer) => map(layer, t, env));
     }
     say(ctx, t - GIVEN, ["Agent only gets *10 photos*"], { y: 985, size: 80, leave: BLACKOUT - GIVEN });
     say(ctx, t - TASK, ["It must rebuild the map and find the solution"], { y: 880, size: 60, stagger: 0.045 });
@@ -96,7 +95,6 @@ function board3d(ctx, t, env) {
   const away = inOut(ramp(t, FOLD[1] - 0.2, FOLD[1] + 0.3));
   const leave = ramp(t, BLACKOUT, BLACKOUT + 0.2);
   ctx.save();
-  ctx.globalAlpha = ramp(t, OPEN, OPEN + 0.2) * (1 - leave);
   if (t < FOLD[0]) {
     ctx.translate(960 - 4 * FLAT, 540 + LOW - 4 * FLAT);
     env.drawState(ctx, start, env.sprites, { tile: FLAT });
