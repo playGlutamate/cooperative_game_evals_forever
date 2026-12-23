@@ -12,6 +12,11 @@ const HINTS = {
   rootworld: "With an iron pick, dig through the dark rock at the bottom.", boss_down: "Cut the four glowing galls, then fight what wakes. Only an iron sword hurts it.",
   bloom: "Bring the heartseed back up to the sapling and plant it.",
 };
+// The help says what the device at hand can do: a phone has no keys and no right button.
+const TOUCH = [
+  ["Walk", "The arrows. Ahead is where you look"], ["Look", "Drag the picture, or pinch it"], ["Mine", "Press a block and hold"], ["Place", "Tap a block in the bag, then tap where it goes"],
+  ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat", "The buttons below"],
+];
 const HELP = [
   ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
   ["Place", "Right-click, or R ahead, B under your feet"], ["Choose a block", "1 to 9, or click it in the bag"], ["Attack", "F, or click a creature"],
@@ -62,13 +67,21 @@ class Live extends Player {
 // Start behind the keeper, or as near to that as there is room for the camera.
   #behind() {
     const player = this.film.playerAt(this.film.count - 1), back = ((player.yaw + 180) * Math.PI) / 180;
-    const room = (off) => {
-      this.manual.turn = back + off;
-      const { eye, target } = super.manualView(player);
-      return Math.min(...[-0.5, 0, 0.5].map((w) => this.world.reach(add3(target, [w, 0, w]), add3(eye, [w, 0, w]), true)));
+    // From 0 to 1: how much of the scene around the keeper is seen past trunks and leaves, the keeper counting most.
+    const open = (turn, tilt) => {
+      Object.assign(this.manual, { turn, tilt });
+      const { eye, target } = super.manualView(player), right = [Math.cos(turn), 0, -Math.sin(turn)];
+      let seen = 0, all = 0;
+      for (const w of [-3, -1.5, 0, 1.5, 3]) for (const h of [-0.6, 0.6, 2]) {
+        const to = add3(add3(target, right, w), [0, h, 0]), weight = w ? 1 : 4;
+        seen += weight * (this.world.reach(eye, to) / len3(sub3(to, eye))); all += weight;
+      }
+      return this.world.blocksView(eye) ? 0 : seen / all;
     };
-    const best = [0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.1].map((off) => ({ off, score: room(off) - Math.abs(off) * 0.6 })).sort((a, b) => b.score - a.score)[0];
-    this.manual.turn = back + best.off;
+    const views = [];
+    for (let off = -3; off <= 3.01; off += 0.3) for (const tilt of [0.42, 0.6, 0.8]) views.push({ turn: back + off, tilt, score: open(back + off, tilt) - Math.abs(off) * 0.03 - (tilt - 0.42) * 0.25 });
+    const { turn, tilt } = views.sort((a, b) => b.score - a.score)[0];
+    Object.assign(this.manual, { turn, tilt });
   }
 
   #panel() {
@@ -78,7 +91,7 @@ class Live extends Player {
     this.goal = make("p", { id: "goal" }); this.say = make("p", { id: "say", role: "status" });
     this.craft = make("section", { id: "craft", hidden: true });
     this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, make("h2", { textContent: "Time stands still until you act" }),
-      make("dl", {}, ...HELP.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])), button("Start", () => { this.help.hidden = true; }));
+      make("dl", {}, ...(matchMedia("(pointer: coarse)").matches ? TOUCH : HELP).flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])), button("Start", () => { this.help.hidden = true; }));
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => open("/film")), button("New world", () => this.#restart())));
     document.body.append(this.goal, this.say, this.craft, this.help, this.end);
     const tools = make("div", { id: "tools" });
