@@ -61,6 +61,10 @@ description = "Build a program that plays a whole long game alone, without being
 title = "Long-horizon debugging"
 description = "Find faults in a program from how it behaves over thousands of steps, when one can hide another."
 
+[capabilities.improving_by_testing]
+title = "Improving by testing"
+description = "Run a small program, see why it fails, repair that and try again, until it works in cases never seen before."
+
 [capabilities.planning_with_given_rules]
 title = "Planning with given rules"
 description = "Reach a goal in a world whose rules are explained, by doing the right things in the right order and in time."

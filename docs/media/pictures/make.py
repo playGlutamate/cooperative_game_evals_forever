@@ -152,6 +152,18 @@ def fix_the_bot(folder: Path) -> Image.Image:
     return Image.open(moment(recorder.film(), game.step_count - 6, folder))
 
 
+def night_bot(folder: Path) -> Image.Image:
+    """The example bot of the task beside its workbench, at the first blow of a husk, in the world of seed 3."""
+    bot = module(ROOT / "derived_tasks" / "night_bot" / "task" / "workspace" / "bot", "bot").Bot()
+    game = module(ROOT / "environment", "deeproot.engine").Game(3)
+    recorder = module(ROOT / "environment", "deeproot.film").Recorder(game)
+    while game.players[0].health == 20:
+        action = bot.act(json.loads(json.dumps(game.observe())))
+        game.step(action["name"], action.get("args"))
+        recorder.frame()
+    return Image.open(moment(recorder.film(), game.step_count, folder))
+
+
 def where_was_this(folder: Path) -> Image.Image:
     """Two of the task's photos, and a part of its map."""
     files = ROOT / "derived_tasks" / "where_was_this" / "task" / "workspace"
@@ -448,7 +460,7 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
-TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
+TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, where_was_this, what_went_wrong, draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
          extract_first_frame, extract_sprites, extract_audio,
          through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
