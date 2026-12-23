@@ -8,6 +8,13 @@ entrypoint = "wickerwood.env:Wickerwood"
 controls = ["keyboard", "mouse", "terminal", "api"]
 code_license = "Apache-2.0"
 
+[film]
+schema = "wickerwood-walk/1"
+player = "web/walk_page.py"
+first = "films/first_walk.json.gz"
+from_replay = "wickerwood/walk.py"
+note = "The search program on seed 3013. No model played this."
+
 [[probe]]
 name = "picks"
 options = {}
