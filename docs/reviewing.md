@@ -1,8 +1,8 @@
 # When a pull request arrives
 
 For whoever looks after this repository. The programs check whether a thing works. You check whether it is honest, safe and
-kind, and you give an answer **the same day**, even if that is only "I will look on Saturday". A first contribution that
-waits a week is often the last one.
+kind, and you give an answer. Try to give it within a day or two, even if it is only "I will look on Saturday": a first
+contribution that hears nothing is often the last one.
 
 | What arrives | Commands take | With reading, about |
 |---|---|---|
@@ -18,16 +18,21 @@ waits a week is often the last one.
 
 1. **Look at the list of files.** Is each one there for a reason? A level or a record is one text file, and perhaps a line in
    `CONTRIBUTORS.md`.
-2. **Read every line that a computer will run**, before you go on. Look longest at `.github/`, `core/`, `pyproject.toml`, `uv.lock`,
-   Dockerfiles and scripts: they can change what the checks themselves do.
-3. **Start the checks.** On somebody's first pull request, GitHub normally waits until you press **Approve and run workflows**.
-   Until then nothing happens, and the newcomer does not know why. This is the most important button on this page.
+2. **Start the checks.** On somebody's first pull request, GitHub normally waits until you press **Approve and run workflows**.
+   Until then nothing happens, and the newcomer does not know why. Our checks have no secrets and can only read, so a bad pull
+   request can waste minutes there, but not change this repository.
+3. **Read every line that a computer will run**, before you run or merge anything. Some files can change what the checks do, so
+   look longest at those: `.github/`, `.devcontainer/`, `core/`, `tests/`, every `conftest.py`, `pyproject.toml`, `uv.lock`,
+   `.gitattributes`, `.gitmodules`, Dockerfiles and scripts. A test that was made weaker is the quietest way to a green check.
 4. **Wait for green**, `plan` included. If `plan` is red, the other jobs show as skipped, and that is not a pass.
+5. **Look again before you merge.** If commits came after your reading, read those too.
 
 **Do not run a stranger's code on your computer before you have read it.** `play`, `probe` and `pytest` all run the game's Python
-with your rights. A codespace keeps it away from your files, but it can hold a GitHub token of yours, so read first there too.
+with your rights. A codespace keeps it away from your files, but not from this repository, because it holds a token of yours. And
+one that is opened on the pull request runs that code at once. So read first, then open the codespace on `main` and fetch the pull
+request there.
 
-To get a pull request onto your machine, with its number in place of `123`:
+To fetch a pull request, with its number in place of `123`:
 
 ```bash
 git fetch origin pull/123/head
@@ -47,9 +52,12 @@ uv run python level.py check yo/yourname/first_steps.txt
 uv run python level.py play yo/yourname/first_steps.txt
 ```
 
+Put the file that was sent in place of `yo/yourname/first_steps.txt`.
+
 - **The checks prove** that it can be won, and that it lies in the folder of the name after `by=`.
-- **Only you can see** whether that name is the person who sent it, and whether the title is fit for everybody: both appear in
-  the game.
+- **Only you can see** whether the title is fit for everybody, and whether that name is the person who sent it: both appear in the
+  game. Another name can be fine, such as a friend's, so ask without accusing: "The level says `by=moss`. Is that you, or
+  did somebody else make it? I only want the right name in the game."
 
 It does not have to be good. Merge it, and say which moment you liked.
 
@@ -91,16 +99,22 @@ The largest gift, and the longest look. In this order, so that you can stop earl
 - **Only you can see** whether it is fun, fair and theirs.
 
 **Merge early.** Until a task has a posted attempt, everything in it can still change. So merge what works and is safe, and write
-down the rest as ideas for a next version. Rights, safety and a way to cheat are the only reasons to wait.
+down the rest as ideas for a next version. Rights, safety and a way to cheat are the only reasons to wait. Tell the maker what
+it means for them:
+
+- The first posted attempt freezes the task. So accept none until they say that it is ready.
+- The game stays theirs, and they can change it with another pull request. If they want it out, take it out. The history and
+  copies that others have made remain, under the license they chose.
 
 ## An attempt
 
-A folder under `rollouts/`, and the tables in `docs/results.md`. It should come alone: a pull request that also changes `core/`
-could weaken its own check.
+A folder under `rollouts/`, the tables in `docs/results.md` and, for the first attempt at a task, the game's `seal.json`. It should
+come alone: a pull request that also changes `core/` could weaken its own check. If an old attempt is gone, ask why, because only the
+list of files shows that. `core/first_attempts.txt` must never change.
 
-- **The checks prove** that the record fits today's task, and that the recorded moves lead where it says. The task's own grader
-  also looks again at what the agent handed in. A difference is red. A yellow warning asks you to look, because the
-  result may vary or the files were too large to post: [Rollouts](rollouts.md#check-rollouts-before-posting) explains both.
+- **The checks prove** that the record fits today's task. The task's own grader looks again at what the agent handed in, and moves
+  that were recorded are played again. A difference is red. A yellow warning asks you to look, because the result may
+  vary or the files were too large to post: [Rollouts](rollouts.md#check-rollouts-before-posting) explains both.
 - **Only you can see** private things that no pattern finds, so read the transcript. Ask whether there were other attempts: we post
   the failures as well as the wins.
 - **Nobody can prove** which model really played. If something looks odd, ask before you merge.
@@ -116,18 +130,27 @@ that fails without the fix.
 
 Say something true about their work first. Then one of these:
 
-> **Merged.** It is in the game now, thank you! I got stuck at the pen, in a good way. You can add yourself to `CONTRIBUTORS.md`
-> if you like.
+> **A check is red, and that is normal.** It stops at this line: … It means … To fix it: … If you would rather not, tell me and I
+> will do it.
 
-> **Nearly.** I like this and want to merge it. Two things first: … Ask if anything is unclear, or say so and I will do them.
+> **A check is red, and it is not your fault.** Leave it to me.
 
-> **Not here.** Thank you for the work you put into this. We cannot take it because … What would fit is …
+> **Merged.** Thank you! You can see it under the board after `git pull`. I got stuck at the pen, in a good way. Would you like to be
+> in our list of contributors? Tell me what to write.
 
-> **Later.** I have seen this, and I will look at it properly on Saturday.
+> **Nearly.** I like this and want to merge it. Two things first: … Or tell me to do them, that is fine too. No hurry, this stays
+> open.
+
+> **Not here.** Thank you for this. It does not fit this project, because … What would fit is … If you think I have misread it, tell
+> me.
+
+> **Later.** I have seen this, and I will look at it properly on Saturday. If you hear nothing by Sunday, please remind me.
 
 - **Fix small things yourself.** A typing error is not worth a day of waiting. If the contributor left **Allow edits by maintainers** on, you can
   change the file on the pull request, and say that you did.
 - **Ask for everything at once.** Three rounds of one remark each feel like a wall.
+- **When they go quiet** for two weeks, say that you will finish it, and add your commits to theirs, so that it still goes in under
+  their name.
 - Merge with **Squash and merge**, so that one contribution is one line in the history, under their name.
 
 ## A report or an idea
