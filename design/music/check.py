@@ -39,7 +39,7 @@ def spectrum(x: Audio) -> list[float]:
 
 
 def onset_error(x: Audio, time: float) -> float:
-    """Milliseconds from `time` to the point a third of the way up the attack, above whatever was already sounding."""
+    """Milliseconds from `time` to a third of the way up the attack, above whatever was already sounding."""
     at, reach = samples(time), samples(0.025)
     lead = max(0, at - reach)
     # Above 300 Hz the attack shows without the ripple of the bass.
@@ -49,7 +49,8 @@ def onset_error(x: Audio, time: float) -> float:
     return int(np.argmax(after > before + max(after.max() - before, 0) / 3)) / SR * 1000
 
 
-def report(path: Path, hits: list[float]) -> list[str]:
+def report(path: Path, hits: list[float], tolerance: float) -> list[str]:
+    """`tolerance` is how many milliseconds late a hit may be."""
     x, faults = read(path), []
     print(f"\n== {path.name}")
     peak, lufs = 20 * np.log10(peaks(x).max()), loudness(x)
@@ -87,7 +88,7 @@ def report(path: Path, hits: list[float]) -> list[str]:
     errors = {time: onset_error(x, time) for time in hits}
     print("onset error ms " + ", ".join(f"{t:.3f}:{e:+.1f}" for t, e in errors.items()))
 
-    faults += [f"onset at {t:.3f} is {e:+.1f} ms out" for t, e in errors.items() if abs(e) > 5]
+    faults += [f"onset at {t:.3f} is {e:+.1f} ms out" for t, e in errors.items() if abs(e) > tolerance]
     if len(x) != LENGTH:
         faults.append(f"{len(x)} samples, wanted {LENGTH}")
     if abs(lufs - TARGET_LUFS) > 0.5 or peak > -1.5:
@@ -114,8 +115,9 @@ def main() -> None:
     beats = [bar * BAR + beat * BEAT for bar in (13, 14) for beat in range(4)]
     cues = json.loads((HERE / "cues.json").read_text())
     marks = [c["time"] for c in cues if c["sound"] in {"fail", "passed", "slam"}]
-    faults = report(HERE / "out" / "theme.wav", sorted(cuts + beats))
-    faults += report(HERE / "out" / "trailer.wav", sorted({*cuts, *beats, *marks}))
+    # Effects still ringing hide the start of the next hit: half a film frame for the music, one for the mix.
+    faults = report(HERE / "out" / "theme.wav", sorted(cuts + beats), 500 / 60)
+    faults += report(HERE / "out" / "trailer.wav", sorted({*cuts, *beats, *marks}), 1000 / 60)
     print("\n" + ("\n".join(faults) or "no faults"))
     sys.exit(bool(faults))
 

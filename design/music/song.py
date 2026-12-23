@@ -3,8 +3,8 @@
 Late-night two-step: electric piano, a round bass that keeps moving, dusty swung drums, and a muted mallet for
 the hook, which leans, returns and drops a sixth (Ab G Ab, down to C).
 
-Four scenes last two and a half bars, and the odd half bar is never filler. In the first it is the question. In
-the tests it is TAG, the hook turned upside down so that it climbs home to Ab: the sound of PASSED.
+Four scenes last two and a half bars, and the odd half bar is never filler. In the first it is the question.
+In the tests it is TAG, the hook turned upside down so that it climbs home: the sound of PASSED.
 """
 
 from collections.abc import Callable
@@ -140,9 +140,9 @@ def hook(tr: Tracks, bar: float) -> None:
         tr.put("chip", chip(pitch, STEP * 1.5), bar + 1, 8 + i * 2, 0.3)
     # Everything stops for the question. Two dry chords, and the second is left hanging.
     for beat, chord in enumerate(("Fm11", "C7alt")):
-        comp(tr, bar + 2, chord, [(beat * 4, 2.6)], 1.2)
-        tr.put("bass", bass(ROOTS[chord], 2 * STEP), bar + 2, beat * 4, 0.6)
-        tr.put("wood", wood(620), bar + 2, beat * 4, 0.5)
+        comp(tr, bar + 2, chord, [(beat * 4, 2.6)], 0.75)
+        tr.put("bass", bass(ROOTS[chord], 2 * STEP), bar + 2, beat * 4, 0.35)
+        tr.put("wood", wood(620), bar + 2, beat * 4, 0.35)
 
 
 LOSES, THINKS, RAMPS = 14, 18, 28
@@ -316,8 +316,8 @@ SILENCES = (
     (22.16, 11.5 * BAR + 13.5 * STEP),
     (13 * BAR - STEP, 13 * BAR),
 )
-"""Seconds between which the band is off, tails included, and only the vinyl keeps turning: before each big drop,
-when the player loses, after "Sorry team", and while the sheep hangs over the hole."""
+"""Seconds between which the band is off, tails included, and only the vinyl keeps turning: before each
+big drop, when the player loses, after "Sorry team", and while the sheep hangs over the hole."""
 
 
 def sidechain(kicks: list[float], release: float = 0.2) -> Audio:
