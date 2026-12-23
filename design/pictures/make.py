@@ -15,7 +15,7 @@ import wave
 from collections.abc import Callable
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 GAMES = REPOSITORY / "playtest_environments" / "pl" / "playglutamate"
@@ -42,11 +42,11 @@ def hush_poster() -> Image.Image:
 
 
 def four_stations() -> Image.Image:
-    return cut(frame(MEDIA / "hush.webp", 65), (29, 0, 720, 432), PICTURE)
+    return cut(frame(MEDIA / "hush.webp", 65), (272, 152, 720, 432), PICTURE)
 
 
-def flights() -> list[Image.Image]:
-    """The three levels as the reference solution leaves them, without the words in the corners."""
+def flights() -> list[tuple[Image.Image, Image.Image]]:
+    """The levels as the reference solution leaves them, without the words in the corners, and their skies."""
     sys.path[:0] = [str(REPOSITORY), str(GAMES / "perihelion" / "environment")]
     render = importlib.import_module("perihelion.render")
     game = importlib.import_module("perihelion.env").PerihelionEnv()
@@ -58,24 +58,30 @@ def flights() -> list[Image.Image]:
         if number:
             game.step(action("next"))
         game.step(action("launch", args=call["arguments"]))
-        pictures.append(render.render(game.state()).convert("RGB"))
+        state = game.state()
+        sky = render.sky(render.LEVELS[state["level"] - 1].name)
+        pictures.append((render.render(state).convert("RGB"), sky.convert("RGB")))
     return pictures
 
 
-def middle(picture: Image.Image, size: tuple[int, int]) -> Image.Image:
-    """Cut to the shape of the place, from the middle."""
-    width = min(picture.width, picture.height * size[0] // size[1])
-    height = min(picture.height, picture.width * size[1] // size[0])
-    left, top = (picture.width - width) // 2, (picture.height - height) // 2
-    return cut(picture, (left, top, left + width, top + height), size)
+def whole(picture: Image.Image, sky: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """All of a wide picture. Its empty sky, mirrored, fills the strips above and below."""
+    height = picture.height * size[0] // picture.width
+    scene = picture.resize((size[0], height), Image.Resampling.LANCZOS)
+    strip, mirrored = (size[1] - height + 1) // 2, ImageOps.flip(sky.resize(scene.size))
+    out = Image.new("RGB", size)
+    out.paste(mirrored, (0, strip - height))
+    out.paste(mirrored, (0, strip + height))
+    out.paste(scene, (0, strip))
+    return out
 
 
 def perihelion_poster() -> Image.Image:
-    return middle(flights()[2], POSTER)
+    return whole(*flights()[2], POSTER)
 
 
 def by_eye() -> Image.Image:
-    return middle(flights()[1], PICTURE)
+    return whole(*flights()[1], PICTURE)
 
 
 def port_to_gba() -> Image.Image:
@@ -95,6 +101,7 @@ def extract_audio() -> Image.Image:
     task = DENDROLOGY / "derived_tasks" / "extract_audio" / "task"
     with wave.open(str(task / "verifier" / "reference.wav")) as sound:
         samples = sound.readframes(sound.getnframes())
+        words = f"{sound.getnframes() / sound.getframerate():g} second, {len(samples):,} samples"
     out = Image.new("RGB", (PICTURE[0] * SCALE, PICTURE[1] * SCALE), INK)
     draw, centre, bar = ImageDraw.Draw(out), PICTURE[1] * SCALE // 2, 8
     loudest = max(abs(s - 128) for s in samples) or 1
@@ -104,6 +111,7 @@ def extract_audio() -> Image.Image:
         part = samples[len(samples) * n // count : len(samples) * (n + 1) // count]
         top, bottom = ((s - 128) / loudest * centre * 0.8 for s in (max(part), min(part)))
         draw.rectangle((n * bar + 1, centre - top - 1, n * bar + bar - 3, centre - bottom + 1), fill=GOLD)
+    draw.text((28, out.height - 24), words, font=ImageFont.load_default(40), fill="#fbf8ef", anchor="ls")
     return out.resize(PICTURE, Image.Resampling.LANCZOS)
 
 
