@@ -32,7 +32,7 @@ function renderAt(time) {
 }
 
 window.ready = (async () => {
-  await Promise.all(["Bungee", "Space Grotesk", "JetBrains Mono"].flatMap((f) => [`400 20px "${f}"`, `700 20px "${f}"`]).map((f) => document.fonts.load(f)));
+  await Promise.all(['500 20px "Wix Madefor Display"', '600 20px "Wix Madefor Display"', '400 20px "JetBrains Mono"', '700 20px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
   env = await loadEnv();
   for (const scene of Object.values(scenes)) await scene.load(env);
   renderAt(0);

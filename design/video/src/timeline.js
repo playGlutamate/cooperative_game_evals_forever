@@ -8,11 +8,11 @@ export const BAR = 4 * BEAT;
 
 const bars = [
   ["hook", 2.5],
-  ["play", 2.5],
+  ["play", 3],
   ["multiview", 2.5],
   ["multiplayer", 3],
   ["holes", 2.5],
-  ["finale", 3],
+  ["finale", 2.5],
 ];
 
 let at = 0;
