@@ -300,7 +300,7 @@ class Renderer {
     const aspect = t.width / t.height, up = [Math.sin(roll), Math.cos(roll), 0];
     const lens = lensFor(fov, aspect);
     const view = M.mul(M.perspective(lens, aspect, 0.08, 700), M.look(eye, target, up)), inverse = M.invert(view);
-    this.lens = { eye, inverse };
+    this.lens = { eye, view, inverse };
     const light = this.light(scene.day, scene.underground);
     // Slow machines redraw shadows only now and then, and always after a cut.
     const cast = !(++this.shadowAge < this.quality.shadowEvery) || scene.shot !== this.lastShot;

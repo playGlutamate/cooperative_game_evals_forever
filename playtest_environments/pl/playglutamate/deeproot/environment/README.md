@@ -28,4 +28,7 @@ The recorded actions lie beside it, and a test plays them again and compares the
 was chosen before anyone had seen it played. `films/seed4242_hand_fight.actions.json` is the untrained bot with the
 hand-written fight on the same world. Turn one into a film with `replay FILE --seed 4242 --film film.json`.
 
+`films/seed4242_pair_agreeing.actions.json` and `films/seed4242_pair_knowing.actions.json` are two pairs on that world: one
+that talks and wins, and one that ignores each other and loses. `core.cli replay deeproot --pair` shows both.
+
 Code is Apache-2.0.

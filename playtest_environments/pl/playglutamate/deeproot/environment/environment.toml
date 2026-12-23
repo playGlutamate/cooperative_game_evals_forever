@@ -13,6 +13,7 @@ schema = "deeproot-film/1"
 player = "web/film_page.py"
 first = "films/first_win.json"
 learn = "web/learn_page.py"
+pair = "web/pair_page.py"
 note = "The reference bot, with numbers set by hand, before any training."
 
 [[probe]]
