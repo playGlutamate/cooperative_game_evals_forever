@@ -1,0 +1,84 @@
+# Rollouts
+
+A rollout is one recorded attempt at a task by one model. Runs are written to `runs/` (ignored by git), and
+`run --post` copies them next to the task:
+
+```
+derived_tasks/<task>/rollouts/<model>/<run_id>/
+  rollout.json                 task version and hash, model, verdict, token use, final messages
+  transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
+  replay.json                  only if a game was played: the state after every action
+```
+
+## Watch a replay
+
+```bash
+uv run python -m core.cli replay <rollout folder or replay.json>
+```
+
+This opens a page on your own machine with play and pause, single steps, a scrubber, speeds, the moves and, for
+teams, what the players said. Space plays; the left and right arrow keys step.
+
+| Option | Result |
+|---|---|
+| `--html game.html` | One file with the game's sprites inside. It opens without a server, so you can send it to anyone |
+| `--gif game.gif` | An animated GIF, 384 pixels wide |
+| `--no-open` | Serves the page without opening a browser |
+| `--port 8000` | Uses a fixed port |
+
+Replays store states, so the viewer holds no game rules. It draws them with the environment's
+`web/render.js`, a module without imports that exports two functions:
+
+```js
+export async function loadSprites(baseUrl) {}                      // baseUrl is the assets/ folder
+export function drawState(ctx, state, sprites, { tile, frame }) {} // draws one state at the canvas origin
+```
+
+The state needs a `grid` with one string per row, which sets the canvas size. Without that module, the HTML page
+uses pictures from the environment's `render_png()`. GIFs always do.
+
+## Check rollouts before posting
+
+```bash
+uv run python -m core.cli validate
+```
+
+Every posted rollout must:
+
+- have a readable `rollout.json` that agrees with its folder names and its task;
+- match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
+- have a replay that gives the same states when its actions are played again;
+- hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
+  This is a pattern search, so read a transcript yourself before you post it.
+
+Playback starts from the replay's own `initial_state`, so other levels work. These rules apply to verifiers that
+write replays:
+
+- A state may leave fields out, such as undo history, but every state must leave out the same ones.
+- An action the environment does not have, such as a passed turn, must leave the state exactly as it was.
+- An unfinished game may have the outcome `lost`, for a task that sets its own move limit.
+- `restart` returns to the environment's own level. A replay that starts elsewhere and restarts cannot be checked.
+- Set `"resimulate": false` in the replay's `meta` when the game was modified or the replay cannot be checked.
+  The report then says `SKIPPED`.
+
+## Find rollouts
+
+```bash
+uv run python -m core.cli catalog                                      # passes/attempts, as a Markdown table
+uv run python -m core.cli catalog --capability multi_agent_coordination
+uv run python -m core.cli catalog --model haiku --task basic_play_test --json
+```
+
+`--json` prints environments, tasks and full rollout records with their paths. Rollouts of an older version of a
+task have `"current": false` and do not count in the table.
+
+The same from Python:
+
+```python
+from core.rollouts import load_catalog
+
+for rollout in load_catalog().select(capability="interactive_rule_discovery", model="opus").rollouts:
+    print(rollout.record.run_id, rollout.record.verdict.passed)
+    messages = rollout.transcripts()[0]
+    replay = rollout.replay()
+```

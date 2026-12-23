@@ -7,6 +7,7 @@ import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+from core import replay, rollouts
 from core.containers import InfraError
 from core.probes import probe_environment, probe_sandbox
 from core.runner import check, record_rollout
@@ -104,6 +105,9 @@ def main() -> int:
     run.add_argument("--parallel", type=int, default=1)
     run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
     run.set_defaults(run=cmd_run)
+
+    replay.add_commands(commands)
+    rollouts.add_commands(commands)
 
     args = parser.parse_args()
     return 0 if args.run(args) else 1

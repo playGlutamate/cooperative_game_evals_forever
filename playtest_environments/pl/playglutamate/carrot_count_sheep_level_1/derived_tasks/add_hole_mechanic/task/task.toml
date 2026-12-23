@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/add_hole_mechanic"
+version = "1.0.0"
+title = "Add holes to a working puzzle game and design a level that needs them"
+kind = "workspace"
+capabilities = ["playable_multi_mechanic_game_development"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/environment"]
+image_tool = true
+
+[verifier]
+timeout_sec = 180

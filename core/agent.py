@@ -31,6 +31,8 @@ SYSTEM_PROMPT = (
     "Act only through the tools you are given, and keep going until the task is finished."
 )
 SERVER = "task"
+# One tool result can hold an image, which is far over the SDK's 1 MB default.
+MAX_MESSAGE_BYTES = 32 * 1024 * 1024
 TOOL_WAIT_MS = str(60 * 60 * 1000)
 
 type Handler = Callable[[str, JsonObject], Awaitable[ToolResult]]
@@ -93,6 +95,7 @@ async def run_agent(
         permission_mode="dontAsk",
         setting_sources=[],
         max_turns=max_turns,
+        max_buffer_size=MAX_MESSAGE_BYTES,
         cwd=tempfile.mkdtemp(prefix="cge-agent-"),
         env={"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, "MAX_MCP_OUTPUT_TOKENS": "100000"},
     )

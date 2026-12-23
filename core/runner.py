@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import shutil
 import tempfile
 import time
 from collections.abc import Awaitable, Callable
@@ -44,6 +45,7 @@ VIEW_IMAGE = ToolSpec(
     "Look at a PNG file in your container.",
     {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
 )
+MAX_IMAGE_BYTES = 3 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
@@ -89,6 +91,10 @@ def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> To
         return text_result("No such file.", is_error=True)
     if not data.startswith(PNG_MAGIC):
         return text_result("That file is not a PNG.", is_error=True)
+    if len(data) > MAX_IMAGE_BYTES:
+        return text_result(
+            f"That image is over {MAX_IMAGE_BYTES // 1024**2} MB. Make it smaller.", is_error=True
+        )
     return ToolResult((ImageContent(base64.b64encode(data).decode()),))
 
 
@@ -142,6 +148,8 @@ def model_contestant(model: str, effort: str | None) -> Contestant:
                     group.create_task(one(player))
         except TimeoutError:
             status = "timeout"
+        except ExceptionGroup as group_error:
+            raise InfraError("; ".join(str(e) for e in group_error.exceptions)) from group_error
         return Attempt(
             status,
             tuple(r.transcript for r in runs),
@@ -265,4 +273,7 @@ def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tu
         (folder / name).write_text("".join(canonical_json(e) + "\n" for e in transcript), "utf-8")
     if replay.is_file():
         (folder / "replay.json").write_bytes(replay.read_bytes())
+        frames = output / "verdict" / "frames"
+        if frames.is_dir():
+            shutil.copytree(frames, folder / "frames")
     return record, folder

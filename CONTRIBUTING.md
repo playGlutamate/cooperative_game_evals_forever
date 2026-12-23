@@ -1,0 +1,31 @@
+# Contributing
+
+You do not need to post your whole game. One self-contained level that you want playtested is enough.
+
+1. Create `playtest_environments/<first two letters>/<your github name>/<environment>/`.
+2. Add `environment/` with a class that extends `interfaces.GameEnvironment`. Make it deterministic and able to run
+   without a display. Copy the Carrot Count Sheep example to start.
+3. Add one task under `derived_tasks/`. See [authoring tasks](docs/authoring-tasks.md).
+4. Run the checks, then open a pull request.
+
+```bash
+uv sync --all-extras
+uv run ruff check . && uv run mypy && uv run pytest
+uv run python -m core.cli probe
+uv run python -m core.cli check <your task>
+```
+
+## Rules
+
+- Only submit games, art and sound that you have the right to share. State the license of your art.
+- Run rollouts on your own account. Never share logins or keys.
+- Post failures as well as wins. Do not pick the best of several runs without saying so.
+- Rollouts are public. `validate` looks for personal paths, emails and keys, but read them yourself too.
+
+## Code style
+
+Ruff and mypy enforce the parts a machine can check. The rest:
+
+- Pass frozen dataclasses between modules, not loose dictionaries. Dictionaries are for JSON at the edges.
+- Fail loudly. A harness problem raises `InfraError` and is never scored as a model failure.
+- Use `match` or an enum for a closed set of cases, and raise on anything else.

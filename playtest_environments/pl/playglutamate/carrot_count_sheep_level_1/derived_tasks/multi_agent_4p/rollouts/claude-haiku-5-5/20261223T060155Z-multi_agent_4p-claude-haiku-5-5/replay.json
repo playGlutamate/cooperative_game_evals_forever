@@ -1,0 +1,1087 @@
+{
+ "schema": "cge-replay/1",
+ "environment": "playglutamate/carrot_count_sheep_level_1",
+ "environment_version": "1.0.0",
+ "initial_state": {
+  "grid": [
+   "########",
+   "~~~....~",
+   "~......~",
+   "~......~",
+   "~...P..~",
+   "~......~",
+   "~~~~~~~~",
+   "########"
+  ],
+  "sheep": [
+   [
+    2,
+    3,
+    1
+   ],
+   [
+    3,
+    4,
+    3
+   ],
+   [
+    5,
+    2,
+    2
+   ]
+  ],
+  "players": [
+   [
+    2,
+    5
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    6,
+    1
+   ],
+   [
+    2,
+    2
+   ]
+  ],
+  "countdown": 3,
+  "next_needed": 3,
+  "penned": [],
+  "status": "playing",
+  "moves": 0
+ },
+ "steps": [
+  {
+   "action": {
+    "name": "up",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 1
+   },
+   "message": "P1 plan: I move C1 up to (2,4), then right to push S3 into pen (sheep 3 first). Next: C3 left to (5,1), down, down pushes S2 to (5,4); then C2 at (6,4) moves left to push S2 into pen (2). Then S1 (last) - I'll help after my push. Please keep C2 at (6,4) until S2 is at (5,4)."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 2
+   },
+   "message": "P2 (C2): Agreed with P1's plan. I'll hold C2 at (6,4) (this move bumps the water = pass) until S2 is at (5,4), then push it left into the pen. Sheep 3 first via S3 right from (3,4). P3: please get S2 to (5,4) (C3 left, down, down). Tell me when S2 is at (5,4)."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 3
+   },
+   "message": "P3: Agreed. Moving C3 left to (5,1). Next I push down twice so S2 goes (5,2)->(5,3)->(5,4). I'll tell you when S2 is at (5,4). P1: please push S3 into pen first (C1 right)."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 4
+   },
+   "message": "P4 (C4): Agreed with the plan. Sheep 3 first (P1 pushes S3 right from (2,4) into pen). Moving C4 right to (3,2) to get in position to help with S1 later (S1 is at (2,3), last in order). P3: keep S2 going to (5,4) then P2 pushes it into pen as sheep 2. Watch for merges: never push two sheep together."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 5
+   },
+   "message": "P1: pushing S3 right into pen now (sheep 3 should vanish). Agreed with everyone's plan. P3 proceed with C3 down, down for S2. P4: S1 at (2,3) is last; after my push I'm at (3,4) and can help route S1 - suggest S1 goes right along y=3 to (4,3) then down into pen from (4,2) push, or down from (2,2)."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 6
+   },
+   "message": "P2: Sheep 3 is in the pen, good. I'm holding C2 at (6,4) (pass). P3: push S2 down to (5,4) and tell me. Then I push it left into pen (sheep 2). P4/P1: S1 plan (y=3 right to (4,3), then down into pen from above is hard since pen is at y4; better: S1 goes to (4,3) then down pushed from (4,2) into (4,4)). Only sheep 1 remains after that."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 7
+   },
+   "message": "P3: Pushing S2 down now (5,2)->(5,3). One more down puts it at (5,4). Then P2 pushes left into pen."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 8
+   },
+   "message": "P4 (C4): Sheep 3 in pen, good. Plan for S1 (last): I move to (2,2), then push S1 down to (2,4) (once S2 is in pen, sheep 2 must go first!). Then a carrot at (1,4) pushes it right twice into pen (4,4). P1 at (3,4) is adjacent to (2,4)/(3,4) - P1 could be the one pushing from (1,4) later. Do NOT push S1 into the pen until sheep 2 is in."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 9
+   },
+   "message": "P1: moving C1 left to (2,4), then (1,4). P4: once I'm at (1,4) and S1 is at (2,4) (you push down from (2,2)), I push right twice into pen. But ONLY after S2 is in pen (sheep 2 first). P3: C3 down to push S2 to (5,4). P2: push S2 left into pen when it's at (5,4). Do not move S1 until then."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 10
+   },
+   "message": "P2: Holding C2 at (6,4) (pass). Waiting for S2 to reach (5,4); then I push left into pen. P3: one more down please. Agree with P4's S1 plan: S1 down to (2,4), then push right twice from (1,4) only after sheep 2 is in pen."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 11
+   },
+   "message": "P3: S2 is now at (5,3); pushing it down once more to (5,4). P2: after this, push left into pen (sheep 2). Then S1 plan per P4/P1."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 12
+   },
+   "message": "P4 (C4): I'm at (2,2), holding (passing into water). P2: S2 is at (5,4) now, push left into pen now (sheep 2). P1: once C1 is at (1,4) I will push S1 down from (2,2) to (2,4) only AFTER sheep 2 is in pen. Tell me when S2 is in pen and C1 is off (2,4)."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 13
+   },
+   "message": "P1: moving to (1,4) now (I'm at (2,4) -> (1,4)). P2: S2 at (5,4) - push left into pen now. P4: I'll be at (1,4); push S1 down only after S2 is in pen (I'll confirm)."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 14
+   },
+   "message": "P2: Pushing S2 left into the pen now (sheep 2). C2 will be at (5,4). P1: after it vanishes, C1 can move off (2,4) and you/P4 push S1 down then right x2. Last sheep is 1."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 15
+   },
+   "message": "P3: Sheep 2 is in pen (good). Only 4 moves left: 15 (me, pass), 16 P4 down (push S1 (2,3)->(2,4)), 17 P1 right (S1->(3,4)), then P1 right again pushes S1 into pen (4,4) = sheep 1 vanishes, 18 P2 (C2 at (5,4)) walks left into pen = WIN. P1 must do the two right pushes from (1,4): first at move 17 right moves C1 to (2,4) pushing S1 to (3,4) ... NOTE: that needs 2 pushes, so P1 needs moves 17 AND 18 -- so P2 at 18 can't win. Alternative: P4 pushes down at 16, P1 right at 17 pushes S1 to (3,4), me/P2 ... P2 at move 18 can push S1 from (2,4)? Please confirm best route; I'm passing now."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 16
+   },
+   "message": "P4: Pushing S1 down to (2,4) now (move 16). P1 at 17: push S1 right to (3,4) from (1,4)... wait, you are at (1,4) so right moves C1 to (2,4) and pushes S1 to (3,4). P2 at 18: S1 at (3,4) is not reachable by you in one move, so we may be out of moves to finish (needs S1 into pen + a carrot walk = 2+ more turns). Honest assessment: 3 moves left and we need at least 3 pushes plus a walk. Best effort: P1 push right at 17, then whoever has 18 pushes S1 further if possible."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 17
+   },
+   "message": "P1 (move 17): pushing S1 right to (3,4). Honest check: S1 needs 2 pushes from (2,4) to reach pen, and only move 18 (P2) remains after this, and P2 cannot push S1 from there. So the win is not reachable in the remaining moves; I'm making the best move anyway. Sorry team, and thanks for good coordination."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 18
+   },
+   "message": "P2: Final move (18). C2 can't reach S1 in one move, so the win isn't possible now. Passing. Thanks all, good coordination up to the end."
+  }
+ ],
+ "outcome": "lost",
+ "meta": {
+  "players": [
+   "grey",
+   "blue",
+   "pink",
+   "purple"
+  ],
+  "move_budget": 18
+ }
+}

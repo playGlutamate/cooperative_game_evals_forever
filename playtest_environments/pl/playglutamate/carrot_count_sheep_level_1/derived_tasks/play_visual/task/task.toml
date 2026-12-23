@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/play_visual"
+version = "1.0.0"
+title = "Win level 1 from pixels with a mouse"
+kind = "session"
+capabilities = ["long_horizon_gui_computer_use", "interactive_rule_discovery"]
+
+[agent]
+players = 1
+max_turns = 250
+timeout_sec = 3600
+
+[verifier]
+timeout_sec = 120

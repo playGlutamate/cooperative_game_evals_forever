@@ -1,0 +1,5 @@
+[
+  {"player": 0, "tool": "act", "arguments": {"actions": ["up", "right", "up", "right", "right", "right", "up", "left", "up", "left"]}},
+  {"player": 0, "tool": "act", "arguments": {"actions": ["down", "down", "left", "up", "left", "left", "down", "right", "right", "up"]}},
+  {"player": 0, "tool": "act", "arguments": {"actions": ["right", "down", "down"]}}
+]

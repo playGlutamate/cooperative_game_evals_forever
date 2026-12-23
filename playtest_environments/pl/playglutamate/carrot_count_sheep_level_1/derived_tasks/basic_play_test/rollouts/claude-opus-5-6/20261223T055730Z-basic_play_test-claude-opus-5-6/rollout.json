@@ -1,0 +1,51 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T055730Z-basic_play_test-claude-opus-5-6",
+  "task": "playglutamate/carrot_count_sheep_level_1/basic_play_test",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:1760e0e2f92446673ef8323b2f307af0a716aa4ce5edd412f56a22d17cb51f74",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T05:57:30+00:00",
+  "duration_sec": 43.7,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "won in 59 actions",
+    "checks": [
+      {
+        "name": "action log is valid",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "level is won",
+        "passed": true,
+        "detail": "won in 59 actions"
+      }
+    ],
+    "metrics": {
+      "action_budget": 400,
+      "actions_used": 59,
+      "best_sheep_penned": 3,
+      "optimal_actions": 21,
+      "restarts": 1,
+      "undos": 1
+    }
+  },
+  "agents": [
+    {
+      "turns": 21,
+      "tool_calls": 20,
+      "input_tokens": 78141,
+      "output_tokens": 3932
+    }
+  ],
+  "final_messages": [
+    "I won, using 59 of the 400 actions, including one restart, one loss and one undo.\n\n## Playtest note\n\n**1. Was it fun?**\n\nYes. It's short, and it has one good idea.\n- **Best moment:** all three sheep were in and nothing happened. The sign had blocked me earlier, but I tried walking into it again and won. It felt like the carrot was the last thing in the countdown.\n- **Second best:** losing by pushing in sheep 1 right after sheep 3. That one loss pointed me to the countdown order, and undo made it cheap.\n- **Worst moment:** sheep 1 got stuck on the left edge after one exploratory push. Water stops you getting behind it, so the board was dead, but nothing said so. I only restarted because I worked it out myself.\n\n**2. What was confusing or unexpected?**\n\n- I expected the sheep to follow or react to the carrot. They're really just crates, and my first several moves went on finding that out.\n- \"put # here\" doesn't hint at an order. I first wondered if it meant one particular number, or a sum.\n- The sign looks the same after taking a sheep, so I couldn't tell whether 3 had been accepted, hidden or destroyed. A changing sign or a counter would help.\n- The loss came with no reason. I got the right order partly by luck, because sheep 3 starts next to the sign and I'd already seen 3 then 2 accepted.\n- With all the sheep in, the game just says it is \"still going\". That sets up the ending, but some players may think it's broken.\n\n**3. What I think the rules are**\n\n*Saw happen:*\n- The carrot moves one square at a time, and walking into a sheep pushes it.\n- Sheep never moved unless pushed.\n- Neither the carrot nor a sheep can enter water.\n- A sheep pushed onto the sign disappears if it's accepted.\n- After 3, the sign accepts 2. After 3, pushing in 1 loses.\n- After only sheep 3 was in, the sign blocked me. After 3, 2, 1, I could walk onto it, and that won.\n\n*Guessing:*\n- The sign wants a strict countdown, with the carrot acting as 0 or \"go\". It could simply be that the carrot goes last.\n- Starting with 1 or 2 probably loses too. I always started with 3.\n- The sign probably blocks the carrot at every stage before the end. I only tried it after sheep 3.\n- You probably can't push two sheep in a row, but I never tried.\n- Walls probably just block. I never reached one."
+  ],
+  "has_replay": true
+}

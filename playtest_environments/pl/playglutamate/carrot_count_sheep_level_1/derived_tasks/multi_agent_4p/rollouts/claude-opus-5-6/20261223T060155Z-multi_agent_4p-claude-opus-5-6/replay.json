@@ -1,0 +1,1101 @@
+{
+ "schema": "cge-replay/1",
+ "environment": "playglutamate/carrot_count_sheep_level_1",
+ "environment_version": "1.0.0",
+ "initial_state": {
+  "grid": [
+   "########",
+   "~~~....~",
+   "~......~",
+   "~......~",
+   "~...P..~",
+   "~......~",
+   "~~~~~~~~",
+   "########"
+  ],
+  "sheep": [
+   [
+    2,
+    3,
+    1
+   ],
+   [
+    3,
+    4,
+    3
+   ],
+   [
+    5,
+    2,
+    2
+   ]
+  ],
+  "players": [
+   [
+    2,
+    5
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    6,
+    1
+   ],
+   [
+    2,
+    2
+   ]
+  ],
+  "countdown": 3,
+  "next_needed": 3,
+  "penned": [],
+  "status": "playing",
+  "moves": 0
+ },
+ "steps": [
+  {
+   "action": {
+    "name": "left",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      5
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 1
+   },
+   "message": "Full 18-move plan (pass = bump water/carrot):\nP1: 1 left, 5 up, 9 left(pass), 13 right (pushes S1+S3 row: S3 in pen), 17 right (S1 in).\nP2: 2, 6, 10 right (pass into water, stay at (6,4)), 14 left (S2 in), 18 left (walk into pen, win).\nP3: 3 left, 7 down, 11 down (S2 ends at (5,4)), 15 up (harmless).\nP4: 4 down (S1 to (2,4)), 8 up, 12 up(pass, water), 16 up(pass). P4: never push down a 2nd time!\nS1 sits behind S3 in row y4, I push both from (1,4). Order into pen: S3 m13, S2 m14, S1 m17. Please follow exactly; if you see an error, say so before deviating."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      5
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 2
+   },
+   "message": "I checked P1's plan step by step: it works, no errors. Everyone please follow it exactly. P3: 3 left, 7 down, 11 down, 15 up. P4: 4 down, then 8, 12, 16 all up (never down again). P1: 5 up, 9 left (pass), 13 right (S3 in), 17 right (S1 in). Me: pass (right into water) on 2, 6, 10; 14 left pushes S2 in; 18 left walks into the pen."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      3,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      5
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 3
+   },
+   "message": "I checked P1's plan independently and it works. I follow it: 3 left, 7 down, 11 down (S2 to (5,4)), 15 up. P4: now DOWN once (S1 to (2,4)), then up on 8, 12, 16, never down again. P1: 5 up, 9 left (pass), 13 right (S3 in), 17 right (S1 in). P2: 6, 10 right (pass), 14 left (S2 in), 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      5
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 4
+   },
+   "message": "I checked P1's plan on my own and it works; following it exactly. S1 is now at (2,4). I go up on 8, 12, 16 and never down again. P1: 5 up, 9 left (pass), 13 right (S3 in), 17 right (S1 in). P2: 6, 10 right (pass), 14 left (S2 in), 18 left (win). P3: 7 down, 11 down, 15 up."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 5
+   },
+   "message": "On plan. Next: P2 6 right (pass), P3 7 down, P4 8 up, me 9 left (pass), P2 10 right (pass), P3 11 down, P4 12 up, me 13 right (S3 in), P2 14 left (S2 in), P3 15 up, P4 16 up, me 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      2,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 6
+   },
+   "message": "On plan (pass). Next: P3 7 down, P4 8 up, P1 9 left (pass), me 10 right (pass), P3 11 down, P4 12 up, P1 13 right (S3 in), me 14 left (S2 in), P3 15 up, P4 16 up, P1 17 right (S1 in), me 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 7
+   },
+   "message": "On plan. S2 now at (5,3). Next: P4 8 up, P1 9 left (pass), P2 10 right (pass), me 11 down (S2 to (5,4)), P4 12 up (pass), P1 13 right (S3 in), P2 14 left (S2 in), me 15 up, P4 16 up, P1 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 8
+   },
+   "message": "On plan. Next: P1 9 left (pass), P2 10 right (pass), P3 11 down (S2 to (5,4)), me 12 up (pass), P1 13 right (S3 in), P2 14 left (S2 in), P3 15 up, me 16 up (pass), P1 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 9
+   },
+   "message": "Pass, on plan. Next: P2 10 right (pass), P3 11 down (S2 to (5,4)), P4 12 up (pass), me 13 right (S3 in), P2 14 left (S2 in), P3 15 up, P4 16 up, me 17 right (S1 in), P2 18 left (win). P2: do not push left before 14."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      3,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 10
+   },
+   "message": "On plan (pass). Next: P3 11 down (S2 to (5,4)), P4 12 up (pass), P1 13 right (S3 in), me 14 left (S2 in), P3 15 up, P4 16 up (pass), P1 17 right (S1 in), me 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "down",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 11
+   },
+   "message": "On plan. S2 now at (5,4). Next: P4 12 up (pass), P1 13 right (S3 in), P2 14 left (S2 in), me 15 up, P4 16 up (pass), P1 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      2,
+      4,
+      1
+     ],
+     [
+      3,
+      4,
+      3
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      1,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 3,
+    "penned": [],
+    "status": "playing",
+    "moves": 12
+   },
+   "message": "Pass, on plan. Next: P1 13 right (S3 in), P2 14 left (S2 in), P3 15 up, me 16 up (pass), P1 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ],
+     [
+      5,
+      4,
+      2
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 2,
+    "penned": [
+     3
+    ],
+    "status": "playing",
+    "moves": 13
+   },
+   "message": "S3 in. Next: P2 14 left (S2 in), P3 15 up, P4 16 up (pass), me 17 right (S1 in), P2 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 14
+   },
+   "message": "S2 in. Next: P3 15 up, P4 16 up, P1 17 right (S1 in), me 18 left (win)."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 2,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 15
+   },
+   "message": "On plan, out of the way. Next: P4 16 up (pass), P1 17 right (S1 in), P2 18 left into the pen (win)."
+  },
+  {
+   "action": {
+    "name": "up",
+    "player": 3,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [
+     [
+      3,
+      4,
+      1
+     ]
+    ],
+    "players": [
+     [
+      2,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 1,
+    "penned": [
+     3,
+     2
+    ],
+    "status": "playing",
+    "moves": 16
+   },
+   "message": "Pass. P1: 17 right (S1 in). P2: 18 left into the pen (win). Great teamwork!"
+  },
+  {
+   "action": {
+    "name": "right",
+    "player": 0,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 0,
+    "penned": [
+     3,
+     2,
+     1
+    ],
+    "status": "playing",
+    "moves": 17
+   },
+   "message": "S1 in. P2: 18 left into the pen for the win. Thanks everyone!"
+  },
+  {
+   "action": {
+    "name": "left",
+    "player": 1,
+    "args": {}
+   },
+   "state": {
+    "grid": [
+     "########",
+     "~~~....~",
+     "~......~",
+     "~......~",
+     "~...P..~",
+     "~......~",
+     "~~~~~~~~",
+     "########"
+    ],
+    "sheep": [],
+    "players": [
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "countdown": 3,
+    "next_needed": 0,
+    "penned": [
+     3,
+     2,
+     1
+    ],
+    "status": "won",
+    "moves": 18
+   },
+   "message": "Walking into the pen for the win. Great teamwork, everyone!"
+  }
+ ],
+ "outcome": "won",
+ "meta": {
+  "players": [
+   "grey",
+   "blue",
+   "pink",
+   "purple"
+  ],
+  "move_budget": 18
+ }
+}

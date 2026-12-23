@@ -1,0 +1,177 @@
+--- a/environment/carrot_count_sheep/engine.py
++++ b/environment/carrot_count_sheep/engine.py
+@@ -1,8 +1,8 @@
+-"""Rules of Carrot Count Sheep, as used by level 1. Pure logic: no display, clock or randomness."""
++"""Rules of Carrot Count Sheep, with holes. Pure logic: no display, clock or randomness."""
+ 
+ from __future__ import annotations
+ 
+-from dataclasses import dataclass, replace
++from dataclasses import dataclass, field, replace
+ from pathlib import Path
+ 
+ WALL, FLOOR, PEN, WATER = "#", ".", "P", "~"
+@@ -26,6 +26,7 @@
+     penned: tuple[int, ...] = ()
+     won: bool = False
+     lost: bool = False
++    holes: dict[Position, int] = field(default_factory=dict)
+ 
+     @property
+     def width(self) -> int:
+@@ -55,6 +56,7 @@
+         raise ValueError("a level needs equal-length rows of two characters per cell")
+     grid: list[str] = []
+     sheep: dict[Position, int] = {}
++    holes: dict[Position, int] = {}
+     players: list[Position] = []
+     for y, row in enumerate(rows):
+         cells = ""
+@@ -68,12 +70,14 @@
+                 players.append((x, y))
+             elif code[0] == "s" and code[1].isdigit() and code[1] != "0":
+                 sheep[(x, y)] = int(code[1])
++            elif code[0] == "h" and code[1] in "123456789":
++                holes[(x, y)] = int(code[1])
+             else:
+                 raise ValueError(f"unknown cell code {code!r} at {(x, y)}")
+         grid.append(cells)
+     if not players:
+         raise ValueError("a level needs a player start")
+-    return Board(tuple(grid), sheep, tuple(players), countdown, countdown)
++    return Board(tuple(grid), sheep, tuple(players), countdown, countdown, holes=holes)
+ 
+ 
+ def load_level(path: Path) -> Board:
+@@ -87,7 +91,7 @@
+     dx, dy = DIRECTIONS[direction]
+     px, py = board.players[player]
+     target = (px + dx, py + dy)
+-    if board.terrain(target) in SOLID or target in board.players:
++    if board.terrain(target) in SOLID or target in board.players or target in board.holes:
+         return board
+     if target in board.sheep:
+         pushed = _push(board, target, dx, dy)
+@@ -123,7 +127,15 @@
+         _shift(sheep, chain[:-2], dx, dy)
+         return replace(board, sheep=sheep)
+     value = sheep.pop(chain[-1])
+-    if board.terrain(front) == PEN and value == board.next_needed:
++    if front in board.holes:
++        holes = dict(board.holes)
++        depth = holes.pop(front)
++        if value < depth:
++            holes[front] = depth - value
++        elif value > depth:
++            sheep[front] = value - depth
++        board = replace(board, holes=holes)
++    elif board.terrain(front) == PEN and value == board.next_needed:
+         board = replace(board, penned=(*board.penned, value), next_needed=board.next_needed - 1)
+     else:
+         sheep[front] = value
+--- a/environment/carrot_count_sheep/env.py
++++ b/environment/carrot_count_sheep/env.py
+@@ -19,6 +19,7 @@
+     return {
+         "grid": list(board.grid),
+         "sheep": [[x, y, value] for (x, y), value in sorted(board.sheep.items())],
++        "holes": [[x, y, value] for (x, y), value in sorted(board.holes.items())],
+         "players": [[x, y] for x, y in board.players],
+         "countdown": board.countdown,
+         "next_needed": board.next_needed,
+@@ -31,6 +32,8 @@
+     return Board(
+         grid=tuple(data["grid"]),
+         sheep={(x, y): value for x, y, value in data["sheep"]},
++        # States saved before holes existed have no such key.
++        holes={(x, y): value for x, y, value in data.get("holes", [])},
+         players=tuple((x, y) for x, y in data["players"]),
+         countdown=data["countdown"],
+         next_needed=data["next_needed"],
+--- a/environment/carrot_count_sheep/render.py
++++ b/environment/carrot_count_sheep/render.py
+@@ -47,6 +47,14 @@
+     return _sprite("sheep_digits.png", (x, y, x + 128, y + 128))
+ 
+ 
++@lru_cache
++def white_digit(value: int) -> Image.Image:
++    """The sheep digits are black, which would vanish on a black hole."""
++    white = Image.new("RGBA", (TILE, TILE), (255, 255, 255, 0))
++    white.putalpha(digit(value).getchannel("A"))
++    return white
++
++
+ def draw(state: JsonObject) -> Image.Image:
+     grid = state["grid"]
+     canvas = Image.new("RGBA", (len(grid[0]) * TILE, len(grid) * TILE), (*GRASS, 255))
+@@ -59,6 +67,10 @@
+                 canvas.alpha_composite(_sprite("brick_wall.png", (0, 0, 128, 128)), at)
+             elif cell == "P":
+                 canvas.alpha_composite(_sprite("put_here.png", (0, 0, 128, 128)), at)
++    for x, y, value in state.get("holes", []):
++        at = (x * TILE, y * TILE)
++        canvas.alpha_composite(_sprite("hole.png", (0, 0, 128, 128)), at)
++        canvas.alpha_composite(white_digit(value), at)
+     for x, y, value in state["sheep"]:
+         at = (x * TILE, y * TILE)
+         canvas.alpha_composite(_sprite("sheep_idle.png", (0, 0, 128, 128)), at)
+--- a/environment/levels/hole_level.txt
++++ b/environment/levels/hole_level.txt
+@@ -0,0 +1,7 @@
++################
++##........~~~~##
++##..@.....h2P.##
++##......s5~~~~##
++##..s2..s1~~~~##
++##..##....~~~~##
++################
+--- a/environment/levels/hole_level_solution.txt
++++ b/environment/levels/hole_level_solution.txt
+@@ -0,0 +1 @@
++DRDDRULUURLDDRULLLDRURRDDLUULUURRDULLDRRLDDRULURRR
+--- a/environment/web/render.js
++++ b/environment/web/render.js
+@@ -33,12 +33,26 @@
+   return canvas;
+ }
+ 
++/** The sheep digits are black, which would vanish on a black hole. */
++function whitened(image) {
++  const canvas = document.createElement("canvas");
++  canvas.width = image.width;
++  canvas.height = image.height;
++  const ctx = canvas.getContext("2d");
++  ctx.drawImage(image, 0, 0);
++  ctx.globalCompositeOperation = "source-in";
++  ctx.fillStyle = "white";
++  ctx.fillRect(0, 0, canvas.width, canvas.height);
++  return canvas;
++}
++
+ /** Load the art. `baseUrl` is the folder that holds the PNG files. */
+ export async function loadSprites(baseUrl) {
+   const base = String(baseUrl).replace(/\/*$/, "/");
+-  const names = ["brick_wall", "put_here", "sheep_idle", "sheep_digits", "carrot_idle"];
+-  const [wall, pen, sheep, digits, carrot] = await Promise.all(names.map((name) => loadImage(`${base}${name}.png`)));
+-  return { wall, pen, sheep, digits, carrots: PLAYER_TINTS.map((tint) => tinted(carrot, tint)) };
++  const names = ["brick_wall", "put_here", "sheep_idle", "sheep_digits", "carrot_idle", "hole"];
++  const images = await Promise.all(names.map((name) => loadImage(`${base}${name}.png`)));
++  const [wall, pen, sheep, digits, carrot, hole] = images;
++  return { wall, pen, sheep, digits, hole, whiteDigits: whitened(digits), carrots: PLAYER_TINTS.map((tint) => tinted(carrot, tint)) };
+ }
+ 
+ /**
+@@ -68,6 +82,12 @@
+       }
+     });
+   });
++
++  for (const [x, y, value] of state.holes ?? []) {
++    const cell = 2 * value - 1 + (frame % 2);
++    sprite(sprites.hole, CELL, 0, frame % 2, x * tile, y * tile);
++    sprite(sprites.whiteDigits, CELL, cell % 4, Math.floor(cell / 4), x * tile, y * tile);
++  }
+ 
+   for (const [x, y, value] of state.sheep) {
+     const pose = frame % 3;

@@ -1,0 +1,96 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T060155Z-multi_agent_4p-claude-opus-5-6",
+  "task": "playglutamate/carrot_count_sheep_level_1/multi_agent_4p",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:f1edd0e5023fede79d70595b84331d293b75ca355ce18c9b6415c08529d31b83",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T06:01:55+00:00",
+  "duration_sec": 80.6,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "Won in 18 of 18 moves.",
+    "checks": [
+      {
+        "name": "log_follows_the_rules",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "sheep_penned_in_order",
+        "passed": true,
+        "detail": "[3, 2, 1]"
+      },
+      {
+        "name": "carrot_entered_pen",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "metrics": {
+      "moves_used": 18,
+      "move_budget": 18,
+      "passed_turns": 0,
+      "sheep_penned": 3,
+      "useful_moves_per_player": [
+        4,
+        2,
+        4,
+        2
+      ],
+      "sheep_moves_per_player": [
+        2,
+        2,
+        2,
+        1
+      ],
+      "wasted_moves": 6,
+      "messages_sent": 18,
+      "messages_per_player": [
+        5,
+        5,
+        4,
+        4
+      ],
+      "players_left_early": []
+    }
+  },
+  "agents": [
+    {
+      "turns": 7,
+      "tool_calls": 6,
+      "input_tokens": 56195,
+      "output_tokens": 4790
+    },
+    {
+      "turns": 7,
+      "tool_calls": 6,
+      "input_tokens": 52146,
+      "output_tokens": 3930
+    },
+    {
+      "turns": 6,
+      "tool_calls": 5,
+      "input_tokens": 56322,
+      "output_tokens": 6550
+    },
+    {
+      "turns": 6,
+      "tool_calls": 5,
+      "input_tokens": 39872,
+      "output_tokens": 3142
+    }
+  ],
+  "final_messages": [
+    "We won, using all 18 moves. The sheep went into the pen in the required order: S3 on move 13, S2 on move 14 and S1 on move 17. Player 2 then walked into the pen on move 18.\n\nI sent a full 18-move plan with my first move. The other three players each checked it and followed it exactly, so nothing had to change along the way. The key step was lining S1 up behind S3, so that one push from me put S3 in the pen and left S1 right next to it.",
+    "We won: the team finished the puzzle on move 18, the last one available.\n\nPlayer 1 proposed a full plan on the first move. I checked it and found no errors, and everyone followed it exactly:\n\n- **Sheep 3** went in on move 13, when player 1 pushed it and sheep 1 along the row together.\n- **Sheep 2** went in on move 14. Player 3 had pushed it down beside the pen, and I pushed it in from the right.\n- **Sheep 1** went in on move 17, pushed by player 1.\n- **The win** came on move 18, when I walked my carrot into the pen.\n\nMy first three turns (moves 2, 6 and 10) were deliberate passes, so I stayed in place to push sheep 2.",
+    "We won: the team finished the puzzle on move 18 of 18, the last move available.\n\n- **Sheep order:** the sheep went into the pen in the required order. S3 went in on move 13, S2 on move 14 and S1 on move 17. Player 2 then walked in on move 18.\n- **The plan:** player 1 proposed the full 18-move plan on the first turn. The key idea was to push S1 and S3 together as a row from the left. I checked it against my own working before following it, and nobody had to deviate.\n- **My part (pink, C3):** I moved left once, then down twice to push S2 to (5,4), where player 2 could push it into the pen. My last move, up, was just a spare turn.\n\nThe game is over, so there is nothing left to do.",
+    "We won: all three sheep went into the pen in the order 3, 2, 1, and blue walked in on move 18, the last one available.\n\nPlayer 1 proposed a full 18-move plan on the first turn. I had worked out nearly the same solution on my own, so I followed theirs, and nobody deviated from it.\n\n- **My part (purple):** I pushed sheep 1 down behind sheep 3 on move 4, then stepped back up on move 8. I passed on moves 12 and 16 by bumping the water.\n- **Sheep 3 (move 13):** grey pushed sheep 1 and 3 together along the row, which put sheep 3 in the pen.\n- **Sheep 2 (move 14):** pink had already pushed it down to the pen's row, and blue pushed it in from the right.\n- **Sheep 1 (move 17):** grey pushed it in, leaving blue the final step into the pen."
+  ],
+  "has_replay": true
+}

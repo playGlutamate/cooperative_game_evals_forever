@@ -1,0 +1,11 @@
+schema = "cge-benchmark/1"
+title = "Carrot Count Sheep proof of concept"
+version = "1.0.0"
+description = "One small puzzle level, tested five different ways."
+tasks = [
+  "playglutamate/carrot_count_sheep_level_1/basic_play_test",
+  "playglutamate/carrot_count_sheep_level_1/add_hole_mechanic",
+  "playglutamate/carrot_count_sheep_level_1/multi_view",
+  "playglutamate/carrot_count_sheep_level_1/multi_agent_4p",
+  "playglutamate/carrot_count_sheep_level_1/play_visual",
+]

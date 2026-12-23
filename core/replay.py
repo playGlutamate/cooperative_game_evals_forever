@@ -1,0 +1,162 @@
+"""Watch a recorded game: a page in the browser, one HTML file to share, or a GIF."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import mimetypes
+import re
+import webbrowser
+from collections.abc import Iterator, Sequence
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from PIL import Image
+
+from core.probes import load_environment
+from core.rollouts import environment_directory, load_record, load_replay
+from interfaces import Replay, RolloutRecord
+from interfaces.serialization import JsonObject
+
+TEMPLATE = Path(__file__).resolve().parent / "replay_viewer" / "viewer.html"
+GIF_WIDTH = 384
+STEP_MS = 350
+LAST_STEP_MS = 2000
+
+
+def saved_frames(path: Path) -> list[Path]:
+    """Pictures the grader saved, one per state, for games the shipped environment cannot draw."""
+    folder = (path if path.is_dir() else path.parent) / "frames"
+    return sorted(folder.glob("*.png"))
+
+
+def open_replay(path: Path) -> tuple[Replay, RolloutRecord | None]:
+    """Accepts a rollout folder or a replay.json, and picks up the rollout.json beside it."""
+    file = path / "replay.json" if path.is_dir() else path
+    has_record = (file.parent / "rollout.json").is_file()
+    return load_replay(file), load_record(file.parent) if has_record else None
+
+
+def render_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes]:
+    """A PNG of every state: the saved frames if there are any, or else drawn by the environment."""
+    if frames:
+        if len(frames) != len(replay.steps) + 1:
+            raise ValueError(f"expected {len(replay.steps) + 1} saved frames, found {len(frames)}")
+        yield from (f.read_bytes() for f in frames)
+        return
+    environment = load_environment(environment_directory(replay.environment))
+    for state in (replay.initial_state, *(s.state for s in replay.steps)):
+        environment.load_state(state)
+        yield environment.render_png()
+
+
+def _data_uri(data: bytes, mime_type: str) -> str:
+    return f"data:{mime_type};base64,{base64.b64encode(data).decode()}"
+
+
+def _artwork(replay: Replay, saved: Sequence[Path]) -> JsonObject:
+    """The environment's own `web/render.js` and sprites, or drawn frames when it has no usable module."""
+    directory = environment_directory(replay.environment)
+    module = directory / "web" / "render.js"
+    states = (replay.initial_state, *(s.state for s in replay.steps))
+    if not saved and module.is_file() and all(s.get("grid") for s in states):
+        source = module.read_text(encoding="utf-8")
+        # A module that imports others cannot run from a single file.
+        if not re.search(r"^\s*(?:import\b|export\b.*\bfrom\b)", source, re.MULTILINE):
+            return {"module": source, "assets": _inline_images(directory / "assets")}
+    frames: dict[str, int] = {}
+    order = [
+        frames.setdefault(_data_uri(png, "image/png"), len(frames)) for png in render_states(replay, saved)
+    ]
+    return {"frames": list(frames), "order": order}
+
+
+def _inline_images(assets: Path) -> dict[str, str]:
+    images: dict[str, str] = {}
+    for file in sorted(p for p in assets.rglob("*") if p.is_file()):
+        mime_type = mimetypes.guess_type(file.name)[0] or ""
+        if mime_type.startswith("image/"):
+            images[file.relative_to(assets).as_posix()] = _data_uri(file.read_bytes(), mime_type)
+    return images
+
+
+def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequence[Path] = ()) -> str:
+    """One page with everything inside, so it works from a web server or straight from disk."""
+    data = {
+        "replay": replay.to_json(),
+        "record": None if record is None else record.to_json(),
+        "artwork": _artwork(replay, frames),
+    }
+    # Without "<", nothing in the data can close the script tag it sits in.
+    text = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    return TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", text, 1)
+
+
+def build_gif(replay: Replay, saved: Sequence[Path] = (), width: int = GIF_WIDTH) -> bytes:
+    frames: list[Image.Image] = []
+    for png in render_states(replay, saved):
+        with Image.open(io.BytesIO(png)) as image:
+            height = round(image.height * width / image.width)
+            small = image.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
+        frames.append(small.quantize(colors=128, dither=Image.Dither.NONE))
+    out = io.BytesIO()
+    durations = [STEP_MS] * (len(frames) - 1) + [LAST_STEP_MS]
+    frames[0].save(
+        out, "GIF", save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True
+    )
+    return out.getvalue()
+
+
+def make_server(html: str, port: int = 0) -> HTTPServer:
+    """Serves the one page on this machine only."""
+    body = html.encode()
+
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            found = self.path == "/"
+            self.send_response(200 if found else 404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body) if found else 0))
+            self.end_headers()
+            if found:
+                self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Requests for one local page are not worth printing."""
+
+    return HTTPServer(("127.0.0.1", port), Page)
+
+
+def cmd_replay(args: argparse.Namespace) -> bool:
+    replay, record = open_replay(args.path)
+    frames = saved_frames(args.path)
+    if args.html:
+        args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
+        print(f"wrote {args.html}")
+    if args.gif:
+        args.gif.write_bytes(build_gif(replay, frames))
+        print(f"wrote {args.gif}")
+    if args.html or args.gif:
+        return True
+    with make_server(build_html(replay, record, frames), args.port) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"{url}  (Ctrl+C to stop)", flush=True)
+        if not args.no_open:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print()
+    return True
+
+
+def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    replay = commands.add_parser("replay", help="watch a recorded game, or export it")
+    replay.add_argument("path", type=Path, help="a rollout folder or a replay.json")
+    replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
+    replay.add_argument("--gif", type=Path, metavar="FILE", help="write an animated GIF")
+    replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
+    replay.add_argument("--port", type=int, default=0, help="default: any free port")
+    replay.set_defaults(run=cmd_replay)

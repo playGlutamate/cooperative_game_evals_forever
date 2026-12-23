@@ -1,0 +1,20 @@
+[
+  {"player": 0, "tool": "take_turn", "arguments": {"direction": "up", "message": "Plan for all 18 moves. P1: up, up(bump), left, right, right. P2: right(bump) x3, left on 14, left on 18. P3: left, down, down, down(bump). P4: up(bump) x2, down on 12, down(bump) on 16. S1 and S3 go in as one row."}},
+  {"player": 1, "tool": "take_turn", "arguments": {"direction": "right", "message": "Agreed. I am already right of the pen, so I bump the water until S2 is next to me on move 14."}},
+  {"player": 2, "tool": "take_turn", "arguments": {"direction": "left", "message": "Agreed. I am above S2 now. I push it down on moves 7 and 11, to (5,4)."}},
+  {"player": 3, "tool": "take_turn", "arguments": {"direction": "up", "message": "Agreed. I hold still above S1 until C1 is at (1,4), then push S1 down on move 12."}},
+  {"player": 0, "tool": "take_turn", "arguments": {"direction": "up", "message": "I bump S1 from below to pass, since C4 is above it. Next turn I step left to (1,4)."}},
+  {"player": 1, "tool": "take_turn", "arguments": {"direction": "right", "message": "Passing. S2 has two pushes to go before it is beside me."}},
+  {"player": 2, "tool": "take_turn", "arguments": {"direction": "down", "message": "S2 is at (5,3). One more push on move 11."}},
+  {"player": 3, "tool": "take_turn", "arguments": {"direction": "up", "message": "Passing. I push S1 down on move 12, after C1 has moved out of (2,4)."}},
+  {"player": 0, "tool": "take_turn", "arguments": {"direction": "left", "message": "I am at (1,4). C4, please push S1 down to (2,4) on move 12. Then I push S1 and S3 together."}},
+  {"player": 1, "tool": "take_turn", "arguments": {"direction": "right", "message": "Passing. S2 will be at (5,4) after C3's next push."}},
+  {"player": 2, "tool": "take_turn", "arguments": {"direction": "down", "message": "S2 is at (5,4), beside the pen. My pushing is done. C2, wait until S3 is in."}},
+  {"player": 3, "tool": "take_turn", "arguments": {"direction": "down", "message": "S1 is at (2,4), right behind S3. C1, push right now."}},
+  {"player": 0, "tool": "take_turn", "arguments": {"direction": "right", "message": "S3 is in and S1 is at (3,4). C2, push S2 left now."}},
+  {"player": 1, "tool": "take_turn", "arguments": {"direction": "left", "message": "S2 is in. I am at (5,4), beside the pen, and will walk in on move 18."}},
+  {"player": 2, "tool": "take_turn", "arguments": {"direction": "down", "message": "Passing. The pen keeps me out for now, so nothing changes."}},
+  {"player": 3, "tool": "take_turn", "arguments": {"direction": "down", "message": "Passing. C1, push S1 in now."}},
+  {"player": 0, "tool": "take_turn", "arguments": {"direction": "right", "message": "S1 is in. C2, walk left into the pen to win."}},
+  {"player": 1, "tool": "take_turn", "arguments": {"direction": "left", "message": "Walking in. Well played, everyone."}}
+]

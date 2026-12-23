@@ -1,0 +1,380 @@
+"""Find, filter and check the rollouts posted next to each task.
+
+from core.rollouts import load_catalog
+
+for rollout in load_catalog().select(capability="interactive_rule_discovery", model="opus").rollouts:
+    print(rollout.record.run_id, rollout.record.verdict.passed, rollout.path)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import tomllib
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import get_args
+
+from core import tasks
+from core.probes import load_environment
+from core.tasks import Task
+from interfaces import AgentUsage, Check, GameEnvironment, Replay, RolloutRecord, Status, Verdict
+from interfaces.rollout import ROLLOUT_SCHEMA, RunStatus
+from interfaces.serialization import JsonObject
+
+CATALOG_SCHEMA = "cge-catalog/1"
+ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
+RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
+# What reading a hand-edited or damaged JSON file can raise.
+BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
+
+PRIVATE = {
+    "home path": re.compile(r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[\w.-]+"),
+    "email address": re.compile(
+        r"(?<![\w.+-])[\w.+-]+@(?!example\.(?:com|org|net)\b)(?:[\w-]+\.)+(?!(?:png|jpe?g|gif|svg|webp)\b)[A-Za-z]{2,}\b"
+    ),
+    "API key or token": re.compile(
+        # Transcripts are JSON, so a key at the start of a line follows the two characters "\n".
+        r"(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))"
+        r"(?:sk-[\w-]{20,}|gh[opsur]_\w{20,}|github_pat_\w{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}\b|AIza[\w-]{30,}"
+        r"|xox[abeoprs]-[\w-]{10,}|hf_[A-Za-z0-9]{20,}|eyJ[\w-]{10,}\.eyJ[\w-]{10,})"
+        r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+        r"|(?i:bearer\s+[\w.~+/-]{20,})"
+        r"|(?i:(?:api_?key|token|secret|password)[\\\"']*\s*[:=]\s*[\\\"']*[\w-]{20,})"
+    ),
+}
+
+
+def parse_record(data: JsonObject) -> RolloutRecord:
+    if data.get("schema") != ROLLOUT_SCHEMA:
+        raise ValueError(f"expected schema {ROLLOUT_SCHEMA}, got {data.get('schema')!r}")
+    if data["status"] not in RUN_STATUSES:
+        raise ValueError(f"unknown status {data['status']!r}")
+    if not isinstance(data["has_replay"], bool):
+        raise TypeError("has_replay must be true or false")
+    return RolloutRecord(
+        run_id=str(data["run_id"]),
+        task=str(data["task"]),
+        task_version=str(data["task_version"]),
+        task_hash=str(data["task_hash"]),
+        environment_version=str(data["environment_version"]),
+        model=str(data["model"]),
+        effort=str(data["effort"]),
+        started_at=str(data["started_at"]),
+        duration_sec=float(data["duration_sec"]),
+        status=data["status"],
+        verdict=Verdict.from_json(data["verdict"]),
+        agents=tuple(
+            AgentUsage(int(a["turns"]), int(a["tool_calls"]), int(a["input_tokens"]), int(a["output_tokens"]))
+            for a in data["agents"]
+        ),
+        final_messages=tuple(str(m) for m in data["final_messages"]),
+        has_replay=data["has_replay"],
+    )
+
+
+def load_record(folder: Path) -> RolloutRecord:
+    return parse_record(json.loads((folder / "rollout.json").read_text(encoding="utf-8")))
+
+
+def load_replay(file: Path) -> Replay:
+    return Replay.from_json(json.loads(file.read_text(encoding="utf-8")))
+
+
+def environment_directory(environment_id: str) -> Path:
+    if not ENVIRONMENT_ID.fullmatch(environment_id):
+        raise ValueError(f"environment ids look like user/name, got {environment_id!r}")
+    user, name = environment_id.split("/")
+    return tasks.ENVIRONMENTS / tasks.shard(user) / user / name / "environment"
+
+
+def rollout_folders(task_path: Path) -> list[Path]:
+    return sorted(p for p in (task_path / "rollouts").glob("*/*") if p.is_dir())
+
+
+# --- catalog ---
+
+
+@dataclass(frozen=True, slots=True)
+class EnvironmentEntry:
+    id: str
+    version: str
+    title: str
+    description: str
+    path: Path
+
+    def to_json(self) -> JsonObject:
+        return {
+            "id": self.id,
+            "version": self.version,
+            "title": self.title,
+            "description": self.description,
+            "path": _relative(self.path),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class PostedRollout:
+    """`current` is false when the task has changed since the attempt."""
+
+    record: RolloutRecord
+    path: Path
+    current: bool
+
+    def replay(self) -> Replay | None:
+        return load_replay(self.path / "replay.json") if self.record.has_replay else None
+
+    def transcripts(self) -> list[list[JsonObject]]:
+        """One list of messages and tool calls per player."""
+        files = sorted(self.path.glob("transcript*.jsonl"), key=lambda p: (len(p.name), p.name))
+        return [
+            [json.loads(line) for line in f.read_text(encoding="utf-8").split("\n") if line] for f in files
+        ]
+
+    def to_json(self) -> JsonObject:
+        return {**self.record.to_json(), "path": _relative(self.path), "current": self.current}
+
+
+@dataclass(frozen=True, slots=True)
+class Catalog:
+    environments: tuple[EnvironmentEntry, ...]
+    tasks: tuple[Task, ...]
+    rollouts: tuple[PostedRollout, ...]
+
+    def select(
+        self, *, capability: str | None = None, model: str | None = None, task: str | None = None
+    ) -> Catalog:
+        """`model` matches any part of the name. `task` is a full id or the end of one."""
+        chosen = tuple(
+            t
+            for t in self.tasks
+            if (capability is None or capability in t.capabilities)
+            and (task is None or t.id == task or t.id.endswith("/" + task))
+        )
+        ids = {t.id for t in chosen}
+        homes = {t.environment_dir for t in chosen}
+        everything = capability is None and task is None
+        return Catalog(
+            tuple(e for e in self.environments if everything or e.path in homes),
+            chosen,
+            tuple(
+                r
+                for r in self.rollouts
+                if r.record.task in ids and (model is None or model in r.record.model)
+            ),
+        )
+
+    def to_json(self) -> JsonObject:
+        return {
+            "schema": CATALOG_SCHEMA,
+            "environments": [e.to_json() for e in self.environments],
+            "tasks": [_task_json(t) for t in self.tasks],
+            "rollouts": [r.to_json() for r in self.rollouts],
+        }
+
+    def leaderboard(self) -> str:
+        """A Markdown table of passes/attempts. Attempts at an older version of a task do not count."""
+        current = [r.record for r in self.rollouts if r.current]
+        names = [t.path.name for t in self.tasks]
+        lines = ["| Model | " + " | ".join([*names, "Total"]) + " |", "|---" * (len(names) + 2) + "|"]
+        for model in sorted({r.model for r in current}):
+            mine = [r for r in current if r.model == model]
+            cells = [_score([r for r in mine if r.task == t.id]) for t in self.tasks]
+            lines.append("| " + " | ".join([model, *cells, _score(mine)]) + " |")
+        return "\n".join(lines)
+
+
+def _score(records: list[RolloutRecord]) -> str:
+    return f"{sum(r.verdict.passed for r in records)}/{len(records)}" if records else "-"
+
+
+def _relative(path: Path) -> str:
+    return path.relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+
+
+def _task_json(task: Task) -> JsonObject:
+    return {
+        "id": task.id,
+        "version": task.version,
+        "hash": task.hash(),
+        "title": task.title,
+        "kind": task.kind,
+        "capabilities": list(task.capabilities),
+        "players": task.players,
+        "environment": task.id.rpartition("/")[0],
+        "path": _relative(task.path),
+    }
+
+
+def _load_environment_entry(file: Path) -> EnvironmentEntry:
+    data = tomllib.loads(file.read_text(encoding="utf-8"))
+    return EnvironmentEntry(
+        str(data["id"]), str(data["version"]), str(data["title"]), str(data["description"]), file.parent
+    )
+
+
+def load_catalog() -> Catalog:
+    found = tuple(tasks.all_tasks())
+    rollouts: list[PostedRollout] = []
+    for task in found:
+        task_hash = task.hash()
+        for folder in rollout_folders(task.path):
+            try:
+                record = load_record(folder)
+            except BAD_DATA as error:
+                raise ValueError(f"{_relative(folder)}: {error!r}; run `validate`") from error
+            rollouts.append(PostedRollout(record, folder, record.task_hash == task_hash))
+    files = sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
+    return Catalog(tuple(_load_environment_entry(f) for f in files), found, tuple(rollouts))
+
+
+# --- validate ---
+
+
+def scan_private(root: Path) -> list[str]:
+    """Where private data seems to be. Leaves out the match itself: logs may be public."""
+    found: list[str] = []
+    for file in sorted(p for p in root.rglob("*") if p.is_file()):
+        data = file.read_bytes()
+        if b"\0" in data:
+            continue
+        for number, line in enumerate(data.decode(errors="replace").split("\n"), 1):
+            found += [
+                f"{file.relative_to(root)}:{number} {kind}" for kind, p in PRIVATE.items() if p.search(line)
+            ]
+    return found
+
+
+def _difference(actual: JsonObject, recorded: JsonObject, fields: Iterable[str]) -> str | None:
+    wrong = recorded.keys() ^ set(fields) | {f for f in recorded if recorded[f] != actual.get(f)}
+    return f"differs in {', '.join(sorted(wrong))}" if wrong else None
+
+
+def resimulate(environment: GameEnvironment, replay: Replay) -> str | None:
+    """Play the recorded actions again. Returns the first difference, or None if every state matches.
+
+    Replays may leave fields such as undo history out of their states, but always the same ones.
+    Steps the environment has no action for, such as a passed turn, must leave the state alone.
+    """
+    environment.load_state(replay.initial_state)
+    fields = replay.initial_state.keys()
+    known = environment.action_names()
+    if problem := _difference(environment.state(), replay.initial_state, fields):
+        return f"the initial state {problem}"
+    for number, step in enumerate(replay.steps, 1):
+        if step.action.name in known:
+            environment.step(step.action)
+        if problem := _difference(environment.state(), step.state, fields):
+            return f"step {number} ({step.action.name}) {problem}"
+    status = environment.status()
+    # A task may call an unfinished game lost, for example when its move budget runs out.
+    if replay.outcome != status and (status, replay.outcome) != (Status.PLAYING, Status.LOST):
+        return f"the outcome is {status.value}, but the replay says {replay.outcome.value}"
+    return None
+
+
+def check_replay(file: Path, environment_id: str) -> list[Check]:
+    try:
+        replay = load_replay(file)
+    except BAD_DATA as error:
+        return [Check("replay is readable", passed=False, detail=repr(error))]
+    checks = [
+        Check("replay environment matches", replay.environment == environment_id, replay.environment),
+    ]
+    name = "replay plays back identically"
+    directory = environment_directory(environment_id)
+    if replay.meta.get("resimulate") is False:
+        return [*checks, Check(name, passed=True, detail="SKIPPED: the replay sets meta.resimulate = false")]
+    if not (directory / "environment.toml").is_file():
+        return [*checks, Check(name, passed=True, detail="SKIPPED: this environment cannot be loaded here")]
+    try:
+        problem = resimulate(load_environment(directory), replay)
+    except BAD_DATA as error:
+        problem = f"playback stopped with {error!r}"
+    return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
+
+
+def check_rollout(folder: Path, task: Task) -> list[Check]:
+    leaks = scan_private(folder)
+    checks = [Check("no private data", not leaks, "; ".join(leaks))]
+    try:
+        record = load_record(folder)
+    except BAD_DATA as error:
+        return [*checks, Check("rollout.json is readable", passed=False, detail=repr(error))]
+    names = (folder.parent.name, folder.name) == (record.model, record.run_id)
+    checks += [
+        Check("folders match", names, f"{record.model}/{record.run_id}"),
+        Check("task matches", record.task == task.id, record.task),
+        Check(
+            "task is current",
+            record.task_hash == task.hash(),
+            f"ran against v{record.task_version}, now v{task.version}",
+        ),
+    ]
+    replay = folder / "replay.json"
+    checks.append(Check("has_replay is accurate", record.has_replay == replay.is_file()))
+    if record.has_replay and replay.is_file():
+        checks += check_replay(replay, task.id.rpartition("/")[0])
+    return checks
+
+
+def validate() -> Iterator[tuple[str, list[Check]]]:
+    """Checks for every posted rollout, one folder at a time."""
+    for root in sorted(tasks.ENVIRONMENTS.glob("*/*/*/derived_tasks/*/rollouts")):
+        folders = rollout_folders(root.parent)
+        strays = [
+            p.relative_to(root).as_posix()
+            for p in sorted(root.glob("*")) + sorted(root.glob("*/*"))
+            if p.is_file() and p.name not in ("README.md", ".gitkeep", ".DS_Store")
+        ]
+        if strays:
+            yield (
+                _relative(root),
+                [Check("files are in <model>/<run_id>/", passed=False, detail=", ".join(strays))],
+            )
+        try:
+            task = tasks.load_task(root.parent)
+        except BAD_DATA as error:
+            if folders:
+                yield _relative(root), [Check("task loads", passed=False, detail=repr(error))]
+            continue
+        for folder in folders:
+            yield _relative(folder), check_rollout(folder, task)
+
+
+# --- commands ---
+
+
+def cmd_validate(args: argparse.Namespace) -> bool:
+    total = failed = 0
+    for name, checks in validate():
+        total += 1
+        failed += not all(c.passed for c in checks)
+        print(name)
+        for item in checks:
+            print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
+    print(f"{total} checked, {failed} failed")
+    return failed == 0
+
+
+def cmd_catalog(args: argparse.Namespace) -> bool:
+    catalog = load_catalog().select(capability=args.capability, model=args.model, task=args.task)
+    if args.json:
+        print(json.dumps(catalog.to_json(), indent=2, ensure_ascii=False))
+    else:
+        print(catalog.leaderboard())
+    return True
+
+
+def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    checking = commands.add_parser("validate", help="check every posted rollout")
+    checking.set_defaults(run=cmd_validate)
+
+    catalog = commands.add_parser("catalog", help="a leaderboard, or an index of everything with --json")
+    catalog.add_argument("--json", action="store_true")
+    catalog.add_argument("--capability", help="a name from taxonomy/taxonomy.toml")
+    catalog.add_argument("--model", help="any part of a model name")
+    catalog.add_argument("--task", help="a task id, or the end of one")
+    catalog.set_defaults(run=cmd_catalog)

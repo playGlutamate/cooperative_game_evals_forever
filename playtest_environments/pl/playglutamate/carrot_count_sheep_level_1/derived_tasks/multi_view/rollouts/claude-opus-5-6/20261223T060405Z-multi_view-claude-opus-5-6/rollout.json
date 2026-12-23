@@ -1,0 +1,55 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T060405Z-multi_view-claude-opus-5-6",
+  "task": "playglutamate/carrot_count_sheep_level_1/multi_view",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:19a9304ca69706f608731a3360e62c93d9c69d6ec5855167cc9c67fb3725498e",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T06:04:05+00:00",
+  "duration_sec": 52.6,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "won after 23 moves; map 100% right",
+    "checks": [
+      {
+        "name": "solution.txt can be played",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "the moves win the level",
+        "passed": true,
+        "detail": "won after 23 moves"
+      },
+      {
+        "name": "every map cell is right",
+        "passed": true,
+        "detail": "100% of cells"
+      }
+    ],
+    "metrics": {
+      "map_accuracy": 1.0,
+      "terrain_accuracy": 1.0,
+      "objects_found": 1.0,
+      "moves_submitted": 23,
+      "moves_played": 23
+    }
+  },
+  "agents": [
+    {
+      "turns": 12,
+      "tool_calls": 11,
+      "input_tokens": 34472,
+      "output_tokens": 5124
+    }
+  ],
+  "final_messages": [
+    "I worked out the whole level and found a 23-move solution. It wins in a small simulator I wrote from your rules, but it hasn't been run on the real level.\n\n**Moves** (`/workspace/solution.txt`): `URURRRULULDDULLLDRRURDD`\n\nThey push sheep 3, then 2, then 1 into the pen with no merges, and the carrot then walks in.\n\n**Starting level** (`/workspace/map.txt`):\n\n```\n########\n~~~....~\n~....2.~\n~.1....~\n~..3P..~\n~.@....~\n~~~~~~~~\n########\n```\n\nI read the map by eye from the grid lines and cross-checked it between pictures. The positions of the carrot, the sheep and the pen each agree in at least two views."
+  ],
+  "has_replay": true
+}

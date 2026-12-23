@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/basic_play_test"
+version = "1.0.0"
+title = "Win a game whose rules you have to discover"
+kind = "session"
+capabilities = ["interactive_rule_discovery"]
+
+[agent]
+players = 1
+max_turns = 450
+timeout_sec = 3600
+
+[verifier]
+timeout_sec = 120

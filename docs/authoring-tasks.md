@@ -64,6 +64,8 @@ and may be missing. `solution/solve.sh` runs inside the workspace from `/solutio
 Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
 submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
 verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
+If the shipped environment cannot draw those states, also write one PNG per state to `/verdict/frames/`
+(`0000.png` is the start), and the viewer shows those instead.
 
 ## Before you open a pull request
 

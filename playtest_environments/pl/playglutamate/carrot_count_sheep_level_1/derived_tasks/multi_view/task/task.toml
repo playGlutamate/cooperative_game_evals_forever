@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/multi_view"
+version = "1.0.0"
+title = "Solve a level from ten partial 3D views"
+kind = "workspace"
+capabilities = ["multi_view_3d_spatial_reasoning"]
+
+[agent]
+players = 1
+max_turns = 100
+timeout_sec = 1800
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/solution.txt", "/workspace/map.txt"]
+image_tool = true
+
+[verifier]
+timeout_sec = 60

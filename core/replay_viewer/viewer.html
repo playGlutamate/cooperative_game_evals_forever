@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'">
+<title>Replay</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#ccc, #444); --soft: light-dark(#f1f1f1, #262626); }
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 16px; max-width: 1200px; font: 15px/1.45 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 20px; }
+#facts { margin: 4px 0 14px; opacity: .8; overflow-wrap: anywhere; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; }
+#controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+#scrub { flex: 1 1 100%; margin: 0; }
+button, select { font: inherit; padding: 4px 12px; }
+#where { margin-left: auto; font-variant-numeric: tabular-nums; }
+h2 { margin: 0 0 6px; font-size: 14px; }
+aside { display: grid; gap: 14px; }
+.list { max-height: 34vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 0; list-style: none; }
+.list li { padding: 3px 10px; cursor: pointer; overflow-wrap: anywhere; white-space: pre-wrap; }
+.list li:hover, .list li[aria-current] { background: var(--soft); }
+.list li[aria-current] { font-weight: 600; }
+.later { opacity: .35; }
+.who::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--player); }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div id="facts"></div>
+<main>
+  <section>
+    <canvas id="board"></canvas>
+    <div id="controls">
+      <input id="scrub" type="range" min="0" value="0" aria-label="Step">
+      <button id="back" aria-label="Step back">◀</button>
+      <button id="play">Play</button>
+      <button id="next" aria-label="Step forward">▶</button>
+      <label>Speed <select id="speed">
+        <option value="1000">0.5×</option><option value="500" selected>1×</option>
+        <option value="250">2×</option><option value="100">5×</option><option value="40">12×</option>
+      </select></label>
+      <span id="where"></span>
+    </div>
+  </section>
+  <aside>
+    <div id="chat"><h2></h2><ul class="list" id="messages"></ul></div>
+    <div><h2>Moves</h2><ol class="list" id="moves"></ol></div>
+  </aside>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script type="module">
+// Replay text comes from models, so it only ever reaches the page through textContent.
+const { replay, record, artwork } = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const TILE = 96;
+const IDLE_FRAME_MS = 300;
+const COLOURS = ["#a9a4bd", "#5a8cff", "#ff69b4", "#be6eff", "#2fb479", "#d9b400"];
+const states = [replay.initial_state, ...replay.steps.map((s) => s.state)];
+const canvas = $("board");
+const ctx = canvas.getContext("2d");
+let at = 0;
+let timer = null;
+
+// `loadSprites(baseUrl)` asks for files below baseUrl. This page has no server, so answer from inlined copies.
+function serveInlineAssets(assets) {
+  const base = "https://assets.invalid/";
+  const resolve = (url) => {
+    const text = String(url);
+    if (!text.startsWith(base)) return url;
+    const name = text.slice(base.length).replace(/^\/+/, "").replace(/[?#].*$/, "");
+    if (!(name in assets)) throw new Error(`the renderer asked for ${name}, which is not in assets/`);
+    return assets[name];
+  };
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    ...src,
+    set(url) { src.set.call(this, resolve(url)); },
+  });
+  return base;
+}
+
+async function liveArtist({ module, assets }) {
+  const base = serveInlineAssets(assets);
+  const { loadSprites, drawState } = await import(URL.createObjectURL(new Blob([module], { type: "text/javascript" })));
+  const sprites = await loadSprites(base);
+  return (index, frame) => {
+    const { grid } = states[index];
+    const width = grid[0].length * TILE;
+    const height = grid.length * TILE;
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    ctx.clearRect(0, 0, width, height);
+    drawState(ctx, states[index], sprites, { tile: TILE, frame });
+  };
+}
+
+async function frameArtist({ frames, order }) {
+  const images = await Promise.all(frames.map(async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  }));
+  return (index) => {
+    const image = images[order[index]];
+    Object.assign(canvas, { width: image.width, height: image.height });
+    ctx.drawImage(image, 0, 0);
+  };
+}
+
+function entry(list, step, text, player) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  item.dataset.step = step;
+  if (player !== undefined) {
+    item.className = "who";
+    item.style.setProperty("--player", COLOURS[player % COLOURS.length]);
+  }
+  item.onclick = () => { pause(); show(step); };
+  list.append(item);
+}
+
+function mark(list) {
+  let current = null;
+  for (const item of list.children) {
+    const step = Number(item.dataset.step);
+    item.classList.toggle("later", step > at);
+    item.removeAttribute("aria-current");
+    if (step <= at) current = item;
+  }
+  if (!current) { list.scrollTop = 0; return; }
+  current.setAttribute("aria-current", "step");
+  const box = list.getBoundingClientRect();
+  const row = current.getBoundingClientRect();
+  if (row.top < box.top || row.bottom > box.bottom) list.scrollTop += row.top - box.top - box.height / 2;
+}
+
+let draw = () => {};
+const frameNow = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.floor(performance.now() / IDLE_FRAME_MS));
+
+function show(step) {
+  at = Math.max(0, Math.min(step, replay.steps.length));
+  $("scrub").value = at;
+  $("where").textContent = `${at} / ${replay.steps.length}` + (at === replay.steps.length ? ` · ${replay.outcome}` : "");
+  mark($("moves"));
+  mark($("messages"));
+  draw(at, frameNow());
+}
+
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "Play";
+}
+
+function play() {
+  clearInterval(timer);
+  if (at === replay.steps.length) show(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => {
+    show(at + 1);
+    if (at === replay.steps.length) pause();
+  }, Number($("speed").value));
+}
+
+const toggle = () => (timer === null ? play() : pause());
+
+function describe() {
+  $("title").textContent = record ? record.task : replay.environment;
+  document.title = `Replay: ${$("title").textContent}`;
+  const facts = [`outcome: ${replay.outcome}`, `${replay.steps.length} steps`];
+  if (record) facts.unshift(record.model, record.verdict.passed ? "✅ passed" : "❌ failed", record.verdict.summary);
+  $("facts").textContent = facts.join(" · ");
+  const shared = replay.steps.some((s) => s.action.player > 0) || (replay.initial_state.players ?? []).length > 1;
+  entry($("moves"), 0, "start");
+  replay.steps.forEach(({ action, message }, index) => {
+    const args = Object.keys(action.args).length ? ` ${JSON.stringify(action.args)}` : "";
+    const who = shared ? `Player ${action.player + 1}: ` : "";
+    const player = shared ? action.player : undefined;
+    entry($("moves"), index + 1, `${index + 1}. ${who}${action.name}${args}`, player);
+    if (message) entry($("messages"), index + 1, `${who}${message}`, player);
+  });
+  $("chat").firstElementChild.textContent = shared ? "Messages" : "Notes";
+  $("chat").hidden = $("messages").childElementCount === 0;
+  $("scrub").max = replay.steps.length;
+}
+
+$("back").onclick = () => { pause(); show(at - 1); };
+$("next").onclick = () => { pause(); show(at + 1); };
+$("play").onclick = toggle;
+$("speed").onchange = () => { if (timer !== null) play(); };
+$("scrub").oninput = (event) => { pause(); show(Number(event.target.value)); };
+document.addEventListener("keydown", (event) => {
+  if (event.target.matches("input, select, button")) return;
+  const action = { " ": toggle, ArrowLeft: $("back").onclick, ArrowRight: $("next").onclick }[event.key];
+  if (action) { event.preventDefault(); action(); }
+});
+
+describe();
+show(0);
+try {
+  draw = await (artwork.module ? liveArtist(artwork) : frameArtist(artwork));
+  show(at);
+  if (artwork.module) setInterval(() => draw(at, frameNow()), IDLE_FRAME_MS);
+} catch (error) {
+  $("facts").textContent += ` · the board could not be drawn: ${error.message}`;
+}
+</script>
+</body>
+</html>

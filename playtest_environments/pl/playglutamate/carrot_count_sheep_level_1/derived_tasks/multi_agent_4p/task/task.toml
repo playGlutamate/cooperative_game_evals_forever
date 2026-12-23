@@ -1,0 +1,14 @@
+schema = "cge-task/1"
+id = "playglutamate/carrot_count_sheep_level_1/multi_agent_4p"
+version = "1.0.0"
+title = "Four carrots, eighteen moves"
+kind = "session"
+capabilities = ["multi_agent_coordination"]
+
+[agent]
+players = 4
+max_turns = 60
+timeout_sec = 3600
+
+[verifier]
+timeout_sec = 60
