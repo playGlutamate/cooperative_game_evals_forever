@@ -8,12 +8,12 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import chart, doctor, outside, play, replay, rollouts, scaffold
+from core import chart, doctor, outside, play, replay, rollouts, scaffold, tasks
 from core.errors import InfraError, UsageError
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
 from core.runner import check, describe_outcome, finish_rollout, record_rollout, regrade
-from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
+from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task, suggest
 from interfaces import Check
 
 START = f"""New here? None of these need Docker, a key or an account:
@@ -31,6 +31,11 @@ def _select(name: str) -> list[Task]:
     return [find_task(name)]
 
 
+def _say(text: str) -> None:
+    """For people and agents who wait. Kept apart from the results, which go to standard output."""
+    print(text, file=sys.stderr, flush=True)
+
+
 def _report(checks: list[Check]) -> bool:
     for item in checks:
         print(f"{'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
@@ -45,10 +50,16 @@ def cmd_list(args: argparse.Namespace) -> bool:
 
 def cmd_probe(args: argparse.Namespace) -> bool:
     ok = True
-    for directory in sorted(p.parent for p in ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
-        print(directory.parent.relative_to(ENVIRONMENTS))
+    found = sorted(p.parent for p in tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
+    if args.game:
+        names = [directory.parent.name for directory in found]
+        if args.game not in names:
+            raise UsageError(f"there is no game called {args.game!r}. {suggest(args.game, names)}")
+        found = [directory for directory in found if directory.parent.name == args.game]
+    for directory in found:
+        print(directory.parent.relative_to(tasks.ENVIRONMENTS))
         ok &= _report(probe_environment(directory))
-    if not args.no_docker:
+    if not args.no_docker and not args.game:
         doctor.require("check")
         ok &= _report(probe_sandbox())
     return ok
@@ -58,6 +69,7 @@ def cmd_check(args: argparse.Namespace) -> bool:
     ok = True
     chosen = _select(args.task)
     doctor.require("check")
+    _say("Building and running containers. The first time can take several minutes.")
     for task in chosen:
         solved, empty = check(task)
         ok &= _report(
@@ -75,6 +87,10 @@ def cmd_run(args: argparse.Namespace) -> bool:
     lineups = {task.id: task.lineup(args.model, args.effort) for task in chosen}
     refuse_unknown_family(args.model)
     doctor.require("run", {p.harness for lineup in lineups.values() for p in lineup})
+
+    for task in chosen:
+        limit = f"{task.agent_timeout_sec / 60:.0f} minutes"
+        _say(f"{task.path.name} has started. It can take up to {limit}, and prints nothing until it is over.")
 
     def one(task: Task) -> bool:
         try:
@@ -117,7 +133,8 @@ def main() -> int:
     listing.set_defaults(run=cmd_list)
 
     probe = commands.add_parser("probe", help="check determinism and sandbox isolation")
-    probe.add_argument("--no-docker", action="store_true")
+    probe.add_argument("game", nargs="?", help="check only this game, without Docker")
+    probe.add_argument("--no-docker", action="store_true", help="leave the sandbox out")
     probe.set_defaults(run=cmd_probe)
 
     checking = commands.add_parser(
