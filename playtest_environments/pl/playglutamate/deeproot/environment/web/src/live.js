@@ -40,14 +40,19 @@ class Live extends Player {
   constructor(state) {
     super(new Film(state.film));
     this.rules = state.rules; this.bot = state.bot;
-    this.keys = new Set(); this.once = null; this.hold = null; this.busy = false; this.pause = 0; this.placing = false; this.cutOpen = null; this.botSpeed = 1;
-    this.news = state.news;
-    this.#panel(); this.#showNews();
+    this.keys = new Set(); this.botSpeed = 1;
+    this.#panel(); this.#start(state.news);
+    this.playing = true;
+    document.body.classList.add("live");
+  }
+
+  #start(news) {
+    clearTimeout(this.ends); this.say.classList.remove("on");
+    this.keys.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.busy = false; this.pause = 0; this.#toggle(false);
+    this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
     this.applyFrame(this.film.count - 1, true);
     this.#behind();
-    this.playing = true;
-    document.body.classList.add("live");
   }
 
   direct() {
@@ -92,7 +97,7 @@ class Live extends Player {
     this.craft = make("section", { id: "craft", hidden: true });
     this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, make("h2", { textContent: "Time stands still until you act" }),
       make("dl", {}, ...(matchMedia("(pointer: coarse)").matches ? TOUCH : HELP).flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])), button("Start", () => { this.help.hidden = true; }));
-    this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => open("/film")), button("New world", () => this.#restart())));
+    this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
     document.body.append(this.goal, this.say, this.craft, this.help, this.end);
     const tools = make("div", { id: "tools" });
     if (this.bot) {
@@ -111,7 +116,7 @@ class Live extends Player {
       }
       document.body.append(pad);
     }
-    tools.append(button("Cut open", () => this.#cut(), "Open the island in front of the keeper"), button("Film", () => open("/film"), "Watch this run so far as a film"),
+    tools.append(button("Cut open", () => this.#cut(), "Open the island in front of the keeper"), button("Film", () => this.#openFilm(), "Watch this run so far as a film"),
       button("New world", () => this.#restart()));
     if (!this.bot) tools.append(button("Help", () => { this.help.hidden = !this.help.hidden; }));
     $("controls").append(tools);
@@ -247,11 +252,30 @@ class Live extends Player {
 
   async #restart() {
     if (this.news.status === "playing" && this.film.count > 30 && !confirm("Leave this world? The run so far is lost.")) return;
+    if (this.leaving) return;
+    this.leaving = true;
     try {
-      await this.#ask("/api/new", {});
-      // A fresh page is the simplest clean start; the server keeps the new game.
-      location.reload();
-    } catch (error) { this.#tell(error.message); }
+      // A step that is still on its way belongs to the old world.
+      while (this.busy) await new Promise((done) => setTimeout(done, 10));
+      this.busy = true;
+      const { film, news } = await this.#ask("/api/new", {});
+      this.film = new Film(film);
+      this.world.become(this.film); this.dust.clear(); this.rig.shot = null;
+      this.frame = 0; this.sky = 1; this.craft.hidden = this.end.hidden = true;
+      this.direct(); this.labels(); this.#start(news);
+    } catch (error) { this.busy = false; this.#tell(error.message); }
+    this.leaving = false;
+  }
+
+  // The window opens at the click, as browsers block one that comes later, and gets the film when it is there.
+  async #openFilm() {
+    const tab = open("", "_blank");
+    if (!tab) { this.#tell("The browser did not allow a new window"); return; }
+    try {
+      const answer = await fetch("/api/film");
+      if (!answer.ok) throw new Error("There is no film");
+      tab.location = URL.createObjectURL(new Blob([await answer.text()], { type: "text/html" }));
+    } catch (error) { tab.close(); this.#tell(error.message); }
   }
 
   #tell(text) { this.say.textContent = text; this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
@@ -264,7 +288,7 @@ class Live extends Player {
       const by = this.film.events.findLast((e) => e.kind === "death")?.name;
       this.end.children[0].textContent = status === "won" ? "The tree blooms" : "The keeper falls";
       this.end.children[1].textContent = `${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.`;
-      setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
+      this.ends = setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
     }
     if (this.bot) return;
     const focus = document.activeElement?.dataset.recipe;
