@@ -9,6 +9,7 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
   transcript.jsonl             every message and tool call (transcript_player_1.jsonl and so on for teams)
   replay.json                  only if a game was played: the state after every action
   submission.tar               what the agent handed in, exactly as it was graded, up to 10 MB
+  submission_too_large.txt     instead of it, if that was larger
 ```
 
 ## Watch a replay
@@ -90,15 +91,23 @@ the attempt. The first 26 attempts have no `submission.tar`: they were posted be
 A difference does not always mean that the record is wrong. Some graders run a program that the agent wrote, such as a bot,
 and that can do a little better or worse with the speed of the machine and with chance. Grade it a few times.
 
+A pull request that posts or edits attempts gets this check too. A difference fails it, unless the grader may run the agent's
+program (tasks of kind `workspace`): then a warning asks a person to look. Such a pull request should change nothing in
+`core/`, because the check runs the code that the pull request brings.
+
 ## Check rollouts before posting
 
 ```bash
 uv run python -m core.cli validate
 ```
 
-It prints only what is wrong, then one line with the count. `--all` shows every check. Every posted rollout must:
+It prints only what is wrong, then how many it checked and how many replays it played again. `--all` shows every
+check. Every posted rollout must:
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
+- come with `submission.tar`. A task where agents make files also accepts the note that it was too large. The first 26
+  attempts have neither, so `core/first_attempts.txt` holds a hash of each, and they may not change;
+- be real files, not links;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
 - have met the same game: see the next section;
 - have a replay that gives the same states when its actions are played again;
