@@ -1,0 +1,7 @@
+schema = "cge-benchmark/1"
+title = "HUSH"
+version = "1.0.0"
+description = "One dive in which nobody sees enough alone."
+tasks = [
+  "playglutamate/hush/four_stations",
+]
