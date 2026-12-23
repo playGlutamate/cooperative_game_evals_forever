@@ -1,0 +1,9 @@
+schema = "cge-environment/1"
+id = "xxownerxx/xxgamexx"
+version = "0.1.0"
+title = "xxtitlexx"
+description = "Step on the numbered stones in order."
+author = "xxownerxx"
+entrypoint = "xxgamexx.env:XxClassxX"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"

@@ -8,7 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import chart, doctor, outside, play, replay, rollouts
+from core import chart, doctor, outside, play, replay, rollouts, scaffold
 from core.errors import InfraError, UsageError
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
@@ -144,6 +144,7 @@ def main() -> int:
     run.set_defaults(run=cmd_run)
 
     outside.add_commands(commands)
+    scaffold.add_commands(commands)
 
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
     regrading.add_argument("run_folder", type=Path, help="a folder in runs/")

@@ -78,6 +78,17 @@ a key into the chat, and never write one into a file.
 
 ## 7. Change something
 
+To add a game, start with the command below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
+
+```bash
+uv run python -m core.cli new newcomer/pebbles
+uv run python -m core.cli play pebbles --moves right,down
+uv run python -m core.cli check win_pebbles
+```
+
+Success: `new` prints two lines that start with `Created`, `play` prints JSON with `"found": 1`, and `check`, which needs
+Docker, prints two lines that start with `ok`. Then change the game in small steps, and repeat these commands after each.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/authoring-tasks.md](docs/authoring-tasks.md) if it is a task. Then:
 
 ```bash
