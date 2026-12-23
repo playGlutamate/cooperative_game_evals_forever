@@ -1,6 +1,6 @@
 schema = "cge-task/1"
 id = "playglutamate/carrot_count_sheep_level_1/add_hole_mechanic"
-version = "1.0.0"
+version = "1.0.1"
 title = "Add holes to a working puzzle game and design a level that needs them"
 kind = "workspace"
 capabilities = ["playable_multi_mechanic_game_development"]

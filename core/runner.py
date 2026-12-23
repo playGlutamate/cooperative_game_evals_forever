@@ -9,12 +9,12 @@ import shutil
 import tempfile
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 from core.containers import InfraError, Session, Workspace, build, verify
-from core.tasks import Task
+from core.tasks import Task, find_task
 from interfaces import (
     AgentUsage,
     ImageContent,
@@ -265,9 +265,7 @@ def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tu
     )
     folder = output / "rollout"
     folder.mkdir()
-    (folder / "rollout.json").write_text(
-        json.dumps(record.to_json(), indent=2, ensure_ascii=False) + "\n", "utf-8"
-    )
+    write_record(record, folder)
     for player, transcript in enumerate(result.attempt.transcripts):
         name = "transcript.jsonl" if task.players == 1 else f"transcript_player_{player + 1}.jsonl"
         (folder / name).write_text("".join(canonical_json(e) + "\n" for e in transcript), "utf-8")
@@ -277,3 +275,33 @@ def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tu
         if frames.is_dir():
             shutil.copytree(frames, folder / "frames")
     return record, folder
+
+
+def regrade(run: Path) -> RolloutRecord:
+    """Grade a saved submission with the task's current grader. The attempt itself is not touched.
+
+    Only valid when nothing but the grader changed: the agent must have seen the same task.
+    """
+    from core.rollouts import load_record
+
+    folder = run.resolve() / "rollout"
+    old = load_record(folder)
+    task = find_task(old.task)
+    with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
+        output = Path(name).resolve()
+        verify(build(task, "verifier"), run.resolve() / "submission", output, task.verifier_timeout_sec)
+        verdict = Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
+    record = replace(
+        old,
+        task_version=task.version,
+        task_hash=task.hash(),
+        verdict=verdict,
+        regraded_from=old.regraded_from or old.task_version,
+    )
+    write_record(record, folder)
+    return record
+
+
+def write_record(record: RolloutRecord, folder: Path) -> None:
+    text = json.dumps(record.to_json(), indent=2, ensure_ascii=False) + "\n"
+    (folder / "rollout.json").write_text(text, encoding="utf-8")

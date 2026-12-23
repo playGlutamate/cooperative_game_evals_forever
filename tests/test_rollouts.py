@@ -152,3 +152,8 @@ def test_the_leaderboard_counts_only_the_current_task(repo, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["rollouts"][0]["current"] is False
     assert data["rollouts"][0]["path"].startswith("playtest_environments/so/someone/counter/derived_tasks/")
+
+
+def test_a_regraded_record_keeps_its_history(repo):
+    record = dataclasses.replace(rollouts.load_record(repo.rollout), regraded_from="0.9.0")
+    assert rollouts.parse_record(json.loads(json.dumps(record.to_json()))) == record

@@ -31,6 +31,8 @@ Model logins never enter a container. `python -m core.cli probe` checks that the
 2. **Released:** merged with a version. Every rollout stores a hash of the task folder.
 3. **Changed:** any edit to `task/` changes the hash, so `validate` rejects the old rollouts. Bump the version,
    remove them (git keeps the history) and run new ones.
+   If only the grader changed, the saved work can be graded again instead: `regrade runs/<run_id>`. The record then
+   says which version graded it first, in `regraded_from`.
 4. **Retired:** drop it from `benchmarks/`. The folder stays so old results can be reproduced.
 
 Tasks here are public, so future models may have seen them in training. Compare models released close together, and

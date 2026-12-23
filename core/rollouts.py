@@ -73,6 +73,7 @@ def parse_record(data: JsonObject) -> RolloutRecord:
         ),
         final_messages=tuple(str(m) for m in data["final_messages"]),
         has_replay=data["has_replay"],
+        regraded_from=None if data.get("regraded_from") is None else str(data["regraded_from"]),
     )
 
 

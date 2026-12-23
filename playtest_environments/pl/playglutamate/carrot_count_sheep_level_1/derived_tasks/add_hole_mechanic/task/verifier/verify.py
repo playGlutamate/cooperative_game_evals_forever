@@ -77,7 +77,8 @@ def web_check() -> Check:
     source = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
     # A comment opens after a space, unlike the `/*` inside a regular expression.
     code = re.sub(r"(?<!\S)(/\*.*?\*/|//[^\n]*)", "", source, flags=re.DOTALL)
-    found = re.search(r"""["'`/]hole(\.png)?["'`]""", code) and re.search(r"\bholes\b", code)
+    # The name may follow a quote, a slash or a template placeholder: "hole", `${base}hole.png`.
+    found = re.search(r"""\bhole\.png\b|["'`]hole["'`]""", code) and re.search(r"\bholes\b", code)
     return Check("web_mentions_holes", bool(found), "" if found else "render.js does not load or draw holes")
 
 

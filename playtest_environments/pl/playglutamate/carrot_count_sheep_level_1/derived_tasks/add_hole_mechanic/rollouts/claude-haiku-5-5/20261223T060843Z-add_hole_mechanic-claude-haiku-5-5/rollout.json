@@ -1,0 +1,120 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T060843Z-add_hole_mechanic-claude-haiku-5-5",
+  "task": "playglutamate/carrot_count_sheep_level_1/add_hole_mechanic",
+  "task_version": "1.0.1",
+  "task_hash": "sha256:8d158b456abb018edf38b131daa393d44ddc224677767a912a9194f6d7c15a59",
+  "environment_version": "1.0.0",
+  "model": "claude-haiku-5-5",
+  "effort": "default",
+  "started_at": "2026-12-23T06:08:43+00:00",
+  "duration_sec": 1047.2,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "15 of 15 new features work",
+    "checks": [
+      {
+        "name": "hole_blocks_carrot",
+        "passed": true,
+        "detail": "2 of 2 cases agree"
+      },
+      {
+        "name": "smaller_sheep",
+        "passed": true,
+        "detail": "3 of 3 cases agree"
+      },
+      {
+        "name": "equal_sheep",
+        "passed": true,
+        "detail": "3 of 3 cases agree"
+      },
+      {
+        "name": "bigger_sheep",
+        "passed": true,
+        "detail": "5 of 5 cases agree"
+      },
+      {
+        "name": "lines_of_sheep",
+        "passed": true,
+        "detail": "7 of 7 cases agree"
+      },
+      {
+        "name": "level_codes",
+        "passed": true,
+        "detail": "15 of 15 cases agree"
+      },
+      {
+        "name": "random_boards",
+        "passed": true,
+        "detail": "400 of 400 cases agree"
+      },
+      {
+        "name": "undo_and_restart",
+        "passed": true,
+        "detail": "60 of 60 cases agree"
+      },
+      {
+        "name": "load_state",
+        "passed": true,
+        "detail": "40 of 40 cases agree"
+      },
+      {
+        "name": "level_1_unchanged",
+        "passed": true,
+        "detail": "21 of 21 cases agree"
+      },
+      {
+        "name": "holes_drawn",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "pictures_unchanged",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "web_mentions_holes",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "level_solved",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "level_needs_holes",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "level_is_new",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "level_plays_in_submission",
+        "passed": true,
+        "detail": "1 of 1 cases agree"
+      }
+    ],
+    "metrics": {}
+  },
+  "agents": [
+    {
+      "turns": 56,
+      "tool_calls": 55,
+      "input_tokens": 4358424,
+      "output_tokens": 85871
+    }
+  ],
+  "final_messages": [
+    "The hole mechanic is in place in `/workspace/environment`, and I've designed a level that needs it. All 64 tests pass, including 24 new ones in `tests/test_holes.py`. The JavaScript side is the one part I could not run.\n\n**What changed**\n\n- **Rules (`engine.py`):** `Board` gained a `holes` field, and `hN` codes (N = 1–9) parse as holes on floor tiles. A carrot can't enter a hole. A pushed line stops at a hole, only its front sheep goes in, and the rest move up one tile. Equal values remove both, a smaller sheep shrinks the hole, and a bigger sheep leaves `v−h` on the tile. `h0` and other bad codes raise `ValueError`.\n- **State (`env.py`):** `state()` and `view()` include `holes` as sorted `[x, y, value]` lists, including inside `undo`. Older states without the key still load.\n- **Python drawing (`render.py`, `assets/hole.png`):** the top frame is drawn over the tile, and the value uses the sheep's digit art, size and position, with every visible digit pixel turned white and its alpha kept. Pictures without holes are byte-identical to before.\n- **Browser (`web/render.js`, `web/game.js`):** the browser draws the same art and white digits. I also fixed the move slide so a sheep dropping into a hole isn't animated as a merge.\n- **Level:** `levels/hole_level.txt` is 7×7 tiles with one carrot, four sheep (5, 3, 2, 2) and one hole of 1. `levels/hole_level_solution.txt` is a 20-move win: the carrot pushes a 2 into the 1-hole, which leaves a 1 standing, and the pen gets 3, then 2, then 1.\n- **Checks on the level:** the no-hole search finishes after 7,692 positions with no win. The solution wins through `CarrotCountSheepEnv`. The level differs from level 1 in size, so it can't be a rotated or mirrored copy.\n- **Docs:** README covers the rules, state format and new files.\n\n**Not verified**\n\n- **JavaScript is untested.** There's no Node or JS engine here. I read the edits closely and ran a bracket-balance check, which found nothing new. A browser run is still needed.\n- **No reference implementation.** Fuzzing (18,000 env steps and 12,000 board moves) checked invariants and state round-trips, not agreement with your version.\n- **Judgment calls.** \"Solid white\" keeps each pixel's alpha. Holes draw their top frame only, and the browser's digits pulse with the same idle animation as sheep digits."
+  ],
+  "has_replay": true,
+  "regraded_from": "1.0.0"
+}

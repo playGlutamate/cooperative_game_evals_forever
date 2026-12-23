@@ -2,8 +2,8 @@
   "schema": "cge-rollout/1",
   "run_id": "20261223T060843Z-add_hole_mechanic-claude-opus-5-6",
   "task": "playglutamate/carrot_count_sheep_level_1/add_hole_mechanic",
-  "task_version": "1.0.0",
-  "task_hash": "sha256:80e0a86022e1ace22650d2112e0bc595c0153cccbc5f461246df82ecde274183",
+  "task_version": "1.0.1",
+  "task_hash": "sha256:8d158b456abb018edf38b131daa393d44ddc224677767a912a9194f6d7c15a59",
   "environment_version": "1.0.0",
   "model": "claude-opus-5-6",
   "effort": "high",
@@ -115,5 +115,6 @@
   "final_messages": [
     "Holes now work in the rules, saved states, Python pictures and web page, and there is a new level that can't be won without them. All 57 tests pass (40 existing, 17 new). The web drawing hasn't been run, because there is no browser or JavaScript engine here; I only checked it by reading it through.\n\n**Checks on the rules**\n- I wrote a separate version of the rules and compared it with the game over about 567,000 random moves with one carrot. They agreed every time.\n- On level 1 and 399 random boards without holes, with one to three carrots, the states, `changed` flags and pictures match the original code. The only difference is the new `holes: []` key.\n- Boards with both holes and several carrots only have a small test: carrots can't walk into holes.\n\n**The level** (`levels/hole_level.txt`)\n- It is 8 by 7 tiles, with sheep 4, 3 and 2 and holes 2 and 1.\n- The sheep add up to 9 and the pen needs 6, so both holes must be filled exactly.\n- The saved solution takes 47 moves, which is the shortest possible.\n- Without a push into a hole, the search runs out after 109 positions with no win.\n\n**Web page**\n- `render.js` loads and draws the holes with white digits.\n- I also changed `game.js`, which you hadn't mentioned. Its slide animation treated any drop in the number of sheep as a merge, so a sheep falling into a hole would have moved wrongly.\n- The board's screen-reader label now lists holes too.\n\nI also added the hole rules to the README.\n\nThe server and the `--moves` command still open only level 1, so for now the new level can only be loaded from Python with `CarrotCountSheepEnv(path)`. To let people play it in the browser, you'd need to add a way to choose the level; I left that out because you didn't ask for it."
   ],
-  "has_replay": true
+  "has_replay": true,
+  "regraded_from": "1.0.0"
 }

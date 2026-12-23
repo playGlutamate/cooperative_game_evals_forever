@@ -41,10 +41,11 @@ by keyboard, mouse or API.
 | `play_visual` | Won in 41 clicks | Failed, no sheep penned |
 | `multi_view` | Won, map 100% right | Won, map 92% right |
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
-| `add_hole_mechanic` | Passed, 15 of 15 features work | Running |
+| `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
 
 This is one attempt per model per task, so it shows that the tasks work, not how the models rank. Every attempt is in
-the repository with its full log, wins and failures alike.
+the repository with its full log, wins and failures alike. Both
+`add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 
 ## Watch, run and add
 

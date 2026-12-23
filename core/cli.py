@@ -6,11 +6,12 @@ import argparse
 import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from core import replay, rollouts
 from core.containers import InfraError
 from core.probes import probe_environment, probe_sandbox
-from core.runner import check, record_rollout
+from core.runner import check, record_rollout, regrade
 from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check
 
@@ -81,6 +82,12 @@ def cmd_run(args: argparse.Namespace) -> bool:
         return all(list(pool.map(one, _select(args.task))))
 
 
+def cmd_regrade(args: argparse.Namespace) -> bool:
+    record = regrade(args.run_folder)
+    print(f"{'PASS' if record.verdict.passed else 'fail'} {record.run_id}: {record.verdict.summary}")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m core.cli")
     commands = parser.add_subparsers(required=True)
@@ -105,6 +112,10 @@ def main() -> int:
     run.add_argument("--parallel", type=int, default=1)
     run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
     run.set_defaults(run=cmd_run)
+
+    regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
+    regrading.add_argument("run_folder", type=Path, help="a folder in runs/")
+    regrading.set_defaults(run=cmd_regrade)
 
     replay.add_commands(commands)
     rollouts.add_commands(commands)

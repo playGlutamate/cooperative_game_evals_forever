@@ -143,6 +143,8 @@ class RolloutRecord:
     agents: tuple[AgentUsage, ...]
     final_messages: tuple[str, ...]
     has_replay: bool
+    # The task version that first graded this attempt, if a grader fix changed the verdict's basis since.
+    regraded_from: str | None = None
 
     def to_json(self) -> JsonObject:
         return {
@@ -161,4 +163,5 @@ class RolloutRecord:
             "agents": [a.to_json() for a in self.agents],
             "final_messages": list(self.final_messages),
             "has_replay": self.has_replay,
+            "regraded_from": self.regraded_from,
         }
