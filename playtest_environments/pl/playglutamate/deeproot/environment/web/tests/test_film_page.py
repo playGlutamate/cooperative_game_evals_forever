@@ -160,3 +160,10 @@ def test_every_name_in_the_game_has_a_look_of_its_own():
 def test_other_files_are_refused():
     with pytest.raises(ValueError, match="not a Deeproot film"):
         load("film_page").build_page(b'{"schema": "cge-replay/1"}')
+
+
+def test_the_words_of_the_reference_pair_are_explained():
+    said = set(re.findall(r'return "(\w+)"', (WEB.parents[1] / "reference_bot" / "pair.py").read_text()))
+    table = (WEB / "src" / "duo.js").read_text().split("const WORDS = {", 1)[1].split("};", 1)[0]
+    assert {"mine", "yours", "now", "take"} <= said
+    assert said | {"root"} == set(re.findall(r"(\w+): \"", table))

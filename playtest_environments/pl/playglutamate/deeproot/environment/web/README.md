@@ -74,10 +74,20 @@ python3 learn_page.py /tmp/learn.html --zero zero.json --hand hand.json --traine
 Every part may be left out. Its place then stays empty and says so. Synthetic films, and films of different worlds, are
 refused. The page works out from the films until which step the bots do exactly the same.
 
+## Two keepers
+
+A film with `"player_count": 2` shows both. Far apart, each has half of the screen; close together, they share one picture.
+The page plans these changes from the distance between them. While one of them holds the heartroot, light runs from the root to
+the holder and to the worm, and the worm's shell stands open. The first keeper has two leaves on the hood, the second a bud.
+
+What they say appears beside them, with the bots' own short word in small letters below: "Hold it now!" is `now`. Words that
+come too fast wait up to two seconds, or are left out. `src/duo.js` has the list, and unknown words appear as they were said.
+
 ## What is decoration
 
-The rocky underside, the faint light around the keeper underground, clouds, blades of grass, the flowers that open after the bloom, the scarf and all particles are
-added by the player. They are not in the film and mean nothing in the game.
+The light from the heartroot to the worm, the rocky underside, the faint light around the keeper underground, clouds,
+blades of grass, the flowers that open after the bloom, the scarf and all particles are added by the player. They are
+not in the film and mean nothing in the game.
 
 ## Files
 
@@ -85,7 +95,7 @@ added by the player. They are not in the film and mean nothing in the game.
   Some seeds leave the script no path and stop with an error; 3, 5 and 7 work.
 - `film_page.py`: packs a film and the player into one file.
 - `src/film.js` reads films, `world.js` holds blocks, light and meshes, `shaders.js` and `renderer.js` draw,
-  `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `live.js` live
+  `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `duo.js` films with two keepers, `live.js` live
   games, and `start.js` picks one.
 - `live.py`: the server for live games.
 - `src/art.js`: every texture, drawn by code. A block name it does not know gets a look derived from the name.

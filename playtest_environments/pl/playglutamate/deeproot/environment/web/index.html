@@ -9,6 +9,12 @@
 </head>
 <body>
 <canvas id="view" aria-label="The film, drawn in 3D"></canvas>
+<canvas id="view2" aria-label="The second keeper, drawn in 3D"></canvas>
+<i id="seam"></i>
+<p id="tag1" class="tag" hidden>Keeper 1</p>
+<p id="tag2" class="tag" hidden>Keeper 2</p>
+<p id="say1" class="said" hidden><span></span><small></small></p>
+<p id="say2" class="said" hidden><span></span><small></small></p>
 <header>
   <div id="brand"><canvas id="logo" aria-label="Deeproot"></canvas><p id="facts"></p></div>
   <p id="badge" hidden></p>
@@ -17,9 +23,15 @@
 <div id="card" role="status"><small></small><strong></strong><span></span></div>
 <section id="opening"><p id="opening-note"></p><button id="begin">Watch</button></section>
 <footer>
-  <div id="status">
-    <div id="vitals"><span id="health"></span><span id="food"></span></div>
-    <ul id="bag" aria-label="Bag"></ul>
+  <div id="keepers">
+    <div class="status" id="status">
+      <div class="vitals"><span id="health" class="health"></span><span id="food" class="food"></span></div>
+      <ul id="bag" class="bag" aria-label="Bag"></ul>
+    </div>
+    <div class="status" id="status2" hidden>
+      <div class="vitals"><span id="health2" class="health"></span><span id="food2" class="food"></span></div>
+      <ul id="bag2" class="bag" aria-label="The second keeper's bag"></ul>
+    </div>
   </div>
   <div id="track">
     <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the film">
@@ -50,6 +62,7 @@
 <script src="src/renderer.js"></script>
 <script src="src/director.js"></script>
 <script src="src/player.js"></script>
+<script src="src/duo.js"></script>
 <script src="src/live.js"></script>
 <script src="src/start.js"></script>
 </body>

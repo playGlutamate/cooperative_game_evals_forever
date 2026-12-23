@@ -5,7 +5,7 @@ async function begin(load) {
   try {
     const film = await load();
     $("empty").hidden = true;
-    const player = new Player(film);
+    const player = film.partner ? new Duo(film) : new Player(film);
     window.deeproot = player;
     if (options.has("bare")) document.body.classList.add("idle");
     if (options.has("at")) { $("opening").hidden = true; player.seek(Number(options.get("at"))); player.draw(); }
