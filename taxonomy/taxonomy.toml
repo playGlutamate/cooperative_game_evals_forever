@@ -32,3 +32,11 @@ description = "Understand, extract from or change a compiled program without its
 [capabilities.competitive_multi_agent_play]
 title = "Competitive multi-agent play"
 description = "Separate agents play against each other, each reading and outguessing the other."
+
+[capabilities.long_horizon_bot_building]
+title = "Long-horizon bot building"
+description = "Build a program that plays a whole long game alone, without being given a way to measure progress."
+
+[capabilities.long_horizon_debugging]
+title = "Long-horizon debugging"
+description = "Find faults in a program from how it behaves over thousands of steps, when one can hide another."

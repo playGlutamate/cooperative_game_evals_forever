@@ -1,0 +1,67 @@
+"""The bot really wins, and the shipped curve and checkpoints belong to it."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(HERE), str(HERE.parent / "environment")]
+
+import train  # noqa: E402
+from bot import DEFAULTS, Bot, trained  # noqa: E402
+
+CURVE = json.loads((HERE / "training" / "curve.json").read_text())
+ROWS = CURVE["rows"]
+
+
+def checkpoint(number):
+    return json.loads((HERE / "training" / "checkpoints" / f"{number:03}.json").read_text())
+
+
+def test_training_curve_and_test_seeds_never_overlap():
+    groups = [set(train.TRAINING_SEEDS), set(train.CURVE_SEEDS), set(train.TEST_SEEDS)]
+    assert len(set().union(*groups)) == sum(map(len, groups))
+    assert CURVE["curve_seeds"] == [train.CURVE_SEEDS[0], train.CURVE_SEEDS[-1]]
+
+
+def test_the_first_checkpoint_is_untrained():
+    assert checkpoint(0) == DEFAULTS
+    assert all(DEFAULTS[name] == 0 for name in train.FIGHT)
+
+
+def test_the_trained_numbers_are_one_of_the_checkpoints():
+    assert trained() in [checkpoint(row["checkpoint"]) for row in ROWS]
+    assert set(trained()) == set(DEFAULTS)
+
+
+@pytest.mark.parametrize("seed", [7, 23, 101])
+def test_the_trained_bot_wins_unaided(seed):
+    _, won, reached, steps = train.whole_game((trained(), seed))
+    assert (won, reached) == (True, 9)
+    assert steps > 1000
+
+
+def test_the_same_game_is_played_twice_alike():
+    assert train.whole_game((trained(), 4)) == train.whole_game((trained(), 4))
+
+
+def test_training_moves_towards_what_scores_well():
+    """The search itself, on a sum that is best at 2 for one number and at -1 for the other."""
+    search = train.Search(
+        {"circle.head": 0.0, "circle.body": 0.0},
+        {"circle.head": 1.0, "circle.body": 1.0},
+        train.random.Random(1),
+    )
+    for _ in range(15):
+        tried = search.ask(40)
+        search.tell(tried, [-((t["circle.head"] - 2) ** 2) - (t["circle.body"] + 1) ** 2 for t in tried], 8)
+    assert search.centre["circle.head"] == pytest.approx(2, abs=0.2)
+    assert search.centre["circle.body"] == pytest.approx(-1, abs=0.2)
+
+
+def test_the_bot_is_told_nothing_but_the_observation():
+    source = (HERE / "bot.py").read_text()
+    assert "deeproot" not in source
+    assert isinstance(Bot({}).p, dict)
