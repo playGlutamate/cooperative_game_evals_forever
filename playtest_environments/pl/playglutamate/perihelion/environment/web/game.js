@@ -160,7 +160,14 @@ function wonGuest() {
 }
 
 // The address says which level is open, so that reloading the page opens it again.
-const remember = (hash) => history.replaceState(null, "", hash || location.pathname + location.search);
+// On the site the game sits in a frame, and people copy the address of the page around it.
+function remember(hash) {
+  for (const page of new Set([window, parent])) {
+    try {
+      page.history.replaceState(null, "", hash || page.location.pathname + page.location.search);
+    } catch { /* Another site's page, or a sealed frame. The level opens all the same. */ }
+  }
+}
 
 function solved() {
   const count = day.played.launches.length, days = streak(day.date);
@@ -611,8 +618,8 @@ function wanted() {
 ask("/api/state").then((next) => {
   hasMore = next.daily === true;
   open(next);
-  const link = decodeURIComponent(wanted());
+  const link = wanted();
   if (hasMore && link === "#daily") return openDaily();
-  if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length));
+  if (hasMore && link.startsWith("#level=")) return openGuest(link.slice("#level=".length).replaceAll("%2F", "/"));
 }).catch(say);
 requestAnimationFrame(frame);

@@ -26,6 +26,8 @@ THROWS = ANGLES.size * POWERS.size
 FILE_NAME = re.compile(r"[a-z0-9][a-z0-9_]*\.txt")
 # How many of the winning throws are measured. They come from the middle of the widest places first.
 MEASURED = 12
+# More winning throws than this, and a level may bore people.
+EASY = 2000
 # Lengths of flight to lay rings along, in seconds, and how many flights to look at.
 LENGTHS = (14, 11, 8)
 LOOKED_AT = 400
@@ -83,9 +85,9 @@ def why_not(shared: Shared, found: Search) -> str:
     if found.never:
         lines = " and ".join(str(shared.ring_lines[i]) for i in found.never)
         rings = "the ring on line" if len(found.never) == 1 else "the rings on lines"
-        return f"no throw reaches {rings} {lines}. Move it to where comets pass"
+        return f"none of them reaches {rings} {lines}. Move it to where comets pass"
     return (
-        f"every ring can be reached, but no throw reaches them all: the best one threads {found.most} of "
+        f"every ring can be reached, but not all in one flight: the best throw threads {found.most} of "
         f"{len(shared.level.rings)}. Move one closer to the path through the others"
     )
 
@@ -105,7 +107,7 @@ def report(file: Path, *, spoil: bool = False) -> None:
         tip = f"\n     a win with room {found.room}: win angle={found.best[0]:g} power={found.best[1]:g}"
     if not shared.proven:
         if shared.win is None and not found.wins:
-            raise LevelError(f"it cannot be won: {why_not(shared, found)}")
+            raise LevelError(f"none of {THROWS:,} different throws wins it: {why_not(shared, found)}")
         if shared.win is None:
             raise LevelError(
                 "somebody can win this, so win it yourself: `level.py play` then shows you the line to add"
@@ -113,7 +115,11 @@ def report(file: Path, *, spoil: bool = False) -> None:
             )
         flight = fly(level, *shared.win)
         missed = f"its `win` line threads {len(flight.rings)} of {rings_text(len(level.rings))}"
-        reason = "Win it again" if found.wins else f"No other throw wins either: {why_not(shared, found)}"
+        reason = (
+            "Win it again"
+            if found.wins
+            else f"None of {THROWS:,} others wins either: {why_not(shared, found)}"
+        )
         raise LevelError(f"{missed}. Did something move since? {reason}{tip}")
     assert shared.win is not None
     steady = room(level, *shared.win)
@@ -128,6 +134,22 @@ def report(file: Path, *, spoil: bool = False) -> None:
     print(
         f"     {found.wins} of {THROWS:,} different throws win. The game's own levels have 38, 19 and 8{tip}"
     )
+    if found.wins > EASY:
+        print(
+            "     This may be too easy. Fewer throws win if the rings are smaller, or further from the start"
+        )
+
+
+def report_stray(file: Path) -> None:
+    """A level in the wrong place would be merged, and then nobody would see it."""
+    where = "<first two letters>/<your github name>/<level>.txt, with small letters"
+    try:
+        home = shared_levels.home(shared_levels.open_level(file).by).relative_to(HERE).as_posix()
+        name = re.sub(r"[^a-z0-9]+", "_", file.stem.lower()).strip("_") or "level"
+        where = f"{home}/{name}.txt"
+    except LevelError:
+        pass
+    print(f"FAIL {file.relative_to(HERE).as_posix()}: nobody would see it here. Move it to {where}")
 
 
 def lay(level: Level, aim: Aim) -> Course | None:
@@ -232,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     files = (args.file or list(shared_levels.shelf().values())) if args.command == "check" else [args.file]
     ok = True
+    if args.command == "check" and not args.file:
+        for stray in shared_levels.strays():
+            report_stray(stray)
+            ok = False
     for file in files:
         try:
             if args.command == "check":

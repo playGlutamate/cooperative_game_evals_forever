@@ -46,6 +46,28 @@ def test_a_person_can_win_every_level_sent_in(name, capsys):
     assert tool.main(["check", str(LEVELS[name])]) == 0, capsys.readouterr().out
 
 
+def test_no_level_is_where_nobody_sees_it():
+    assert shared_levels.strays() == [], "`level.py check` says where they belong"
+
+
+@pytest.mark.parametrize(
+    "place", ["mine.txt", "someone/mine.txt", "so/someone/Mine.TXT", "so/someone/a/b.txt"]
+)
+def test_a_level_in_the_wrong_place_is_not_passed_over(folder, place, capsys):
+    file = folder.parent.parent / place
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(EASY, encoding="utf-8")
+    assert tool.main(["check"]) == 1
+    said = capsys.readouterr().out
+    assert f"FAIL {place}: nobody would see it here" in said and "Move it to so/someone/" in said
+
+
+def test_a_very_easy_level_gets_a_hint(folder, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "EASY", 0)
+    assert tool.main(["check", str(put(folder, EASY))]) == 0
+    assert "may be too easy" in capsys.readouterr().out
+
+
 def test_check_keeps_the_win_to_itself_unless_asked(folder, capsys):
     file = put(folder, EASY)
     assert tool.main(["check", str(file)]) == 0
@@ -78,10 +100,17 @@ def test_check_keeps_the_win_to_itself_unless_asked(folder, capsys):
         (EASY.replace("x=560", "x=200"), "starts inside the tide planet"),
         (EASY.replace("win angle=0 power=50\n", ""), "win it yourself"),
         (EASY.replace("angle=0", "angle=180"), "Did something move since? Win it again"),
-        (EASY.replace("x=350 y=450 size=80", "x=560 y=450 size=30"), "ring on line 6. Move it"),
+        (
+            EASY.replace("x=350 y=450 size=80", "x=560 y=450 size=30"),
+            "none of them reaches the ring on line 6",
+        ),
+        (EASY.replace("x=250", "x=240"), "line 5: this ring touches the waiting comet"),
+        (EASY.replace("title=T", "title=a\tb"), "no tabs"),
+        (EASY.replace("title=T", "title=x" + "\u0301" * 20), "piles of accents"),
+        (EASY.replace("x=560", "x=5,6"), "x must be a number, and this is `5,6`"),
         (
             HEAD + PLANET + "ring x=40 y=60\nring x=40 y=860\nring x=1560 y=60 size=30\nring x=1560 y=860\n",
-            "no throw reaches them all: the best one threads",
+            "none of 10,080 different throws wins it: every ring can be reached",
         ),
     ],
 )
@@ -109,7 +138,7 @@ def test_a_wrong_path_is_explained(command, folder, capsys):
 
 def test_order_and_notes_do_not_matter():
     lines = EASY.splitlines()
-    mixed = "; note\n# note\n" + "\n\n".join(reversed(lines)).replace("x=150 y=450", "y=450 x=150")
+    mixed = "; note\n# note\n" + "\n\n".join(reversed(lines)).replace("x=150 y=450", "y = 450, x= 150,")
     a, b = shared_levels.read_level(EASY), shared_levels.read_level(mixed)
     assert (a.level.start, a.level.bodies, a.win) == (b.level.start, b.level.bodies, b.win)
 

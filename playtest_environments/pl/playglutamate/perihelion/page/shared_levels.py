@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 from daily import LOOKS, RING_RADIUS
@@ -15,6 +17,10 @@ HERE = Path(__file__).resolve().parent.parent / "community_levels"
 GITHUB_NAME = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}")
 LONGEST_TITLE = 30
 MOST_BODIES, MOST_RINGS = 6, 8
+# How far the comet glows around its middle while it waits.
+COMET = 20.0
+# What may lie in the folder without being a level.
+OWN = {"README.md", "level.py", "slipknot.jpg", "tests", "__pycache__"}
 # The pull of a planet for its size, about as in the game's own levels. `weight=2` doubles it.
 PULL = 3250.0
 
@@ -48,7 +54,12 @@ class Shared:
 
     @property
     def proven(self) -> bool:
-        return self.win is not None and fly(self.level, *self.win).end is End.CLEARED
+        return self.win is not None and _clears(self.level, self.win)
+
+
+@lru_cache(maxsize=1024)
+def _clears(level: Level, win: tuple[float, float]) -> bool:
+    return fly(level, *win).end is End.CLEARED
 
 
 def _numbers(kind: str, words: list[str]) -> dict[str, float]:
@@ -98,9 +109,10 @@ def read_level(text: str, *, need_rings: bool = True) -> Shared:
             continue
         name, equals, value = (part.strip() for part in line.partition("="))
         if equals and name in ("title", "by"):
-            about[name] = value
+            about[name] = unicodedata.normalize("NFC", value)
             continue
-        kind, *words = line.split()
+        # `x = 150, y = 450` is as clear as `x=150 y=450`.
+        kind, *words = re.sub(r",(?=\s|$)", " ", re.sub(r"\s*=\s*", "=", line)).split()
         try:
             if kind in ("planet", "moon"):
                 bodies.append(_body(kind, words))
@@ -119,8 +131,10 @@ def read_level(text: str, *, need_rings: bool = True) -> Shared:
     for name in ("title", "by"):
         if not about.get(name):
             raise LevelError(f"add a line `{name}=...` at the top")
-    if len(about["title"]) > LONGEST_TITLE or not about["title"].isprintable():
+    if len(about["title"]) > LONGEST_TITLE:
         raise LevelError(f"a title has at most {LONGEST_TITLE} letters")
+    if not about["title"].isprintable() or _piles_up(about["title"]):
+        raise LevelError("a title takes letters, digits, spaces and signs: no tabs, and no piles of accents")
     if not GITHUB_NAME.fullmatch(about["by"]):
         raise LevelError("`by=` takes your GitHub name, without the @")
     if "start" not in points:
@@ -133,10 +147,19 @@ def read_level(text: str, *, need_rings: bool = True) -> Shared:
         raise LevelError(f"a level has at most {MOST_RINGS} rings, and this has {len(rings)}")
     x, y = points["start"]
     for body, (bx, by) in zip(bodies, places_at(tuple(bodies), 0), strict=True):
-        if (bx - x) ** 2 + (by - y) ** 2 <= (body.radius + 20) ** 2:
+        if (bx - x) ** 2 + (by - y) ** 2 <= (body.radius + COMET) ** 2:
             raise LevelError(f"the comet starts inside the {body.look} planet, or touches it")
+    for number, ring in rings:
+        if (ring.x - x) ** 2 + (ring.y - y) ** 2 < (ring.radius + COMET) ** 2:
+            raise LevelError(f"line {number}: this ring touches the waiting comet, so every throw threads it")
     level = Level("shared", about["title"], (x, y), tuple(bodies), tuple(ring for _, ring in rings))
     return Shared(about["by"], level, points.get("win"), tuple(line for line, _ in rings))
+
+
+def _piles_up(text: str) -> bool:
+    """Two marks in a row, on top of the letter before them. Some languages need one."""
+    marks = [unicodedata.category(letter) in ("Mn", "Me") for letter in text]
+    return any(a and b for a, b in pairwise(marks))
 
 
 def open_level(file: Path, *, need_rings: bool = True) -> Shared:
@@ -159,6 +182,19 @@ def home(by: str) -> Path:
 def shelf() -> dict[str, Path]:
     """Every level, by the name that the page asks for it with, such as `pl/playglutamate/snowball`."""
     return {f.relative_to(HERE).with_suffix("").as_posix(): f for f in sorted(HERE.glob("*/*/*.txt"))}
+
+
+def strays() -> list[Path]:
+    """Files that are neither on the shelf nor part of this folder: levels that nobody would ever see."""
+    shown = set(shelf().values())
+    return [
+        file
+        for file in sorted(HERE.rglob("*"))
+        if file.is_file()
+        and file not in shown
+        and not file.name.startswith(".")
+        and file.relative_to(HERE).parts[0] not in OWN
+    ]
 
 
 def find(name: object) -> Shared:
