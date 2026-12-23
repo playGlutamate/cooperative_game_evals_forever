@@ -15,11 +15,12 @@
 </header>
 <main>
   <section id="runs" aria-label="The runs, side by side"></section>
-  <section id="clock">
+  <section id="clock" aria-label="Playing">
     <button id="play" type="button">Play</button>
     <button id="speed" type="button" aria-label="Speed">1×</button>
-    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position">
+    <div id="track"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position"><div id="marks"></div></div>
     <output id="step">Step 0</output>
+    <div id="chapters" role="group" aria-label="Chapters"></div>
   </section>
   <p id="alike"></p>
   <section id="numbers"></section>

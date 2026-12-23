@@ -8,6 +8,7 @@ Such a game says how in its `environment.toml`:
     first = "films/first_win.json"       # what `replay <game>` opens
     from_replay = "my_game/walk.py"      # optional: film_of(replay: dict) -> bytes, from a replay.json
     note = "Who played it, and how."     # shown with that film
+    learn = "web/learn_page.py"          # optional: recorded_page() returns the page for `--learn`
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ class Player:
     first: Path
     note: str
     from_replay: Path | None = None
+    learn: Path | None = None
 
     def page(self, film: Path) -> str:
         note = self.note if film.resolve() == self.first.resolve() else ""
@@ -41,6 +43,12 @@ class Player:
 
     def build(self, film: bytes, note: str) -> str:
         return str(runpy.run_path(str(self.script))["build_page"](film, note))
+
+    def learn_page(self) -> str:
+        """How the game's bot learned, from recorded runs. Only for games that name `learn`."""
+        if self.learn is None:
+            raise ValueError(f"{self.game} has no page about learning")
+        return str(runpy.run_path(str(self.learn))["recorded_page"]())
 
     def replay_page(self, replay: Replay, note: str) -> str:
         """The page of a run that a grader recorded. Only for games that name `from_replay`."""
@@ -74,8 +82,9 @@ def players() -> dict[str, Player]:
             name, home = file.parent.parent.name, file.parent
             first = home / str(film["first"])
             maker = home / str(film["from_replay"]) if "from_replay" in film else None
+            learn = home / str(film["learn"]) if "learn" in film else None
             found[name] = Player(
-                name, str(film["schema"]), home / str(film["player"]), first, str(film["note"]), maker
+                name, str(film["schema"]), home / str(film["player"]), first, str(film["note"]), maker, learn
             )
     return found
 

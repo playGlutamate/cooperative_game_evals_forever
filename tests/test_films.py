@@ -89,3 +89,24 @@ def test_every_film_named_in_the_repository_opens():
     for player in films.players().values():
         assert player.note
         assert "<html" in player.page(player.first)
+
+
+def test_a_game_can_show_how_its_bot_learned(game, tmp_path):
+    page = tmp_path / "page.html"
+    with pytest.raises(UsageError, match="trained: none yet"):
+        run("counter", "--learn", "--html", page)
+    (game.environment / "learn.py").write_text("def recorded_page():\n    return 'round by round'\n")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('learn = "learn.py"\n')
+    assert run("counter", "--learn", "--html", page)
+    assert page.read_text(encoding="utf-8") == "round by round"
+    with pytest.raises(UsageError, match="trained: counter"):
+        run("count_up", "--learn")
+    with pytest.raises(UsageError, match="without --gif"):
+        run("counter", "--learn", "--gif", tmp_path / "a.gif")
+
+
+def test_every_learning_page_in_the_repository_opens():
+    for player in films.players().values():
+        if player.learn:
+            assert "<html" in player.learn_page()

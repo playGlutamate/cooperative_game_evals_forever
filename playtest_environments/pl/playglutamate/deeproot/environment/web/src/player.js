@@ -138,7 +138,7 @@ class Player {
     renderer.draw(view, {
       shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
-      fade: this.calm ? 1 : smooth(0, 1.2, this.second + 0.25),
+      fade: this.calm || this.clock ? 1 : smooth(0, 1.2, this.second + 0.25),
     });
     this.hud(whole, player, film.dayAt(f));
   }

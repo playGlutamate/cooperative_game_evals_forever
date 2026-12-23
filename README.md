@@ -59,13 +59,14 @@ original, and inspired by METR's Minecraft Bot tasks.
 
 ![A bot fights the worm underground, then the dying tree blooms](docs/media/deeproot_win.webp)
 
-Watch this run in 3D, with no Docker, key or account. The browser needs WebGL 2:
+Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 
 ```bash
-uv run python -m core.cli replay deeproot
+uv run python -m core.cli replay deeproot            # one whole game
+uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 ```
 
-That run is by an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
+The picture above and the first command show an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
 under slightly older rules. Its plan is still written by hand, and it has since learned how to move in the fight with the worm. On 200 worlds that it never
 trained on:
 
