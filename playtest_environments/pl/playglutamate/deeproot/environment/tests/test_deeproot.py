@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from deeproot.__main__ import play
 from deeproot.blocks import AIR, BLOCKS, ID, LAYER, LETTERS, MILESTONES, PALETTE, RECIPES, ROW, SX, SY, SZ
-from deeproot.engine import BLOOM_DAY, DAY_STEPS, GROW_STEPS, Game
+from deeproot.engine import BLOOM_DAY, DAY_STEPS, GROW_STEPS, Boss, Game
 from deeproot.env import DeeprootEnv
 from deeproot.film import Recorder
 from deeproot.worldgen import SEAL_HIGH, SEAL_LOW, generate
@@ -389,3 +389,102 @@ def test_playing_on_after_the_end_changes_nothing():
     before = env.state()
     assert env.step(Action("move")).status is Status.LOST
     assert env.state() == before
+
+
+def pair_at_the_root():
+    """Two armed players on solid ground beside a heartroot, and the worm lying still between them."""
+    game = Game(5, players=2)
+    game.mobs.clear()
+    for y in range(3, 12):
+        game.blocks[LAYER * y : LAYER * (y + 1)] = bytes([ID["rootrock"] if y == 3 else AIR]) * LAYER
+    game.blocks[at(20, 5, 20)] = ID["heartroot"]
+    for p, x in zip(game.players, (21, 25), strict=True):
+        p.x, p.y, p.z = x, 4, 20
+        p.worn = ["iron_helm", "iron_plate", "iron_boots"]
+        p.inventory["iron_sword"] = 1
+    head = game._add("gnaw", 24, 4, 20)
+    game.boss = Boss("stunned", 10**6, (24, 4, 20), [(24, 4, 20)])
+    return game, head
+
+
+def test_the_shell_opens_only_to_the_partner_of_the_one_who_holds():
+    game, head = pair_at_the_root()
+    game.step("wait", {}, 0)
+    assert game.step("attack", {"id": head.id}, 1)
+    assert "closed" in game.message
+    assert head.health == 200
+    for _ in range(4):
+        game.step("hold", {}, 0)
+        game.step("attack", {"id": head.id}, 1)
+    assert head.health < 200
+
+
+def test_nobody_opens_the_shell_for_their_own_sword():
+    game, head = pair_at_the_root()
+    p = game.players[0]
+    head.x = 22
+    game.boss.trail = [(22, 4, 20)]
+    for _ in range(12):
+        game.step("hold", {}, 0)
+        game.step("wait", {}, 1)
+        p.ready = 0
+        game.step("attack", {"id": head.id}, 0)
+        assert "closed" in game.message
+        game.step("wait", {}, 1)
+    assert head.health == 200
+
+
+def test_hands_slip_and_must_rest_until_the_strain_is_gone():
+    game, _ = pair_at_the_root()
+    held = 0
+    while game.step("hold", {}, 0):
+        held += 1
+        game.step("wait", {}, 1)
+    assert held == 30
+    game.step("wait", {}, 1)
+    rested = 0
+    while game.players[0].slipped:
+        assert not game.step("hold", {}, 0)
+        game.step("wait", {}, 1)
+        rested += 1
+    assert 25 <= rested <= 31
+
+
+def test_words_reach_the_partner_and_nothing_else_does():
+    game, _ = pair_at_the_root()
+    game.step("wait", {"say": "now"}, 0)
+    seen = game.observe(1)["partners"][0]
+    assert seen["said"] == "now"
+    assert set(seen) == {"pos", "health", "act", "said"}
+    for words in (5, "x" * 61, ["now"]):
+        with pytest.raises(ValueError):
+            game.step("wait", {"say": words}, 1)
+
+
+def test_a_game_for_two_is_saved_and_resumes():
+    game, _ = pair_at_the_root()
+    game.step("hold", {"say": "mine"}, 0)
+    copy = Game.from_json(json.loads(json.dumps(game.to_json())))
+    assert copy.players == game.players
+
+
+def test_alone_there_is_no_hold_and_no_talk():
+    game, _ = flat_game()
+    with pytest.raises(ValueError):
+        game.step("hold")
+    assert not {"partners", "strain", "player"} & set(game.observe())
+
+
+def test_a_film_of_two_shows_both():
+    game, _ = pair_at_the_root()
+    recorder = Recorder(game)
+    game.step("hold", {"say": "mine"}, 0)
+    game.step("wait", {}, 1)
+    recorder.frame()
+    frame = recorder.film()["frames"][-1]
+    assert [p["act"] for p in frame["players"]] == ["hold", "idle"]
+    assert frame["players"][0] == frame["player"] | {"said": "mine", "target": [20, 5, 20]}
+    assert "said" not in frame["players"][1]
+    assert recorder.film()["player_count"] == 2
+    assert frame["shell"] == "open"
+    assert {"kind": "say", "text": "mine", "player": 0} in frame["events"]
