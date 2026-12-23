@@ -1,6 +1,7 @@
 # First contributions
 
 Designing a level, beating a record, writing a bot or adding a game? Those are in [CONTRIBUTING](../CONTRIBUTING.md).
+You need a copy of the repository first: [Try it](../README.md#try-it) takes three commands.
 
 Here are small jobs with a clear end. You do not need permission: pick one and open a pull request. If it will take more than an
 evening, open an issue first so that nobody else does the same. If a job is done, delete it from this page in the same
@@ -19,8 +20,8 @@ moment you got confused is the most useful part.
 without a bite. Our scripted crew needs 17 rounds. 16 is possible, and nobody can do better. Put your number of rounds in a
 playtest report, with a picture of the end.
 
-**Set it up on Windows or macOS.** Our automatic checks there cover only the first steps, and nobody has
-followed the README by hand. Follow the README on your machine, then
+**Set it up on Windows or macOS.** Our automatic checks there pass, but they never open a browser, and as far as we know nobody
+has followed the README by hand. Follow the README on your machine, then
 [report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) the first thing that
 fails, or fix the sentence that misled you.
 
@@ -74,15 +75,18 @@ such as a level, [the browser is enough](../playtest_environments/pl/playglutama
 2. Get the copy, and start a branch:
 
    ```bash
-   git clone https://github.com/<your github name>/cooperative_game_evals_forever
+   git clone -c core.longpaths=true https://github.com/<your github name>/cooperative_game_evals_forever
    cd cooperative_game_evals_forever
    git switch -c my-change
    ```
 
+   On Windows, clone into a short folder such as `C:\src`.
+
    Did you clone ours already? Keep it, and point it at your fork instead:
    `git remote set-url origin https://github.com/<your github name>/cooperative_game_evals_forever`
 
-3. Make the change, and run the [checks](../CONTRIBUTING.md#add-your-game) you can.
+3. Make the change. For the jobs on this page, `uv run ruff check .` and `uv run pytest <the folder you changed>` are enough.
+   The rest runs when you open the pull request.
 4. Send it:
 
    ```bash
@@ -94,3 +98,4 @@ such as a level, [the browser is enough](../playtest_environments/pl/playglutama
    Git prints a link. Open it and press **Create pull request**. Look through the list of files there: only yours should be in it.
 
 It does not have to be finished or perfect. Say what you are unsure about, and somebody will help.
+[What we look at](reviewing.md) is no secret.
