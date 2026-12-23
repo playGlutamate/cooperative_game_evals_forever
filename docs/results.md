@@ -14,6 +14,7 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 | [`multi_view`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper | Won, map 100% right | Won, map 92% right |
 | [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+| [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level) | Design a level whose shortest win is as long as possible. 300 moves pass | Not run yet | Not run yet |
 
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 

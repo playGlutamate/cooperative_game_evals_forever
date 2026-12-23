@@ -36,3 +36,7 @@ description = "Separate agents play against each other, each reading and outgues
 [capabilities.planning_with_given_rules]
 title = "Planning with given rules"
 description = "Reach a goal in a world whose rules are explained, by doing the right things in the right order and in time."
+
+[capabilities.open_ended_level_design]
+title = "Open-ended level design"
+description = "Design a level that scores as high as possible on an exact measure with no known best answer."

@@ -19,6 +19,10 @@ many benchmarks.
 
 ## Isolation
 
+![The model calls tools, the game answers from a container without a network, and a separate grader replays the moves](media/first-game/attempt.svg)
+
+*A session task. In a workspace task, a container with a shell takes the place of the game.*
+
 1. The model runs on the host with only the task's tools. Built-in tools, settings and plugins are off.
 2. The game or workspace runs in a container with no network.
 3. The grader runs in a third container after the attempt, and replays the actions itself.

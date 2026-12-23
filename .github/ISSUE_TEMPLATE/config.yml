@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Find a first contribution
+    url: https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/docs/first-contributions.md
+    about: Small jobs with a clear end. Some need no code.
