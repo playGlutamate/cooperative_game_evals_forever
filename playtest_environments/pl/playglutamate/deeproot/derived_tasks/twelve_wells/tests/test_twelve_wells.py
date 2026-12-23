@@ -98,6 +98,7 @@ def test_the_two_obvious_ways_to_share_out_the_fields_do_not_pass(graded, fields
     verdict = graded(split(Session(), fields_of).export())
     assert not verdict.passed
     assert verdict.metrics["wells_dug"] == FIELDS
+    assert verdict.reward <= 0.4
     assert verdict.checks[0].passed  # sand
     assert not verdict.checks[1].passed  # clay
 

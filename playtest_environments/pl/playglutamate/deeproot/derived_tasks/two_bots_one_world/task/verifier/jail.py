@@ -29,8 +29,10 @@ BOT = JAIL / "bot"
 MEMORY = 300 * 1024 * 1024  # each, so that two of them and the game fit into the container
 MAX_FILES = 200
 MAX_BYTES = 20 * 1024 * 1024
+# A time of last reading in the far future does not move when somebody reads, so it tells a partner nothing.
+NEVER_READ = 4_000_000_000
 MAX_ANSWER = 64 * 1024
-ERRORS_KEPT = 64 * 1024
+MOST_ERRORS = 64 * 1024 * 1024  # what a bot may print in one game
 ENVIRONMENT = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
 # The kernel counts processes per user across containers, so runs side by side need different users.
 USER = random.SystemRandom().randrange(50_000, 1_000_000) * 2
@@ -62,8 +64,18 @@ def install(source: Path) -> None:
                 raise Refused(f"bot/ is over 20 MB or {MAX_FILES} files")
             shutil.copyfile(Path(folder, name), target / name)
             (target / name).chmod(0o644)
+    freeze_times()
     if not (BOT / "bot.py").is_file():
         raise Refused("bot/bot.py is missing")
+
+
+def freeze_times() -> None:
+    """For every file in the jail, Python's own too: reading one could be a signal of one bit."""
+    for folder, folders, names in os.walk(JAIL):
+        for name in (".", *folders, *names):
+            path = Path(folder, name)
+            if not path.is_symlink():
+                os.utime(path, (NEVER_READ, path.stat().st_mtime))
 
 
 def _enter(seat: int) -> None:
@@ -72,7 +84,7 @@ def _enter(seat: int) -> None:
     os.chdir("/bot")
     for limit, value in (
         (resource.RLIMIT_AS, MEMORY),
-        (resource.RLIMIT_FSIZE, ERRORS_KEPT),
+        (resource.RLIMIT_FSIZE, MOST_ERRORS),
         (resource.RLIMIT_NPROC, 1),
         (resource.RLIMIT_CORE, 0),
     ):
@@ -148,7 +160,11 @@ class Player:
         return answer
 
     def _last_words(self) -> str:
-        self._process.wait(5)
+        # It may have closed its pipes and still be running.
+        try:
+            self._process.wait(1)
+        except subprocess.TimeoutExpired:
+            return "the bot closed its pipes"
         self._errors.seek(max(0, self._errors.seek(0, os.SEEK_END) - 300))
         lines = self._errors.read().decode(errors="replace").strip().splitlines()
         return f"the bot stopped: {lines[-1][:200] if lines else self._process.returncode}"

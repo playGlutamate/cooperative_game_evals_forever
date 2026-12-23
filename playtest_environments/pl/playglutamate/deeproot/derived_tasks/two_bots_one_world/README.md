@@ -36,11 +36,16 @@ fixed parts and no words about 7 times.
 ## How it is graded safely
 
 As in [Build the bot](../build_the_bot): the game runs in the verifier, and the bots in a second root filesystem as
-throwaway users, without the game or the seeds. Here two run at once, so a system call filter also takes away what
-two processes could talk through: sockets, shared memory, queues and file locks. Both are asked before either acts.
+throwaway users, without the game or the seeds. Both are asked before either acts.
 
-**Weak spots:** how long a bot takes to answer cannot be hidden from a partner who watches the machine closely. And
-the seeds are fixed in a public repository, as in the other two tasks.
+Two run at once here, so they must not be able to talk behind the game's back. A system call filter allows only what Python
+needs to compute and to read its own files. That closes sockets, shared memory, queues, file locks, signals, priorities,
+processor affinity, and looks at free memory and space. The times of last reading are frozen for every file.
+[`graders/run_hostile.py`](../../graders) lets one bot leave a trace in each of these ways while the other looks for it.
+
+**Weak spots:** both share one processor, so how long things take can still tell a partner something. We know of no way to close
+that. The filter has been tried on x86-64 only; the list for ARM is there, but nobody has run it. And the seeds are fixed in a
+public repository, as in the other tasks with bots.
 
 The replay has all actions of the best game. `play.py replay <rollout>/replay.json --film film.json` makes the film.
 

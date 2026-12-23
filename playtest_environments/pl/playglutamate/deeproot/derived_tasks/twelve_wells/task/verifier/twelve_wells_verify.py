@@ -11,6 +11,9 @@ from interfaces import Check, Verdict, canonical_json
 
 SUBMISSION = Path("/submission/session.json")
 OUTPUT = Path("/verdict")
+# A team that believes every report gets about this many wells right. They are worth little, so that the
+# reward shows whether a team noticed the wrong rod.
+WITHOUT_DOUBT, THEIR_SHARE = 10, 0.4
 
 
 def replay(log: object) -> Village:
@@ -46,6 +49,12 @@ def replay(log: object) -> Village:
     return village
 
 
+def reward(water: int) -> float:
+    easy = THEIR_SHARE * min(water, WITHOUT_DOUBT) / WITHOUT_DOUBT
+    hard = (1 - THEIR_SHARE) * max(0, water - WITHOUT_DOUBT) / (FIELDS - WITHOUT_DOUBT)
+    return round(easy + hard, 3)
+
+
 def grade(path: Path) -> Verdict:
     try:
         village = replay(json.loads(path.read_bytes())["log"])
@@ -60,7 +69,7 @@ def grade(path: Path) -> Verdict:
         checks.append(Check(f"every well on {soil} has water", len(wet) == len(places), detail))
     return Verdict(
         passed=water == FIELDS,
-        reward=round(water / FIELDS, 3),
+        reward=reward(water),
         summary=f"{water} of {FIELDS} wells have water, {len(village.wells)} were dug",
         checks=tuple(checks),
         metrics={
