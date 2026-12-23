@@ -3,12 +3,14 @@ import json
 import random
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "baselines"))
 
+import wickerwood.__main__ as command  # noqa: E402
 from players import PLAYERS, search_player  # noqa: E402
 from wickerwood.cards import CARDS, CHARMS, DEEP, EARLY, ELITE, FOES, LATE, SEASONS  # noqa: E402
 from wickerwood.engine import FLOORS, HAND, MAX_HAND, Fight, FoeState, Game  # noqa: E402
@@ -235,6 +237,19 @@ def test_skill_shows():
     seeds = range(2001, 2031)
     assert floors("random", seeds) + 3 < floors("greedy", seeds)
     assert floors("greedy", seeds[:8]) + 3 < floors("search", seeds[:8])
+
+
+def test_the_port_starts_the_page_with_the_seed_only_if_one_is_given(monkeypatch, tmp_path):
+    monkeypatch.setattr(command, "WEB", tmp_path)
+    with pytest.raises(SystemExit, match="no page yet"):
+        command.main(["--port", "8000"])
+    (tmp_path / "server.py").write_text("", encoding="utf-8")
+    served = []
+    page = SimpleNamespace(serve=lambda port, seed: served.append((port, seed)))
+    monkeypatch.setattr(command.importlib, "import_module", lambda name: page)
+    command.main(["--port", "8000"])
+    command.main(["--port", "8001", "--seed", "7"])
+    assert served == [(8000, None), (8001, 7)]
 
 
 def test_status_follows_the_game():
