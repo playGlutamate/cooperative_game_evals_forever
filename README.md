@@ -80,7 +80,7 @@ These are programs, not models. The rules are in the [game's README](playtest_en
 
 | Task | What the agent must do | |
 |---|---|---|
-| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="docs/media/tasks/first_night.jpg" width="240" alt="A keeper sits in a closed hole at night while two husks search above"> |
+| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="docs/media/tasks/first_night.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
 | [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="docs/media/tasks/build_the_bot.jpg" width="240" alt="Six different floating islands"> |
 | [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="docs/media/tasks/fix_the_bot.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
 | [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="docs/media/tasks/where_was_this.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
