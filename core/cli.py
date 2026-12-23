@@ -19,6 +19,7 @@ from core import (
     listing,
     outside,
     play,
+    records,
     replay,
     results,
     rollouts,
@@ -41,6 +42,7 @@ START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} play      play that game yourself
   {doctor.CLI} list      every task, and what each one needs
   {doctor.CLI} gallery   see every game and start it from one page
+  {doctor.CLI} record    beat a record, yourself or with your own agent
 """
 
 
@@ -264,6 +266,7 @@ def main() -> int:
     charting.add_argument("--model", action="append", required=True, help="once per model, at most three")
     charting.set_defaults(run=cmd_chart)
 
+    records.add_commands(commands)
     replay.add_commands(commands)
     cards.add_commands(commands)
     rollouts.add_commands(commands)
