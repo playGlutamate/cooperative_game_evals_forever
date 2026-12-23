@@ -1,0 +1,13 @@
+schema = "cge-benchmark/1"
+title = "Starter tasks"
+version = "1.0.0"
+description = "Tasks that a small model can solve in part, with the credit for each part shown in the verdict."
+# From the shortest to the longest. How much an attempt shows the model is in docs/models.md.
+# Posted attempts so far: basic_play_test, by two Claude models. No model has run the other tasks yet, so whether they
+# suit small models is what we expect, and not what we have measured.
+tasks = [
+  "playglutamate/carrot_count_sheep_level_1/predict_the_board",
+  "playglutamate/deeproot/first_night",
+  "playglutamate/carrot_count_sheep_level_1/basic_play_test",
+  "playglutamate/wickerwood/through_the_wood",
+]

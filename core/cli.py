@@ -3,17 +3,41 @@
 from __future__ import annotations
 
 import argparse
-import shutil
+import io
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from http.server import HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
-from core import cards, chart, replay, rollouts
-from core.containers import InfraError
-from core.probes import probe_environment, probe_sandbox
-from core.runner import check, record_rollout, regrade
-from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
-from interfaces import Check, RolloutRecord
+from core import (
+    cards,
+    chart,
+    doctor,
+    gallery,
+    listing,
+    outside,
+    play,
+    replay,
+    rollouts,
+    scaffold,
+    tasks,
+)
+from core.errors import InfraError, UsageError, suggest
+from core.models import refuse_unknown_family
+from core.probes import UnavailableError, probe_environment, probe_sandbox
+from core.runner import check, describe_outcome, finish_rollout, record_rollout, regrade
+from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task
+from interfaces import Check
+
+START = f"""New here? None of these need Docker, a key or an account:
+  {doctor.CLI} doctor    what works on this machine and what is missing
+  {doctor.CLI} replay    watch four agents solve a puzzle together
+  {doctor.CLI} play      play that game yourself
+  {doctor.CLI} list      every task, and what each one needs
+  {doctor.CLI} gallery   see every game and start it from one page
+"""
 
 
 def _select(name: str) -> list[Task]:
@@ -24,24 +48,30 @@ def _select(name: str) -> list[Task]:
     return [find_task(name)]
 
 
+def _say(text: str) -> None:
+    """For people and agents who wait. Kept apart from the results, which go to standard output."""
+    print(text, file=sys.stderr, flush=True)
+
+
 def _report(checks: list[Check]) -> bool:
     for item in checks:
         print(f"{'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
     return all(c.passed for c in checks)
 
 
-def cmd_list(args: argparse.Namespace) -> bool:
-    for task in all_tasks():
-        print(f"{task.id}  v{task.version}  {', '.join(task.capabilities)}")
-    return True
-
-
 def cmd_probe(args: argparse.Namespace) -> bool:
     ok = True
-    for directory in sorted(p.parent for p in ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
-        print(directory.parent.relative_to(ENVIRONMENTS))
+    found = sorted(p.parent for p in tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml"))
+    if args.game:
+        names = [directory.parent.name for directory in found]
+        if args.game not in names:
+            raise UsageError(f"there is no game called {args.game!r}. {suggest(args.game, names)}")
+        found = [directory for directory in found if directory.parent.name == args.game]
+    for directory in found:
+        print(directory.parent.relative_to(tasks.ENVIRONMENTS))
         ok &= _report(probe_environment(directory))
-    if not args.no_docker:
+    if not args.no_docker and not args.game:
+        doctor.require("check")
         ok &= _report(probe_sandbox())
     return ok
 
@@ -59,26 +89,27 @@ def cmd_check(args: argparse.Namespace) -> bool:
         ]
 
     ok = True
+    left_out = {find_task(name).id for name in args.without}
+    chosen = [task for task in _select(args.task) if task.id not in left_out]
+    doctor.require("check")
+    _say("Building and running containers. The first time can take several minutes.")
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        for done in as_completed([pool.submit(one, task) for task in _select(args.task)]):
+        for done in as_completed([pool.submit(one, task) for task in chosen]):
             ok &= _report(done.result())
             sys.stdout.flush()
     return ok
-
-
-def _outcome(record: RolloutRecord, task: Task) -> str:
-    verdict = record.verdict
-    if not task.competitive or not verdict.passed:
-        return "PASS" if verdict.passed else "fail"
-    if verdict.winner is None:
-        return "DRAW"
-    return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
 
 
 def cmd_run(args: argparse.Namespace) -> bool:
     """Exit code says whether every run finished cleanly, not whether the model won."""
     chosen = _select(args.task)
     lineups = {task.id: task.lineup(args.model, args.effort) for task in chosen}
+    refuse_unknown_family(args.model)
+    doctor.require("run", {p.harness for lineup in lineups.values() for p in lineup})
+
+    for task in chosen:
+        limit = f"{task.agent_timeout_sec / 60:.0f} minutes"
+        _say(f"{task.path.name} has started. It can take up to {limit}, and prints nothing until it is over.")
 
     def one(task: Task) -> bool:
         try:
@@ -86,14 +117,7 @@ def cmd_run(args: argparse.Namespace) -> bool:
         except InfraError as error:
             print(f"INFRA {task.id}: {error}", file=sys.stderr)
             return False
-        print(
-            f"{_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
-            f"{record.verdict.summary}\n  {folder}"
-        )
-        if args.post:
-            target = task.rollouts / record.model / record.run_id
-            shutil.copytree(folder, target)
-            print(f"  posted to {target.relative_to(REPO)}")
+        print(finish_rollout(task, record, folder, post=args.post))
         return True
 
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -101,8 +125,11 @@ def cmd_run(args: argparse.Namespace) -> bool:
 
 
 def cmd_regrade(args: argparse.Namespace) -> bool:
+    if not (args.run_folder / "rollout" / "rollout.json").is_file():
+        raise UsageError(f"{args.run_folder} is not a saved run. They are the folders in runs/")
+    doctor.require("check")
     record = regrade(args.run_folder)
-    print(f"{_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")
+    print(f"{describe_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")
     return True
 
 
@@ -112,15 +139,43 @@ def cmd_chart(args: argparse.Namespace) -> bool:
     return True
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="python -m core.cli")
-    commands = parser.add_subparsers(required=True)
+def _never_fail_to_print() -> None:
+    """Output to a file on Windows may not know every letter. It then shows the letter's code."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
 
-    listing = commands.add_parser("list", help="list every task")
-    listing.set_defaults(run=cmd_list)
+
+def _serve_without_looking_up_names() -> None:
+    """A web server of Python asks for this computer's full name first, which can take half a minute on a Mac.
+
+    Our pages and games are all on 127.0.0.1, and nothing uses the name.
+    """
+
+    def bind(self: HTTPServer) -> None:
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+    HTTPServer.server_bind = bind  # type: ignore[assignment,method-assign]
+
+
+def main() -> int:
+    _never_fail_to_print()
+    _serve_without_looking_up_names()
+    parser = argparse.ArgumentParser(
+        prog="python -m core.cli", epilog=START, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers()
+
+    doctor.add_commands(commands)
+    play.add_commands(commands)
+    gallery.add_commands(commands)
+
+    listing.add_commands(commands)
 
     probe = commands.add_parser("probe", help="check determinism and sandbox isolation")
-    probe.add_argument("--no-docker", action="store_true")
+    probe.add_argument("game", nargs="?", help="check only this game, without Docker")
+    probe.add_argument("--no-docker", action="store_true", help="leave the sandbox out")
     probe.set_defaults(run=cmd_probe)
 
     checking = commands.add_parser(
@@ -128,6 +183,9 @@ def main() -> int:
     )
     checking.add_argument("task", help="a task, a benchmark or `all`")
     checking.add_argument("--parallel", type=int, default=1, help="tasks at the same time; each uses one CPU")
+    checking.add_argument(
+        "--without", action="append", default=[], metavar="TASK", help="leave this task out"
+    )
     checking.set_defaults(run=cmd_check)
 
     run = commands.add_parser("run", help="have a model attempt a task")
@@ -149,12 +207,15 @@ def main() -> int:
     run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
     run.set_defaults(run=cmd_run)
 
+    outside.add_commands(commands)
+    scaffold.add_commands(commands)
+
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
     regrading.add_argument("run_folder", type=Path, help="a folder in runs/")
     regrading.set_defaults(run=cmd_regrade)
 
     charting = commands.add_parser("chart", help="draw the posted results as an SVG")
-    charting.add_argument("output", type=Path)
+    charting.add_argument("output", type=replay.output_file)
     charting.add_argument("--model", action="append", required=True, help="once per model, at most three")
     charting.set_defaults(run=cmd_chart)
 
@@ -163,7 +224,18 @@ def main() -> int:
     rollouts.add_commands(commands)
 
     args = parser.parse_args()
-    return 0 if args.run(args) else 1
+    if "run" not in args:
+        parser.print_help()
+        return 0
+    try:
+        return 0 if args.run(args) else 1
+    except (UsageError, InfraError, UnavailableError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except BrokenPipeError:
+        # The reader left early, as `head` does. Python would complain again while closing stdout.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
 
 
 if __name__ == "__main__":

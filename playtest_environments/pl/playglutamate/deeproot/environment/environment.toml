@@ -1,0 +1,46 @@
+schema = "cge-environment/1"
+id = "playglutamate/deeproot"
+version = "0.1.0"
+title = "Deeproot"
+description = "A block-survival game: gather, craft, live through the nights, dig to the Rootworld and make the dying tree bloom."
+author = "playGlutamate"
+entrypoint = "deeproot.env:DeeprootEnv"
+controls = ["keyboard", "api"]
+code_license = "Apache-2.0"
+
+[film]
+schema = "deeproot-film/1"
+player = "web/film_page.py"
+first = "films/first_win.json"
+learn = "web/learn_page.py"
+pair = "web/pair_page.py"
+note = "The reference bot, with numbers set by hand, before any training."
+
+[[probe]]
+name = "choices with arguments"
+options = {}
+actions = [
+  { name = "move", args = { dir = "north" } },
+  { name = "move", args = { dir = "south" } },
+  { name = "move", args = { dir = "east" } },
+  { name = "move", args = { dir = "west" } },
+  { name = "mine" },
+  { name = "mine" },
+  { name = "mine" },
+  { name = "place", args = { block = "dirt" } },
+  { name = "craft", args = { item = "plank" } },
+  { name = "attack" },
+  { name = "eat" },
+]
+
+[[probe]]
+name = "two players"
+options = { players = 2 }
+actions = [
+  { name = "move", player = 0, args = { dir = "north" } },
+  { name = "move", player = 1, args = { dir = "south" } },
+  { name = "move", player = 0, args = { dir = "east" } },
+  { name = "move", player = 1, args = { dir = "west" } },
+  { name = "mine", player = 0 },
+  { name = "mine", player = 1 },
+]

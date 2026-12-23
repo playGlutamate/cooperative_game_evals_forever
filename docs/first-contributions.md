@@ -17,7 +17,8 @@ moment you got confused is the most useful part.
 search program found it. By hand or with a program of your own, [here is how to enter](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/README.md#beat-the-record).
 Measuring a level needs a C++ compiler.
 
-**Set it up on Windows or macOS.** Our automatic checks run on Linux only. Follow the README on your machine, then
+**Set it up on Windows or macOS.** Our automatic checks there cover only the first steps, and nobody has
+followed the README by hand. Follow the README on your machine, then
 [report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) the first thing that
 fails, or fix the sentence that misled you.
 

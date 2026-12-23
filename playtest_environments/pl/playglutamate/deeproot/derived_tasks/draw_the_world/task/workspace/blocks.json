@@ -1,0 +1,141 @@
+{
+ "air": {
+  "kind": "clear"
+ },
+ "tall_grass": {
+  "kind": "clear"
+ },
+ "flower_red": {
+  "kind": "clear"
+ },
+ "flower_blue": {
+  "kind": "clear"
+ },
+ "water": {
+  "kind": "water"
+ },
+ "bedstone": {
+  "kind": "solid",
+  "colour": [44, 39, 51]
+ },
+ "stone": {
+  "kind": "solid",
+  "colour": [141, 143, 152]
+ },
+ "dirt": {
+  "kind": "solid",
+  "colour": [138, 95, 78]
+ },
+ "grass": {
+  "kind": "solid",
+  "colour": [120, 176, 74]
+ },
+ "sand": {
+  "kind": "solid",
+  "colour": [234, 215, 160]
+ },
+ "log": {
+  "kind": "solid",
+  "colour": [110, 71, 54]
+ },
+ "leaves": {
+  "kind": "solid",
+  "colour": [63, 132, 71]
+ },
+ "pale_log": {
+  "kind": "solid",
+  "colour": [217, 211, 198]
+ },
+ "amber_leaves": {
+  "kind": "solid",
+  "colour": [227, 154, 53]
+ },
+ "plank": {
+  "kind": "solid",
+  "colour": [192, 141, 87]
+ },
+ "workbench": {
+  "kind": "solid",
+  "colour": [168, 111, 63]
+ },
+ "furnace": {
+  "kind": "solid",
+  "colour": [106, 109, 120]
+ },
+ "coal_ore": {
+  "kind": "solid",
+  "colour": [80, 80, 92]
+ },
+ "iron_ore": {
+  "kind": "solid",
+  "colour": [189, 148, 132]
+ },
+ "deeprock": {
+  "kind": "solid",
+  "colour": [71, 61, 99]
+ },
+ "rootrock": {
+  "kind": "solid",
+  "colour": [93, 63, 99]
+ },
+ "moss": {
+  "kind": "solid",
+  "colour": [47, 140, 116]
+ },
+ "root": {
+  "kind": "solid",
+  "colour": [140, 74, 82]
+ },
+ "berry_bush": {
+  "kind": "solid",
+  "colour": [184, 64, 94]
+ },
+ "bare_bush": {
+  "kind": "solid",
+  "colour": [90, 138, 76]
+ },
+ "sapling": {
+  "kind": "solid",
+  "colour": [185, 234, 124]
+ },
+ "blossom": {
+  "kind": "solid",
+  "colour": [255, 159, 196]
+ },
+ "heartwood": {
+  "kind": "solid",
+  "colour": [168, 104, 62]
+ },
+ "snow": {
+  "kind": "solid",
+  "colour": [242, 246, 251]
+ },
+ "blight": {
+  "kind": "solid",
+  "colour": [93, 85, 96]
+ },
+ "gall": {
+  "kind": "solid",
+  "colour": [183, 194, 60]
+ },
+ "torch": {
+  "kind": "solid",
+  "colour": [255, 207, 112],
+  "glow": 14
+ },
+ "heartroot": {
+  "kind": "solid",
+  "colour": [255, 179, 92],
+  "glow": 12
+ },
+ "glowcap": {
+  "kind": "solid",
+  "colour": [143, 240, 224],
+  "glow": 9
+ },
+ "ember": {
+  "kind": "solid",
+  "colour": [255, 176, 46],
+  "glow": 13
+ }
+}
