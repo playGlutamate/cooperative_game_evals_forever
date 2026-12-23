@@ -1,0 +1,80 @@
+# HUSH
+
+Four stations, one submarine, and a beast that hunts by sound. Pick up three stranded divers in a dark sea cave and
+get out before the air is gone.
+
+![A scripted crew slips past the beast](../../../../../docs/media/hush.webp)
+
+```bash
+uv run python playtest_environments/pl/playglutamate/hush/environment/play.py
+```
+
+Run it from the repository root, then open <http://127.0.0.1:8000>. **Watch a crew escape** plays a scripted dive with
+everything visible. **Take the submarine yourself** gives you all four stations and hides what a crew cannot know. When
+the dive is over, the page can show it again with the beast.
+
+## Stations
+
+Each round they act in this order. Then the submarine moves, the sounds spread, and the beast answers.
+
+| Station | Only it sees | It decides |
+|---|---|---|
+| Sonar | Where the beast is, as well as the engine noise allows | Whether to ping |
+| Chart | An old map: rock, divers, the way out | Whether to fire a decoy, and which way |
+| Engine | Air, battery, hull | The gear |
+| Helm | The position, and the four cells around it | The course |
+
+## Rules
+
+| Gear | Steps, at most | Loudness | Battery | What Sonar hears next round |
+|---|---|---|---|---|
+| Silent | 1 | 2 | 0 | The exact place of the beast, and its mood |
+| Cruise | 3 | 6 | 1 | A rough direction |
+| Sprint | 5 | 10 | 3 | Nothing |
+
+- There are 22 rounds of air, 20 battery and 3 decoys. Staying put is silent and free.
+- The beast hears a sound if its distance, counted in steps, is at most the loudness. A ping has 10, a diver coming
+  aboard 16, a decoy 16, and a bump into rock 8.
+- The first sound wakes it. Then it swims up to 6 steps a round to the place of the sound that is loudest where it is.
+  When it finds nothing, it searches for a round, swims home at 2 steps a round and sleeps.
+- A bite costs one of two hull plates and keeps the beast busy for 3 rounds. If the submarine still shares its cell when
+  it next swims, it bites again. The second bite sinks the submarine.
+- Some rock fell after the chart was drawn. A ping shows the real rock up to 4 cells away. The helm sees only the next cell.
+- A decoy flies straight until rock stops it, at most 8 cells, and rings for two rounds.
+- With all three divers aboard, reaching the way out wins.
+
+There is no randomness.
+
+## Controls
+
+| Action | Keyboard | Mouse or touch |
+|---|---|---|
+| Plot a course | Arrow keys, Backspace | Arrows, or the cell next to the end of the course |
+| Gear | 1, 2, 3 | Buttons |
+| Ping | P | Button |
+| Decoy | | Arrows on the Chart card |
+| Go | Enter | Button |
+
+`?watch` and `?dive` after the address start either one directly.
+
+## Headless
+
+```bash
+echo '["listen", "hold", "cruise", {"name": "steer", "args": {"course": ["down", "right"]}}]' \
+  | uv run python <environment>/play.py --orders -
+```
+
+This prints the final state as JSON. The orders are `ping` and `listen`, then `hold` or `decoy_up`, `decoy_down`,
+`decoy_left`, `decoy_right`, then `silent`, `cruise` or `sprint`, then `steer`. From Python, use `HushEnv` in
+`hush/env.py`. An order that is out of turn or impossible changes nothing and says why.
+
+The server listens on 127.0.0.1 only. `GET /api/state`, `POST /api/step` with `{"name": ..., "args": {...}}`,
+`POST /api/reset`, `GET /api/demo` and `GET /api/frame.png` are all it has.
+
+## Files
+
+- `hush/engine.py`: the rules. `hush/screens.py`: what each station sees. `hush/env.py`: orders and saved states.
+- `web/render.js` draws the cave, with no picture files. `hush/render.py` is a simpler still picture for GIFs.
+- `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
+
+Code and art are Apache-2.0. All of the art is drawn by the code in this folder.
