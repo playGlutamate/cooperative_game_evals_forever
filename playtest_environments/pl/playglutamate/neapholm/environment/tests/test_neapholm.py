@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import threading
 import urllib.error
 import urllib.request
 
 import pytest
+from neapholm.__main__ import main
 from neapholm.engine import (
     HEXES,
     NAMES,
@@ -221,3 +223,12 @@ def test_the_page_says_what_sleeping_brings_and_why_nobody_comes():
         ahead(island)
         == "The sea took a stage of the lighthouse. Nobody new: the lighthouse will stand in water."
     )
+
+
+def test_moves_print_only_the_state(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["neapholm", "--moves", "comb, field A1, sleep"])
+    main()
+    shown = capsys.readouterr()
+    state = json.loads(shown.out)
+    assert state["night"] == 1 and state["timber"] == 5
+    assert "field A1" in shown.err
