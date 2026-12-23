@@ -170,9 +170,21 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   .duo #keepers { gap: 12px; } .duo .status, .duo #status2 { flex-direction: column; align-items: start; gap: 5px; } .duo .bag li { width: 28px; height: 28px; } .duo .bag { justify-content: flex-start; } .duo .bag li:nth-child(n + 6) { display: none; }
   .duo .vitals i { width: 10px; height: 10px; } .said { font-size: 13px; white-space: normal; width: max-content; max-width: 70vw; }
 }
+/* The bot beside you. */
+#company { position: fixed; z-index: 2; top: 140px; left: 20px; width: 250px; font-size: 13px; text-shadow: 0 1px 3px #000c; pointer-events: none; } #company p { margin: 0; } #company > div:first-child { display: flex; align-items: center; gap: 8px; } #company strong { color: #8fd3d8; } #company small { color: #fff7eccc; }
+#company .health { display: flex; gap: 2px; } #company .health i { width: 9px; height: 9px; } #talk { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; pointer-events: auto; } #talk button { min-height: 36px; padding: 4px 10px; font-size: 13px; } #talk button[aria-pressed="true"] { background: #fff7ec; color: #221a35; } #hold { background: var(--gold); color: #33200b; touch-action: none; user-select: none; }
+body.live .said { max-width: 230px; white-space: normal; text-align: center; } body.live .said small { display: none; } /* However long the card is, its buttons are in sight. */
+#help .actions { position: sticky; bottom: -14px; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -14px -14px; padding: 8px 14px 14px; background: #0d0b1a; border-radius: 0 0 10px 10px; }
+@media (max-width: 760px) { #company { left: 14px; width: calc(100vw - 28px); } #company p { max-width: 62vw; } #talk button { padding: 4px 8px; } }
+@media (max-width: 760px) and (max-height: 580px) and (min-height: 481px) { .company #pad { bottom: 110px; } #company small { display: none; } #talk { margin-top: 2px; } #talk button { min-height: 32px; } }
+@media (max-height: 480px) { .company #facts { display: none; } .company #goal { top: 46px; max-width: 46vw; } #company { width: 400px; max-width: 62vw; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* A phone on its side: the recipes take the height above the buttons, two beside each other, and the arrows make room. */
 @media (max-height: 480px) {
   #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
   #craft:not([hidden]) ~ #pad { display: none; }
 }
+/* While you look for a recipe on a small screen, nothing of the bot may lie over it. */
+@media (max-width: 900px), (max-height: 480px) { #craft:not([hidden]) ~ #company { display: none; } }
+/* On a phone on its side the buttons stand beside the clock, clear of your hearts and the arrows. */
+@media (max-height: 480px) { #talk { position: fixed; top: 10px; right: 78px; margin: 0; max-width: 46vw; justify-content: flex-end; } #talk button { min-height: 34px; padding: 3px 8px; } #help .actions { bottom: -8px; margin-bottom: -8px; padding-block: 6px 8px; } }

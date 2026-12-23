@@ -40,7 +40,7 @@ class LiveTimeline {
 class Live extends Player {
   constructor(state) {
     super(new Film(state.film));
-    this.rules = state.rules; this.bot = state.bot;
+    this.rules = state.rules; this.bot = state.bot; this.canPair = state.can_pair;
     this.keys = new Set(); this.tapped = new Set(); this.botSpeed = 1;
     this.#panel(); this.#start(state.news);
     this.playing = true;
@@ -49,6 +49,7 @@ class Live extends Player {
 
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
+    this.company?.start(); this.#offer();
     this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
@@ -96,8 +97,10 @@ class Live extends Player {
     const button = (label, run, title = "") => { const b = make("button", { type: "button", textContent: label, title }); b.addEventListener("click", () => { run(b); b.blur(); }); return b; };
     this.goal = make("p", { id: "goal" }); this.say = make("p", { id: "say", role: "status" });
     this.craft = make("section", { id: "craft", hidden: true });
-    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, make("h2", { textContent: "Time stands still until you act" }),
-      make("dl", {}, ...(matchMedia("(pointer: coarse)").matches ? TOUCH : HELP).flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])), button("Start", () => { this.help.hidden = true; }));
+    const card = (id, title, rows) => make("div", { id }, make("h2", { textContent: title }), make("dl", {}, ...rows.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])));
+    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("keys", "Time stands still until you act", matchMedia("(pointer: coarse)").matches ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
+      make("div", { className: "actions" }, this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner))));
+    this.pairing.id = "pairing";
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
     document.body.append(this.goal, this.say, this.craft, this.help, this.end);
     const tools = make("div", { id: "tools" });
@@ -121,6 +124,20 @@ class Live extends Player {
       button("New world", () => this.#restart()));
     if (!this.bot) tools.append(button("Help", () => { this.help.hidden = !this.help.hidden; }));
     $("controls").append(tools);
+    if (this.canPair) this.company = new Company(this);
+  }
+
+  // The card has two sides when you play together.
+  #card(duties) {
+    $("duties").hidden = !duties; $("keys").hidden = duties;
+    this.turning.hidden = !this.film.partner; this.turning.textContent = duties ? "How to play" : "You and the bot";
+  }
+
+  // The help card also changes between playing alone and playing with the bot.
+  #offer() {
+    this.#card(Boolean(this.film.partner));
+    this.pairing.hidden = !this.canPair;
+    this.pairing.textContent = this.film.partner ? "Play alone instead" : "Play with the bot";
   }
 
   #toggle(on = !this.placing) { this.placing = on; if (this.placeButton) this.placeButton.textContent = on ? "Place" : "Mine"; }
@@ -136,6 +153,11 @@ class Live extends Player {
       const key = chart[e.key] ?? e.key.toLowerCase();
       if (this.bot) { if (key === "v") this.#cut(); return; }
       const here = this.film.frames.at(-1).player.pos.map(Math.floor);
+      if (this.film.partner) {
+        const word = Object.keys(ORDERS).find((w) => ORDERS[w][1] === key);
+        if (word && !e.repeat) { this.company.tell(word); return; }
+        if (key === "g") { this.keys.add(key); if (!e.repeat) this.tapped.add(key); this.help.hidden = true; return; }
+      }
       const single = { f: ["attack"], e: ["eat"], p: ["plant"], t: ["wait"], r: ["place", { block: this.choice }], b: ["place", { block: this.choice, at: here }] };
       if ("wasd ".includes(key) || key === "x") { this.keys.add(key); if (!e.repeat) this.tapped.add(key); this.help.hidden = true; e.preventDefault(); }
       else if (single[key]) { if (!e.repeat || key === "f" || key === "t") this.once = single[key]; e.preventDefault(); }
@@ -213,18 +235,21 @@ class Live extends Player {
 
   // The next action, from what is pressed right now.
   #wish() {
-    if (this.once) { const action = this.once; this.once = null; return action; }
+    if (this.once) { const action = this.once; this.once = null; if (!action[1]?.say) this.company?.passing(false); return action; }
     if (this.hold) {
+      this.company?.passing(false);
       if (this.world.shape[this.world.get(...this.hold)] !== "none") return ["mine", { at: this.hold }];
       this.hold = null;
     }
     // However short a press was, it counts for one step.
     const keys = new Set([...this.keys, ...this.tapped]), here = this.film.frames.at(-1).player.pos.map(Math.floor);
     this.tapped.clear();
+    if (this.passing && keys.size) this.company.passing(false);
+    if (keys.has("g") && this.film.partner) return this.company.grip();
     if (keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
     if (keys.has(" ")) return ["mine", {}];
     const ahead = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), right = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
-    if (!ahead && !right) return null;
+    if (!ahead && !right) return this.passing ? ["wait"] : null;
     // Keys follow the camera; the game knows four directions.
     const { turn } = this.manual, x = -Math.sin(turn) * ahead + Math.cos(turn) * right, z = -Math.cos(turn) * ahead - Math.sin(turn) * right;
     return ["move", { dir: Math.abs(x) > Math.abs(z) ? (x > 0 ? "east" : "west") : z > 0 ? "south" : "north" }];
@@ -242,6 +267,7 @@ class Live extends Player {
     try {
       const { frames, news } = await this.#ask(path, body);
       for (const { mining, done, ...frame } of frames) {
+        if (this.film.partner) this.company.hear(frame, this.film.frames.at(-1).player);
         this.film.push(frame, mining); this.timeline.add(this.second);
         if (!done) this.pause = 0.25;
       }
@@ -253,7 +279,8 @@ class Live extends Player {
     this.busy = false;
   }
 
-  async #restart() {
+  // With the bot or without it, as before if nothing else is said.
+  async #restart(together = Boolean(this.film.partner)) {
     if (this.news.status === "playing" && this.film.count > 30 && !confirm("Leave this world? The run so far is lost.")) return;
     if (this.leaving) return;
     this.leaving = true;
@@ -261,7 +288,7 @@ class Live extends Player {
       // A step that is still on its way belongs to the old world.
       while (this.busy) await new Promise((done) => setTimeout(done, 10));
       this.busy = true;
-      const { film, news } = await this.#ask("/api/new", {});
+      const { film, news } = await this.#ask("/api/new", this.canPair ? { together } : {});
       this.film = new Film(film);
       this.world.become(this.film); this.dust.clear(); this.rig.shot = null;
       this.frame = 0; this.sky = 1; this.craft.hidden = this.end.hidden = true;
@@ -286,7 +313,7 @@ class Live extends Player {
   // What to do for the first workbench, in the numbers of the server.
   #hint(next) {
     const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0];
-    if (next !== "workbench" || have >= needed) return HINTS[next];
+    if (next !== "workbench" || have >= needed) return (this.film.partner && TOGETHER[next]) || HINTS[next];
     return recipe(name).ready ? `Craft planks: ${have} of ${needed}.` : `Cut one more log: ${have} of ${needed} planks.`;
   }
 
@@ -294,10 +321,13 @@ class Live extends Player {
     const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
     if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1));
     this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
+    this.company?.news(this.news);
     if (status !== "playing" && this.end.hidden) {
-      const by = this.film.events.findLast((e) => e.kind === "death")?.name;
-      this.end.children[0].textContent = status === "won" ? "The tree blooms" : "The keeper falls";
-      this.end.children[1].textContent = `${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.`;
+      this.help.hidden = true;
+      const death = this.film.events.findLast((e) => e.kind === "death"), by = death?.name;
+      const [title, meaning] = this.film.partner ? this.company.ending(status, death) : [status === "won" ? "The tree blooms" : "The keeper falls", ""];
+      this.end.children[0].textContent = title;
+      this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.`;
       this.ends = setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
     }
     if (this.bot) return;
@@ -314,7 +344,7 @@ class Live extends Player {
     if (focus) this.craft.querySelector(`[data-recipe="${focus}"]`)?.focus();
   }
 
-  draw(dt) { super.draw(dt); this.#pace(); }
+  draw(dt) { super.draw(dt); this.company?.draw(); this.#pace(); }
 
   // The picture gets coarser by itself when a machine is slow. If that was not enough after some seconds, say why.
   #pace() {
@@ -350,7 +380,11 @@ class Live extends Player {
   }
 
   manualView(player) {
+    // Whoever is far away when the tree blooms sees it all the same.
+    const { heart } = this.film, far = this.film.partner && this.news.status === "won" && len3(sub3(player.pos, heart)) > 18;
+    if (far) player = { ...player, pos: add3(heart, [0, 5, 0]) };
     const view = super.manualView(player);
+    if (far) return { ...view, eye: add3(view.target, sub3(view.eye, view.target), 34 / len3(sub3(view.eye, view.target))), shot: "bloom", free: true };
     // Come closer rather than look through leaves, unless they are so near that the keeper would fill the picture.
     if (!this.cutOpen) return { ...view, shot: this.manual, throughLeaves: this.world.reach(view.target, view.eye) < 3 };
     // Cut on the side that the camera looks from, right in front of the keeper.

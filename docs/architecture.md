@@ -67,7 +67,7 @@ that the same moves give the same game.
    `regrade runs/<run_id>` grades the saved work again, and the record says so.
 4. **Retired:** drop it from `benchmarks/`. The folder stays, so old results can be reproduced.
 
-Nothing watches the files that a task copies from `interfaces/`, `core/`, another game or another task, so be careful there.
+Nothing watches the files that a task copies from `interfaces/` and `core/`, so be careful there.
 
 Tasks here are public, so future models may have seen them in training. Compare models released close together, and
 keep private levels of your game for held-out tests.
