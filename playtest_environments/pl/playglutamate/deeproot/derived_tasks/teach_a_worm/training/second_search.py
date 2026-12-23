@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "task" / "shared"))
 from crawl import crawl
+from search import see_it_crawl
 
 SIZE, PAIRS, LIVES = 109, 40, 6
 SPREAD, STEP = 0.25, 0.06
@@ -66,6 +67,7 @@ def main():
                 if score > best:
                     best = score
                     args.out.write_text(json.dumps(worm))
+    see_it_crawl(args.out)
 
 
 if __name__ == "__main__":

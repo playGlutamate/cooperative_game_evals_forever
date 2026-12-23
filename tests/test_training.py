@@ -91,11 +91,12 @@ def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sends the signals of Linux and macOS")
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
-def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
+@pytest.mark.parametrize("learner", ["deeproot", "teach_a_worm"])
+def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop, learner):
     """A shell script starts the command, deaf to Ctrl+C, and only that one process is told to stop."""
     folder, said = tmp_path / "bot", tmp_path / "said.txt"
     port = own_port()
-    command = f"'{sys.executable}' -m core.cli train deeproot --quick --rounds 50 --no-open"
+    command = f"'{sys.executable}' -m core.cli train {learner} --quick --rounds 2000 --no-open"
     script = f"{command} --out '{folder}' --port {port} > '{said}' 2>&1 & echo $!"
     root = Path(training.__file__).parent.parent
     pid = int(subprocess.run(["sh", "-c", script], cwd=root, stdout=subprocess.PIPE, check=True).stdout)
