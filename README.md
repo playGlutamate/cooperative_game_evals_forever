@@ -84,6 +84,7 @@ These are programs, not models. The rules are in the [game's README](playtest_en
 | [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds |
 | [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds |
 | [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken |
+| [`what_went_wrong`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put shuffled pictures of eight runs in order, and say what ended each one |
 
 No model has been run on these tasks yet.
 
