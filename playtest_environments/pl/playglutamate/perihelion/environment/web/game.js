@@ -33,6 +33,7 @@ let guest = null; // While a player's level is open: { id or text, by, proven, p
 let made = null; // While you make a level: what is in it. Then `guest` holds its text.
 let chosen = null; // The thing in it that you touched last.
 let moving = false; // Whether it follows your finger.
+let trail = null; // Your last flight, { path, same }, to lay rings on. `same` is false once a planet has moved.
 let hasMore = false; // The plain game's own server has only its three levels.
 let aim = { angle: 0, power: 50 };
 let flight = null; // { path, rings, end, step, stop, near }
@@ -178,18 +179,25 @@ async function openMade(hash) {
   $("message").textContent = maker.invitation(found.by, found.proven, launches);
 }
 
-const NEW = "Drag planets, rings and the comet. Drag empty space to throw.";
+const NEW = "Throw, then lay the rings on the trail. Drag planets, rings and the comet to move them.";
 function openMaker(start) {
-  made = start;
+  trail = null;
   remember("#make");
   const shared = { id: null, text: "", by: "you", proven: false, number: 1, played: { launches: [], won: null } };
   open({ state: { ...stateOf(shared), ...(start.first ?? { angle: 0, power: 50 }) }, level: maker.toLevel(start, "Your level"), first: null }, null, shared, start);
-  changed();
+  renew(true);
   $("message").textContent = NEW;
 }
 
-// After every change the level has to be won again.
-function changed() {
+// After every change the level has to be won again. A ring changes no flight, so the trail stays true.
+function changed(kind) {
+  maker.saveDraft(made);
+  renew(kind === "ring");
+}
+
+function renew(sameFlight) {
+  if (flight) trail = { path: flight.path.slice(0, flight.stop + 1), same: true };
+  if (trail && !sameFlight) trail.same = false;
   guest.text = maker.toText(made, { title: "Your level", by: "you" });
   guest.played = { launches: [], won: null };
   view = { state: stateOf(guest), level: maker.toLevel(made, "Your level"), first: null };
@@ -199,7 +207,6 @@ function changed() {
   old = [];
   threaded = new Map();
   for (const { look } of view.level.bodies) if (!(look in planets)) loadPlanet(look);
-  maker.saveDraft(made);
   words();
 }
 
@@ -207,7 +214,7 @@ function wonGuest() {
   const { id, proven, played, toBeat, by } = guest, count = played.launches.length;
   if (made) return `You won your own level in ${shelf.launchesText(count)}. Now share it!`;
   if (toBeat) {
-    const end = count < toBeat ? ` You beat ${by}'s ${toBeat}!` : count === toBeat ? ` As good as ${by}.` : ` ${by} says ${toBeat}.`;
+    const end = count < toBeat ? ` You beat ${by}'s ${toBeat}!` : count === toBeat ? ` As good as ${by}.` : ` ${by} needed ${toBeat}.`;
     return `Won in ${shelf.launchesText(count)}!${end}`;
   }
   const best = shelf.record(id) ?? count;
@@ -240,11 +247,12 @@ function words() {
   const where = day || guest ? "Launch" : `Level ${state.level}/${level.count}, launch`;
   $("progress").textContent = `${where} ${count}${shown}`;
   $("by").hidden = !guest || made !== null;
-  $("by").textContent = guest ? `by ${guest.by}${guest.id ? "" : ", not checked by us"}` : "";
+  $("by").textContent = guest ? `by ${guest.by}${guest.id ? "" : ", unchecked"}` : "";
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
   $("clip").hidden = taken === null || flying() || made !== null;
   $("next").hidden = !(state.cleared && !flying() && hasNext());
+  $("reply").hidden = !guest?.hash || !state.cleared || flying();
   $("share").hidden = !day || !state.cleared || flying();
   $("restart").hidden = Boolean(day) || (made !== null && !view.state.cleared);
   $("sound").hidden = made !== null;
@@ -301,6 +309,7 @@ function begin(flown, { angle, power }) {
   const stuck = launches.filter((l) => l.level === level).length + 1 >= STUCK;
   if (hasMore && stuck && flown.end !== "cleared") flight.hint = askHint(flown);
   threaded = new Map();
+  trail = null;
   $("message").textContent = "";
   taken = null;
   const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${angle}-${power}`;
@@ -554,6 +563,7 @@ function frame(time) {
       pen.stroke();
     }
     for (const path of old) drawPath(path, path.length - 1, 0.13, 2);
+    if (made && trail) drawPath(trail.path, trail.path.length - 1, trail.same ? 0.6 : 0.16, trail.same ? 3.5 : 2);
     view.level.rings.forEach((ring, i) => drawRing(ring, threaded.get(i), time));
     if (flight) {
       drawPath(flight.path, step, 0.16, 20);
@@ -614,7 +624,7 @@ function moveThing(event) {
   if (!moving && Math.hypot(x - from[0], y - from[1]) < TAP / 2) return;
   if (!moving) moving = true;
   maker.move(made, chosen, x + chosen.grip[0], y + chosen.grip[1]);
-  changed();
+  changed(chosen.kind);
   $("message").textContent = "";
 }
 
@@ -669,7 +679,7 @@ async function next() {
 async function restart() {
   if (day) return;
   if (made) {
-    if (view.state.cleared && !flying()) changed(); // The same level, to win it in fewer launches.
+    if (view.state.cleared && !flying()) renew(true); // The same level, to win it in fewer launches.
     return;
   }
   if (guest?.hash) await openMade(guest.hash);
@@ -697,8 +707,9 @@ $("levels").addEventListener("click", async () => {
 });
 function change(make) {
   if (!made || flying()) return;
+  const before = chosen;
   make();
-  changed();
+  changed((chosen ?? before)?.kind);
   $("message").textContent = NEW;
 }
 for (const kind of ["planet", "moon", "ring"]) {
@@ -710,6 +721,8 @@ for (const kind of ["planet", "moon", "ring"]) {
 $("smaller").addEventListener("click", () => change(() => maker.resize(made, chosen, -1)));
 $("larger").addEventListener("click", () => change(() => maker.resize(made, chosen, 1)));
 $("remove").addEventListener("click", () => change(() => { maker.remove(made, chosen); chosen = null; }));
+// One link becomes two: a level of your own that begins as the one you have just won.
+$("reply").addEventListener("click", () => openMaker(maker.fromLevel(view.level)));
 $("send").addEventListener("click", () => {
   $("sending-title").textContent = `You won it in ${shelf.launchesText(guest.played.launches.length)}`;
   $("sent").textContent = "";

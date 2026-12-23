@@ -65,6 +65,9 @@ export function where(made, { kind, n }) {
 export function move(made, { kind, n }, x, y) {
   x = Math.round(between(20, x, 1580));
   y = Math.round(between(20, y, 880));
+  // Somebody may open the level on a wide screen, where the title and the numbers lie in these two corners.
+  if (x < 480) y = Math.max(y, 170);
+  if (x > 1240) y = Math.min(y, 760);
   if (kind === "start") made.start = [x, y];
   else if (kind === "ring") made.rings[n] = [x, y, made.rings[n][2]];
   else {

@@ -10,9 +10,9 @@ name on it, for everyone who plays.
 
 ## The quick way: on the page
 
-Press **Levels**, then **Make your own**. Drag planets, rings and the comet, and drag empty space to throw. When you have won your
-level, **Share** copies a link that holds all of it, so a friend can play it at once. **Copy as text** gives you the file for
-[Share it](#share-it) below, with your winning throw in it.
+Press **Levels**, then **Make your own**. Drag empty space to throw, then lay the rings on the trail. Planets and the comet can be
+moved too. When you have won your level, **Share** copies a link that holds all of it, so a friend can play it at once. **Copy as
+text** gives you the file for [Share it](#share-it) below, with your winning throw in it.
 
 The rest of this page is for doing it in a text file, with programs that place the rings and check the level.
 

@@ -36,7 +36,7 @@ button {
   cursor: pointer;
 }
 button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
-#next, #share { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
+#next, #share, #reply { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
 #daily, #levels { border-color: #ffce6e; }
 [hidden] { display: none; }
 
@@ -120,7 +120,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   nav { grid-area: 4 / 1 / 5 / 3; gap: 0.4em; justify-content: center; font-size: 0.88em; }
   button { padding: 0.5em 0.8em; white-space: nowrap; }
   /* Six buttons do not fit side by side. */
-  nav:has(#next:not([hidden])) #sound { display: none; }
+  nav:has(:is(#next, #reply):not([hidden])) #sound { display: none; }
 }
 
 /* While you make a level, the buttons stand below the picture, so that everything in it can be reached. */
