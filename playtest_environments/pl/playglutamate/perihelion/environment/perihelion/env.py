@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,14 +25,16 @@ def flight(level: int, angle: float, power: float) -> Flight:
 def clean_aim(angle: object, power: object) -> tuple[float, float]:
     """Two decimals, the angle folded into 0 to 360, and an error for anything that is not a usable number."""
     for name, value in (("angle", angle), ("power", power)):
-        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-            raise ValueError(f"{name} must be a number")
+        # A limit on the size also refuses NaN, infinity, and whole numbers too large for a float.
+        if isinstance(value, bool) or not isinstance(value, int | float) or not abs(value) <= 1000:
+            raise ValueError(f"{name} must be an ordinary number")
     assert isinstance(angle, int | float) and isinstance(power, int | float)
     if abs(angle) > 360:
         raise ValueError("angle must be between -360 and 360")
     if not 0 <= power <= 100:
         raise ValueError("power must be between 0 and 100")
-    return round(float(angle), 2) % 360.0, round(float(power), 2)
+    # Rounded after folding, and folded again because 359.999 rounds to 360. Cleaning twice changes nothing.
+    return round(float(angle) % 360.0, 2) % 360.0, round(float(power), 2)
 
 
 class PerihelionEnv(GameEnvironment):

@@ -71,6 +71,8 @@ class GameServer(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
         self.env = PerihelionEnv(first_level)
         self.lock = Lock()
+        # Pictures take a moment to draw, and must not hold up the game.
+        self.brush = Lock()
         # Every file the server may send. Requests are looked up here, never joined onto a path.
         self.files: dict[str, Path] = {
             f"/{path.name}": path for path in (ROOT / "web").iterdir() if path.suffix in CONTENT_TYPES
@@ -101,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 frame = self.server.env.render_png()
             self._send(HTTPStatus.OK, "image/png", frame)
         elif picture := self.server.pictures.get(path):
-            with self.server.lock:
+            with self.server.brush:
                 body = picture()
             self._send(HTTPStatus.OK, "image/png", body)
         elif file := self.server.files.get(path):

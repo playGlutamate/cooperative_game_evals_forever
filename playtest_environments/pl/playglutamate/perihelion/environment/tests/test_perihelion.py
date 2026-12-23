@@ -6,7 +6,7 @@ import sys
 import threading
 
 import pytest
-from perihelion.env import LEVELS, ROOT, PerihelionEnv, flight
+from perihelion.env import LEVELS, ROOT, PerihelionEnv, clean_aim, flight
 from perihelion.physics import Body, End, Level, Ring, fly, launch_velocity, places_at, unit_vector
 from perihelion.server import GameServer
 
@@ -98,13 +98,29 @@ def test_state_round_trip():
 
 
 @pytest.mark.parametrize(
-    "args", [{"angle": "0"}, {"power": 101}, {"power": float("nan")}, {"angle": 361}, {"angle": True}]
+    "args",
+    [
+        {"angle": "0"},
+        {"power": 101},
+        {"power": float("nan")},
+        {"angle": 361},
+        {"angle": 10**400},
+        {"angle": True},
+    ],
 )
 def test_bad_aims_are_refused(args):
     env = PerihelionEnv()
     with pytest.raises(ValueError):
         env.step(Action("launch", args=args))
     assert env.state() == PerihelionEnv().state()
+
+
+def test_cleaning_an_aim_twice_changes_nothing():
+    """A logged aim has to give the very same flight when it is played back."""
+    for hundredth in range(-36_000, 36_001):
+        once = clean_aim(hundredth / 100, 50)
+        assert clean_aim(*once) == once
+        assert 0 <= once[0] < 360
 
 
 def test_drawing_changes_nothing():

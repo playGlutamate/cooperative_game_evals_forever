@@ -29,6 +29,8 @@ const picture = (url) => new Promise((resolve, reject) => {
   image.src = url;
 });
 
+const say = (error) => { $("message").textContent = error.message; };
+
 async function ask(path, body) {
   const response = await fetch(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
   const data = await response.json();
@@ -36,14 +38,19 @@ async function ask(path, body) {
   return data;
 }
 
-async function open(next) {
-  const looks = [...new Set(next.level.bodies.map((b) => b.look))];
-  const [newSky, ...balls] = await Promise.all([
-    picture(`/sky/${next.state.level}.png`), ...looks.map((look) => picture(`/planet/${look}.png`)),
-  ]);
+function open(next) {
   view = next;
-  sky = newSky;
-  looks.forEach((look, i) => { planets[look] = balls[i]; });
+  // The level can be played at once. Its pictures appear as they arrive.
+  if (sky?.level !== next.state.level) {
+    sky = { level: next.state.level, image: null };
+    const wanted = sky;
+    picture(`/sky/${next.state.level}.png`).then((image) => { wanted.image = image; }).catch(say);
+  }
+  for (const { look } of next.level.bodies) {
+    if (look in planets) continue;
+    planets[look] = null;
+    picture(`/planet/${look}.png`).then((image) => { planets[look] = image; }).catch(say);
+  }
   aim = { angle: next.state.angle, power: next.state.power };
   flight = null;
   old = [];
@@ -78,7 +85,7 @@ async function launch() {
     whoosh(aim.power);
     words();
   } catch (error) {
-    $("message").textContent = error.message;
+    say(error);
   } finally {
     busy = false;
   }
@@ -174,6 +181,13 @@ function drawPlanets(seconds) {
       x = o.x + o.radius * Math.cos(turn);
       y = o.y - o.radius * Math.sin(turn);
     }
+    if (!planets[body.look]) {
+      pen.fillStyle = "#2b3160";
+      pen.beginPath();
+      pen.arc(x, y, body.radius, 0, Math.PI * 2);
+      pen.fill();
+      continue;
+    }
     // The server's picture is the ball plus an atmosphere as wide again on each side.
     pen.drawImage(planets[body.look], x - body.radius * 2, y - body.radius * 2, body.radius * 4, body.radius * 4);
   }
@@ -209,7 +223,9 @@ function frame(time) {
       shake *= 0.88;
     }
     pen.globalCompositeOperation = "source-over";
-    pen.drawImage(sky, 0, 0, 1600, 900);
+    pen.fillStyle = "#070816";
+    pen.fillRect(-20, -20, 1640, 940);
+    if (sky.image) pen.drawImage(sky.image, 0, 0, 1600, 900);
     pen.globalCompositeOperation = "lighter";
     for (const { orbit } of view.level.bodies) {
       if (!orbit) continue;
@@ -267,10 +283,10 @@ canvas.addEventListener("pointercancel", () => { fast = dragging = false; });
 
 async function next() {
   if (!view.state.cleared || flying()) return;
-  await open(await ask("/api/step", { name: "next" }));
+  open(await ask("/api/step", { name: "next" }));
 }
 async function restart() {
-  await open(await ask("/api/reset", {}));
+  open(await ask("/api/reset", {}));
 }
 $("next").addEventListener("click", next);
 $("restart").addEventListener("click", restart);
@@ -302,5 +318,5 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => { if (event.key === " ") fast = false; });
 
-ask("/api/state").then(open).catch((error) => { $("message").textContent = error.message; });
+ask("/api/state").then(open).catch(say);
 requestAnimationFrame(frame);

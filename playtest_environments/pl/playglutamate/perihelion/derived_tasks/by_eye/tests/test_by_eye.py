@@ -65,7 +65,19 @@ def test_session_enforces_the_budget(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "aim", [(None, 5), ("1", 5), (True, 5), (0, 101), (0, -1), (999, 5), (float("nan"), 5), ([], {})]
+    "aim",
+    [
+        (None, 5),
+        ("1", 5),
+        (True, 5),
+        (0, 101),
+        (0, -1),
+        (999, 5),
+        (float("nan"), 5),
+        (10**400, 5),
+        (5, -(10**400)),
+        ([], {}),
+    ],
 )
 def test_bad_aims_launch_nothing(aim):
     session = ByEyeSession()
@@ -89,6 +101,7 @@ def test_bad_aims_launch_nothing(aim):
         {"launches": [["a", None]]},
         b'{"launches": [[NaN, 5]]}',
         b'{"launches": [[1e999, 5]]}',
+        {"launches": [[10**400, 5]]},
         {"launches": [[0, 1000]]},
         {"launches": [*WIN, MISS]},
         {"launches": [MISS] * LAUNCH_BUDGET + WIN},
