@@ -2,8 +2,8 @@
 
 **Put up one level of your game, point an AI agent at it, and it tells you what was fun and what was confusing.**
 
-An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games. You run the agent
-yourself, with Docker and your own account.
+An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games. Playing needs
+no account and no Docker. To send an agent in, you need Docker, and your own account or model server.
 
 <!-- Once the site is published and a move works there, the link "Play now, in your browser" goes here. -->
 <p>
