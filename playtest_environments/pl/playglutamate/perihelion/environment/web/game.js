@@ -66,6 +66,8 @@ async function ask(path, body) {
 }
 
 function open(next, daily = null, shared = null) {
+  // Space throws now, and no longer presses the button that opened this level.
+  if (!$("shelf").open && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   clip.drop();
   taken = null;
   day = daily;
