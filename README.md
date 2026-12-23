@@ -87,7 +87,13 @@ in a fight, or write a program that does.
 </td>
 </tr>
 <tr>
-<td colspan="2" align="center">
+<td width="50%" valign="top">
+<img src="docs/media/hush.webp" width="100%" alt="A small submarine slips past a long red sea beast in a dark cave, while its crew talks">
+<br><b><a href="playtest_environments/pl/playglutamate/hush/environment/README.md">HUSH</a></b> · <a href="docs/results.md#hush">1 eval</a>
+<br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
+Above is a scripted crew: no model has tried it yet.
+</td>
+<td width="50%" align="center">
 <b><a href="docs/first-game.md">Your game here</a></b>
 <br>One level is enough.
 </td>
