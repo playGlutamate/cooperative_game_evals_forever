@@ -18,7 +18,7 @@ const make = (tag, props = {}, ...kids) => {
 class Runner extends Player {
   direct() {
     const { clock, film } = this;
-    this.timeline = { length: clock.length, at: clock.at, frame: (s) => Math.min(film.count - 1, clock.frame(s)), second: (f) => clock.second(f), rate: (s) => clock.rate(s) };
+    this.timeline = { length: clock.length, at: clock.at, frame: (s) => Math.min(film.count - 1, clock.frame(s)), second: (f) => clock.second(f), rate: (s) => clock.rate(s), shared: [], together: () => false };
     this.director = new Director(film, this.world, this.timeline, this.calm);
   }
   labels() {}
@@ -38,6 +38,7 @@ class Race {
     $("runs").replaceChildren(...this.runs.map((r) => r.box));
     this.live = this.runs.filter((r) => r.player);
     this.#controls();
+    this.#chapters();
     this.#alike();
     this.show();
   }
@@ -72,6 +73,32 @@ class Race {
     }).join(" ");
   }
 
+  // Where something begins in the first run that gets there. A run whose fight starts later has its own chapter.
+  #chapters() {
+    const from = (find) => Math.min(...this.live.map(({ film }) => find(film)).filter((f) => Number.isFinite(f)));
+    // The worm wakes far away, so a fight begins with its first charge.
+    const begins = (film) => film.events.find((e) => e.kind === "boss" && e.name === "charge")?.frame ?? film.fight[0];
+    const fight = from(begins);
+    const list = [
+      ["First night", from((film) => film.events.find((e) => e.kind === "dusk")?.frame)],
+      [titleOf("rootworld")[0], from((film) => film.milestones.find((m) => m.name === "rootworld")?.frame)],
+      ["Skip to the fight", fight],
+      ...this.live.filter(({ film }) => begins(film) > fight + 60 && begins(film) < Infinity).map(({ key, film }) => [`${BOTS[key].name} bot's fight`, begins(film)]),
+      ["Bloom", from((film) => film.bloomFrame)],
+    ].filter(([, frame]) => Number.isFinite(frame)).sort((a, b) => a[1] - b[1]);
+    this.chapters = list.map(([name, frame]) => {
+      // A moment of run-up, so that the first thing seen is what leads there.
+      const second = Math.max(0, this.clock.second(frame) - 0.4), mark = make("i"), button = make("button", { type: "button", className: frame === fight ? "fight" : "" }, `${name} `, make("small", { textContent: `step ${frame}` }));
+      mark.style.left = this.#along(this.clock.second(frame));
+      button.addEventListener("click", () => { this.seek(second); this.play(true); });
+      $("marks").append(mark); $("chapters").append(button);
+      return { second, button };
+    });
+  }
+
+  // The slider's thumb is 18 pixels wide and stays inside the track.
+  #along(second) { const part = second / this.clock.length; return `calc(${part * 100}% + ${9 - part * 18}px)`; }
+
   seek(second) {
     this.second = clamp(second, 0, this.clock.length);
     for (const { player } of this.live) { player.seek(this.second, 1); player.draw(); }
@@ -88,7 +115,9 @@ class Race {
     const frame = Math.floor(this.clock.frame(this.second));
     $("step").textContent = `Step ${frame}`;
     if (document.activeElement !== $("scrub") || this.playing) $("scrub").value = (this.second / this.clock.length) * 1000;
-    $("scrub").style.setProperty("--done", `${(this.second / this.clock.length) * 100}%`);
+    $("scrub").style.setProperty("--done", this.#along(this.second));
+    const here = this.chapters.findLast((c) => this.second >= c.second);
+    for (const c of this.chapters) c.button.ariaCurrent = c === here ? "step" : null;
     for (const { film, pips, now, end } of this.live) {
       const reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1), over = frame >= film.count - 1;
       [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
@@ -175,7 +204,7 @@ function curveChart({ rows, hand, seeds, shipped }) {
   const table = make("details", {}, make("summary", { textContent: "Every number" }), make("div", { className: "scroll" }, make("table", {}, make("thead", {}, make("tr", {}, ...["Round", "Stage", "Won", "Milestones, mean"].map((t) => make("th", { textContent: t })))),
     make("tbody", {}, ...rows.map((r) => make("tr", {}, ...[r.checkpoint, r.stage, `${r.wins} of ${r.games}`, r.mean_milestones].map((t) => make("td", { textContent: t }))))))));
   new ResizeObserver(draw).observe(box);
-  return [make("p", { textContent: `Games won out of ${games}, on worlds ${seeds[0]} to ${seeds[1]}. Training never plays them.` }), legend, box, table];
+  return [make("p", { textContent: `Games won out of ${games}, on worlds ${seeds[0]} to ${seeds[1]}. Training never plays them${shipped === null || shipped === undefined ? "." : `, but round ${shipped} was picked by these results. So this is not an untouched test: the last test is.`}` }), legend, box, table];
 }
 
 function testBars({ bots, seeds }) {

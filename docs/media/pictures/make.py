@@ -1,0 +1,264 @@
+"""Draw a small picture for each task of Deeproot and Wickerwood, and a poster for each game.
+
+uv run python docs/media/pictures/make.py [name ...]    # needs Node with Playwright
+
+They go to `<task>/picture.jpg` and `<game>/poster.jpg`, where `core.cli gallery` finds them.
+
+Everything shown is real: the task's own data, its reference solution, or a run of the bot that it is about.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+REPOSITORY = HERE.parents[2]
+GAMES = REPOSITORY / "playtest_environments" / "pl" / "playglutamate"
+ROOT, WOOD = GAMES / "deeproot", GAMES / "wickerwood"
+SIZE = (480, 300)
+
+type Json = dict[str, Any]
+
+
+def module(folder: Path, name: str) -> Any:
+    sys.path.insert(0, str(folder))
+    return importlib.import_module(name)
+
+
+def calls(task: Path) -> list[Json]:
+    solution: list[Json] = json.loads((task / "task" / "solution" / "actions.json").read_text("utf-8"))
+    return solution
+
+
+def save(picture: Image.Image, name: str) -> None:
+    [task] = GAMES.glob(f"*/derived_tasks/{name}")
+    small = picture.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
+    small.save(task / "picture.jpg", quality=80)
+
+
+def grid(files: list[Path], across: int) -> Image.Image:
+    pictures = [Image.open(file).convert("RGB") for file in files]
+    down, gap = -(-len(files) // across), 8
+    width, height = (960 - gap * (across - 1)) // across, (600 - gap * (down - 1)) // down
+    sheet = Image.new("RGB", (960, 600), (18, 16, 30))
+    for n, picture in enumerate(pictures):
+        # Cut to the shape of the place, from the middle.
+        scale = max(width / picture.width, height / picture.height)
+        size = (round(picture.width * scale), round(picture.height * scale))
+        left, top = (size[0] - width) // 2, (size[1] - height) // 2
+        part = picture.resize(size, Image.Resampling.LANCZOS).crop((left, top, left + width, top + height))
+        sheet.paste(part, (n % across * (width + gap), n // across * (height + gap)))
+    return sheet
+
+
+def shoot(
+    page: str, out: Path, query: str = "", script: str = "", size: tuple[int, int] = (800, 500)
+) -> Path:
+    html = out.with_suffix(".html")
+    html.write_text(page, encoding="utf-8")
+    command = ["node", HERE / "shoot.js", html, out, query, script, str(size[0]), str(size[1])]
+    subprocess.run(command, check=True)
+    return out
+
+
+def film_page(film: Json) -> str:
+    page: str = module(ROOT / "environment" / "web", "film_page").build_page(json.dumps(film).encode(), "")
+    return page
+
+
+def moment(film: Json, frame: int, folder: Path) -> Path:
+    """One step of a run, seen from close by, as in the task `what_went_wrong`."""
+    (folder / "page.html").write_text(film_page(film), encoding="utf-8")
+    plan = {"width": 640, "height": 400, "frames": {"picture": frame}}
+    (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    script = ROOT / "derived_tasks" / "what_went_wrong" / "render" / "photograph.js"
+    subprocess.run(["node", script, folder / "page.html", folder / "plan.json", folder], check=True)
+    return folder / "picture.png"
+
+
+CUT = """(frame) => {
+  const player = window.deeproot, { film } = player;
+  player.seek(player.timeline.second(frame) + 0.02, 0.4);
+  const keeper = film.playerAt(frame).pos, ground = 29;
+  const target = [keeper[0], (keeper[1] + ground) / 2 + 1, keeper[2]];
+  const far = Math.max(15, (ground - keeper[1]) * 1.5 + 8), side = keeper[2] > film.size[2] / 2 ? 1 : -1;
+  const eye = add3(target, [far * 0.3, far * 0.25, far * side]);
+  const slice = { axis: 2, side, at: Math.floor(keeper[2]) };
+  // Creatures on the part that is cut away would hang in the air.
+  const all = film.mobsAt.bind(film);
+  film.mobsAt = (time) => all(time).filter((mob) => side * (mob.pos[2] - keeper[2]) < 1);
+  player.manual = {};
+  player.manualView = () => ({ eye, target, fov: 0.85, shot: "cut", free: true, slice });
+  player.draw(1);
+}"""
+
+
+def first_night(folder: Path) -> Image.Image:
+    """The reference solution, shut in while a husk waits outside."""
+    task = ROOT / "derived_tasks" / "first_night"
+    session = module(task / "task" / "session", "night_session").NightSession()
+    from interfaces import ToolCall
+
+    for entry in calls(task):
+        session.call(ToolCall.from_json(entry))
+    _, recorder = module(ROOT / "environment", "deeproot.__main__").play(
+        module(task / "task" / "shared", "night_rules").SEED,
+        [{"name": name, "args": args} for name, args in session.export()["steps"]],
+    )
+    film = recorder.film()
+    # The step at which most husks are about, and the island cut open where the player sits.
+    night = range(420, 740)
+    frame = max(night, key=lambda n: sum(mob["kind"] == "husk" for mob in film["frames"][n]["mobs"]))
+    script = f"({CUT})({frame})"
+    return Image.open(shoot(film_page(film), folder / "night.png", "still&sharp&motion&bare&every", script))
+
+
+def build_the_bot(folder: Path) -> Image.Image:
+    """Six worlds that a bot could meet. These are seeds 1 to 6, not the hidden ones."""
+    game = module(ROOT / "environment", "deeproot.engine").Game
+    recorder = module(ROOT / "environment", "deeproot.film").Recorder
+    files = [
+        shoot(film_page(recorder(game(s)).film()), folder / f"{s}.png", "still&sharp&motion&bare&at=1.6")
+        for s in range(1, 7)
+    ]
+    return grid(files, 3)
+
+
+def fix_the_bot(folder: Path) -> Image.Image:
+    """The damaged bot of the task, a few steps before it is lost in the world of seed 1."""
+    bot = module(ROOT / "derived_tasks" / "fix_the_bot" / "task" / "workspace" / "bot", "bot").Bot()
+    game = module(ROOT / "environment", "deeproot.engine").Game(1)
+    recorder = module(ROOT / "environment", "deeproot.film").Recorder(game)
+    while game.status == "playing":
+        action = bot.act(json.loads(json.dumps(game.observe())))
+        game.step(action["name"], action.get("args"))
+        recorder.frame()
+    return Image.open(moment(recorder.film(), game.step_count - 6, folder))
+
+
+def where_was_this(folder: Path) -> Image.Image:
+    """Two of the task's photos, and a part of its map."""
+    files = ROOT / "derived_tasks" / "where_was_this" / "task" / "workspace"
+    with Image.open(files / "map.png") as whole:
+        whole.convert("RGB").crop((28, 28, 28 + 640, 28 + 400)).save(folder / "map.png")
+    return grid([files / "photos" / "photo_08.jpg", folder / "map.png", files / "photos" / "photo_03.jpg",
+                 files / "photos" / "photo_09.jpg"], 2)  # fmt: skip
+
+
+def what_went_wrong(folder: Path) -> Image.Image:
+    """Four of the task's pictures, shuffled as the agent gets them."""
+    files = ROOT / "derived_tasks" / "what_went_wrong" / "task" / "workspace" / "pictures"
+    return grid([files / "run_6" / f"{letter}.jpg" for letter in "BCEF"], 2)
+
+
+def wood_page(game: Any) -> str:
+    film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
+            "picks": [], "result": "playing"}  # fmt: skip
+    page: str = module(WOOD / "environment" / "web", "walk_page").build_page(json.dumps(film).encode())
+    return page
+
+
+def through_the_wood(folder: Path) -> Image.Image:
+    """The way through the wood of the task, as it looks at the start."""
+    rules = module(WOOD / "derived_tasks" / "through_the_wood" / "task" / "shared", "through_the_wood_rules")
+    game = module(WOOD / "environment", "wickerwood.engine").Game(rules.SEED)
+    return Image.open(shoot(wood_page(game), folder / "map.png"))
+
+
+def best_line(folder: Path) -> Image.Image:
+    """The start of the last of the six fights."""
+    task = WOOD / "derived_tasks" / "best_line" / "task"
+    fight = json.loads((task / "shared" / "fights.json").read_text("utf-8"))["fights"][5]
+    game = module(task / "verifier", "line_verify").set_up(fight)
+    return Image.open(shoot(wood_page(game), folder / "fight.png", size=(1240, 775)))
+
+
+def two_walkers(folder: Path) -> Image.Image:
+    """The reference solution in the page that shows both players."""
+    task = WOOD / "derived_tasks" / "two_walkers"
+    page = module(task / "watch", "page")
+    turns: list[list[Json]] = [[], []]
+    for entry in calls(task):
+        if entry["tool"] in ("speak", "play"):
+            turns[entry["player"]].append({"tool": entry["tool"], **entry["arguments"]})
+    _, moments = page.story(turns)
+    at = next(n for n, now in enumerate(moments) if now["moment"] == "keeper")
+    html = page.page(moments, "The reference solution: two programs")
+    return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
+
+
+TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, through_the_wood,
+         best_line, two_walkers]  # fmt: skip
+
+
+def deeproot(folder: Path) -> Image.Image:
+    """The end of the first film: the tree blooms."""
+    film = json.loads((ROOT / "environment" / "films" / "first_win.json").read_text("utf-8"))
+    script = "deeproot.seek(deeproot.timeline.length - 4); deeproot.draw(1)"
+    return Image.open(shoot(film_page(film), folder / "tree.png", "still&sharp&motion&bare", script))
+
+
+def wickerwood(folder: Path) -> Image.Image:
+    """The last fight of the first film."""
+    page = module(WOOD / "environment" / "web", "walk_page")
+    film = page.read_walk((WOOD / "environment" / "films" / "first_walk.json.gz").read_bytes())
+    at = next(n for n, view in enumerate(film["views"]) if view["fight"] and view["floor"] == 20)
+    html = page.build_page(json.dumps(film).encode())
+    return Image.open(shoot(html, folder / "fight.png", f"at={at}", "", (1160, 725)))
+
+
+def carrot_count_sheep_level_1(folder: Path) -> Image.Image:
+    """The level, drawn by the game, on its own background."""
+    from core.probes import load_environment
+
+    game = load_environment(GAMES / "carrot_count_sheep_level_1" / "environment")
+    game.reset()
+    (folder / "level.png").write_bytes(game.render_png())
+    level = Image.open(folder / "level.png").convert("RGB")
+    scale = max(1, 600 // level.height)
+    level = level.resize((level.width * scale, level.height * scale), Image.Resampling.NEAREST)
+    sheet = Image.new("RGB", (level.height * 8 // 5, level.height), level.getpixel((2, level.height // 2)))
+    sheet.paste(level, ((sheet.width - level.width) // 2, 0))
+    return sheet
+
+
+def dendrology_battle(folder: Path) -> Image.Image:
+    """The battle in the middle of the match that Opus won with the state in view."""
+    runs = GAMES / "dendrology_battle" / "derived_tasks" / "play_with_state" / "rollouts" / "claude-opus-5-6"
+    frames = sorted(p for p in runs.glob("*/frames/*.png") if "_" not in p.stem)
+    screen = Image.open(frames[len(frames) // 2]).convert("RGB")
+    big = screen.resize((screen.width * 4, screen.height * 4), Image.Resampling.NEAREST)
+    high = big.width * 5 // 8
+    return big.crop((0, big.height - high, big.width, big.height))
+
+
+POSTERS = [deeproot, wickerwood, carrot_count_sheep_level_1, dendrology_battle]
+
+
+def main() -> None:
+    shared = ROOT / "derived_tasks" / "first_night" / "task" / "shared"
+    sys.path[:0] = [str(p) for p in (REPOSITORY, ROOT / "environment", WOOD / "environment", shared)]
+    wanted = sys.argv[1:] or [task.__name__ for task in (*TASKS, *POSTERS)]
+    for task in TASKS:
+        if task.__name__ in wanted:
+            with tempfile.TemporaryDirectory() as folder:
+                save(task(Path(folder)), task.__name__)
+            print(task.__name__)
+    for game in POSTERS:
+        if game.__name__ in wanted:
+            with tempfile.TemporaryDirectory() as folder:
+                poster = game(Path(folder)).convert("RGB").resize((1000, 625), Image.Resampling.LANCZOS)
+            poster.save(GAMES / game.__name__ / "poster.jpg", quality=84, optimize=True)
+            print(game.__name__)
+
+
+if __name__ == "__main__":
+    main()

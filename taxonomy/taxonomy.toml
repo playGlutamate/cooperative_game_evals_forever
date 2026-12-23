@@ -19,6 +19,11 @@ title = "Visual localisation"
 description = "Find where a picture was taken, and which way it looks, in a place that is known from a map."
 images = true
 
+[capabilities.visual_event_reconstruction]
+title = "Visual event reconstruction"
+description = "Work out from separate pictures in what order things happened, and what led to the end."
+images = true
+
 [capabilities.multi_agent_coordination]
 title = "Multi-agent coordination and swarms"
 description = "Separate agents reach a shared goal that none of them could reach alone."

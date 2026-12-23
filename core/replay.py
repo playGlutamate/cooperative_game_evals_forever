@@ -240,14 +240,41 @@ def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
     return show_page(args, player.page(film))
 
 
+def attempt_note(record: RolloutRecord) -> str:
+    players = " and ".join(p.model for p in record.players) or record.model
+    return f"{players}: {record.verdict.summary}"
+
+
 def show_attempt(args: argparse.Namespace, script: Path, folder: Path) -> bool:
     record = load_record(folder)
     if args.gif:
         raise UsageError(f"{record.task} is shown in its own page, which works without --gif")
-    players = " and ".join(p.model for p in record.players) or record.model
-    note = f"{players}: {record.verdict.summary}"
-    print(f"{record.task} by {note}")
-    return show_page(args, watch(script, folder, note))
+    print(f"{record.task} by {attempt_note(record)}")
+    return show_page(args, watch(script, folder, attempt_note(record)))
+
+
+def replay_page(path: Path) -> str:
+    """The page of one recorded attempt, in the task's or the game's own player if there is one."""
+    if script := find_watcher(path):
+        return watch(script, path, attempt_note(load_record(path)))
+    replay, record = open_replay(path)
+    player = players().get(replay.environment.rpartition("/")[2])
+    if player and player.from_replay:
+        who = f"{record.model}: {record.verdict.summary}" if record else ""
+        return player.replay_page(replay, who)
+    return build_html(replay, record, saved_frames(path))
+
+
+def show_learning(args: argparse.Namespace) -> bool:
+    if args.gif or args.model:
+        raise UsageError("--learn opens a page of its own, without --gif and --model")
+    player = players().get(args.path)
+    if player is None or player.learn is None:
+        games = ", ".join(name for name, p in players().items() if p.learn)
+        raise UsageError(
+            f"--learn needs the name of a game with a bot that was trained: {games or 'none yet'}"
+        )
+    return show_page(args, player.learn_page())
 
 
 def show_page(args: argparse.Namespace, page: str) -> bool:
@@ -259,6 +286,8 @@ def show_page(args: argparse.Namespace, page: str) -> bool:
 
 
 def cmd_replay(args: argparse.Namespace) -> bool:
+    if args.learn:
+        return show_learning(args)
     if found := find_film(args.path):
         return show_film(args, *found)
     path = find_rollout(args.path, args.model)
@@ -268,19 +297,16 @@ def cmd_replay(args: argparse.Namespace) -> bool:
     frames = saved_frames(path)
     if record:
         print(f"{record.task} by {record.model}: {record.verdict.summary}")
-    player = players().get(replay.environment.rpartition("/")[2])
-    if player and player.from_replay and not args.gif:
-        who = f"{record.model}: {record.verdict.summary}" if record else ""
-        return show_page(args, player.replay_page(replay, who))
-    if args.html:
-        args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
-        print(f"wrote {args.html}")
     if args.gif:
         args.gif.write_bytes(build_gif(replay, frames, seat_labels(replay, record)))
         print(f"wrote {args.gif}")
-    if args.html or args.gif:
+        if not args.html:
+            return True
+        # Both were asked for, so the page is the plain viewer, which shows the same pictures.
+        args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
+        print(f"wrote {args.html}")
         return True
-    return serve_page(args, build_html(replay, record, frames))
+    return show_page(args, replay_page(path))
 
 
 def serve_page(args: argparse.Namespace, html: str) -> bool:
@@ -317,6 +343,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     replay.add_argument("--model", help="with a task name: any part of the model to watch")
     replay.add_argument("--html", type=output_file, metavar="FILE", help="write one self-contained page")
     replay.add_argument("--gif", type=output_file, metavar="FILE", help="write an animated GIF")
+    replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
     replay.add_argument("--port", type=int, default=0, help="default: any free port")
     replay.set_defaults(run=cmd_replay)
