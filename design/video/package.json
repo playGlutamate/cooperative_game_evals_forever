@@ -1,0 +1,16 @@
+{
+  "name": "cge-trailer",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

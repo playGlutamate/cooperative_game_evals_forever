@@ -1,0 +1,113 @@
+"""Measure the rendered WAVs, for when nobody can listen. Run it like compose.py. Exits 1 on a fault."""
+
+import json
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+from mix import loudness, peaks
+from scipy import ndimage, signal
+from song import BAR, BARS, BEAT, LENGTH, STEP
+from synth import SR, Audio, highpass, lowpass, samples
+
+HERE = Path(__file__).resolve().parent
+BANDS = ((20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000))
+BANDS = (*BANDS, (8000, 16_000))
+PARTS = {"all": (0, 16), "hook": (0, 2), "play": (2, 4), "view": (4, 7), "team": (7, 11), "finale": (13, 15)}
+
+
+def read(path: Path) -> Audio:
+    with wave.open(str(path)) as file:
+        assert (file.getframerate(), file.getnchannels(), file.getsampwidth()) == (SR, 2, 3)
+        raw = np.frombuffer(file.readframes(file.getnframes()), np.uint8).reshape(-1, 3)
+    wide = np.zeros((len(raw), 4), np.uint8)
+    wide[:, 1:] = raw
+    return wide.view("<i4").reshape(-1, 2) / 2**31
+
+
+def db(power: float) -> float:
+    return float(10 * np.log10(max(power, 1e-14)))
+
+
+def spectrum(x: Audio) -> list[float]:
+    """Energy in each band, in dB relative to the whole."""
+    freqs, power = signal.welch(x, SR, nperseg=8192, axis=0)
+    power = power.sum(axis=1)
+    return [db(power[(freqs >= a) & (freqs < b)].sum() / power.sum()) for a, b in BANDS]
+
+
+def onset_error(x: Audio, time: float) -> float:
+    """Milliseconds from `time` to the point halfway up the attack, above whatever was already sounding."""
+    at, reach = samples(time), samples(0.025)
+    lead = max(0, at - reach)
+    # Drum attacks are bright. The band above 2 kHz shows them without the ripple of the bass.
+    level = np.abs(highpass(x[max(0, lead - reach) : at + reach], 2000)).max(axis=1)[-(at + reach - lead) :]
+    before = level[: at - lead].max() if at > lead else 0.0
+    after = level[at - lead :]
+    return int(np.argmax(after > (before + after.max()) / 2)) / SR * 1000
+
+
+def report(path: Path, hits: list[float]) -> list[str]:
+    x, faults = read(path), []
+    print(f"\n== {path.name}")
+    peak, lufs = 20 * np.log10(peaks(x).max()), loudness(x)
+    low = lowpass(x, 120, 4)
+    mid, side = low.mean(axis=1), (low[:, 0] - low[:, 1]) / 2
+    side_db = db((side**2).mean() / (mid**2).mean())
+    dc = float(np.abs(x.mean(axis=0)).max())
+    print(f"{lufs:.2f} LUFS, true peak {peak:.2f} dBTP, DC {dc:.1e}, side below 120 Hz {side_db:.0f} dB")
+    wide = (x[:, 0] - x[:, 1]) / 2
+    folded = np.repeat(x.mean(axis=1, keepdims=True), 2, axis=1)
+    print(f"mono fold-down loses {loudness(x) - loudness(folded):.1f} LU")
+    print(f"side/mid overall {db((wide**2).mean() / (x.mean(axis=1) ** 2).mean()):.1f} dB")
+    print("band dB  " + " ".join(f"{a:>6}" for a, _ in BANDS))
+    for name, (first, last) in PARTS.items():
+        part = x[samples(first * BAR) : samples(last * BAR)]
+        print(f"{name:8} " + " ".join(f"{v:6.1f}" for v in spectrum(part)))
+    print("LUFS by beat")
+    for bar in range(BARS):
+        beats = []
+        for beat in range(4):
+            at = samples(bar * BAR + beat * BEAT)
+            beats.append(loudness(x[at : at + samples(BEAT)]))
+        whole = loudness(x[samples(bar * BAR) : samples((bar + 1) * BAR)])
+        print(f"  {bar + 1:2} {whole:6.1f} | " + " ".join(f"{v:6.1f}" for v in beats))
+    errors = {time: onset_error(x, time) for time in hits}
+    print("onset error ms " + ", ".join(f"{t:.3f}:{e:+.1f}" for t, e in errors.items()))
+
+    faults += [f"onset at {t:.3f} is {e:+.1f} ms out" for t, e in errors.items() if abs(e) > 5]
+    if len(x) != LENGTH:
+        faults.append(f"{len(x)} samples, wanted {LENGTH}")
+    if abs(lufs + 14) > 0.5 or peak > -1:
+        faults.append("loudness or peak off target")
+    if dc > 1e-3 or side_db > -20:
+        faults.append("DC offset or wide bass")
+    if np.abs(x[-samples(0.005) :]).max() > 1e-3:
+        faults.append("the tail is cut off")
+    for bar in (2, 13):
+        gap = x[samples(bar * BAR - STEP * 0.6) : samples(bar * BAR - 0.004)]
+        print(f"breath before bar {bar + 1}: {db((gap**2).mean()):.0f} dBFS")
+    # A splice is a burst of 16 kHz+ far above its surroundings, away from the drums on the 1/32 grid.
+    fizz = np.abs(highpass(x, 16_000, 6)).max(axis=1)
+    usual = np.sqrt(np.maximum(ndimage.uniform_filter1d(fizz**2, samples(0.01)), 0)) + 1e-3
+    spikes = np.flatnonzero(fizz > 8 * usual) / SR
+    grid = np.round(spikes / (STEP / 2)) * STEP / 2
+    stray = np.unique(spikes[np.abs(spikes - grid) > 0.004].round(2))
+    print(f"bursts off the 1/32 grid, in seconds: {stray.tolist()}")
+    return [f"{path.name}: {fault}" for fault in faults]
+
+
+def main() -> None:
+    cuts = [bar * BAR for bar in (0, 2, 4, 7, 11, 13, 15)]
+    beats = [bar * BAR + beat * BEAT for bar in (3, 14) for beat in range(4)]
+    cues = json.loads((HERE / "cues.json").read_text())
+    marks = [c["time"] for c in cues if c["sound"] in {"fail", "win", "slam"}]
+    faults = report(HERE / "out" / "theme.wav", sorted(cuts + beats))
+    faults += report(HERE / "out" / "trailer.wav", sorted({*cuts, *beats, *marks}))
+    print("\n" + ("\n".join(faults) or "no faults"))
+    sys.exit(bool(faults))
+
+
+if __name__ == "__main__":
+    main()
