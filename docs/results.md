@@ -1,7 +1,8 @@
 # Results
 
-One attempt per model on every task run so far. That shows that the tasks work, not how the models rank. Every attempt, won or
-lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
+One attempt per model on every task run so far, Claude Opus 5.6 at high effort and Claude Haiku 5.5 at its default. That
+shows that the tasks work, not how the models rank: see [before you compare models](research.md#before-you-compare-models).
+Every attempt, won or lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
 For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 
