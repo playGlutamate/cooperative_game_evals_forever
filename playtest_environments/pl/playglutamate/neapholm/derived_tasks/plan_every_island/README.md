@@ -34,7 +34,7 @@ On islands 1000 to 1047, which are not the hidden ones, from
 | The best of 2 seconds | 26.6 | 10 and 40 |
 | The best of 7 seconds | 33.6 | 17 and 51 |
 
-The reference solution is the last of these, and kept 29.6 on average on the hidden islands. The mark is well below
+The reference solution is the last of these, and kept 31.1 on average on the hidden islands. The mark is well below
 that, so that a slow computer does not fail a good program. We do not know the most that is
 possible. Search times depend on the computer, so your numbers will differ a little. No model has run this task yet.
 
