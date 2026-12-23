@@ -29,7 +29,7 @@ ready. With fewer than four people, some take two stations. After the dive, ever
 
 - Only people with the link can join. `--local` keeps the game on this machine, for several browser windows.
 - The connection is not encrypted, so use a network that you trust.
-- If someone drops out, their station can be taken over after half a minute. Reloading the page keeps your place.
+- If someone drops out, their station can be taken over after about 20 seconds. Reloading the page keeps your place.
 
 ## Stations
 

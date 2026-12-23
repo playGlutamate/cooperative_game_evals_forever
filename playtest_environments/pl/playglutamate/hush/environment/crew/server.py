@@ -7,19 +7,20 @@ needs the code in the invitation link to join, and gets a key that every later r
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hmac
 import json
 import secrets
 import socket
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Condition
+from threading import Condition, Lock
 from typing import Any
-from urllib.parse import urlsplit
 
 from crew.room import Room, RoomError
 from interfaces.serialization import JsonObject
@@ -30,8 +31,13 @@ DEFAULT_PORT = 8000
 MAX_BODY = 4096
 CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # none that look alike
 CODE_LENGTH = 8
-WAIT_SECONDS = 15.0
+WAIT_SECONDS = 8.0
 WRONG_CODE_DELAY = 0.5
+# Connections come before the code, so strangers can open them too. These limits keep room for the crew, and
+# the total stays below the 256 open files that some systems allow.
+CONNECTIONS_EACH = 40
+CONNECTIONS_ALL = 160
+REQUEST_SECONDS = 10.0  # for a whole request to arrive, however slowly it drips
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -72,7 +78,55 @@ class CrewServer(ThreadingHTTPServer):
         self.files = static_files()
         names = [THIS_MACHINE, "localhost", *([address] if address else [])]
         self.hosts = {f"{name}:{self.server_port}" for name in names}
+        self._gate = Lock()
+        self._open: Counter[str] = Counter()
+        self._arriving: dict[socket.socket, float] = {}
         self.link = f"http://{address or THIS_MACHINE}:{self.server_port}/?code={self.code}"
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        """Turn a connection away before it costs a thread, if its address or everybody has too many."""
+        address = client_address[0]
+        with self._gate:
+            full = self._open[address] >= CONNECTIONS_EACH or self._open.total() >= CONNECTIONS_ALL
+            if not full:
+                self._open[address] += 1
+                self._arriving[request] = time.monotonic()
+        if full:
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except RuntimeError:  # no thread could be started
+            self._forget(request, address)
+            raise
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._forget(request, client_address[0])
+
+    def _forget(self, request: Any, address: str) -> None:
+        with self._gate:
+            self._arriving.pop(request, None)
+            self._open[address] -= 1
+            if not self._open[address]:
+                del self._open[address]
+
+    def has_arrived(self, request: Any) -> None:
+        with self._gate:
+            self._arriving.pop(request, None)
+
+    def service_actions(self) -> None:
+        """Runs twice a second: hang up on requests that take too long to arrive."""
+        overdue = time.monotonic() - REQUEST_SECONDS
+        with self._gate:
+            late = [request for request, began in self._arriving.items() if began < overdue]
+            for request in late:
+                del self._arriving[request]
+        for request in late:
+            with contextlib.suppress(OSError):
+                request.shutdown(socket.SHUT_RDWR)
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         """A phone that goes to sleep drops its connection. That is not worth a stack trace."""
@@ -85,9 +139,10 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 30
 
     def do_GET(self) -> None:
+        self.server.has_arrived(self.connection)
         if not self._host_is_ours():
             return
-        if file := self.server.files.get(urlsplit(self.path).path):
+        if file := self.server.files.get(self._path()):
             self._send(HTTPStatus.OK, CONTENT_TYPES[file.suffix], file.read_bytes())
         else:
             self._send_error(HTTPStatus.NOT_FOUND, "not found")
@@ -97,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         if not self._host_is_ours():
             return
-        path = urlsplit(self.path).path
+        path = self._path()
         try:
             data = self._read_json()
             if path == "/api/join":
@@ -160,6 +215,9 @@ class Handler(BaseHTTPRequestHandler):
             self.server.changed.wait_for(lambda: room.version != version, timeout=WAIT_SECONDS)
             return room.view(token)
 
+    def _path(self) -> str:
+        return self.path.partition("?")[0]
+
     def _host_is_ours(self) -> bool:
         """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
         origin = self.headers.get("Origin")
@@ -174,7 +232,9 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < length <= MAX_BODY:
             raise ValueError("bad length")
         try:
-            data = json.loads(self.rfile.read(length))
+            body = self.rfile.read(length)
+            self.server.has_arrived(self.connection)
+            data = json.loads(body)
         except RecursionError as error:
             raise ValueError("nested too deep") from error
         if not isinstance(data, dict):

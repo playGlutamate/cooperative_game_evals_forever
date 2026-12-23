@@ -11,6 +11,10 @@ from crew.server import main as play_together  # noqa: E402
 from hush.__main__ import main  # noqa: E402
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv) and "--crew" not in sys.argv:
+        print(
+            "With friends, each on their own phone: --crew. With --local too: only windows on this machine.\n"
+        )
     if "--crew" in sys.argv:
         play_together([argument for argument in sys.argv[1:] if argument != "--crew"])
         sys.exit()

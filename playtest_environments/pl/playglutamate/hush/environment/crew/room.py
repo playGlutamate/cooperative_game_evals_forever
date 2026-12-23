@@ -21,7 +21,7 @@ MAX_PEOPLE = 8
 NAME_LIMIT = 16
 MESSAGE_LIMIT = 200
 CHAT_KEPT = 60
-AWAY_AFTER = 30.0  # seconds without a sign of life, after which others may take the stations
+AWAY_AFTER = 20.0  # seconds without a sign of life, after which others may take the stations
 
 
 class RoomError(ValueError):
@@ -63,7 +63,8 @@ class Room:
         self._dive: Dive = begin(self._level)
         self._plan = Plan()
         self._story: list[JsonObject] = [{"state": dive_to_json(self._level, self._dive), "said": []}]
-        self._said_from = len(self._chat)
+        self._said: list[JsonObject] = []
+        self._bump: str | None = None
 
     # People
 
@@ -77,9 +78,16 @@ class Room:
             raise RoomError("The submarine is full.")
         self._count += 1
         token = secrets.token_urlsafe(16)
-        self._people[token] = Person(self._count, " ".join(name.split())[:NAME_LIMIT], self._clock())
+        self._people[token] = Person(self._count, self._free_name(name), self._clock())
         self._changed()
         return token
+
+    def _free_name(self, name: str) -> str:
+        """Two people with one name could not be told apart, so the second Ann is `Ann 2`."""
+        wanted = " ".join(name.split())[:NAME_LIMIT]
+        taken = {p.name.casefold() for p in self._people.values()}
+        names = (wanted, *(f"{wanted[: NAME_LIMIT - 3]} {n}" for n in range(2, MAX_PEOPLE + 2)))
+        return next(n for n in names if n.casefold() not in taken)
 
     def knows(self, token: object) -> bool:
         return isinstance(token, str) and token in self._people
@@ -127,6 +135,9 @@ class Room:
         self._chat.append(
             {"number": person.number, "name": person.name, "text": text.strip()[:MESSAGE_LIMIT]}
         )
+        # The replay keeps what was said in each round, and the list on the page only the latest.
+        self._said = [*self._said, self._chat[-1]][-CHAT_KEPT:]
+        self._chat = self._chat[-CHAT_KEPT:]
         self._changed()
 
     # Orders
@@ -181,6 +192,11 @@ class Room:
         if len(course) > GEARS[self._plan.gear].steps:
             gear = self._plan.gear
             raise RoomError(f"{gear.value.capitalize()} allows {GEARS[gear].steps} steps.")
+        if course:
+            x, y = self._dive.sub
+            dx, dy = DIRECTIONS[course[0]]
+            if self._level.is_rock((x + dx, y + dy)):
+                raise RoomError(f"There is rock {_side(course[0])} you. The porthole shows it.")
         return course
 
     def ready(self, token: str, station: object, *, is_ready: bool) -> None:
@@ -201,9 +217,11 @@ class Room:
         dive = order(self._level, dive, f"decoy_{plan.decoy}" if plan.decoy else "hold")
         dive = order(self._level, dive, plan.gear.value)
         self._dive = order(self._level, dive, "steer", {"course": list(plan.course)})
-        said = self._chat[self._said_from :]
-        self._story.append({"state": dive_to_json(self._level, self._dive), "said": said})
-        self._said_from = len(self._chat)
+        self._story.append({"state": dive_to_json(self._level, self._dive), "said": self._said})
+        self._said = []
+        # The submarine stopped before the step that hit the rock.
+        done = len(self._dive.sub_path) - 1
+        self._bump = plan.course[done] if "bump" in self._dive.events else None
         gear = plan.gear if GEARS[plan.gear].battery <= self._dive.battery else Gear.SILENT
         self._plan = Plan(gear=gear)
         if self._dive.outcome is not Outcome.PLAYING:
@@ -227,13 +245,15 @@ class Room:
                 for s, holder in self._seats.items()
             },
             "mine": [s.value for s in mine],
-            "chat": self._chat[-CHAT_KEPT:],
+            "chat": self._chat,
         }
         if diving:
             view |= {
                 # The round is no secret: everybody aboard can count.
                 "round": len(self._story),
                 "ready": [s.value for s in STATIONS if s in self._plan.ready],
+                "rescued": self._dive.rescued,  # nobody aboard could miss it
+                "divers": len(self._level.divers),
                 "felt": felt(self._dive),
                 "events": list(self._dive.events),
                 "screens": {s.value: self._screen(s) for s in mine},
@@ -285,7 +305,7 @@ class Room:
                     "gear": plan.gear.value,
                     "steps": GEARS[plan.gear].steps,
                     "course": list(plan.course),
-                    "came": [list(c) for c in dive.sub_path],
+                    "bump": f"Rock {_side(self._bump)} ({x},{y}) stopped us." if self._bump else None,
                 }
 
     def _sonar(self) -> JsonObject:
@@ -323,6 +343,10 @@ class Room:
 
     def _changed(self) -> None:
         self.version += 1
+
+
+def _side(direction: str) -> str:
+    return {"up": "above", "down": "below"}.get(direction, f"to the {direction} of")
 
 
 def without_echo(dive: Dive) -> Dive:

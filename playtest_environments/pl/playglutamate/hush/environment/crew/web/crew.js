@@ -18,6 +18,7 @@ const ENDINGS = {
 const ROUND_MS = 1900;
 const READ_MS = 900;
 const RETRY_MS = 1500;
+const PROBLEM_MS = 5000;
 const KEEP = "hush-crew";
 
 const $ = (selector) => document.querySelector(selector);
@@ -32,6 +33,7 @@ let picked = null; // The cell that Chart points at.
 let marks = new Set(); // Chart's own crosses. They stay on this phone.
 let quiet = false;
 let showing = 0; // Counts up to stop a replay that is no longer wanted.
+let hushed = null; // The timer that takes a refusal away.
 let frame = null; // What the last screen shows: { state, start, length }.
 
 async function send(path, body = {}) {
@@ -41,13 +43,19 @@ async function send(path, body = {}) {
   return data;
 }
 
+function complain(text) {
+  clearTimeout(hushed);
+  $("#problem").textContent = text;
+  hushed = setTimeout(() => ($("#problem").textContent = ""), PROBLEM_MS);
+}
+
 /** Sends an order and shows its result. What the server refuses is said, not hidden. */
 async function act(path, body) {
   $("#problem").textContent = "";
   try {
     show(await send(path, body));
   } catch (error) {
-    $("#problem").textContent = error.status ? error.message : "The submarine does not answer. Is the server still running?";
+    complain(error.status ? error.message : "The submarine does not answer. Is the server still running?");
   }
 }
 
@@ -106,15 +114,15 @@ function showStations() {
     $("#ping").disabled = sonar.pinged || view.ready.includes("sonar");
   }
   if (chart) {
-    const where = picked ? `You point at (${picked.join(",")}). Tap it again to mark it.` : "Tap the chart to read a position.";
-    say("chart", `${chart.decoys} decoys left. ${where}`);
+    const where = picked ? `You point at (${picked.join(",")}). Tap it again to mark it.` : "Where are we? Ask Helm, then tap the chart there.";
+    say("chart", where);
     const shots = Object.entries(DIRECTIONS).map(([name, arrow]) => {
       const button = element("button", arrow, { type: "button", "aria-label": `Decoy ${name}`, "aria-pressed": String(chart.decoy === name) });
       button.disabled = !chart.decoys;
       button.onclick = () => act("plan", { station: "chart", value: chart.decoy === name ? null : name });
       return button;
     });
-    $("#decoys").replaceChildren(element("span", "Decoy"), ...shots);
+    $("#decoys").replaceChildren(element("span", `Fire a decoy (${chart.decoys})`), ...shots);
   }
   if (engine) showEngine(engine);
   if (helm) showHelm(helm);
@@ -129,7 +137,9 @@ function showEngine(engine) {
   };
   $("#gauges").replaceChildren(gauge("Air", engine.air, 22, 6), gauge("Battery", engine.battery, 20, 5), gauge("Hull", engine.hull, 2, 2));
   const loud = engine.sounds.map(({ source, loudness }) => `${source} ${loudness}`).join(", ") || "nothing";
-  say("engine", `Heard outside last round: ${loud}. The number is how many steps it carries.`);
+  say("engine", engine.sounds.length
+    ? `Last round we made: ${loud}. The beast hears it that many steps away. How near is it? Ask Sonar.`
+    : "How near is the beast? Ask Sonar. After a silent round, Sonar hears exactly where it is.");
   $("#gears").replaceChildren(...engine.gears.map(({ name, steps, loudness, battery }) => {
     const button = element("button", name, { type: "button", "aria-pressed": String(name === engine.gear) });
     button.append(element("small", `${steps} ${steps === 1 ? "step" : "steps"}`), element("small", `loud ${loudness}`), element("small", `battery ${battery}`));
@@ -144,8 +154,8 @@ function steer(course) {
 }
 
 function showHelm(helm) {
-  say("helm", `You are at (${helm.at.join(",")}). ${helm.gear}: ${helm.steps} ${helm.steps === 1 ? "step" : "steps"}. `
-    + `Course: ${helm.course.join(", ") || "stay here"}.`);
+  say("helm", `${helm.bump ? `${helm.bump} Tell Chart. ` : ""}You are at (${helm.at.join(",")}). `
+    + `${helm.gear}: ${helm.steps} ${helm.steps === 1 ? "step" : "steps"}. Course: ${helm.course.join(", ") || "stay here"}.`);
   const arrows = Object.entries(DIRECTIONS).map(([name, arrow]) => {
     const button = element("button", arrow, { type: "button", "aria-label": `Steer ${name}` });
     button.disabled = helm.course.length >= helm.steps;
@@ -200,7 +210,8 @@ function show(next) {
   $("#join").hidden = true;
   $("#talk").hidden = false;
   showChat();
-  $("#round").textContent = view.phase === "dive" ? `Round ${view.round} of 22` : "";
+  $("#round").textContent = view.phase === "dive"
+    ? `Round ${view.round} of 22 · Divers ${view.rescued}/${view.divers}` : "";
   if (view.phase === "lobby") showLobby();
   if (view.phase === "dive") {
     if (before !== "dive") {
@@ -210,13 +221,24 @@ function show(next) {
       marks = new Set();
       scrollTo(0, 0);
     }
-    const start = "Say what you see. Nobody else can see it.";
-    $("#news").textContent = view.felt.join(" ") || (view.round === 1 ? start : "");
+    tell();
     showCrew();
     showStations();
     listen();
   }
   if (view.phase === "over" && before !== "over") reveal();
+}
+
+/** What everybody aboard notices. It flashes in every round, so that the same news twice is seen twice. */
+function tell() {
+  const goal = "Fetch the three divers, then reach the way out, before the air is gone. Only you see your screen: say what is on it.";
+  const next = view.rescued === view.divers ? "All divers are aboard. Now the way out!" : "";
+  $("#news").textContent = view.round === 1 ? goal : [...view.felt, next].join(" ").trim() || "A quiet round.";
+  if ($("#news").dataset.round === String(view.round)) return;
+  $("#news").dataset.round = view.round;
+  $("#news").classList.remove("fresh");
+  void $("#news").offsetWidth; // starts the animation again
+  $("#news").classList.add("fresh");
 }
 
 /** Everybody watches the whole truth, with what was said on the way. */
@@ -228,7 +250,7 @@ async function reveal() {
   try {
     ({ story } = await send("story"));
   } catch {
-    $("#problem").textContent = "The replay could not be loaded.";
+    complain("The replay could not be loaded.");
     return;
   }
   for (const [index, { state, said }] of story.entries()) {
@@ -299,6 +321,7 @@ async function follow() {
         delete $("#problem").dataset.lost;
       }
     } catch (error) {
+      clearTimeout(hushed);
       if (error.status === 403) {
         sessionStorage.removeItem(KEEP);
         me = null;
@@ -325,7 +348,10 @@ function askToJoin(problem = "") {
 
 function aboard() {
   $("#link").textContent = me.link;
-  $("#qr").hidden = me.link.length > LONGEST;
+  const here = ["127.0.0.1", "localhost"].includes(new URL(me.link).hostname);
+  $("#qr").hidden = here || me.link.length > LONGEST;
+  $("#invite").classList.toggle("no-code", $("#qr").hidden);
+  if (here) $("#how").textContent = "One window for each person. Open this link in the others:";
   if (!$("#qr").hidden) drawQr($("#qr"), me.link);
   follow();
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import random
+import socket
 import threading
 import time
 import urllib.error
@@ -84,12 +85,12 @@ def test_nobody_is_sent_what_belongs_to_another_station():
     shown = {station: room.view(key) for station, key in at.items()}
     common = {
         "version", "phase", "you", "people", "seats", "mine", "chat", "round", "ready", "felt", "events",
-        "screens",
+        "screens", "rescued", "divers",
     }  # fmt: skip
     for station, view in shown.items():
         assert set(view) == common and set(view["screens"]) == {station}
     assert set(shown["sonar"]["screens"]["sonar"]) == {"text", "pinged", "hears", "beast", "mood"}
-    assert set(shown["helm"]["screens"]["helm"]) == {"at", "rock", "gear", "steps", "course", "came"}
+    assert set(shown["helm"]["screens"]["helm"]) == {"at", "rock", "gear", "steps", "course", "bump"}
     # The chart must not know of the fallen rock, nor of the submarine.
     chart = shown["chart"]["screens"]["chart"]
     assert set(chart) == {"chart", "divers", "lair", "exit", "decoys", "decoy"}
@@ -144,6 +145,35 @@ def test_a_lower_gear_shortens_the_course_and_asks_the_helm_again():
     assert view["screens"]["helm"]["course"] == ["down"] and "helm" not in view["ready"]
     with pytest.raises(RoomError, match="allows 1"):
         room.plan(at["helm"], "helm", ["down", "right"])
+
+
+def test_the_helm_cannot_steer_into_rock_that_it_sees_but_can_into_rock_that_it_does_not():
+    room, at = crew()
+    for into_rock in (["up"], ["left", "down"]):
+        with pytest.raises(RoomError, match="porthole"):
+            room.plan(at["helm"], "helm", into_rock)
+    room.plan(at["helm"], "helm", ["down", "down"])
+    all_ready(room, at)
+    helm = room.view(at["helm"])["screens"]["helm"]
+    assert helm["bump"] == "Rock below (1,2) stopped us." and helm["at"] == [1, 2]
+    # Where it happened is the helm's to tell.
+    assert "stopped us" not in json.dumps([room.view(at[s]) for s in ("sonar", "chart", "engine")])
+    all_ready(room, at)
+    assert room.view(at["helm"])["screens"]["helm"]["bump"] is None
+
+
+def test_two_people_with_one_name_can_be_told_apart():
+    room = Room(Clock())
+    key = [room.join(name) for name in ("Ann", " ann ", "Ann", "x" * 40, "x" * 40)][-1]
+    names = [p["name"] for p in room.view(key)["people"]]
+    assert names == ["Ann", "ann 2", "Ann 3", "x" * 16, "x" * 13 + " 2"]
+
+
+def test_the_chat_does_not_grow_forever():
+    room, at = crew()
+    for i in range(300):
+        room.say(at["sonar"], str(i))
+    assert len(room.view(at["helm"])["chat"]) == 60 and room.view(at["helm"])["chat"][-1]["text"] == "299"
 
 
 def test_someone_can_take_over_from_a_person_who_is_away():
@@ -254,6 +284,41 @@ def test_bad_requests_get_an_answer(game):
     assert refusal(game, "/api/fly", {"key": key}) == 404
     assert refusal(game, "/api/view", ["no object"]) == 400
     assert refusal(game, "/api/say", {"key": key, "text": "x" * 5000}) == 400
+
+
+def test_strangers_cannot_use_up_the_connections(game, monkeypatch):
+    monkeypatch.setattr(server, "CONNECTIONS_EACH", 5)
+    monkeypatch.setattr(server, "REQUEST_SECONDS", 1.0)
+    idle = [socket.create_connection(("127.0.0.1", game.server_port), timeout=5) for _ in range(12)]
+    try:
+        # The ones above the limit are closed at once, and the silent ones when their time is up.
+        assert [s.recv(1) for s in idle] == [b""] * 12
+        began = time.monotonic()
+        while game._open and time.monotonic() - began < 5:
+            time.sleep(0.05)
+        assert not game._open and not game._arriving
+    finally:
+        for connection in idle:
+            connection.close()
+    assert ask(game, "/")
+
+
+def test_a_dripping_request_is_cut_off(game, monkeypatch):
+    monkeypatch.setattr(server, "REQUEST_SECONDS", 1.0)
+    began = time.monotonic()
+    with socket.create_connection(("127.0.0.1", game.server_port), timeout=5) as slow:
+        with contextlib.suppress(OSError):
+            while time.monotonic() - began < 10:
+                slow.sendall(b"G")
+                time.sleep(0.1)
+    assert time.monotonic() - began < 5
+
+
+def test_a_strange_address_is_only_not_found(game, capfd):
+    with socket.create_connection(("127.0.0.1", game.server_port), timeout=5) as raw:
+        raw.sendall(f"GET http://[/ HTTP/1.1\r\nHost: 127.0.0.1:{game.server_port}\r\n\r\n".encode())
+        assert b"404" in raw.recv(100)
+    assert "Traceback" not in capfd.readouterr().err
 
 
 def test_news_arrives_as_soon_as_there_is_some(game):
