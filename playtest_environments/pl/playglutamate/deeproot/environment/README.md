@@ -24,4 +24,7 @@ worlds included, and about 40,000 observations a second. A bot's own thinking co
 [`films/first_win.json`](films) is a real run: the reference bot, before any training, wins seed 23 in 1,435 steps.
 The recorded actions lie beside it, and a test plays them again and compares the film.
 
+`films/seed4242_checkpoint*.actions.json` are the untrained, an early and the shipped checkpoint on one world, which
+was chosen before anyone had seen it played. Turn one into a film with `replay FILE --seed 4242 --film film.json`.
+
 Code is Apache-2.0.

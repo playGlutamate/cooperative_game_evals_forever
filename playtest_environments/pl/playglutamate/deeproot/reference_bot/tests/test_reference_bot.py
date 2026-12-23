@@ -31,8 +31,10 @@ def test_the_first_checkpoint_is_untrained():
     assert all(DEFAULTS[name] == 0 for name in train.FIGHT)
 
 
-def test_the_trained_numbers_are_one_of_the_checkpoints():
-    assert trained() in [checkpoint(row["checkpoint"]) for row in ROWS]
+def test_the_shipped_checkpoint_won_most_on_the_curve_seeds():
+    best = max(ROWS, key=lambda row: (row["wins"], row["checkpoint"]))["checkpoint"]
+    assert CURVE["shipped_checkpoint"] == best
+    assert trained() == checkpoint(best)
     assert set(trained()) == set(DEFAULTS)
 
 
@@ -41,6 +43,23 @@ def test_the_trained_bot_wins_unaided(seed):
     _, won, reached, steps = train.whole_game((trained(), seed))
     assert (won, reached) == (True, 9)
     assert steps > 1000
+
+
+@pytest.mark.parametrize("number", [0, 1, 15])
+def test_the_recorded_runs_are_what_the_checkpoints_play(number):
+    path = HERE.parent / "environment" / "films" / f"seed4242_checkpoint{number:03}.actions.json"
+    game, bot, played = train.Game(4242), Bot(checkpoint(number)), []
+    while game.status == "playing":
+        played.append(bot.act(game.observe()))
+        game.step(played[-1]["name"], played[-1].get("args"))
+    assert json.loads(json.dumps(played)) == json.loads(path.read_text())
+
+
+def test_the_comparison_used_the_declared_seeds():
+    results = json.loads((HERE / "training" / "comparison.json").read_text())
+    for name, seeds in (("curve", train.CURVE_SEEDS), ("test", train.TEST_SEEDS)):
+        assert results[name]["seeds"] == [seeds[0], seeds[-1]]
+        assert {row["games"] for row in results[name]["bots"].values()} == {len(seeds)}
 
 
 def test_the_same_game_is_played_twice_alike():

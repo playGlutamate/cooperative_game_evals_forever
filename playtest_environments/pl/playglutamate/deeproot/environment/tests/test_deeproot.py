@@ -350,12 +350,14 @@ def test_a_film_rebuilds_the_final_world():
     assert bytes(blocks) == bytes(game.blocks)
 
 
-@pytest.mark.parametrize("path", sorted(FILMS.glob("*.actions.json")), ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path", sorted(p for p in FILMS.glob("*.json") if ".actions" not in p.name), ids=lambda p: p.name
+)
 def test_the_shipped_films_are_real(path):
     """Playing the recorded actions again gives the very same film."""
-    film = json.loads(path.with_name(path.name.replace(".actions", "")).read_text())
+    film = json.loads(path.read_text())
     check_film(film)
-    _, recorder = play(film["seed"], json.loads(path.read_text()))
+    _, recorder = play(film["seed"], json.loads(path.with_suffix(".actions.json").read_text()))
     assert json.loads(json.dumps(recorder.film())) == film
 
 

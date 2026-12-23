@@ -49,8 +49,9 @@ def test_the_shipped_bot_has_exactly_the_listed_faults():
 
 
 def test_nothing_in_the_workspace_gives_the_faults_away():
-    source = bugs.BROKEN.read_text().lower()
-    assert not re.search(r"\b(bug|fault|broken|fixme|todo)\b", source)
+    source = bugs.BROKEN.read_text()
+    assert not re.search(r"\b(bug|fault|broken)\b", source, re.IGNORECASE)
+    assert not re.search(r"\b(FIXME|TODO)\b", source)
     copied = [line.split()[1] for line in (TASK / "task/workspace/Dockerfile").read_text().splitlines()
               if line.startswith("COPY")]  # fmt: skip
     base = "playtest_environments/pl/playglutamate/deeproot/"

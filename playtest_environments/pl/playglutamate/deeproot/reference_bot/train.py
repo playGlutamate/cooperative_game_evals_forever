@@ -1,6 +1,6 @@
 """Trains the reference bot with the cross-entropy method: try many variations, keep the best, narrow down.
 
-    uv run python <path to this file>            # about @M@ minutes on four cores
+    uv run python <path to this file>            # about 35 minutes on four cores
     uv run python <path to this file> --quick    # a small run in a temporary folder, to see that it works
 
 Stage 1 tunes how the bot moves in the fight, on games saved at the moment the worm wakes. Stage 2 tunes every
