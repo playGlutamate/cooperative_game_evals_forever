@@ -67,7 +67,7 @@ mechanic to it.
 </td>
 <td width="50%" valign="top">
 <img src="docs/media/turbosmak.gif" width="100%" alt="A patched Dendrology Battle ROM, where the attack TURBOSMAK wins in one hit">
-<br><b><a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md">Dendrology Battle</a></b> · <a href="docs/results.md#dendrology-battle">8 evals</a>
+<br><b><a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md">Dendrology Battle</a></b> · <a href="docs/results.md#dendrology-battle">9 evals</a>
 <br>A Game Boy Advance duel between trees. Agents fight it, fight each other, or hack the ROM without its source. The
 one-hit TURBOSMAK above is Claude Opus 5.6's work.
 </td>
