@@ -14,6 +14,20 @@ played. You can study all of it without running a model.
 - **Token counts arrive when an attempt ends**, so one that hit the time limit shows 0. Input tokens include cached ones.
 - **A regraded attempt says so.** If a grader was fixed later, `regraded_from` holds the version that graded it first.
 
+## How far you can trust a result
+
+- **Recorded moves: you can replay them.** `uv run python -m core.cli validate --all` plays the recorded moves again and
+  compares every recorded state. That covers 14 of the first 26 attempts. It does not prove where the game started, that the
+  task's limits were kept, or who played. Dendrology Battle needs its emulator built first.
+- **Files that an agent handed in: not yet.** The other 12 attempts were graded on files, such as a picture or a patched ROM.
+  You can read the log and the verdict, but the files are not posted, so you cannot grade them again. Where such an attempt
+  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed. `multi_view` is in
+  between: its winning moves can be replayed, but the map it handed in, 92% or 100% right, cannot be checked.
+- **The grader does not listen to the agent.** It runs in a container of its own and works from the moves or files alone.
+  [Architecture](architecture.md#isolation) has the details, and `probe` tests the limits on your machine.
+- **Some of the setup is not recorded:** the version of the package that ran the agent, and the commit of this repository.
+  Container images start from tags such as `python:3.12-slim`, which change over time.
+
 ## Load the data
 
 From the root of the repository, after `uv sync`:

@@ -25,6 +25,7 @@ from core import (
     seal,
     tasks,
 )
+from core.affected import affected, changed_files
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
@@ -98,6 +99,13 @@ def cmd_check(args: argparse.Namespace) -> bool:
     ok = True
     left_out = {find_task(name).id for name in args.without}
     chosen = [task for task in _select(args.task) if task.id not in left_out]
+    if args.changed_since:
+        chosen, reason = affected(changed_files(args.changed_since), chosen)
+        _say(f"Checking {reason}")
+        if not chosen:
+            return True
+    # The longest first, so that none of them is still running alone at the end.
+    chosen.sort(key=lambda task: -task.verifier_timeout_sec)
     doctor.require("check")
     _say("Building and running containers. The first time can take several minutes.")
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -192,6 +200,11 @@ def main() -> int:
     checking.add_argument("--parallel", type=int, default=1, help="tasks at the same time; each uses one CPU")
     checking.add_argument(
         "--without", action="append", default=[], metavar="TASK", help="leave this task out"
+    )
+    checking.add_argument(
+        "--changed-since",
+        metavar="COMMIT",
+        help="only tasks that can be affected by what changed since then, for example `main`",
     )
     checking.set_defaults(run=cmd_check)
 

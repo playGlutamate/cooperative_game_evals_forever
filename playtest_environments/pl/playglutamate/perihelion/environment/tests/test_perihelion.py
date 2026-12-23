@@ -169,7 +169,7 @@ def test_server_plays_the_game(ask):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/game.js", "/sound.js", "/style.css", "/planet/ember.png", "/sky/1.png"]
+    "path", ["/", "/game.js", "/sound.js", "/clip.js", "/style.css", "/planet/ember.png", "/sky/1.png"]
 )
 def test_server_sends_the_page(ask, path):
     assert ask("GET", path)[0] == 200
