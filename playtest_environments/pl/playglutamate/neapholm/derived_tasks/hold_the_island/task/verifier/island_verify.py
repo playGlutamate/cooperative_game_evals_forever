@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from island_rules import ISLAND_SEED, MAX_ORDERS
-from neapholm.engine import GOAL, NAMES, NIGHTS
+from neapholm.engine import GOAL, NAMES, NIGHTS, Craft
 from neapholm.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION, Neapholm
 
 from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict, canonical_json
@@ -43,10 +43,9 @@ def read_order(order: object) -> Action:
     args = order.get("args") if isinstance(order, dict) else None
     if not isinstance(order, dict) or not isinstance(order.get("name"), str) or not isinstance(args, dict):
         raise InvalidLogError("the log holds something that is not an order")
-    if not set(args) <= {"tile"} or any(
-        not isinstance(tile, str) or tile not in NAMES for tile in args.values()
-    ):
-        raise InvalidLogError("an order has an argument that is not a tile")
+    allowed: dict[str, list[str]] = {"tile": list(NAMES), "craft": list(Craft)}
+    if any(what not in allowed.get(key, []) for key, what in args.items()):
+        raise InvalidLogError("an order has an argument that is neither a tile nor a craft")
     return Action(order["name"], args=args)
 
 
@@ -84,6 +83,7 @@ def judge(replay: Replay) -> Verdict:
             "most_people": max(int(s.state["hands"]) for s in replay.steps) if replay.steps else people,
             "nights": nights,
             "ships": int(last["ships"]),
+            "crafts": last["known"],
             "lighthouse_stages": int(last["stages"]),
             "dykes": sum(tile[2] == "dyke" for tile in last["tiles"].values()),
             "orders": len(replay.steps),

@@ -6,6 +6,7 @@ Each page works on its own, and its code is tested.
 
 1. [Your first bot](first-bot.md): teach a program to play a card game, and measure whether it got better. No Docker.
 2. [Your first task](first-task.md): start from a generated game, add a rule of your own, and make it a task for an agent.
+   Have a Python game already? [Bring it](bring-your-game.md) instead.
 3. [Put your first game up](first-game.md): build a game and its task by hand, to see how every file works.
 
 ## Look something up

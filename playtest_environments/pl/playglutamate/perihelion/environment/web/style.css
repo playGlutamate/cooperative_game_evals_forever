@@ -51,9 +51,10 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
   }
   canvas { grid-area: 2 / 1 / 3 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
   header, aside, #message, nav { position: static; }
-  header { grid-area: 1 / 1; }
+  header { grid-area: 1 / 1; white-space: nowrap; }
   h1, #rings { font-size: 1.4em; }
-  #message { grid-area: 3 / 1 / 4 / 3; min-height: 1.4em; text-align: center; }
+  /* Always room for two lines: the picture must not change its size while somebody aims. */
+  #message { grid-area: 3 / 1 / 4 / 3; height: 2.8em; overflow: hidden; text-align: center; }
   nav { grid-area: 4 / 1 / 5 / 3; gap: 0.4em; justify-content: center; font-size: 0.88em; }
   button { padding: 0.5em 0.8em; white-space: nowrap; }
 }

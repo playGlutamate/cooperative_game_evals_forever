@@ -208,7 +208,10 @@ def keep_plain_files(path: Path) -> bool:
             # A closed folder could hide a link from us, but not from a verifier that runs as root.
             item.chmod(0o755)
             waiting += item.iterdir()
-        elif not stat.S_ISREG(mode):
+        elif stat.S_ISREG(mode):
+            # Nor could we post a file that we cannot read.
+            item.chmod(stat.S_IMODE(mode) | stat.S_IRUSR | stat.S_IWUSR)
+        else:
             item.unlink()
     return path.exists()
 

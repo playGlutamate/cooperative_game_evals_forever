@@ -2,44 +2,37 @@
 // Until Python is there, `browserGame.first` answers what the page asks at the start, so the game shows at once.
 {
   const { game, first } = window.browserGame;
+  const keeper = new URL("../runtime/keep.js", document.currentScript.src).href;
   const waiting = new Map();
   let count = 0;
   let ready = false;
   let acted = false;
   let progress = 0;
   let broken = "";
-  let note;
-  setTimeout(tell, 600); // Nothing to say if Python is here already.
+  let telling = false;
+  setTimeout(() => { telling = true; tell(); }, 600); // Nothing to say if Python is here already.
 
+  /** In the bar above the game, in place of its invitation, so that it covers nothing. */
   function tell() {
-    if (!document.body) return;
-    if (ready && !broken) {
-      note?.remove();
-      note = undefined;
-      return;
-    }
-    if (!note) {
-      note = document.createElement("div");
-      note.setAttribute("role", "status");
-      note.style.cssText =
-        "position:fixed;z-index:9999;left:50%;bottom:1.25rem;transform:translateX(-50%);width:max-content;max-width:92vw;box-sizing:border-box;" +
-        "padding:.7rem 1.1rem;border-radius:.6rem;background:#111827;color:#fff;border:1px solid #ffffff55;" +
-        "font:600 1rem/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 .5rem 2rem #0008";
-      document.body.append(note);
-    }
-    if (!broken) {
-      note.textContent = progress < 90 ? `Loading the first game, 6 MB, only once: ${progress}%` : "Starting the game…";
-      return;
-    }
-    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Try again" });
-    again.style.cssText = "margin-left:.75rem;padding:.5rem .9rem;border:0;border-radius:.4rem;font:inherit;cursor:pointer";
-    again.onclick = () => location.reload();
-    note.replaceChildren(broken, again);
+    const [note, invitation] = ["loading", "invitation"].map((id) => parent.document.getElementById(id));
+    if (!note || !(telling || broken)) return;
+    const done = ready && !broken;
+    note.hidden = done;
+    invitation.hidden = !done;
+    note.textContent = broken || (progress < 90 ? `Loading 6 MB, only once: ${progress}%` : "Starting the game…");
+    if (!broken) return;
+    const again = Object.assign(parent.document.createElement("button"), { type: "button", textContent: "Try again" });
+    again.onclick = async () => {
+      // Whatever is stored may be the reason.
+      await import(keeper).then((keep) => keep.forget()).catch(() => {});
+      location.reload();
+    };
+    note.append(again);
   }
 
   function fail(why) {
+    if (broken) return; // The first reason is the cause, and later ones follow from it.
     broken = `The game could not start (${why}).`;
-    if (!document.body) addEventListener("DOMContentLoaded", tell);
     for (const { refuse } of waiting.values()) refuse(new Error(why));
     waiting.clear();
     tell();
@@ -55,10 +48,7 @@
   }
   worker.onerror = (event) => fail(event.message || "the download failed");
   worker.onmessage = ({ data }) => {
-    if ("progress" in data) {
-      progress = data.progress;
-      if (!note) return;
-    }
+    if ("progress" in data) progress = data.progress;
     if (data.ready) ready = true;
     else if (data.broken) return fail(data.broken);
     else if ("id" in data) {

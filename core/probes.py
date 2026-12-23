@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import importlib
+import json
 import random
 import sys
+import time
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
 from core.containers import LIMITS, docker
 from interfaces import Action, Check, GameEnvironment
-from interfaces.serialization import JsonObject
+from interfaces.serialization import JsonObject, canonical_json, content_hash
 
 PROBE_IMAGE = "python:3.12-slim"
 STEPS = 200
+RESUME_SEC = 5.0
+NOT_TRIED = "not tried: it can only work once the line above is ok"
 
 
 class UnavailableError(RuntimeError):
@@ -42,13 +46,35 @@ def load_environment(directory: Path, options: JsonObject | None = None) -> Game
     return environment
 
 
-def _play(environment: GameEnvironment, actions: list[Action]) -> list[str]:
+type Seen = dict[str, str]
+
+
+def _seen(environment: GameEnvironment) -> Seen:
+    """A hash of each field, so that a difference can be named without keeping every state."""
+    return {name: content_hash(value) for name, value in environment.state().items()}
+
+
+def _play(environment: GameEnvironment, actions: list[Action], saved: list[str] | None = None) -> list[Seen]:
+    """What each state looked like. `saved` also gets the states themselves, as a file would hold them."""
     environment.reset(seed=7)
-    hashes = [environment.state_hash()]
-    for action in actions:
-        environment.step(action)
-        hashes.append(environment.state_hash())
-    return hashes
+    seen: list[Seen] = []
+    for action in (None, *actions):
+        if action is not None:
+            environment.step(action)
+        seen.append(_seen(environment))
+        if saved is not None:
+            saved.append(canonical_json(environment.state()))
+    return seen
+
+
+def _difference(expected: list[Seen], found: list[Seen], hint: str) -> str:
+    """Where two games first part, which is usually enough to find out why."""
+    for number, (one, other) in enumerate(zip(expected, found, strict=True)):
+        if one != other:
+            fields = sorted(name for name in one.keys() | other.keys() if one.get(name) != other.get(name))
+            after = "1 action" if number == 1 else f"{number} actions"
+            return f"{', '.join(map(repr, fields))} differs after {after}. {hint}"
+    return ""
 
 
 def probe_environment(directory: Path) -> list[Check]:
@@ -69,24 +95,51 @@ def probe_environment(directory: Path) -> list[Check]:
     return checks
 
 
+def _resume(environment: GameEnvironment, state: str, actions: Sequence[Action]) -> list[Seen]:
+    """Load a state into a game that was somewhere else, and play on."""
+    environment.reset(seed=1)
+    environment.load_state(json.loads(state))
+    seen = [_seen(environment)]
+    for action in actions:
+        environment.step(action)
+        seen.append(_seen(environment))
+    return seen
+
+
 def _probe(directory: Path, options: JsonObject, choices: Sequence[JsonObject]) -> list[Check]:
     first, second = load_environment(directory, options), load_environment(directory, options)
     rng = random.Random(7)
     possible = [Action.from_json(c) for c in choices] or [Action(n) for n in first.action_names()]
     actions = [rng.choice(possible) for _ in range(STEPS)]
-    original = _play(first, actions)
-    checks = [Check("same actions give the same states", original == _play(second, actions))]
+    saved: list[str] = []
+    original = _play(first, actions, saved)
+    hint = "Take all chance from the seed, and never look at the clock"
+    same, resumes = "same actions give the same states", "a saved state resumes exactly"
+    if problem := _difference(original, _play(second, actions), hint):
+        return [Check(same, passed=False, detail=problem), Check(resumes, passed=False, detail=NOT_TRIED)]
+    return [Check(same, passed=True), _probe_resuming(resumes, second, actions, original, saved)]
+
+
+def _probe_resuming(
+    name: str, environment: GameEnvironment, actions: list[Action], original: list[Seen], saved: list[str]
+) -> Check:
+    """Once from the middle to the end, then briefly from every state, in case something is forgotten there.
+
+    A slow game gets as many of these as fit in the time, spread over the whole game.
+    """
+    hint = "Everything that the game remembers has to be in state() and load_state()"
     middle = STEPS // 2
-    _play(second, actions[:middle])
-    saved = second.state()
-    second.reset(seed=1)
-    second.load_state(saved)
-    resumed = [second.state_hash()]
-    for action in actions[middle:]:
-        second.step(action)
-        resumed.append(second.state_hash())
-    checks.append(Check("a saved state resumes exactly", resumed == original[middle:]))
-    return checks
+    others = [n for n in range(STEPS) if n != middle]
+    random.Random(7).shuffle(others)
+    deadline = time.monotonic() + RESUME_SEC
+    for start in (middle, *others):
+        if start != middle and time.monotonic() > deadline:
+            break
+        end = STEPS if start == middle else min(start + 2, STEPS)
+        found = _resume(environment, saved[start], actions[start:end])
+        if problem := _difference(original[start : end + 1], found, hint):
+            return Check(name, passed=False, detail=f"Saved after {start} actions and loaded: {problem}")
+    return Check(name, passed=True)
 
 
 # The limits are in one place with version 2 of control groups and in another with version 1.

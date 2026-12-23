@@ -17,12 +17,14 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from tarfile import TarError
 from typing import get_args
 
 from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
+from core.submissions import SUBMISSION, contents, is_as_packed
 from core.tasks import Task
 from interfaces import (
     CLAUDE_HARNESS,
@@ -51,7 +53,8 @@ PRIVATE = {
     "home path": re.compile(r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[\w.-]+"),
     "email address": re.compile(
         # In JSON, a decorator at the start of a line reads "\n@pytest.mark", which is not an address.
-        r"(?<![\w.+-])(?!(?<=\\)[nrt]@)[\w.+-]+@(?!example\.(?:com|org|net)\b)(?:[\w-]+\.)+(?!(?:png|jpe?g|gif|svg|webp)\b)[A-Za-z]{2,}\b"
+        # git@github.com:a/b is how Git writes the place of a repository.
+        r"(?<![\w.+-])(?!git@)(?!(?<=\\)[nrt]@)[\w.+-]+@(?!example\.(?:com|org|net)\b)(?:[\w-]+\.)+(?!(?:png|jpe?g|gif|svg|webp)\b)[A-Za-z]{2,}\b"
     ),
     "API key or token": re.compile(
         # Transcripts are JSON, so a key at the start of a line follows the two characters "\n".
@@ -63,6 +66,10 @@ PRIVATE = {
         r"|(?i:(?:api_?key|token|secret|password)[\\\"']*\s*[:=]\s*[\\\"']*[\w-]{20,})"
     ),
 }
+# In megabytes of compressed pictures, something like `a@b.cd` turns up by chance. This does not.
+BINARY_ADDRESS = re.compile(
+    r"(?<![\w.+-])(?!git@)[A-Za-z][\w.+-]{2,}@(?!example\.)(?:[A-Za-z0-9-]{2,}\.)+[a-z]{2,6}\b"
+)
 
 
 def parse_record(data: JsonObject) -> RolloutRecord:
@@ -310,17 +317,39 @@ def load_catalog() -> Catalog:
 # --- validate ---
 
 
+def _posted_files(root: Path) -> Iterator[tuple[str, bytes]]:
+    for file in sorted(p for p in root.rglob("*") if p.is_file()):
+        name = file.relative_to(root).as_posix()
+        if file.name == SUBMISSION:
+            for inside, data in contents(file):
+                yield f"{name}/{inside}", data
+        else:
+            yield name, file.read_bytes()
+
+
+def _private_kinds(text: str, *, binary: bool = False) -> list[str]:
+    patterns = {**PRIVATE, "email address": BINARY_ADDRESS} if binary else PRIVATE
+    return [kind for kind, pattern in patterns.items() if pattern.search(text)]
+
+
 def scan_private(root: Path) -> list[str]:
     """Where private data seems to be. Leaves out the match itself: logs may be public."""
     found: list[str] = []
-    for file in sorted(p for p in root.rglob("*") if p.is_file()):
-        data = file.read_bytes()
+    for name, data in _posted_files(root):
+        if kinds := _private_kinds(name):
+            # The name is the leak, so it is not repeated either.
+            found += [f"the name of a file: {kind}" for kind in kinds]
+            name = "that file"
         if b"\0" in data:
+            # Programs hold paths between zero bytes, and UTF-16 has one in every letter.
+            texts = (data.replace(b"\0", b"\n"), data.replace(b"\0", b""))
+            kinds = [
+                k for text in texts for k in _private_kinds(text.decode("ascii", "replace"), binary=True)
+            ]
+            found += [f"{name} {kind}" for kind in dict.fromkeys(kinds)]
             continue
         for number, line in enumerate(data.decode(errors="replace").split("\n"), 1):
-            found += [
-                f"{file.relative_to(root)}:{number} {kind}" for kind, p in PRIVATE.items() if p.search(line)
-            ]
+            found += [f"{name}:{number} {kind}" for kind in _private_kinds(line)]
     return found
 
 
@@ -391,8 +420,15 @@ def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Che
 
 
 def check_rollout(folder: Path, task: Task) -> list[Check]:
-    leaks = scan_private(folder)
-    checks = [Check("no private data", not leaks, "; ".join(leaks))]
+    try:
+        leaks = scan_private(folder)
+        if (folder / SUBMISSION).is_file() and not is_as_packed(folder / SUBMISSION):
+            leaks.append(f"{SUBMISSION} is not as `run` made it, so it may hold more than its files")
+    except (UsageError, TarError, OSError, ValueError) as error:
+        leaks = [f"{SUBMISSION} cannot be searched: {error}"]
+    # Names of files can hold letters that no terminal prints.
+    found = "; ".join(leaks).encode("utf-8", "backslashreplace").decode()
+    checks = [Check("no private data", not leaks, found)]
     try:
         record = load_record(folder)
     except BAD_DATA as error:

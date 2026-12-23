@@ -6,12 +6,12 @@ const WORLD = { width: 1200, height: 760, middle: [600, 385], island: [1010, 560
 const SIZE = 58, SQUASH = 0.6;
 const FRAME_MS = 62;
 const JOBS = {
-  fell: ["Fell the wood", "+3 timber"],
-  quarry: ["Quarry", "+3 stone, 1 lower"],
-  field: ["Field", "1 timber"],
-  house: ["House", "4 timber"],
-  dyke: ["Raise a dyke", "1 higher"],
-  tower: ["Lighthouse stage", "1 timber, 2 stone"],
+  fell: ["Fell the wood", (y) => `+${y.fell} timber`],
+  quarry: ["Quarry", () => "+3 stone, 1 lower"],
+  field: ["Field", (y) => `1 timber, ${y.field} food a day`],
+  house: ["House", (y) => `4 timber, ${y.house} beds`],
+  dyke: ["Raise a dyke", (y) => `${y.dyke} higher, never built on`],
+  tower: ["Lighthouse stage", () => "1 timber, 2 stone"],
 };
 // Each job keeps its number on every tile.
 const KEYS = Object.keys(JOBS);
@@ -115,6 +115,8 @@ function draw(time) {
   }
   ctx.globalCompositeOperation = "source-over";
   if (busy) return;
+  const meant = view.next.match(/ at ([A-I]\d)/);
+  if (meant && !chosen && peek === null) mark(meant[1], null, "#ff8a66");
   if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
   if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
   if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
@@ -144,13 +146,15 @@ function showMenu() {
   if (menu.hidden) return;
   const [height, ground, built, salt] = view.state.tiles[chosen];
   const title = make("h3", `${chosen} · ${built === "tower" ? "lighthouse" : built || ground} `);
-  title.append(make("span", `height ${height}${salt ? `, salty for ${salt} more` : ""}`));
+  title.append(make("span", `height ${height}${salt ? `, salty: no field for ${salt} more night${salt > 1 ? "s" : ""}` : ""}`));
   menu.replaceChildren(title);
+  const reached = view.covered.findIndex((names, n) => n >= view.state.night && names.includes(chosen));
+  if (reached >= 0) menu.append(make("p", `The tide of night ${reached + 1} covers it, as things stand.`, "wet"));
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
   open.forEach(([job, why]) => {
     const button = make("button", `${KEYS.indexOf(job) + 1}  ${JOBS[job][0]}`);
-    button.append(make("small", JOBS[job][1]));
+    button.append(make("small", JOBS[job][1](view.yields)));
     button.disabled = Boolean(why);
     button.onclick = () => give(job, chosen);
     menu.append(button);
@@ -187,6 +191,28 @@ function showTides() {
   }));
 }
 
+let folded = false;
+let letWait = false;
+$("later").onclick = () => { folded = true; refresh(); };
+$("master").querySelector("h2").onclick = () => { folded = !folded; refresh(); };
+
+function showMaster() {
+  const { offer, status } = view.state;
+  $("master").hidden = busy || !offer.length || status !== "playing";
+  $("master").classList.toggle("folded", folded);
+  const { masters, met } = view.state;
+  const pair = masters.slice(2 * met, 2 * met + 2);
+  $("master").querySelector("p").textContent = met < 3
+    ? `Learn one craft for the whole island. The other comes back later.${pair.length ? ` The next master teaches ${pair.join(" or ")}.` : ""}`
+    : "The last master. Learn one of the two crafts that you refused, and do without the other.";
+  $("master").querySelector("div").replaceChildren(...offer.map((craft) => {
+    const button = make("button", craft);
+    button.append(make("small", view.crafts[craft]));
+    button.onclick = () => give("learn", null, craft);
+    return button;
+  }));
+}
+
 function refresh() {
   const { state, beds, goal } = view;
   const over = state.status !== "playing";
@@ -195,11 +221,12 @@ function refresh() {
   $("next").textContent = view.next && `Next: ${view.next}`;
   const stores = [
     ["People", state.hands, `goal ${goal}, ${beds} beds`],
-    ["Food", state.food, `+${fields * 2} −${state.hands} a day`],
+    ["Food", state.food, `+${fields * view.yields.field} −${state.hands} a day`],
     ["Timber", state.timber, ""],
     ["Stone", state.stone, ""],
     ["Lighthouse", state.stages, `stages, ${Math.floor(state.stages / 3)} a night`],
     ["Ships home", state.ships, ""],
+    ...(state.known.length ? [["Crafts", "", state.known.join(", ")]] : []),
   ];
   $("stores").replaceChildren(...stores.flatMap(([label, value, note]) => {
     const dd = make("dd", `${value} `);
@@ -208,8 +235,13 @@ function refresh() {
   }));
   $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} still idle` : "Everyone is busy";
   $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
+  $("comb").querySelector("small").textContent = `+${view.yields.comb} timber`;
+  showMaster();
   $("comb").disabled = busy || over || !state.idle;
   $("sleep").disabled = busy || over;
+  $("rest").hidden = over || view.rest < 2;
+  $("rest").disabled = busy;
+  $("rest").querySelector("small").textContent = `${view.rest} quiet nights`;
   $("undo").disabled = busy || !view.can_undo;
   $("new").disabled = busy;
   const risk = over ? 0 : view.covered[state.night].length;
@@ -232,20 +264,31 @@ function tell(text, stay = 6000) {
   newsTimer = setTimeout(() => { $("news").textContent = ""; }, stay);
 }
 
-async function give(name, tile) {
+async function give(name, tile, craft) {
   if (busy) return;
+  if (name === "sleep" && view.state.offer.length && !letWait) {
+    letWait = true;
+    folded = false;
+    refresh();
+    tell("A master is waiting for your choice. Sleep again to let them wait.");
+    return;
+  }
+  letWait = false;
   busy = true;
   skip = false;
   refresh();
   if (name === "sleep" && !calm) tell("Click or press a key to skip the night.", 2500);
   try {
-    const reply = await send("/api/order", tile ? { name, tile } : { name });
+    const reply = await send(name === "rest" ? "/api/rest" : "/api/order", { name, ...(tile && { tile }), ...(craft && { craft }) });
     for (const frame of calm ? [] : reply.frames) {
       if (skip) break;
       scene = frame;
       await new Promise((done) => setTimeout(done, FRAME_MS));
     }
-    if (name === "sleep") chosen = null;
+    if (name === "sleep") {
+      chosen = null;
+      folded = false;
+    }
     busy = false;
     accept(reply.view);
     if (name === "sleep" || reply.message) tell(reply.message);
@@ -262,9 +305,12 @@ function finish() {
   const { state, goal } = view;
   const won = state.status === "won";
   const [title, text] = [$("end").querySelector("h2"), $("end").querySelector("p")];
-  title.textContent = won ? "The island held." : state.hands ? "Too few stayed." : "The island is empty.";
+  const mark = view.marks.filter(([needed]) => needed <= state.hands).at(-1);
+  const further = view.marks.find(([needed]) => needed > state.hands);
+  title.textContent = won ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
   text.textContent = `${state.hands} people woke up on the last morning. You needed ${goal}. ` +
-    `${state.ships} ships came home by your light.`;
+    `${state.ships} ships came home by your light.` +
+    (won && further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
   $("end").returnValue = "";
   $("end").showModal();
 }
@@ -283,6 +329,7 @@ async function undo() {
 const fresh = () => restart(Math.floor(Math.random() * 100000));
 $("comb").onclick = () => give("comb");
 $("sleep").onclick = () => give("sleep");
+$("rest").onclick = () => give("rest");
 $("undo").onclick = undo;
 $("new").onclick = fresh;
 function explain() {
@@ -305,6 +352,8 @@ $("tides").onpointerdown = (event) => {
 $("tides").onpointermove = (event) => { if (!busy) pickNight(event); };
 $("tides").onpointerleave = $("tides").onpointerup = $("tides").onpointercancel = () => { peek = null; };
 $("help").onclick = $("more").onclick = explain;
+// The title has the focus, so that a small screen starts at the top. Enter still means Start.
+$("rules").querySelector("h2").onkeydown = (event) => { if (event.key === "Enter") $("rules").close(); };
 $("end").onclose = () => {
   if ($("end").returnValue === "again") restart(view.seed);
   if ($("end").returnValue === "new") fresh();

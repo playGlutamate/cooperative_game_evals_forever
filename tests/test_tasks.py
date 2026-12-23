@@ -89,6 +89,7 @@ def test_what_a_grader_wants_shown_is_kept_with_the_attempt(monkeypatch, tmp_pat
     async def attempt(task, contestant, output):
         shown = output / "verdict" / "shown"
         shown.mkdir(parents=True)
+        (output / "submission").mkdir()
         (shown / "answer.json").write_text("{}", encoding="utf-8")
         return runner.Result(runner.NO_ATTEMPT, Verdict(passed=False, reward=0.0, summary="nothing"))
 
