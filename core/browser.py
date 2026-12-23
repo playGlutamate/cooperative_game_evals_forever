@@ -129,7 +129,18 @@ GAMES = (
         "Add your own level",
         "playtest_environments/pl/playglutamate/perihelion/community_levels/README.md",
     ),
-    BrowserGame("deeproot", "live", "make_server", ("api/state",), ("environment/web", "environment")),
+    BrowserGame(
+        "deeproot",
+        "live",
+        "make_server",
+        ("api/state",),
+        ("environment/web", "environment"),
+        # The bot that plays beside a person.
+        tuple(
+            f"reference_bot/{name}"
+            for name in ("partner.py", "pair.py", "bot.py", "training/pair/agreeing.json")
+        ),
+    ),
     BrowserGame(
         "wickerwood", "server", "WoodServer", ("api/view", "api/book"), ("environment/web", "environment")
     ),

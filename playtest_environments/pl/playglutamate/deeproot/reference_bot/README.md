@@ -55,6 +55,24 @@ for a coin toss, 61 for fixed parts without words, and 111 for the pair that tal
 won 29, so the choice of the best round flattered it. Before any training the four win 0, 35, 17 and 92. Data: `training/pair/`. Seed 4242, chosen before it was played:
 `run_pair.py agreeing --seed 4242` wins and `knowing` loses, both recorded in `environment/films/`.
 
+## Beside a person
+
+`partner.py` plays with a person in the live game ([how](../environment/web/README.md#play-with-the-bot)). It is the pair that talks, with
+other manners: it stays near, protects the person, leaves the firsts to them for 40 steps, and never wakes the worm unasked. In the fight it
+strikes and the person holds the root, unless they want it the other way round.
+
+How much it helps, in 100 worlds (seeds 23000 to 23099) that were not used for anything before, with scripted people beside it:
+
+| Wins of 100 | Alone, in a world for one | With the bot, which strikes | With the bot, which holds the root |
+|---|---|---|---|
+| Skilful: our bot's plan, no mistakes, dodges the worm | 93 | 75 | 36 |
+| Ordinary: a quarter of the steps wasted, does not dodge | 1 | 61 | 6 |
+| Clumsy: half of the steps wasted, does not dodge | 0 | 25 | 0 |
+
+So it helps those who need it. A world for two is harder, as one fall ends the game for both, and somebody who plays without mistakes does
+better alone. The clumsy person reaches 1.1 milestones alone and 5.9 with the bot. These people are scripts, and real ones have not been
+measured. `evaluate_partner.py` plays this again, and `training/pair/partner.json` has what ended the lost games.
+
 **Spoiler:** this folder holds a solution to the tasks that ask for a bot. No agent's container contains it, except
 for the damaged copy in [Fix the bot](../derived_tasks/fix_the_bot) and the single bot in
 [Two bots, one world](../derived_tasks/two_bots_one_world).
