@@ -58,7 +58,7 @@ function card(key, { count = 1, option = null, options = null, price = 0, small 
     c.season && el("span", { className: "bloom" }, el("em", { textContent: `Blooms in ${c.season}` }), el("span", { textContent: words(c.bloom) })),
     c.once && el("span", { className: "once", textContent: "Once a fight" }),
     count > 1 && el("span", { className: "count", textContent: `×${count}` }), price > 0 && el("span", { className: "price" }, art(sign("acorn")), String(price)));
-  if (usable) { e.type = "button"; e.addEventListener("click", () => (option ? pick(option) : choose(key))); }
+  if (usable) { e.type = "button"; e.addEventListener("click", () => (option ? pick(option) : choose(key, e))); }
   return e;
 }
 const chip = (name, value) => value > 0 && el("li", { title: HINTS[name] ?? "", data: { mark: name }, style: `--mark:${MARKS[name]}` }, el("b", { textContent: value }), ` ${name}`);
@@ -75,8 +75,12 @@ const optionsFor = (test) => now.options.filter(test);
 
 // --- the fight ---
 
-function choose(key) {
+// On a narrow screen the cards of a hand overlap. The first tap lifts one to be read, and the second plays it.
+const narrow = matchMedia("(max-width: 760px)");
+function lift(e) { for (const c of document.querySelectorAll(".hand .card")) c.classList.toggle("lifted", c === e && !c.classList.contains("lifted")); }
+function choose(key, e) {
   if (busy) return;
+  if (e && narrow.matches && !e.classList.contains("lifted")) { lift(e); chosen = null; mark(); if (optionsFor((o) => o.card === key).length > 1) chosen = key; mark(); return; }
   const ways = optionsFor((o) => o.does === "play" && o.card === key);
   if (ways.length === 1) { pick(ways[0]); return; }
   chosen = chosen === key ? null : key;
@@ -107,16 +111,17 @@ function fightScene() {
     el("div", { className: "walker" }, art(body("walker"), "body"), barkBar(now.bark, now.max_bark, f.guard), el("ul", { className: "chips" }, ...["vigour", "roots", "thorns", "damp", "cracked"].map((m) => chip(m, f[m])))),
     el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("p", {}, el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` }))),
     el("div", { className: "foes" }, ...f.foes.map(foe)));
-  const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
   const hand = f.hand.flatMap(([key, n]) => Array.from({ length: n }, () => key));
-  const row = el("div", { className: "hand" }, ...hand.map((key, i) => {
+  const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
+  const row = el("div", { className: "hand", style: `--n:${hand.length}` }, ...hand.map((key, i) => {
     const c = card(key, { options: optionsFor((o) => o.does === "play" && o.card === key) }), off = i - (hand.length - 1) / 2;
-    c.style.setProperty("--off", off); c.style.setProperty("--n", hand.length);
+    if (!c.matches("button")) c.addEventListener("click", () => narrow.matches && lift(c));
+    c.style.setProperty("--i", i); c.style.setProperty("--off", off); c.style.setProperty("--n", hand.length);
     return c;
   }));
   const over = el("button", { type: "button", className: "main", textContent: "End turn" });
   over.addEventListener("click", () => pick(end));
-  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
+  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${hand.length} in hand` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
 }
 const nextSeason = (s) => book.seasons[(book.seasons.indexOf(s) + 1) % 4];
 
