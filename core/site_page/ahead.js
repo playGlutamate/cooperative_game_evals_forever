@@ -20,7 +20,7 @@ if (!navigator.connection?.saveData) {
   } else {
     // A phone may pay for its data, so it waits for a finger on a Play button.
     const touched = (event) => {
-      if (!event.target.closest?.('a[href^="play/"]')) return;
+      if (!event.target.closest?.('a[href^="play/"][href$=".html"]')) return;
       removeEventListener("pointerdown", touched);
       start();
     };
