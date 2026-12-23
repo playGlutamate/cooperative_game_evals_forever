@@ -77,6 +77,7 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 | | Task | Posted attempts |
 |---|---|---|
 | <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island/picture.jpg" width="200" alt=""> | [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island)<br>Keep an island above a rising sea for 24 nights. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island/picture.jpg" width="200" alt=""> | [`plan_every_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island)<br>Write a planner that keeps islands it has never seen above a rising sea. | None yet |
 
 <!-- end of tasks -->
 
@@ -168,6 +169,7 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 |---|---|---|
 | <img src="../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye/picture.jpg" width="200" alt=""> | [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye)<br>Thread every ring with one comet, by eye. | None yet |
 |   | [`dark_planet`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/dark_planet)<br>Find an invisible planet, then use its gravity. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/picture.jpg" width="200" alt=""> | [`draw_a_heart`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart)<br>Design a solar system whose gravity draws a heart. | None yet |
 
 <!-- end of tasks -->
 
