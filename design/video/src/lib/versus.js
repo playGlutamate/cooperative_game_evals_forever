@@ -1,4 +1,4 @@
-import { clamp, inOut, lerp, noise, out, outBack, ramp } from "./ease.js";
+import { clamp, lerp, noise, out, outBack, ramp } from "./ease.js";
 import { COLOR, FONT } from "./theme.js";
 
 const MOVES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -24,72 +24,30 @@ export function type(ctx, text, x, y, size, { color = COLOR.paper, font = FONT.d
   ctx.restore();
 }
 
-/** The numbered title every challenge opens with: slams in at centre, then docks top left. */
-export function challengeTitle(ctx, t, number, verb) {
-  const dock = inOut(ramp(t, 0.75, 1.05));
-  ctx.save();
-  ctx.font = `100px "${FONT.display}"`;
-  const fit = Math.min(220, 172800 / (ctx.measureText(number + verb).width + 32));
-  ctx.restore();
-  const size = lerp(fit, 84, dock) * lerp(2.4, 1, outBack(ramp(t, 0, 0.35)));
-  ctx.save();
-  ctx.globalAlpha = ramp(t, 0, 0.08);
-  ctx.font = `${size}px "${FONT.display}"`;
-  const gap = size * 0.32;
-  const first = ctx.measureText(number).width;
-  const total = first + gap + ctx.measureText(verb).width;
-  const x = lerp(960 - total / 2, 96, dock);
-  const y = lerp(540 + size * 0.36, 150, dock);
-  type(ctx, number, x, y, size, { color: COLOR.hot, glow: COLOR.hot, stroke: size * 0.14 });
-  type(ctx, verb, x + first + gap, y, size, { stroke: size * 0.14 });
-  ctx.restore();
-}
-
-/** A radial burst of streaks and chips. `k` runs 0 to 1. */
-export function burst(ctx, x, y, k, { color = COLOR.gold, count = 26, reach = 260, seed = 1, size = 16 } = {}) {
+/** A ring that closes in on `x, y` to say "look here". `k` runs 0 to 1. */
+export function lookHere(ctx, x, y, k, { color = COLOR.gold, radius = 70 } = {}) {
   if (k <= 0 || k >= 1) return;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.globalAlpha = 1 - k ** 2;
+  ctx.globalAlpha = Math.min(1, k * 5, (1 - k) * 4);
   ctx.strokeStyle = color;
-  ctx.lineWidth = size * 0.6 * (1 - k);
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(0, 0, reach * 0.8 * out(k), 0, Math.PI * 2);
+  ctx.arc(x, y, lerp(radius * 3, radius, out(clamp(k * 2.5))), 0, Math.PI * 2);
   ctx.stroke();
-  for (let i = 0; i < count; i++) {
-    const angle = noise(seed + i) * Math.PI * 2;
-    const far = reach * (0.35 + 0.9 * noise(seed + i + 50)) * out(k);
-    const side = size * (0.5 + noise(seed + i + 90)) * (1 - k * 0.6);
-    ctx.fillStyle = i % 3 ? color : COLOR.paper;
-    ctx.fillRect(Math.cos(angle) * far - side / 2, Math.sin(angle) * far + 120 * k * k - side / 2, side, side);
-  }
   ctx.restore();
 }
 
-export function shake(t, hits) {
-  let x = 0;
-  let y = 0;
-  for (const [at, power] of hits) {
-    const k = ramp(t, at, at + 0.35);
-    if (t < at || k >= 1) continue;
-    x += Math.sin(t * 91 + at) * power * (1 - k) ** 2;
-    y += Math.cos(t * 113 + at) * power * (1 - k) ** 2;
-  }
-  return [x, y];
-}
-
-/** Dark stage with streaks that never stop moving. */
-export function backdrop(ctx, t, tint = COLOR.hot, strength = 0.12) {
-  ctx.fillStyle = COLOR.ink;
-  ctx.fillRect(-60, -60, 2040, 1200);
+/** Chips of ground thrown out as a hole opens. `k` runs 0 to 1. */
+export function chips(ctx, x, y, k, { color, reach = 300, count = 22 } = {}) {
+  if (k <= 0 || k >= 1) return;
   ctx.save();
-  ctx.transform(1, 0, -0.35, 1, 0, 0);
-  for (let i = 0; i < 34; i++) {
-    const speed = 500 + 1500 * noise(i + 7);
-    const length = 160 + 520 * noise(i + 31);
-    const x = ((noise(i) * 3200 + t * speed) % 3200) - 500;
-    ctx.fillStyle = alpha(tint, strength * (0.3 + noise(i + 63)));
-    ctx.fillRect(x, noise(i + 11) * 1080, length, 2 + 5 * noise(i + 5));
+  ctx.globalAlpha = 1 - k ** 3;
+  ctx.fillStyle = color;
+  for (let i = 0; i < count; i++) {
+    const angle = noise(i + 3) * Math.PI * 2;
+    const far = reach * (0.45 + 0.6 * noise(i + 53)) * out(k);
+    const side = (10 + 18 * noise(i + 93)) * (1 - 0.5 * k);
+    ctx.fillRect(x + Math.cos(angle) * far - side / 2, y + Math.sin(angle) * far + 160 * k * k - side / 2, side, side);
   }
   ctx.restore();
 }
@@ -140,7 +98,7 @@ function wrap(ctx, text, width) {
 }
 
 /** A recorded message in its speaker's colour, with a tail that points at the speaker. */
-export function bubble(ctx, { text, player, x, y, width, target, enter, size = 46 }) {
+export function bubble(ctx, { text, player, x, y, width, target, enter, size = 48 }) {
   if (enter <= 0) return;
   const color = COLOR.players[player];
   ctx.save();

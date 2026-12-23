@@ -1,22 +1,23 @@
+import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { drawDiff, recordedEdit } from "../lib/diff.js";
 import { inOut, lerp, out, outBack, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { alpha, backdrop, burst, challengeTitle, shake, type } from "../lib/versus.js";
+import { alpha, chips, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
 const beat = (n) => n * BEAT;
-const IRIS = beat(3.5);
+const IRIS = beat(3.55);
 const PUNCH = beat(4);
-const PUSH = beat(4.3);
+const PUSH = beat(5);
 const DROP = PUSH + 0.13;
-const FALL = 0.42;
-const CLOSE = DROP + FALL;
+const CLOSE = DROP + 1;
 const RISE = CLOSE + 0.13;
-const WALK = beat(6.5);
-const VERDICT = beat(6);
-const TILE = 240;
+const VERDICT = beat(8.2);
+// When each of the six fall drawings gives way to the next. The sheep hangs in the air before it notices.
+const FALL = [0.26, 0.44, 0.6, 0.74, 0.87, 1];
+const TILE = 216;
 const ASSETS = "/design/video/assets";
-// Opus's own 34th move: sheep 2 goes into hole 1, which closes and leaves sheep 1. Move 35 walks over the spot.
+// Opus's own 34th move: sheep 2 goes into hole 1, which closes and leaves sheep 1.
 const MOVE = 34;
 
 let run;
@@ -44,172 +45,127 @@ function sprite(ctx, cell, x, y, scale = 1) {
 
 function level(ctx, t, env) {
   const before = run.steps[MOVE - 2].state;
-  const middle = run.steps[MOVE - 1].state;
-  const after = run.steps[MOVE].state;
+  const after = run.steps[MOVE - 1].state;
   const [hx, hy, depth] = before.holes[0];
+  const [, , left] = after.sheep[0];
   const push = out(ramp(t, PUSH, PUSH + 0.16));
-  const walk = out(ramp(t, WALK, WALK + 0.2));
   const frame = Math.floor(t * 7);
-  const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+  const slide = (from, to) => [lerp(from[0], to[0], push), lerp(from[1], to[1], push)];
+  const digit = (sheet, value) => cellOf(sheet, 2 * value - 1 + (frame % 2), 4);
 
-  const carrot = walk > 0 ? mix(middle.players[0], after.players[0], walk) : mix(before.players[0], middle.players[0], push);
-  const sheep = [];
-  if (t < DROP) {
-    const [x, y, value] = before.sheep[0];
-    sheep.push([...mix([x, y], [hx, hy], push), value]);
-  } else if (t >= RISE + 0.16) {
-    sheep.push([...mix(middle.sheep[0], after.sheep[0], walk), middle.sheep[0][2]]);
-  }
   env.drawState(ctx, { ...before, players: [], sheep: [] }, env.sprites, { tile: TILE, frame });
+  before.grid.forEach((row, y) => row.includes("P") && outlinePen(ctx, row.indexOf("P") * TILE, y * TILE, TILE));
 
   ctx.imageSmoothingEnabled = false;
-  const open = outBack(ramp(t, PUNCH, PUNCH + 0.18));
-  const digit = (value) => {
-    const index = 2 * value - 1 + (frame % 2);
-    return [index, 4];
-  };
   if (t >= PUNCH && t < CLOSE) {
+    const open = Math.max(0, outBack(ramp(t, PUNCH, PUNCH + 0.16)));
     const falling = t >= DROP && art.fall;
     sprite(ctx, falling ? cellOf(art.fall, 0, 3) : [art.hole, 0, (frame % 2) * 128, 128, 128], hx, hy, open);
-    if (t < DROP) sprite(ctx, cellOf(art.digits, ...digit(depth)), hx, hy, open);
+    if (t < DROP) sprite(ctx, digit(art.digits, depth), hx, hy, open);
   }
   if (t >= DROP && t < CLOSE) {
     const k = ramp(t, DROP, CLOSE);
-    if (art.fall) sprite(ctx, cellOf(art.fall, 1 + Math.min(5, Math.floor(k * 6)), 3), hx, hy);
-    else sprite(ctx, cellOf(env.sprites.sheep, 0, 2), hx, hy, 1 - k);
+    if (art.fall) sprite(ctx, cellOf(art.fall, 1 + FALL.findIndex((end) => k < end), 3), hx, hy);
+    else sprite(ctx, cellOf(env.sprites.sheep, 0, 2), hx, hy, 1 - ramp(k, FALL[0], 1));
+    if (k < FALL[0]) sprite(ctx, digit(env.sprites.digits, before.sheep[0][2]), hx, hy);
   }
   if (t >= CLOSE && t < RISE) {
     const k = ramp(t, CLOSE, RISE);
     if (art.close) sprite(ctx, cellOf(art.close, 2 + Math.min(2, Math.floor(k * 3)), 2), hx, hy);
     else sprite(ctx, [art.hole, 0, 0, 128, 128], hx, hy, 1 - k);
   }
-  if (t >= RISE && t < RISE + 0.16) {
-    const pop = outBack(ramp(t, RISE, RISE + 0.16));
-    sprite(ctx, cellOf(env.sprites.sheep, 0, 2), hx, hy, pop);
-    sprite(ctx, cellOf(env.sprites.digits, ...digit(middle.sheep[0][2])), hx, hy, pop);
+  if (t >= RISE) {
+    const pop = Math.max(0, outBack(ramp(t, RISE, RISE + 0.18)));
+    sprite(ctx, cellOf(env.sprites.sheep, t < RISE + 0.18 ? 0 : frame % 3, 2), hx, hy, pop);
+    sprite(ctx, digit(env.sprites.digits, left), hx, hy, pop);
   }
+  const [sx, sy, value] = before.sheep[0];
+  const sheep = t < DROP ? [[...slide([sx, sy], [hx, hy]), value]] : [];
   // An empty grid paints no ground, so this only adds the moving pieces.
-  env.drawState(ctx, { ...before, grid: [""], sheep, players: [carrot] }, env.sprites, { tile: TILE, frame });
-
-  const at = [(hx + 0.5) * TILE, (hy + 0.5) * TILE];
-  burst(ctx, ...at, ramp(t, PUNCH, PUNCH + 0.55), { color: COLOR.hot, reach: 420, count: 40, size: 26, seed: 3 });
-  burst(ctx, ...at, ramp(t, CLOSE, CLOSE + 0.5), { color: COLOR.win, reach: 300, count: 28, size: 20, seed: 9 });
+  env.drawState(ctx, { ...before, grid: [""], sheep, players: [slide(before.players[0], after.players[0])] }, env.sprites, { tile: TILE, frame });
+  chips(ctx, (hx + 0.5) * TILE, (hy + 0.5) * TILE, ramp(t, PUNCH, PUNCH + 0.45), { color: "#2c5f30", reach: 260 });
 }
 
 function board(ctx, t, env) {
-  const iris = ramp(t, IRIS, PUNCH);
+  const iris = inOut(ramp(t, IRIS, PUNCH));
   if (iris <= 0) return;
+  const [hx, hy] = run.steps[MOVE - 2].state.holes[0];
+  const hole = [(hx - 4) * TILE + TILE / 2 + 960, (hy - 3.4) * TILE + TILE / 2 + 540];
+  const near = inOut(ramp(t, PUSH, DROP + 0.45)) - inOut(ramp(t, CLOSE + 0.1, VERDICT));
+  const zoom = 1 + 0.75 * near;
   ctx.save();
   if (iris < 1) {
     ctx.beginPath();
-    ctx.arc(960, 540, 1150 * inOut(iris), 0, Math.PI * 2);
+    ctx.arc(...hole, 1500 * iris, 0, Math.PI * 2);
     ctx.clip();
   }
   ctx.fillStyle = COLOR.ink;
-  ctx.fillRect(-60, -60, 2040, 1200);
-  const closer = 0.12 * (inOut(ramp(t, PUSH, DROP + 0.3)) - inOut(ramp(t, CLOSE, VERDICT + 0.2)));
-  const zoom = lerp(1.35, 1, inOut(ramp(t, IRIS, PUNCH))) + closer + 0.06 * ramp(t, VERDICT, beat(8));
-  ctx.translate(960, 540);
+  ctx.fillRect(0, 0, 1920, 1080);
+  ctx.translate(lerp(hole[0], 960, near), lerp(hole[1], 560, near));
   ctx.scale(zoom, zoom);
-  ctx.translate(-4 * TILE, -3.5 * TILE);
+  ctx.translate(-(hx + 0.5) * TILE, -(hy + 0.5) * TILE);
   level(ctx, t, env);
   ctx.restore();
 
-  if (iris < 1) {
-    ctx.strokeStyle = COLOR.hot;
-    ctx.lineWidth = 16;
-    ctx.beginPath();
-    ctx.arc(960, 540, 1150 * inOut(iris), 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const top = ctx.createLinearGradient(0, 0, 0, 260);
-  top.addColorStop(0, alpha(COLOR.ink, 0.95));
-  top.addColorStop(0.65, alpha(COLOR.ink, 0.8));
-  top.addColorStop(1, alpha(COLOR.ink, 0));
   ctx.globalAlpha = iris;
-  ctx.fillStyle = top;
-  ctx.fillRect(-60, -60, 2040, 320);
+  ctx.fillStyle = COLOR.ink;
+  ctx.beginPath();
+  ctx.roundRect(68, 58, 830, 88, 18);
+  ctx.fill();
   ctx.globalAlpha = 1;
+
+  const sum = ramp(t, RISE - 0.05, RISE + 0.12);
+  if (sum > 0) {
+    const from = run.steps[MOVE - 2].state;
+    const text = `${from.sheep[0][2]} - ${from.holes[0][2]} = ${run.steps[MOVE - 1].state.sheep[0][2]}`;
+    ctx.save();
+    ctx.globalAlpha = sum;
+    ctx.translate(hole[0], 850);
+    ctx.scale(lerp(0.8, 1, outBack(sum)), lerp(0.8, 1, outBack(sum)));
+    ctx.fillStyle = COLOR.ink;
+    ctx.beginPath();
+    ctx.roundRect(-340, -92, 680, 184, 24);
+    ctx.fill();
+    type(ctx, text, 0, 50, 138, { align: "center", color: COLOR.gold });
+    ctx.restore();
+  }
 }
 
 function editor(ctx, t) {
   if (t >= PUNCH) return;
-  const lit = inOut(ramp(t, 0.72, 1));
-  ctx.save();
-  ctx.translate(960, 600);
-  const zoom = lerp(1.12, 1, lit) + 0.04 * ramp(t, 1, PUNCH);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-960, -600);
-  ctx.globalAlpha = lerp(0.32, 1, lit) * ramp(t, 0, 0.15);
   ctx.fillStyle = "#12161f";
-  ctx.strokeStyle = alpha(COLOR.win, 0.7);
-  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(96, 336, 1728, 648, 24);
+  ctx.roundRect(96, 420, 1728, 464, 24);
   ctx.fill();
-  ctx.stroke();
-  type(ctx, "engine.py", 136, 392, 36, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
-  type(ctx, "the code Claude Opus 5.6 wrote", 1784, 392, 36, { font: FONT.body, weight: 700, align: "right", color: COLOR.win });
-  drawDiff(ctx, code, ramp(t, 0.1, beat(3.1)), { x: 126, y: 420, size: 45, width: 1668 });
-  ctx.restore();
-
-  const say = ramp(t, 0.86, 1.04);
-  if (say > 0) {
-    ctx.save();
-    ctx.globalAlpha = say;
-    type(ctx, "AI WRITES A NEW RULE", 96, 284, 88 * lerp(1.3, 1, outBack(say)), { color: COLOR.win, glow: alpha(COLOR.win, 0.6) });
-    ctx.restore();
-  }
+  type(ctx, "AI WRITES A NEW RULE", 96, 330, 118);
+  type(ctx, "engine.py", 136, 490, 40, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
+  type(ctx, "code by Claude Opus 5.6", 1784, 490, 40, { font: FONT.body, weight: 700, align: "right", color: alpha(COLOR.paper, 0.75) });
+  drawDiff(ctx, code, ramp(t, 0.55, 1.15), { x: 126, y: 530, size: 66, width: 1668 });
 }
 
 export default {
   id: "holes",
+  hits: [[PUNCH, 0.7], [VERDICT, 0.35]],
+  calm: [[beat(1), PUNCH], [DROP, CLOSE]],
   async load(env) {
     const optional = (name) => env.image(`${ASSETS}/${name}`).catch(() => null);
-    let hole;
-    [run, code, hole, ...art] = await Promise.all([
+    const [recorded, lines, hole, fall, close] = await Promise.all([
       env.replay("add_hole_mechanic/opus"),
-      recordedEdit(env.LEVEL),
+      recordedEdit(env.LEVEL, 3),
       env.image(`${env.LEVEL}/derived_tasks/add_hole_mechanic/task/workspace/art/hole.png`),
       optional("sheep_fall.local.png"),
       optional("hole_close.local.png"),
     ]);
-    art = { hole, fall: art[0], close: art[1], digits: whitened(env.sprites.digits) };
+    run = recorded;
+    code = lines;
+    art = { hole, fall, close, digits: whitened(env.sprites.digits) };
   },
   draw(ctx, t, env) {
-    backdrop(ctx, t, COLOR.win, 0.1);
-    ctx.save();
-    ctx.translate(...shake(t, [[0.18, 16], [PUNCH, 34], [CLOSE, 14], [VERDICT, 22]]));
+    ctx.fillStyle = COLOR.ink;
+    ctx.fillRect(0, 0, 1920, 1080);
     editor(ctx, t);
     board(ctx, t, env);
-    challengeTitle(ctx, t, "4", "CHANGE THE GAME");
-
-    const holes = ramp(t, PUNCH + 0.02, PUNCH + 0.2);
-    if (holes > 0 && t < VERDICT) {
-      type(ctx, "NOW IT HAS HOLES", 960, 960, 110 * lerp(1.7, 1, outBack(holes)), { align: "center", stroke: 26, color: COLOR.gold });
-    }
-    const verdict = ramp(t, VERDICT, VERDICT + 0.22);
-    if (verdict > 0) {
-      ctx.globalAlpha = verdict;
-      ctx.fillStyle = alpha(COLOR.ink, 0.92);
-      ctx.fillRect(-60, 790, 2040, 236);
-      ctx.fillStyle = COLOR.win;
-      ctx.fillRect(-60, 790, 2040, 8);
-      ctx.fillRect(-60, 1018, 2040, 8);
-      const size = lerp(2, 1, outBack(verdict));
-      ctx.translate(960, 910);
-      ctx.scale(size, size);
-      type(ctx, "15/15", -864, 62, 176, { color: COLOR.win, glow: COLOR.win });
-      type(ctx, "FEATURES WORK", 864, 42, 116, { align: "right" });
-    }
-    ctx.restore();
-
-    for (const [at, power] of [[0.12, 0.5], [PUNCH, 0.75], [VERDICT, 0.4]]) {
-      const k = 1 - ramp(t, at, at + 0.2);
-      if (t >= at && k > 0) {
-        ctx.fillStyle = `rgba(255,255,255,${power * k * k})`;
-        ctx.fillRect(0, 0, 1920, 1080);
-      }
-    }
+    stamp(ctx, t - VERDICT, { x: 500, y: 520, passed: true, note: "ALL 15 NEW FEATURES WORK" });
+    chapter(ctx, t, 4, "CHANGE THE GAME");
   },
 };
