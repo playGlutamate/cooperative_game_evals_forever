@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 import re
+import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -237,6 +239,13 @@ def test_the_page_shows_the_real_loudness():
     }
     assert shown == gears | others
     assert f"const DECOY_RANGE = {engine.DECOY_RANGE};" in page
+
+
+def test_the_command_that_starts_every_game_can_give_orders():
+    orders = json.dumps(["listen", "hold", "silent", "steer"])
+    command = [sys.executable, str(server.ROOT / "play.py"), "--moves", orders]
+    done = subprocess.run(command, capture_output=True, text=True, check=True, timeout=30)
+    assert json.loads(done.stdout)["air"] == engine.AIR - 1
 
 
 def test_the_level_file_is_the_one_in_the_readme():
