@@ -13,8 +13,8 @@ reached, so a level with an overlooked shortcut is worth only the shortcut.
 - `game/levels/level_01.txt`: the first level.
 - `judge level.txt`: the program that grades you, with its source in `judge.cpp`. It prints the shortest win, or what
   is wrong with the level.
-- Python and `g++`. You have one processor, no network and one hour. A command may take two minutes, so run longer work
-  in the background.
+- Python and `g++`. You have one processor, no network and one hour. A command is stopped after two
+  minutes unless you ask for more, up to ten, so run longer work in the background.
 
 ```
 $ ./judge game/levels/level_01.txt

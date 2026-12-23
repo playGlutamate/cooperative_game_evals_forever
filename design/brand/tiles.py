@@ -71,7 +71,7 @@ def make(name: str) -> None:
             times.append(time)
     out = MEDIA / "games" / f"{name}.webp"
     out.parent.mkdir(exist_ok=True)
-    quality = 100 if tile.pixel_art else 55
+    quality = 100 if tile.pixel_art else 30
     pictures[0].save(
         out,
         save_all=True,
@@ -79,6 +79,7 @@ def make(name: str) -> None:
         duration=times,
         lossless=tile.pixel_art,
         quality=quality,
+        method=6,
     )
     print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
 

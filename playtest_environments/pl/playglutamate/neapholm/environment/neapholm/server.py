@@ -13,7 +13,24 @@ from urllib.parse import urlsplit
 from interfaces import Action
 from interfaces.serialization import JsonObject
 
-from .engine import GOAL, HEXES, STAGES_PER_SHIP, Ground, Island, Job, flood, name_of, order, refuse
+from .engine import (
+    FIELD_FOOD,
+    FIELD_TIMBER,
+    GOAL,
+    HEXES,
+    HOUSE_TIMBER,
+    STAGE_STONE,
+    STAGE_TIMBER,
+    STAGES_PER_SHIP,
+    Built,
+    Ground,
+    Island,
+    Job,
+    flood,
+    name_of,
+    order,
+    refuse,
+)
 from .env import Neapholm
 from .picture import night_sea
 from .scene import DAY_SEA, paint
@@ -30,6 +47,7 @@ CONTENT_TYPES = {
 }
 REACH = 12
 DARK = 0.82
+SOON = 3
 RISING, STANDING, FALLING = 20, 10, 14
 
 
@@ -62,6 +80,53 @@ def ahead(island: Island) -> str:
     return " ".join([*lost, f"Nobody new: {reason}."])
 
 
+def next_goal(island: Island) -> str:
+    """One thing worth doing next, for somebody who plays for the first time. It is advice, not a rule."""
+    if island.over:
+        return ""
+    fields = sum(t.built is Built.FIELD for t in island.tiles.values())
+    income = fields * FIELD_FOOD
+    danger, at_risk = _first_danger(island)
+    warning = f"keep the tide of night {danger} away from {at_risk}. A ring of dykes does it."
+    house, field = f"A house costs {HOUSE_TIMBER} timber.", f"A field costs {FIELD_TIMBER} timber."
+    if at_risk and danger - island.night <= SOON:
+        return warning
+    if island.food + SOON * (income - island.hands) < 0:
+        return f"more food, before people leave. {field}"
+    if island.stages < STAGES_PER_SHIP:
+        cost = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
+        return (
+            f"light the lamp. {STAGES_PER_SHIP} stages, each {cost} ({island.stages} of {STAGES_PER_SHIP})."
+        )
+    if island.timber == 0:
+        return "timber for the lamp. It burns 1 a night."
+    if island.hands >= GOAL:
+        return (
+            warning if at_risk else f"keep all {island.hands} fed and dry until night {len(island.nights)}."
+        )
+    if island.beds <= island.hands:
+        return f"a bed for the next settler. {house}"
+    if income <= island.hands:
+        return f"food for the next settler. {field}"
+    return warning if at_risk else f"room for {GOAL - island.hands} more people: beds, fields and dykes."
+
+
+def _first_danger(island: Island) -> tuple[int, str]:
+    """The first night whose tide would reach a building as things stand, and what it would reach."""
+    for number in range(island.night, len(island.nights)):
+        wet = flood(island.tiles, island.nights[number].tide)
+        built = [(island.tiles[at].built, at) for at in HEXES if at in wet]
+        found = [
+            f"the {'lighthouse' if kind is Built.TOWER else kind} at {name_of(at)}"
+            for kind, at in built
+            if kind not in (Built.NOTHING, Built.DYKE)
+        ]
+        if found:
+            more = f" and {len(found) - 1} more" if len(found) > 1 else ""
+            return number + 1, found[0] + more
+    return 0, ""
+
+
 def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
     """Everything the page shows. Nothing in this game is hidden."""
     island = game.island
@@ -82,6 +147,7 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "jobs": jobs,
         "covered": covered,
         "ahead": ahead(island),
+        "next": next_goal(island),
         "scene": picture_of(island),
     }
 
