@@ -58,6 +58,7 @@ The server listens on 127.0.0.1 only, runs one shared game and refuses requests 
 | `POST /api/step` with `{"name": "up", "player": 0}` | `{"state": ..., "changed": true}` |
 | `POST /api/reset` | The starting state |
 | `GET /api/frame.png` | The state as a picture |
+| `GET /api/level` | The title and author from the level file, empty for level 1 |
 | `GET /api/attempts` | The shortest win, and each model's best posted win with its states and note |
 
 ```bash

@@ -9,7 +9,7 @@ from carrot_count_sheep.__main__ import parse_moves, play
 from carrot_count_sheep.attempts import SHORTEST_WIN, comparison, winning_try
 from carrot_count_sheep.engine import move, parse_level
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
-from carrot_count_sheep.server import GameServer
+from carrot_count_sheep.server import GameServer, credits
 
 from interfaces.environment import Action, Status
 from interfaces.rollout import Replay, ReplayStep
@@ -174,6 +174,16 @@ def test_another_level_is_not_compared_with_the_first(tmp_path):
         assert json.loads(connection.getresponse().read()) == {"shortest": None, "models": []}
         connection.close()
         thread.join()
+
+
+def test_a_level_file_can_name_its_title_and_author(tmp_path):
+    file = tmp_path / "level.txt"
+    file.write_text("; title = Six = Ones\n;by=ada\n; countdown=2\n@.P.\n", encoding="utf-8")
+    assert credits(file) == {"title": "Six = Ones", "by": "ada"}
+
+
+def test_level_1_keeps_the_title_of_the_page(request_page):
+    assert request_page("GET", "/api/level") == (200, {"title": "", "by": ""})
 
 
 def test_comparison_without_posted_attempts(tmp_path):
