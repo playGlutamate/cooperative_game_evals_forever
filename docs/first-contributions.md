@@ -6,7 +6,7 @@ pull request.
 
 ## No code
 
-**Playtest a game.** Play one [from the README](../README.md#play-the-examples) without reading its rules, then fill in a
+**Playtest a game.** Play one [from the README](../README.md#games) without reading its rules, then fill in a
 [playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml). The
 moment you got confused is the most useful part.
 
