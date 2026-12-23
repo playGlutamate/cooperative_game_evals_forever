@@ -167,3 +167,12 @@ def test_the_words_of_the_reference_pair_are_explained():
     table = (WEB / "src" / "duo.js").read_text().split("const WORDS = {", 1)[1].split("};", 1)[0]
     assert {"mine", "yours", "now", "take"} <= said
     assert said | {"root"} == set(re.findall(r"(\w+): \"", table))
+
+
+def test_the_learning_page_has_all_that_the_director_asks_of_a_clock():
+    """`learn.js` stands in for the timeline. What is missing there only shows once a browser opens the page."""
+    code = {name: (WEB / "src" / f"{name}.js").read_text() for name in ("director", "player", "learn")}
+    asked = set(re.findall(r"\btimeline\.(\w+)", code["director"] + code["player"]))
+    [given] = re.findall(r"this\.timeline = \{(.+)\};", code["learn"])
+    assert {"frame", "shared", "together"} <= asked
+    assert asked <= set(re.findall(r"(\w+):", given))
