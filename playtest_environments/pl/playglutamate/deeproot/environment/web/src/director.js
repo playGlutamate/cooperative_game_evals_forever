@@ -303,8 +303,8 @@ class Rig {
     while (lift < 4 && this.world.blocksView(add3(view.target, [0, lift, 0]))) lift++;
     if (lift) view = { ...view, target: add3(view.target, [0, lift, 0]), eye: add3(view.eye, [0, lift, 0]) };
     const d = sub3(view.eye, view.target), far = len3(d), sideways = unit3(cross3(d, [0, 1, 0]));
-    let reach = this.world.reach(view.target, view.eye);
-    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s)) + 0.25);
+    let reach = this.world.reach(view.target, view.eye, view.throughLeaves);
+    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s), view.throughLeaves) + 0.25);
     const want = clamp((reach - 0.35) / far, 0.22, 1);
     this.pull = view.shot !== this.shot ? want : want < this.pull ? mix(this.pull, want, 1 - Math.exp(-dt * 14)) : mix(this.pull, want, 1 - Math.exp(-dt * 1.6));
     this.shot = view.shot;

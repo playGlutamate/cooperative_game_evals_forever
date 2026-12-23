@@ -17,6 +17,22 @@ POLICY = (
 )
 
 
+def _assemble(data: str, policy: str) -> str:
+    """`index.html` with its styles and scripts inside, and `data` before the first script."""
+
+    def style(match: re.Match[str]) -> str:
+        return f"<style>\n{(WEB / match[1]).read_text(encoding='utf-8')}</style>"
+
+    def script(match: re.Match[str]) -> str:
+        return f"<script>\n{(WEB / match[1]).read_text(encoding='utf-8')}</script>"
+
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    page = page.replace("<head>", f"<head>\n{policy}", 1)
+    page = re.sub(r'<link rel="stylesheet" href="([\w./]+)">', style, page)
+    page = page.replace("<script src=", f"{data}\n<script src=", 1)
+    return re.sub(r'<script src="([\w./]+)"></script>', script, page)
+
+
 def build_page(film: bytes, note: str = "") -> str:
     """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
 
@@ -26,21 +42,16 @@ def build_page(film: bytes, note: str = "") -> str:
     schema = json.loads(raw).get("schema")
     if schema != "deeproot-film/1":
         raise ValueError(f"not a Deeproot film: schema {schema!r}")
-
-    def style(match: re.Match[str]) -> str:
-        return f"<style>\n{(WEB / match[1]).read_text(encoding='utf-8')}</style>"
-
-    def script(match: re.Match[str]) -> str:
-        return f"<script>\n{(WEB / match[1]).read_text(encoding='utf-8')}</script>"
-
     # Base64 has no "<", so nothing in the film can close its tag. mtime=0 keeps the page reproducible.
     packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
-    page = (WEB / "index.html").read_text(encoding="utf-8")
-    page = page.replace("<head>", f"<head>\n{POLICY}", 1)
-    page = re.sub(r'<link rel="stylesheet" href="([\w./]+)">', style, page)
     data = f'<script type="text/plain" id="film" data-note="{html.escape(note)}">{packed}</script>'
-    page = page.replace("<script src=", f"{data}\n<script src=", 1)
-    return re.sub(r'<script src="([\w./]+)"></script>', script, page)
+    return _assemble(data, POLICY)
+
+
+def build_live_page() -> str:
+    """The same page without a film. It asks the server it came from (`live.py`) for a game."""
+    policy = POLICY.replace("default-src 'none'", "default-src 'none'; connect-src 'self'")
+    return _assemble('<script type="text/plain" id="live"></script>', policy)
 
 
 def main() -> None:

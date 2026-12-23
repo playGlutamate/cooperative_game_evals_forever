@@ -26,14 +26,14 @@ class Player {
     this.cut = !options.has("every");
     this.second = 0; this.speed = 1; this.time = 0; this.frame = 0; this.playing = false;
     this.manual = null; this.sky = 1; this.ending = { name: "ending" };
-    this.#direct();
-    this.#labels();
-    this.#input();
-    this.#applyFrame(0);
+    this.direct();
+    this.labels();
+    this.input();
+    this.applyFrame(0);
     this.renderer.refresh();
   }
 
-  #direct() {
+  direct() {
     this.timeline = new Timeline(this.film, this.cut);
     this.director = new Director(this.film, this.world, this.timeline, this.calm);
     $("marks").replaceChildren(...this.film.milestones.map((m) => {
@@ -45,7 +45,7 @@ class Player {
     }));
   }
 
-  #labels() {
+  labels() {
     const { film } = this, { status, steps } = film.json.result ?? {};
     drawLogo($("logo"));
     $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.milestones.length} of 9 milestones` }[status] ?? status}`;
@@ -58,7 +58,7 @@ class Player {
   }
 
   // Moves the world to film frame `f`. Going forward a little replays the changes, with chips flying.
-  #applyFrame(f, quiet = false) {
+  applyFrame(f, quiet = false) {
     const { film, world } = this;
     if (f < this.frame || f - this.frame > 240) {
       const blocks = film.blocksAt(f), { X, Y, Z } = world;
@@ -101,7 +101,7 @@ class Player {
   advance(dt) {
     this.time += dt;
     const f = this.timeline.frame(this.second), player = this.film.playerAt(f);
-    this.#applyFrame(Math.floor(f));
+    this.applyFrame(Math.floor(f));
     const mining = this.film.mining[Math.floor(f)];
     if (mining && Math.floor(this.time * 2.4) !== Math.floor((this.time - dt) * 2.4)) {
       this.dust.chips(mining.cell, this.world.get(...mining.cell), 4, 0.6);
@@ -116,7 +116,7 @@ class Player {
 
   draw(dt = 1 / 60) {
     const { film, renderer } = this, f = this.timeline.frame(this.second), player = film.playerAt(f), whole = Math.floor(f);
-    let view = this.manual ? this.#manualView(player) : this.director.camera(this.second);
+    let view = this.manual ? this.manualView(player) : this.director.camera(this.second);
     this.world.cutAway(view.slice ?? null);
     renderer.refresh();
     const mining = film.mining[whole];
@@ -124,6 +124,7 @@ class Player {
     this.actors.keeper(player, this.time, this.time * 2.4 % 1);
     for (const mob of film.mobsAt(f)) this.actors.creature(mob, this.time);
     this.dust.draw(this.time);
+    this.decorate(renderer.dust);
     const box = this.renderer.canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 1.6);
     renderer.resize(box.width * ratio, box.height * ratio);
     // On a tall screen the whole island only fits from further away.
@@ -135,15 +136,18 @@ class Player {
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
       fade: this.calm ? 1 : smooth(0, 1.2, this.second + 0.25),
     });
-    this.#hud(whole, player, film.dayAt(f));
+    this.hud(whole, player, film.dayAt(f));
   }
 
-  #manualView(player) {
+  // Live games draw extra marks here.
+  decorate() {}
+
+  manualView(player) {
     const { turn, tilt, far } = this.manual, target = add3(player.pos, [0, 1.2, 0]);
     return { eye: add3(target, [Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)], far), target, fov: 0.85, shot: "manual", free: far > 24 };
   }
 
-  #hud(f, player, day) {
+  hud(f, player, day) {
     const { film, second, timeline } = this;
     $("clock").style.setProperty("--turn", `${(day - 0.25) * 360 - 90}deg`);
     this.hearts.forEach((row, r) => {
@@ -157,7 +161,7 @@ class Player {
     if (document.activeElement !== $("scrub") || this.playing) $("scrub").value = done * 10;
     $("scrub").style.setProperty("--done", `${done}%`);
     for (const li of $("marks").children) li.classList.toggle("done", li.dataset.frame <= f && !li.classList.contains("last"));
-    this.#bag(film.inventories[f], player.held);
+    this.showBag(film.inventories[f], player.held);
     const over = film.bloomFrame === Infinity && second > timeline.at[film.count] + 0.6;
     const card = over ? this.ending : film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < (m.name === "bloom" ? Infinity : Math.min(s + 3.4, s < timeline.second(film.bloomFrame) ? timeline.second(film.bloomFrame) - 0.6 : Infinity)); });
     const late = card?.name === "bloom" && second > timeline.second(card.frame) + 4 && second < timeline.length - HOLD + 0.5;
@@ -177,14 +181,14 @@ class Player {
     if (!card) this.card = null;
   }
 
-  #bag(bag, held) {
+  showBag(bag, held) {
     if (bag === this.bag && held === this.heldBefore) return;
     this.bag = bag; this.heldBefore = held; this.icons ??= new Map();
     $("bag").replaceChildren(...Object.entries(bag).filter(([, count]) => count > 0).map(([name, count]) => {
       const li = document.createElement("li"), icon = document.createElement("canvas"), label = document.createElement("b");
       if (!this.icons.has(name)) { const c = document.createElement("canvas"); drawIcon(c, name, this.renderer.tiles); this.icons.set(name, c); }
       icon.width = icon.height = 32; icon.getContext("2d").drawImage(this.icons.get(name), 0, 0);
-      label.textContent = count > 1 ? count : ""; li.title = `${name.replaceAll("_", " ")}: ${count}`; li.classList.toggle("held", name === held);
+      label.textContent = count > 1 ? count : ""; li.dataset.item = name; li.title = `${name.replaceAll("_", " ")}: ${count}`; li.classList.toggle("held", name === held);
       li.append(icon, label);
       return li;
     }));
@@ -195,7 +199,7 @@ class Player {
     const goal = clamp(second, 0, this.timeline.length);
     this.dust.clear();
     this.second = Math.max(0, goal - warm);
-    this.#applyFrame(Math.floor(this.timeline.frame(this.second)), true);
+    this.applyFrame(Math.floor(this.timeline.frame(this.second)), true);
     this.renderer.refresh();
     const steps = Math.ceil((goal - this.second) * 30);
     for (let i = 0; i < steps; i++) { this.second = Math.min(goal, this.second + 1 / 30); this.advance(1 / 30); }
@@ -220,7 +224,7 @@ class Player {
     if (this.playing) this.idle = setTimeout(() => document.body.classList.add("idle"), 2800);
   }
 
-  #input() {
+  input() {
     const view = $("view"), fingers = new Map();
     let pinch = 0;
     const take = () => {
@@ -252,7 +256,7 @@ class Player {
       play: () => this.play(), begin: () => this.play(true),
       director: () => { this.manual = null; $("director").setAttribute("aria-pressed", "true"); },
       length: () => {
-        const f = this.timeline.frame(this.second); this.cut = !this.cut; this.#direct(); this.seek(this.timeline.second(f), 0);
+        const f = this.timeline.frame(this.second); this.cut = !this.cut; this.direct(); this.seek(this.timeline.second(f), 0);
         $("length").textContent = this.cut ? "Short cut" : "Every step";
       },
       speed: () => { this.speed = speeds[(speeds.indexOf(this.speed) + 1) % speeds.length]; $("speed").textContent = `${this.speed}×`; },
@@ -311,31 +315,4 @@ function drawLogo(canvas) {
     if (y === 6) for (let k = 0, at = X; k < hash2(X, 9) * 6; k++) { g.fillStyle = k < 2 ? "#8d5c43" : "#5f4256"; if (hash2(X, k, 4) < 0.3) at += hash2(X, k) < 0.5 ? 1 : -1; g.fillRect(at, 8 + k, 1, 1); }
   })));
   g.fillStyle = "#b9ea7c"; g.fillRect(43, 0, 1, 1); g.fillRect(45, 0, 1, 1);
-}
-
-async function begin(load) {
-  try {
-    const film = await load();
-    $("empty").hidden = true;
-    const player = new Player(film);
-    window.deeproot = player;
-    if (options.has("bare")) document.body.classList.add("idle");
-    if (options.has("at")) { $("opening").hidden = true; player.seek(Number(options.get("at"))); player.draw(); }
-    if (!options.has("still")) { player.run(); if (options.has("play")) player.play(true); }
-    document.documentElement.dataset.ready = "yes";
-  } catch (error) {
-    $("empty").hidden = false; $("opening").hidden = true;
-    $("problem").textContent = error.message;
-    console.error(error);
-  }
-}
-
-const packed = $("film");
-if (packed) begin(() => unpackFilm(packed.textContent));
-else {
-  $("empty").hidden = false; $("opening").hidden = true;
-  const open = async (file) => file && begin(async () => readFilmBytes(new Uint8Array(await file.arrayBuffer())));
-  $("file").addEventListener("change", (e) => open(e.target.files[0]));
-  addEventListener("dragover", (e) => e.preventDefault());
-  addEventListener("drop", (e) => { e.preventDefault(); if (packed || window.deeproot) return; open(e.dataTransfer.files[0]); });
 }
