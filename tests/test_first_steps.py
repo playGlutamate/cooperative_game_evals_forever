@@ -112,6 +112,17 @@ def test_docker_missing_and_docker_stopped_are_told_apart(monkeypatch):
     assert "usermod" in doctor._docker().fix
 
 
+@pytest.mark.parametrize(("answer", "ok"), [(b"linux 29.1.0\n", True), (b"windows 29.1.0\n", False)])
+def test_docker_must_run_linux_containers(monkeypatch, answer, ok):
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/docker")
+    monkeypatch.setattr(
+        doctor, "docker", lambda *words, **options: subprocess.CompletedProcess(words, 0, answer)
+    )
+    need = doctor._docker()
+    assert need.ok is ok
+    assert need.detail == "29.1.0" if ok else "Switch to Linux containers" in need.fix
+
+
 @pytest.mark.parametrize(
     ("printed", "ok"),
     [

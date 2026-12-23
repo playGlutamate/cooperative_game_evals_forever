@@ -9,6 +9,7 @@ for rollout in load_catalog().select(capability="interactive_rule_discovery", mo
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import tomllib
@@ -374,6 +375,21 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
     return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
 
 
+def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Check:
+    """A verdict may not claim more than the game it comes with. A match is told from player 1's side."""
+    won = replay.outcome is Status.WON
+    if not verdict.passed:
+        fits, claim = True, "failed"  # A game can be won and still break another rule of the task.
+    elif competitive:
+        # A match that ends because a player stopped has a winner, but its game is still being played.
+        fits = verdict.winner == 0 if won else replay.outcome is Status.PLAYING or verdict.winner != 0
+        claim = "a draw" if verdict.winner is None else f"player {verdict.winner + 1} won"
+    else:
+        fits, claim = won, "passed"
+    detail = "" if fits else f"the verdict says {claim}, but the replay ends as {replay.outcome.value}"
+    return Check("verdict agrees with the replay", fits, detail)
+
+
 def check_rollout(folder: Path, task: Task) -> list[Check]:
     leaks = scan_private(folder)
     checks = [Check("no private data", not leaks, "; ".join(leaks))]
@@ -416,6 +432,8 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
     checks.append(Check("has_replay is accurate", record.has_replay == replay.is_file()))
     if record.has_replay and replay.is_file():
         checks += check_replay(replay, task.id.rpartition("/")[0])
+        with contextlib.suppress(*BAD_DATA):  # An unreadable replay is reported above.
+            checks.append(check_outcome(load_replay(replay), record.verdict, competitive=task.competitive))
     return checks
 
 

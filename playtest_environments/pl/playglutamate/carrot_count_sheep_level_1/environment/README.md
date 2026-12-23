@@ -28,7 +28,7 @@ After a win, the page ranks your moves beside the shortest solution and every mo
 
 | Action | Keyboard | Mouse or touch | API name |
 |---|---|---|---|
-| Move | Arrow keys or WASD | Click a tile directly above, below, left or right of the carrot | `up` `down` `left` `right` |
+| Move | Arrow keys or WASD | Click a tile directly above, below, left or right of the carrot, or swipe on the board | `up` `down` `left` `right` |
 | Undo | Z | Undo button | `undo` |
 | Restart | R | Restart button | `restart` |
 
