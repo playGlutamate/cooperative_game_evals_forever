@@ -33,6 +33,10 @@
           <h2>Take your stations</h2>
           <p class="quiet">All four must be taken. With fewer than four people, some take two.</p>
           <div id="seats"></div>
+          <label id="which">Cave <select id="cave">
+            <option value="the_cave">The Cave: three decoys, and a beast asleep in the middle</option>
+            <option value="the_kettle">The Kettle: no decoys, but vents that roar</option>
+          </select></label>
           <button id="start" class="main" type="button">Dive</button>
           <details>
             <summary>How it works</summary>
@@ -62,7 +66,7 @@
           <article data-station="chart">
             <h2>Chart</h2>
             <canvas></canvas>
-            <p class="key"><b>D</b> diver, <b>L</b> the beast's lair, <b>E</b> the way out</p>
+            <p class="key"><b>D</b> diver, <b>L</b> the beast's lair, <b>E</b> the way out, <b>V</b> a vent</p>
             <p class="says"></p>
             <div class="controls" id="decoys"></div>
             <button class="ready main" type="button">Ready</button>

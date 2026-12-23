@@ -152,6 +152,7 @@ export function drawChart(ctx, width, screen, picked, marks, notes = null) {
   badge(screen.lair, "L", "#8d1f3c");
   badge(screen.exit, "E", "#0b6b86");
   screen.divers.forEach((diver) => badge(diver, "D", "#1d7a4c"));
+  (screen.vents ?? []).forEach((vent) => badge(vent, "V", "#c05a12"));
   ctx.strokeStyle = "#d81e4a";
   ctx.lineWidth = Math.max(2, cell * 0.14);
   for (const key of marks) {

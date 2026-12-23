@@ -11,10 +11,11 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
-from hush.engine import DIRECTIONS, GEARS, PING_RADIUS, Dive, Gear, Outcome, Station, begin, load_level
-from hush.env import STATIONS, THE_CAVE, RefusedError, dive_to_json, order, read_course
+from hush.engine import DIRECTIONS, GEARS, PING_RADIUS, Dive, Gear, Outcome, Station
+from hush.env import STATIONS, RefusedError, dive_to_json, order, read_course
 from hush.screens import bearing, felt, screen
 
+from crew.cave import CAVES, THE_LAIR, Cave
 from crew.words import only_known_words
 from interfaces.serialization import JsonObject
 
@@ -23,6 +24,7 @@ NAME_LIMIT = 16
 MESSAGE_LIMIT = 200
 CHAT_KEPT = 60
 AGENT_LINES = 3  # what an agent may say in one round
+ROARED = "The vents ROARED. The whole cave shook."
 AWAY_AFTER = 20.0  # seconds without a sign of life, after which others may take the stations
 
 
@@ -56,7 +58,8 @@ class Room:
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._level = load_level(THE_CAVE)
+        self._cave: Cave = THE_LAIR
+        self._level = self._cave.level
         self._people: dict[str, Person] = {}
         self._seats: dict[Station, str | None] = dict.fromkeys(STATIONS)
         self._chat: list[JsonObject] = []
@@ -67,9 +70,9 @@ class Room:
         self._clear()
 
     def _clear(self) -> None:
-        self._dive: Dive = begin(self._level)
+        self._dive: Dive = self._cave.begin()
         self._plan = Plan()
-        self._story: list[JsonObject] = [{"state": dive_to_json(self._level, self._dive), "said": []}]
+        self._story: list[JsonObject] = [{"state": self._state(), "said": []}]
         self._said: list[JsonObject] = []
         self._bump: str | None = None
 
@@ -159,8 +162,10 @@ class Room:
         del self._people[token]
         self._changed()
 
-    def start(self, token: str) -> None:
-        """Begin a dive, also after the last one."""
+    def start(self, token: str, cave: object = None) -> None:
+        """Begin a dive, also after the last one. Without the name of a cave it is the last one again."""
+        if cave is not None and (not isinstance(cave, str) or cave not in CAVES):
+            raise RoomError("There is no such cave.")
         if self._phase == "dive":
             raise RoomError("The dive has begun.")
         if token not in self._seats.values():
@@ -168,6 +173,9 @@ class Room:
         if empty := [s.value for s in STATIONS if self._seats[s] is None]:
             names = ", ".join(empty)
             raise RoomError(f"Nobody is at: {names}. One person can take several stations.")
+        if isinstance(cave, str):
+            self._cave = CAVES[cave]
+            self._level = self._cave.level
         self._phase = "dive"
         self._clear()
         self._let_agents_speak()
@@ -276,8 +284,8 @@ class Room:
         dive = order(self._level, self._dive, "listen")
         dive = order(self._level, dive, f"decoy_{plan.decoy}" if plan.decoy else "hold")
         dive = order(self._level, dive, plan.gear.value)
-        self._dive = order(self._level, dive, "steer", {"course": list(plan.course)})
-        self._story.append({"state": dive_to_json(self._level, self._dive), "said": self._said})
+        self._dive = self._cave.steer(dive, plan.course)
+        self._story.append({"state": self._state(), "said": self._said})
         self._said = []
         self._let_agents_speak()
         # The submarine stopped before the step that hit the rock.
@@ -325,13 +333,22 @@ class Room:
                 "ready": [s.value for s in STATIONS if s in self._plan.ready],
                 "rescued": self._dive.rescued,  # nobody aboard could miss it
                 "divers": len(self._level.divers),
-                "felt": felt(self._dive),
-                "events": list(self._dive.events),
+                "felt": [*felt(self._dive), *([ROARED] if self._roared() else [])],
+                "events": [*self._dive.events, *(["roar"] if self._roared() else [])],
                 "screens": {s.value: self._screen(s) for s in mine},
             }
         if self._phase == "over":
             view["outcome"] = self._dive.outcome.value
         return view
+
+    def _roared(self) -> bool:
+        return any(sound.source == "vent" for sound in self._dive.sounds)
+
+    def _state(self) -> JsonObject:
+        state = dive_to_json(self._level, self._dive)
+        if self._cave.vents:
+            state["vents"] = [list(cell) for cell in self._cave.vents]
+        return state
 
     def story(self) -> list[JsonObject]:
         """Every state of the dive that has ended, and what was said before each. Never during a dive."""
@@ -353,6 +370,7 @@ class Room:
                     "exit": list(self._level.exit),
                     "decoys": dive.decoys,
                     "decoy": plan.decoy,
+                    "vents": [list(cell) for cell in self._cave.vents],
                 }
             case Station.ENGINE:
                 return {
@@ -364,7 +382,12 @@ class Room:
                         {"name": g.value, "steps": s.steps, "loudness": s.loudness, "battery": s.battery}
                         for g, s in GEARS.items()
                     ],
-                    "sounds": [{"source": s.source, "loudness": s.loudness} for s in dive.sounds],
+                    "sounds": [
+                        {"source": s.source, "loudness": s.loudness}
+                        for s in dive.sounds
+                        if s.source != "vent"
+                    ],
+                    "roar": self._cave.next_roar(dive),
                 }
             case Station.HELM:
                 x, y = dive.sub

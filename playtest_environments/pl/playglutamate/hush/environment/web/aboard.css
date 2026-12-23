@@ -11,9 +11,11 @@
 #pick { max-width: 44rem; margin: 8vh auto 0; }
 #pick > h2 { color: var(--text); font-size: 1.6rem; letter-spacing: 0; text-transform: none; }
 #pick > p { color: var(--quiet); }
-#posts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 1rem 0; }
-#posts button { display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem 1rem; border-left: 4px solid var(--colour); text-align: left; }
-#posts b { color: var(--colour); font-size: 1.15rem; }
+#caves, #posts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 1rem 0; }
+#caves button, #posts button { display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem 1rem; border-left: 4px solid var(--colour); text-align: left; }
+#caves [aria-pressed="true"] { background: #1b4a5e; border-color: #ffc93d; color: inherit; }
+#caves { --colour: #ffc93d; }
+#caves b, #posts b { color: var(--colour); font-size: 1.15rem; }
 #posts small { color: #ffc93d; }
 #pick details { margin-bottom: 1rem; color: var(--quiet); }
 #pick summary { cursor: pointer; }
@@ -42,6 +44,8 @@
 #mates h3 { margin: 0; color: var(--colour); font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; }
 #mates article p { flex: 1; margin: 0.3rem 0 0.5rem; font-size: 1.05rem; }
 #mates .speaking { background: #123343; }
+
+#mates .urgent { background: #5a3208; border-color: var(--engine); }
 
 #after { text-align: center; }
 #after canvas { max-height: 65dvh; object-fit: contain; }
@@ -104,5 +108,5 @@
   #post[data-station="chart"] canvas { width: min(100%, 88dvh); }
 }
 @media (max-width: 420px) {
-  #posts { grid-template-columns: minmax(0, 1fr); }
+  #caves, #posts { grid-template-columns: minmax(0, 1fr); }
 }

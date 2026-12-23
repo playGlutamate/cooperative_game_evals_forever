@@ -198,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "/api/sit": lambda: room.sit(token, station),
             "/api/give": lambda: room.give(token, station, data.get("to")),
-            "/api/start": lambda: room.start(token),
+            "/api/start": lambda: room.start(token, data.get("cave")),
             "/api/say": lambda: room.say(token, data.get("text")),
             "/api/ping": lambda: room.ping(token),
             "/api/plan": lambda: room.plan(token, station, data.get("value")),

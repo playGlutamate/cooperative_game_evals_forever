@@ -46,6 +46,7 @@ OFFSET = re.compile(r"\bIt is ((?:\d+ (?:left|right|up|down)(?: and )?)+|right h
 STEPS_LEFT = re.compile(r"\b(\d+) steps to go")
 COURSE = re.compile(r"\bHelm: ([a-z, ]+)")
 NAMED = re.compile(r"\b(left|right|up|down)\b")
+ROAR = re.compile(r"\bvents roar (?:in (\d+)|NOW)")
 PART = re.compile(r"(\d+) (left|right|up|down)")
 
 
@@ -156,8 +157,11 @@ class Chart(Mate):
         self._told: set[Cell] = set()  # what this mate has told
         self._beast: Cell | None = None
         self._first = True
+        self._roar: int | None = None  # in how many rounds, as Engine said last
 
     def hear(self, line: Line) -> None:
+        if found := ROAR.search(line.text):
+            self._roar = int(found[1] or 0)
         if at := said_position(line.text):
             self.at = at
             if found := ROCK.search(line.text):
@@ -182,6 +186,10 @@ class Chart(Mate):
             self._first = False
             x, y = screen["exit"]
             less.append(f"I have {len(screen['divers'])} divers, and the way out at ({x},{y}).")
+        # Engine speaks last in a round, so what it said is one round old by now.
+        if screen["vents"] and (self._roar is None or self._roar == 1):
+            cells = together(f"({x},{y})" for x, y in screen["vents"])
+            first.append(f"The vents are at {cells}.")
         if self._beast:
             home = ", its lair" if list(self._beast) == screen["lair"] else ""
             less.append(f"The beast is at ({self._beast[0]},{self._beast[1]}){home}.")
@@ -297,9 +305,13 @@ class Engine(Mate):
     def report(self, screen: JsonObject) -> str:
         return f"Air for {screen['air']} rounds, battery {screen['battery']}, hull {screen['hull']} of 2."
 
+    def call(self, screen: JsonObject) -> str:
+        """What the player's own station says by itself: the gauges, and when the vents roar."""
+        return " ".join(filter(None, [self._vents(screen), self.report(screen)]))
+
     def advise(self, screen: JsonObject) -> str:
         """Sets what Chart and Sonar said against the gauges."""
-        said = [self.report(screen)]
+        said = [self._vents(screen), self.report(screen)]
         if self._steps:
             rounds = -(-self._steps // GEARS[Gear.CRUISE].steps)
             said.append(f"Cruising there takes {rounds}.")
@@ -309,6 +321,13 @@ class Engine(Mate):
             loud = f"The beast is {away} away, and {Gear.CRUISE} carries {GEARS[Gear.CRUISE].loudness}."
             said.append(loud if away else "The beast is right on top of us!")
         return " ".join(filter(None, said))
+
+    def _vents(self, screen: JsonObject) -> str:
+        if screen["roar"] is None:
+            return ""
+        if not screen["roar"]:
+            return f"The vents roar NOW, {DECOY_LOUDNESS} loud. Be noisy this round!"
+        return f"The vents roar in {screen['roar']} round{'' if screen['roar'] == 1 else 's'}."
 
     def _doubt(self, screen: JsonObject, rounds: int) -> str:
         """Said only when it is certain. The real way is never shorter than the one on the chart."""

@@ -20,6 +20,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let leave = () => {};
 let post = "helm";
+let cave = "the_cave";
 let view = null;
 let course = [];
 let busy = false;
@@ -146,6 +147,7 @@ function hear(orders, plan, next) {
   if (plan === null || plan.length) sound("engine", { steps: 3 });
   if (orders.decoy) sound("decoy", { delay: 0.1 });
   const events = next.events ?? [];
+  if (events.includes("roar")) sound("vent", { delay: 0.1 });
   if (events.includes("bump")) sound("bump", { delay: 0.5 });
   if (events.includes("rescue")) sound("winch", { delay: 0.4 });
   if (events.includes("wakes")) sound("wakes", { delay: 0.9 });
@@ -186,6 +188,7 @@ async function speak() {
     $("#hint").textContent = hint();
     document.querySelectorAll("#mates article").forEach((box) => {
       box.classList.toggle("speaking", box.dataset.station === station);
+      if (box.dataset.station === "engine") box.classList.toggle("urgent", /\bNOW\b/.test(lines.engine));
       if (box.dataset.station === station) box.querySelector("p").textContent = text;
     });
     if (station !== post) await wait(stillness.matches ? 0 : LINE_MS);
@@ -227,6 +230,7 @@ function mate(station) {
 function controls(station) {
   const { orders } = view;
   if (station === "sonar") return [button("Ping", () => ask("ping"), { disabled: orders.pinged, key: "P" })];
+  if (station === "chart" && orders.decoys === null) return post === "chart" ? arrows() : [];
   if (station === "chart") {
     const shots = Object.entries(ARROWS).map(([name, arrow]) => button(arrow, () => ask("decoy", orders.decoy === name ? null : name), {
       pressed: orders.decoy === name, disabled: !orders.decoys, label: `Decoy ${name}`,
@@ -275,7 +279,7 @@ async function start(station) {
   $("#trouble").textContent = "The crew comes aboard…";
   $("#pick").inert = true;
   try {
-    view = await send("start", station);
+    view = await send("start", { station, cave });
   } catch (error) {
     $("#trouble").textContent = `The dive could not start: ${error.message}`;
     return;
@@ -307,7 +311,7 @@ async function replay() {
   const { story } = await send("story");
   for (const [i, { state, said }] of story.entries()) {
     if (mine !== playing) return;
-    const told = said.filter(({ name, text }) => name === "Sonar" || (name === NAMES[post] && text.endsWith("!")));
+    const told = said.filter(({ name, text }) => name === "Sonar" || (name === "Engine" && text.includes("roar NOW")) || (name === NAMES[post] && text.endsWith("!")));
     $("#said").replaceChildren(...told.map(({ name, text }) => {
       const line = element("p");
       line.append(element("b", name === NAMES[post] ? "You: " : `${name}: `), text);
@@ -315,6 +319,7 @@ async function replay() {
     }));
     if (i) {
       sound("engine", { steps: Math.max(1, state.sub_path.length - 1) });
+      if (state.sounds.some(({ source }) => source === "vent")) sound("vent");
       if (state.events.includes("rescue")) sound("winch", { delay: 0.5 });
       if (state.events.includes("bite")) sound("bite", { delay: REPLAY_MS / 1000 - 0.4 });
     }
@@ -386,6 +391,10 @@ export function board(back) {
     playing += 1;
     document.querySelector("#aboard").hidden = true;
     leave();
+  }));
+  document.querySelectorAll("#caves button").forEach((b, _, all) => (b.onclick = () => {
+    cave = b.dataset.cave;
+    all.forEach((other) => other.setAttribute("aria-pressed", String(other === b)));
   }));
   $("#run").onclick = go;
   $("#once-more").onclick = () => start(post);

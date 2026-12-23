@@ -15,7 +15,7 @@ NAMES = {Station.SONAR: "Sonar", Station.CHART: "Chart", Station.ENGINE: "Engine
 class Alone:
     """The player has one station. For the other three they ask, and the mates there answer."""
 
-    def __init__(self, station: object) -> None:
+    def __init__(self, station: object, cave: object = None) -> None:
         if not isinstance(station, str) or station not in tuple(Station):
             raise RoomError("There is no such station.")
         self.mine = Station(station)
@@ -25,7 +25,7 @@ class Alone:
         self._keys = {s: self.room.join(NAMES[s]) for s in STATIONS}
         for place, key in self._keys.items():
             self.room.sit(key, place.value)
-        self.room.start(self._keys[self.mine])
+        self.room.start(self._keys[self.mine], cave)
         self._stay = False
         self._brief()
 
@@ -123,7 +123,7 @@ class Alone:
         return {
             "pinged": sonar["pinged"],
             "decoy": chart["decoy"],
-            "decoys": chart["decoys"],
+            "decoys": None if chart["vents"] else chart["decoys"],  # none to be had, not none left
             "gear": engine["gear"],
             # Which buttons work, and not the number behind it: that is for Engine to say.
             "gears": [g["name"] for g in engine["gears"] if g["battery"] <= engine["battery"]],
@@ -148,7 +148,7 @@ class Alone:
         self._way()
         engine = self._screen(Station.ENGINE)
         mine = self.mine is Station.ENGINE
-        self._say(Station.ENGINE, self._engine.report(engine) if mine else self._engine.advise(engine))
+        self._say(Station.ENGINE, self._engine.call(engine) if mine else self._engine.advise(engine))
 
     def _way(self) -> None:
         if self.mine is not Station.CHART:
