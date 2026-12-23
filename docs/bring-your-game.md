@@ -104,15 +104,12 @@ class Tray:
 
 from __future__ import annotations
 
-import io
-
 from interfaces import Action, GameEnvironment, Status, StepResult
 from interfaces.serialization import JsonObject
 
 from .tray import Tray
 
 WAYS = {"up": "N", "down": "S", "left": "W", "right": "E"}
-TILE = 48
 
 
 class MarbleTray(GameEnvironment):
@@ -152,21 +149,19 @@ class MarbleTray(GameEnvironment):
         return tuple(WAYS)
 
     def render_png(self) -> bytes:
-        # Imported here, so that containers can play without Pillow.
-        from PIL import Image, ImageDraw
+        # Imported here, because the containers have nothing to draw with.
+        from core.brush import Board
 
-        picture = Image.new("RGB", (9 * TILE, 6 * TILE), "#c99a66")
-        draw = ImageDraw.Draw(picture)
+        board = Board(9, 6, "#c99a66")
         for r, c in self._tray.walls:
-            draw.rectangle((c * TILE, r * TILE, (c + 1) * TILE, (r + 1) * TILE), "#6b4423")
+            board.box(c, r, 1, 1, "#6b4423")
         for r, c in self._tray.cups:
-            draw.ellipse((c * TILE + 3, r * TILE + 3, (c + 1) * TILE - 3, (r + 1) * TILE - 3), "#3d2614")
+            board.circle(c, r, 0.42, "#3d2614")
         for name, colour in (("a", "#4fb3ff"), ("b", "#ff7a59")):
             r, c = self._tray.balls[name]
-            draw.ellipse((c * TILE + 9, r * TILE + 9, (c + 1) * TILE - 9, (r + 1) * TILE - 9), colour)
-        out = io.BytesIO()
-        picture.save(out, "PNG")
-        return out.getvalue()
+            board.circle(c, r, 0.3, colour)
+            board.circle(c - 0.1, r - 0.1, 0.07, "#ffffffb0")
+        return board.png()
 ```
 
 If your game can be lost, `status` also has to return `Status.LOST` when it is over and not won. Ours cannot.
