@@ -7,13 +7,25 @@ An original block-survival game: seeded worlds, no display needed, Python's stan
 for still pictures. The idea owes a debt to METR's Minecraft Bot tasks; the game, its rules and its creatures are
 our own.
 
+![A bot fights the worm underground, then the tree blooms](../../../../../docs/media/games/deeproot.webp)
+
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
-uv run python playtest_environments/pl/playglutamate/deeproot/environment/play.py bench
-uv run python playtest_environments/pl/playglutamate/deeproot/environment/play.py replay actions.json --seed 3 --film film.json --png end.png
+uv run python -m core.cli play deeproot            # play it in the browser, in 3D
+uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to win
+uv run python -m core.cli train deeproot           # train one yourself, in about four minutes
 ```
 
 **[GAME.md](GAME.md) has the goal, the rules and the interface for programs.** In short: nine milestones in a fixed
 order, from the first log to the bloom, one life, and 12,000 steps. Only the last one wins.
+
+For programs, without a page:
+
+```bash
+uv run python playtest_environments/pl/playglutamate/deeproot/environment/play.py bench
+uv run python playtest_environments/pl/playglutamate/deeproot/environment/play.py replay actions.json --seed 3 --film film.json --png end.png
+```
 
 **Speed**, measured with `play.py bench` on one core of a cloud machine: about 18,000 steps a second with new
 worlds included, and about 40,000 observations a second. A bot's own thinking comes on top.
