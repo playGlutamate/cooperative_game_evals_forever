@@ -12,7 +12,9 @@
 community and contributors do not edit the same files.
 
 A **harness** is what runs the model: `core/agent.py` or `core/openai_agent.py`. `core/harness.py` says what a new one
-must do. Every record names its harness, and results from different ones are never added up. See [models](models.md).
+must do. Agents
+from outside join through `core/outside.py`. They are not isolated, so their harness starts with `outside-` and their
+results have a table of their own. Every record names its harness, and results from different ones are never added up. See [models](models.md).
 
 ## Environments, tasks, benchmarks
 

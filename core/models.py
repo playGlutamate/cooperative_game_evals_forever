@@ -16,6 +16,8 @@ from core.errors import UsageError
 from interfaces import CLAUDE_HARNESS, PlayerModel
 
 OPENAI_HARNESS = "openai-chat"
+# Agents with tools of their own. Not isolated, so never compared with the harnesses above.
+OUTSIDE = "outside-"
 PREFIXES = {"claude": CLAUDE_HARNESS, "openai": OPENAI_HARNESS}
 OPENAI_URL = "https://api.openai.com/v1"
 
@@ -57,6 +59,18 @@ def refuse_unknown_family(typed: Iterable[str]) -> None:
                 f"{name!r} does not look like a Claude model. For a server that speaks the OpenAI API, write "
                 f"openai:{name} (see docs/models.md). If it really is a Claude model, write claude:{name}"
             )
+
+
+def outside_seat(agent: str, model: str) -> PlayerModel:
+    """What an outside agent runs is only what its owner tells us."""
+    label = NOT_IN_FOLDERS.sub("-", model).strip("-")
+    if not MODEL_NAME.fullmatch(label) or VERSUS in label or TOGETHER in label:
+        raise UsageError(f"{model!r} cannot be used as a folder name")
+    return PlayerModel(label, "default", OUTSIDE + agent, model if model != label else None, "self-reported")
+
+
+def is_isolated(harness: str) -> bool:
+    return not any(name.startswith(OUTSIDE) for name in harness.split("+"))
 
 
 def harness_label(lineup: Iterable[PlayerModel]) -> str:

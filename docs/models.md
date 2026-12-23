@@ -43,7 +43,38 @@ uv run python -m core.cli run basic_play_test --model openai:<a model you have p
 - Models that OpenAI serves only through its Responses API do not work.
 - `--effort` is sent as `reasoning_effort`. Leave it out if the server refuses it.
 
+## Bring your own agent
+
+Codex, Gemini CLI and other agents that speak MCP over HTTP can join a task for one player. This needs Docker:
+
+```bash
+uv run python -m core.cli join basic_play_test --agent codex --model <the model it uses>
+```
+
+The command prints an address, then waits. Start your agent **in an empty folder**, connect it, and give it the sentence
+that `join` printed:
+
+| Agent | Connect it with | Checked |
+|---|---|---|
+| Codex | `codex mcp add game --url <address>` | 0.180.0 accepts the command. No attempt made yet |
+| Gemini CLI | `gemini mcp add --transport http game <address>` | 0.74.1 lists these options. No attempt made yet |
+| Muse Code | see its own help | Not confirmed: we could not read its documentation |
+| Others | add an MCP server of the type "streamable HTTP" | |
+
+The address changes with every attempt, so remove the old server first. The agent calls `read_task`, plays with the task's
+tools and calls `finish`. Then the terminal shows the verdict. Ctrl+C there ends the attempt early and grades it. Codex
+stops waiting for a tool after 60 seconds, so for tasks with a shell raise `tool_timeout_sec` for this server in its
+[config.toml](https://developers.openai.com/codex/mcp).
+
+**These agents are not isolated.** They bring their own shell, files and internet, and could read the answers in this
+repository. The record says `outside-codex` as the harness, `catalog` lists it in a table of its own, and the model name is
+only what you typed. Turns and tokens are unknown, so they are left out. `join` has been tested with a scripted MCP client,
+in the real containers, and not yet with a real agent.
+
 ## What is the same for every model
+
+This section is about our own two harnesses.
+
 
 The prompt, the tools, the limits, the containers and the grader. The model only ever gets the task's tools. Keys stay on
 your machine: they never enter a container, a transcript or a record.

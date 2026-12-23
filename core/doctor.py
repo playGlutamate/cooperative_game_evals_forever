@@ -218,6 +218,12 @@ def require(goal: Goal, harnesses: Collection[str] = ()) -> None:
         raise InfraError(f"this machine is not ready for that yet\n{lines}\nFor the whole list: {CLI} doctor")
 
 
+def require_package(name: str, module: str) -> None:
+    need = _package(name, module)
+    if not need.ok:
+        raise InfraError(f"{module} is not installed. Fix: {need.fix}")
+
+
 def cmd_doctor(args: argparse.Namespace) -> bool:
     """Without a goal, success means that playing works: nobody needs Docker or an account to begin."""
     reachable: list[Goal] = []

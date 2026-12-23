@@ -17,7 +17,7 @@ from core.containers import Session, Workspace, build, verify
 from core.errors import InfraError
 from core.harness import AgentRun, load
 from core.models import harness_label
-from core.tasks import Task, find_task
+from core.tasks import REPO, Task, find_task
 from interfaces import (
     AgentUsage,
     ImageContent,
@@ -108,6 +108,8 @@ class Attempt:
     transcripts: tuple[list[JsonObject], ...]
     final_messages: tuple[str, ...]
     usage: tuple[AgentUsage, ...]
+    # Set when the clock did not start with the containers, because somebody had to connect first.
+    seconds: float | None = None
 
 
 type PlayerHandler = Callable[[int, str, JsonObject], Awaitable[ToolResult]]
@@ -238,8 +240,13 @@ def check(task: Task) -> tuple[Verdict, Verdict]:
     return solved.verdict, empty.verdict
 
 
-def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tuple[RolloutRecord, Path]:
-    """Run the models and write the rollout folder. Infrastructure failures raise and record nothing."""
+def record_rollout(
+    task: Task, lineup: Sequence[PlayerModel], runs: Path, contestant: Contestant | None = None
+) -> tuple[RolloutRecord, Path]:
+    """Run the models and write the rollout folder. Infrastructure failures raise and record nothing.
+
+    `contestant` replaces our own harnesses, for an agent that comes from outside.
+    """
     model = task.matchup(p.model for p in lineup)
     started = datetime.now(UTC)
     task_hash = task.hash()
@@ -247,9 +254,10 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
     output = (runs / run_id).resolve()
     output.mkdir(parents=True)
     clock = time.monotonic()
-    result = asyncio.run(attempt(task, model_contestant(lineup), output))
+    result = asyncio.run(attempt(task, contestant or model_contestant(lineup), output))
     if task.hash() != task_hash:
         raise InfraError("the task changed while it was being attempted; run it again")
+    seconds = result.attempt.seconds
     replay = output / "verdict" / "replay.json"
     record = RolloutRecord(
         run_id=run_id,
@@ -260,7 +268,7 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
         model=model,
         effort=task.matchup(p.effort for p in lineup),
         started_at=started.isoformat(timespec="seconds"),
-        duration_sec=round(time.monotonic() - clock, 1),
+        duration_sec=round(seconds if seconds is not None else time.monotonic() - clock, 1),
         status=result.attempt.status,
         verdict=result.verdict,
         agents=result.attempt.usage,
@@ -281,6 +289,28 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
         if frames.is_dir():
             shutil.copytree(frames, folder / "frames")
     return record, folder
+
+
+def describe_outcome(record: RolloutRecord, task: Task) -> str:
+    verdict = record.verdict
+    if not task.competitive or not verdict.passed:
+        return "PASS" if verdict.passed else "fail"
+    if verdict.winner is None:
+        return "DRAW"
+    return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
+
+
+def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: bool) -> str:
+    """What to tell the person, after posting the rollout next to its task if they asked for that."""
+    lines = [
+        f"{describe_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
+        f"{record.verdict.summary}\n  {folder}"
+    ]
+    if post:
+        target = task.rollouts / record.model / record.run_id
+        shutil.copytree(folder, target)
+        lines.append(f"  posted to {target.relative_to(REPO)}")
+    return "\n".join(lines)
 
 
 def regrade(run: Path) -> RolloutRecord:

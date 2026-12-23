@@ -25,6 +25,15 @@ SYSTEM_PROMPT = (
 # Imported only when used, so that one harness does not need the other's packages.
 MODULES = {CLAUDE_HARNESS: "core.agent", OPENAI_HARNESS: "core.openai_agent"}
 
+JSON_TYPES: dict[str, type | tuple[type, ...]] = {
+    "string": str,
+    "integer": int,
+    "number": (int, float),
+    "boolean": bool,
+    "array": list,
+    "object": dict,
+}
+
 type Handler = Callable[[str, JsonObject], Awaitable[ToolResult]]
 
 
@@ -84,3 +93,26 @@ def note_result(run: AgentRun, tool: str, arguments: JsonObject, result: ToolRes
             "content": describe_content(result),
         }
     )
+
+
+def bad_arguments(spec: ToolSpec, arguments: JsonObject) -> str | None:
+    """What is wrong with a call. Small models often leave an argument out or send the wrong type."""
+    properties: JsonObject = spec.input_schema.get("properties", {})
+    for name in spec.input_schema.get("required", ()):
+        if name not in arguments:
+            return f"`{name}` is missing"
+    for name, value in arguments.items():
+        wanted = properties.get(name, {}).get("type")
+        kind = JSON_TYPES.get(wanted) if isinstance(wanted, str) else None
+        # In Python, True is also an integer.
+        if kind and (not isinstance(value, kind) or (isinstance(value, bool) and wanted != "boolean")):
+            return f"`{name}` must be of type {wanted}"
+    return None
+
+
+def refusal(tools: list[ToolSpec], name: str, arguments: JsonObject | None) -> str | None:
+    """Why a call must not reach the task, or None. Leave `arguments` out to check only the name."""
+    spec = next((t for t in tools if t.name == name), None)
+    if spec is None:
+        return f"there is no tool called {name!r}. The tools are: {', '.join(t.name for t in tools)}"
+    return None if arguments is None else bad_arguments(spec, arguments)
