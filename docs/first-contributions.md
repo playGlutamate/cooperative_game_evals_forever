@@ -11,8 +11,8 @@ pull request.
 moment you got confused is the most useful part.
 
 **Escape from HUSH.** [Take the submarine yourself](../playtest_environments/pl/playglutamate/hush/environment/README.md) and get
-all three divers out without a bite. Our scripted crew needs 17 rounds, and we do not know whether fewer is possible. Put your
-number of rounds in a playtest report, with a picture of the end.
+all three divers out without a bite. Our scripted crew needs 17 rounds. 16 is possible, and nobody can do better. Put your number
+of rounds in a playtest report, with a picture of the end.
 
 **Design a level.** Draw it in a text file, and a program proves that it can be won.
 [Here is how](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), with a puzzle to beat first.
