@@ -1,6 +1,0 @@
-# For the hall of records in the gallery and on the site. The record itself is the best file name in this folder.
-title = "The truest heart"
-unit = "units off"
-goal = "How far a comet's trail strays from a perfect heart, on average."
-better = "less"
-programs = ["search"]  # holders that are programs of ours, not people
