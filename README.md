@@ -62,9 +62,6 @@ one-hit TURBOSMAK above is Claude Opus 5.6's work.
 One self-contained level is enough, and your game stays yours: you choose the license of its art.
 **[Start with CONTRIBUTING](CONTRIBUTING.md)**.
 
-No game yet? Pick a [first contribution](docs/first-contributions.md). Some need no code: play a game and say what
-confused you, or [draw a level in a text file](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
-
 To see how the pieces fit, read the [architecture](docs/architecture.md). To see why this exists, read the
 [constitution](CONSTITUTION.md), the prompt it began as.
 
