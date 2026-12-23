@@ -1,0 +1,80 @@
+"""Command line: replay actions, then write the final state, a film or a picture. Or measure the speed."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+from deeproot.engine import DIRECTIONS, Game
+from deeproot.film import Recorder
+from interfaces.serialization import JsonObject
+
+
+def play(seed: int, actions: list[JsonObject]) -> tuple[Game, Recorder]:
+    game = Game(seed)
+    recorder = Recorder(game)
+    for action in actions:
+        if game.status != "playing":
+            break
+        game.step(str(action["name"]), action.get("args"))
+        recorder.frame()
+    return game, recorder
+
+
+def write_film(recorder: Recorder, path: Path) -> None:
+    path.write_text(json.dumps(recorder.film(), separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def bench(steps: int = 40_000) -> str:
+    """Random play, without pictures or saved states: what training pays for each step."""
+    rng = random.Random(0)
+    names = ("move", "move", "move", "mine", "mine", "attack", "place", "craft")
+    plan = [(rng.choice(names), rng.choice(list(DIRECTIONS))) for _ in range(steps)]
+    game, seed = Game(0), 0
+    start = time.perf_counter()
+    for name, way in plan:
+        if game.status != "playing":
+            seed += 1
+            game = Game(seed)
+        game.step(name, {"dir": way} if name == "move" else {})
+    alone = time.perf_counter() - start
+    start = time.perf_counter()
+    for _ in range(5000):
+        game.observe()
+    looks = 5000 / (time.perf_counter() - start)
+    return f"{steps / alone:,.0f} steps a second, new worlds included; {looks:,.0f} observations a second"
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="deeproot", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    replay = commands.add_parser("replay", help="play a JSON list of actions; `-` reads it from stdin")
+    replay.add_argument("actions")
+    replay.add_argument("--seed", type=int, default=0)
+    replay.add_argument("--film", type=Path, help="write a deeproot-film/1 file")
+    replay.add_argument("--png", type=Path, help="write a picture of the last state")
+    commands.add_parser("bench", help="measure steps a second")
+    args = parser.parse_args(argv)
+    if args.command == "bench":
+        print(bench())
+        return
+    text = sys.stdin.read() if args.actions == "-" else Path(args.actions).read_text(encoding="utf-8")
+    try:
+        game, recorder = play(args.seed, json.loads(text))
+    except (ValueError, KeyError, TypeError) as error:
+        parser.error(f"bad actions: {error}")
+    if args.film:
+        write_film(recorder, args.film)
+    if args.png:
+        from deeproot.render import render_png
+
+        args.png.write_bytes(render_png(game))
+    print(json.dumps(game.observe() | {"blocks": None}))
+
+
+if __name__ == "__main__":
+    main()
