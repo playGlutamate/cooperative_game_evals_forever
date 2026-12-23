@@ -163,21 +163,13 @@ def test_the_last_test_counts_only_until_somebody_trains_further(planned, lines,
     assert done.stdout.strip() == str(over).lower()
 
 
-def test_the_command_names_the_folder_only_if_it_must(tmp_path):
-    usual = training_page.Training(training_page.RUNS / "deeproot-training")
-    assert usual.news()["command"] == "uv run python -m core.cli train deeproot"
-    assert training_page.RUNS.parent.joinpath("AGENTS.md").is_file()
-    other = training_page.Training(tmp_path / "my bots")
-    assert other.news()["command"].endswith(f' --out "{other.folder}"')
-
-
 def test_a_page_to_share_does_not_tell_where_it_was_made(folder):
-    write(folder, START, a_round(0))
+    write(folder, START, a_round(0), {"kind": "stop", "further": f"train --out {folder}"})
     assert str(folder) not in training_page.page_of(folder)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 34)])
+@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 40)])
 def test_the_page_tells_what_the_bot_cannot_do_yet(done, rounds):
     source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
     source = source[source.index("const ENOUGH") : source.index("class Films")]

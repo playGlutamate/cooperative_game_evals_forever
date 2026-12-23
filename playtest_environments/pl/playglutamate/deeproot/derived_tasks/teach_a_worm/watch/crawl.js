@@ -62,22 +62,22 @@ function words(age, gone) {
   if (!start || !last) return;
   $("title").textContent = file ? `The worm of ${file}` : test ? "It has learned to crawl" : stopped ? `Stopped after round ${last.round}` : last.round < start.rounds ? `A worm learns to crawl: round ${last.round + 1} of ${start.rounds}` : "The last test, on new lives";
   if (test && test.score < 0.5) $("title").textContent = `Trained for ${several(last.round, "round")}`;
-  $("state").textContent = file ? "" : `${test ? "Finished" : stopped ? "The same command goes on from here" : gone ? "The trainer has stopped" : age > QUIET ? "No news for a while" : "Training now"}, ${spent((test ?? last).seconds)}, ${several(last.lives, "life").replace("lifes", "lives")} lived`;
+  $("state").textContent = file ? "" : `${test ? "Finished" : stopped ? "Stopped" : gone ? "The trainer has stopped" : age > QUIET ? "No news for a while" : "Training now"}, ${spent((test ?? last).seconds)}, ${several(last.lives, "life").replace("lifes", "lives")} lived`;
   $("learning").hidden = Boolean(file); const [from, to] = start.checks;
   $("curve-note").textContent = test ? `On ${test.lives.toLocaleString("en")} lives that nothing before has used, the best worm takes ${test.score.toFixed(2)} bites. The task asks for ${WANTED}, on hidden lives of its own.` : `After each round the worm lives the same ${to - from + 1} lives, which training never uses.`;
-  const more = Math.max(60, last.round + 40), further = $("further"), command = file ? "uv run python -m core.cli train teach_a_worm" : `${page.command} --rounds ${more}`;
-  further.hidden = !(file || test);
-  if (!further.hidden && further.dataset.command !== command) { further.dataset.command = command; further.replaceChildren(make("p", { textContent: file ? "To train a worm of your own in about a minute, and watch it:" : "To train it further, press Ctrl+C in the terminal and run:" }), make("code", { textContent: command })); }
+  const further = $("further"), command = file ? "uv run python -m core.cli train teach_a_worm" : page.further;
+  further.hidden = !command;
+  if (!further.hidden && further.dataset.command !== command) { further.dataset.command = command; further.replaceChildren(make("p", { textContent: file ? "To train a worm of your own in about a minute, and watch it:" : stopped ? "To go on from the last finished round:" : "To train it further, press Ctrl+C in the terminal and run:" }), make("code", { textContent: command })); }
 }
 
 function take(news) {
   if (news.from === 0 && page.run && page.run !== news.run) { location.reload(); return; }
-  Object.assign(page, { run: news.run, next: news.next, file: news.file, command: news.command });
+  Object.assign(page, { run: news.run, next: news.next, file: news.file });
   for (const line of news.lines) {
     if (line.kind === "start") Object.assign(page, { start: line, rounds: [], test: null });
     if (line.kind === "round") { page.rounds.push(line); page.test = null; }
     if (line.kind === "test") page.test = line;
-    page.stopped = line.kind === "stop";
+    page.stopped = line.kind === "stop"; page.further = line.further;
   }
   // Somebody trains further: the test is not the last word any more.
   if (page.test && page.rounds.at(-1).round < page.start.rounds) page.test = null;
