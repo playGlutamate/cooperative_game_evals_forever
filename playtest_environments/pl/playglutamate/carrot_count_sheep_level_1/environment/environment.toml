@@ -1,0 +1,10 @@
+schema = "cge-environment/1"
+id = "playglutamate/carrot_count_sheep_level_1"
+version = "1.0.0"
+title = "Carrot Count Sheep, level 1"
+description = "Push sheep into the pen in the order 3, 2, 1, then walk in."
+author = "playGlutamate"
+entrypoint = "carrot_count_sheep.env:CarrotCountSheepEnv"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"
+art_license = "CC-BY-NC-4.0"

@@ -1,0 +1,74 @@
+# Authoring a task
+
+A task lives at `playtest_environments/<shard>/<user>/<environment>/derived_tasks/<task>/`:
+
+```
+task/
+  task.toml            settings, checked by core/tasks.py
+  instruction.md       the prompt. {{player}} becomes 1, 2, 3...
+  session/Dockerfile   session tasks: the live game container
+  workspace/Dockerfile workspace tasks: the container the agent has a shell in
+  verifier/Dockerfile  grades the submission; the agent never sees it
+  solution/            reference solution
+rollouts/<model>/<run_id>/   recorded attempts
+README.md
+```
+
+Docker builds use the **repository root** as context. Copy `interfaces/`, any `core/` file you need and the
+environment by full path. Containers run with no network, 768 MB of memory, one CPU and 256 processes.
+Session containers also have a read-only filesystem.
+
+## task.toml
+
+```toml
+schema = "cge-task/1"
+id = "<user>/<environment>/<task>"     # must match the folders
+version = "1.0.0"
+title = "..."
+kind = "session"                       # or "workspace"
+capabilities = ["interactive_rule_discovery"]   # from taxonomy/taxonomy.toml
+
+[agent]
+players = 1
+max_turns = 100
+timeout_sec = 1800
+
+[workspace]                            # workspace tasks only
+workdir = "/workspace"
+artifacts = ["/workspace/solution.json"]
+image_tool = true                      # adds view_image(path)
+
+[verifier]
+timeout_sec = 120
+```
+
+## Session tasks
+
+Subclass `core.session.GameSession` and call `serve(session)`. Agents only get the tools it describes: no shell,
+no files. In shared games, return `wait=True` when it is not that player's turn. The runner holds the call and
+retries it after another player acts. `follow_up="tool"` makes the runner call that tool next for the same
+player and join both results. Implement `leave(player)` so a player who stops does not block the rest.
+Only add data to stdout through `serve`; log to stderr.
+
+`export()` becomes `/submission/session.json`. The verifier replays its actions from the start with its own copy
+of the engine instead of trusting a claimed result. `solution/actions.json` is a list of
+`{"player": 0, "tool": "...", "arguments": {}}`.
+
+## Workspace tasks
+
+The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are copied to `/submission/<file name>`
+and may be missing. `solution/solve.sh` runs inside the workspace from `/solution`.
+
+## Verifiers
+
+Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
+submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
+verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
+
+## Before you open a pull request
+
+```bash
+uv run python -m core.cli check <task>
+```
+
+The reference solution must pass and an empty attempt must fail.

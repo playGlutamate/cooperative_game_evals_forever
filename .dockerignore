@@ -1,0 +1,5 @@
+.git
+.venv
+runs
+**/rollouts
+**/__pycache__

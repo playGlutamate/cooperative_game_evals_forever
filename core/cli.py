@@ -1,0 +1,113 @@
+"""`python -m core.cli --help`"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+from core.containers import InfraError
+from core.probes import probe_environment, probe_sandbox
+from core.runner import check, record_rollout
+from core.tasks import ENVIRONMENTS, REPO, Task, all_tasks, benchmark_tasks, find_task
+from interfaces import Check
+
+
+def _select(name: str) -> list[Task]:
+    if name == "all":
+        return all_tasks()
+    if (REPO / "benchmarks" / f"{name}.toml").is_file():
+        return benchmark_tasks(name)
+    return [find_task(name)]
+
+
+def _report(checks: list[Check]) -> bool:
+    for item in checks:
+        print(f"{'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
+    return all(c.passed for c in checks)
+
+
+def cmd_list(args: argparse.Namespace) -> bool:
+    for task in all_tasks():
+        print(f"{task.id}  v{task.version}  {', '.join(task.capabilities)}")
+    return True
+
+
+def cmd_probe(args: argparse.Namespace) -> bool:
+    ok = True
+    for directory in sorted(p.parent for p in ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
+        print(directory.parent.relative_to(ENVIRONMENTS))
+        ok &= _report(probe_environment(directory))
+    if not args.no_docker:
+        ok &= _report(probe_sandbox())
+    return ok
+
+
+def cmd_check(args: argparse.Namespace) -> bool:
+    ok = True
+    for task in _select(args.task):
+        solved, empty = check(task)
+        ok &= _report(
+            [
+                Check(f"{task.path.name}: reference solution passes", solved.passed, solved.summary),
+                Check(f"{task.path.name}: empty attempt fails", not empty.passed, empty.summary),
+            ]
+        )
+    return ok
+
+
+def cmd_run(args: argparse.Namespace) -> bool:
+    """Exit code says whether every run finished cleanly, not whether the model won."""
+
+    def one(task: Task) -> bool:
+        try:
+            record, folder = record_rollout(task, args.model, args.effort, REPO / "runs")
+        except InfraError as error:
+            print(f"INFRA {task.id}: {error}", file=sys.stderr)
+            return False
+        outcome = "PASS" if record.verdict.passed else "fail"
+        print(
+            f"{outcome} {task.id} {args.model} {record.duration_sec}s: {record.verdict.summary}\n  {folder}"
+        )
+        if args.post:
+            target = task.rollouts / args.model / record.run_id
+            shutil.copytree(folder, target)
+            print(f"  posted to {target.relative_to(REPO)}")
+        return True
+
+    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
+        return all(list(pool.map(one, _select(args.task))))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="python -m core.cli")
+    commands = parser.add_subparsers(required=True)
+
+    listing = commands.add_parser("list", help="list every task")
+    listing.set_defaults(run=cmd_list)
+
+    probe = commands.add_parser("probe", help="check determinism and sandbox isolation")
+    probe.add_argument("--no-docker", action="store_true")
+    probe.set_defaults(run=cmd_probe)
+
+    checking = commands.add_parser(
+        "check", help="the reference solution must pass and doing nothing must fail"
+    )
+    checking.add_argument("task", help="a task, a benchmark or `all`")
+    checking.set_defaults(run=cmd_check)
+
+    run = commands.add_parser("run", help="have a model attempt a task")
+    run.add_argument("task", help="a task, a benchmark or `all`")
+    run.add_argument("--model", required=True, help="for example claude-opus-5-6")
+    run.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    run.add_argument("--parallel", type=int, default=1)
+    run.add_argument("--post", action="store_true", help="copy the result into the task's rollouts folder")
+    run.set_defaults(run=cmd_run)
+
+    args = parser.parse_args()
+    return 0 if args.run(args) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

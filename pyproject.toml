@@ -1,0 +1,40 @@
+[project]
+name = "cooperative-game-evals"
+version = "0.1.0"
+description = "Crowd-sourced game environments, evals and agent rollouts"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["pillow>=11"]
+
+[project.optional-dependencies]
+agents = ["claude-agent-sdk>=0.2.100"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests", "playtest_environments"]
+addopts = "--import-mode=importlib -q"
+norecursedirs = ["task", "rollouts", ".venv", "runs"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["playtest_environments/**/rollouts"]
+
+[tool.ruff.lint]
+# Favour patterns a checker can verify and a reviewer (human or LLM) cannot skim past.
+select = ["E", "F", "W", "I", "B", "BLE", "ANN", "DTZ", "FBT", "PIE", "RUF", "S110", "S112", "T10", "UP", "PLE", "PLW"]
+ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["ANN", "FBT"]
+"tests/**" = ["ANN", "FBT"]
+
+[tool.mypy]
+strict = true
+files = ["interfaces", "core"]

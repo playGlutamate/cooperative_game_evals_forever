@@ -1,0 +1,268 @@
+"""Run an attempt at a task, grade it in a separate container and record the rollout."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import tempfile
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from core.containers import InfraError, Session, Workspace, build, verify
+from core.tasks import Task
+from interfaces import (
+    AgentUsage,
+    ImageContent,
+    RolloutRecord,
+    TextContent,
+    ToolCall,
+    ToolResult,
+    ToolSpec,
+    Verdict,
+)
+from interfaces.rollout import RunStatus
+from interfaces.serialization import JsonObject, canonical_json
+
+BASH = ToolSpec(
+    "bash",
+    "Run a bash command in your container and return its output and exit code. Not interactive. No network.",
+    {
+        "type": "object",
+        "properties": {
+            "command": {"type": "string"},
+            "timeout_sec": {"type": "integer", "minimum": 1, "maximum": 600, "default": 120},
+        },
+        "required": ["command"],
+    },
+)
+VIEW_IMAGE = ToolSpec(
+    "view_image",
+    "Look at a PNG file in your container.",
+    {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+)
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def text_result(text: str, *, is_error: bool = False) -> ToolResult:
+    return ToolResult((TextContent(text),), is_error=is_error)
+
+
+class TurnTaker:
+    """Lets isolated agents share a session: a call that must wait is retried after someone else acts."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._changed = asyncio.Condition()
+
+    async def call(self, player: int, tool: str, arguments: JsonObject) -> ToolResult:
+        result = await self._until_ready(ToolCall(tool, arguments, player))
+        if result.follow_up is None:
+            return result
+        after = await self._until_ready(ToolCall(result.follow_up, {}, player))
+        return ToolResult(result.content + after.content, is_error=result.is_error or after.is_error)
+
+    async def leave(self, player: int) -> None:
+        async with self._changed:
+            await self._session.leave(player)
+            self._changed.notify_all()
+
+    async def _until_ready(self, call: ToolCall) -> ToolResult:
+        async with self._changed:
+            while (result := await self._session.call(call)).wait:
+                await self._changed.wait()
+            self._changed.notify_all()
+            return result
+
+
+def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> ToolResult:
+    if tool == "bash":
+        limit = max(1, min(int(arguments.get("timeout_sec") or 120), 600))
+        code, output = workspace.bash(str(arguments["command"]), limit)
+        return text_result(f"{output}\n[exit code {code}]".strip())
+    try:
+        data = workspace.read(str(arguments["path"]))
+    except FileNotFoundError:
+        return text_result("No such file.", is_error=True)
+    if not data.startswith(PNG_MAGIC):
+        return text_result("That file is not a PNG.", is_error=True)
+    return ToolResult((ImageContent(base64.b64encode(data).decode()),))
+
+
+@dataclass(frozen=True, slots=True)
+class Attempt:
+    status: RunStatus
+    transcripts: tuple[list[JsonObject], ...]
+    final_messages: tuple[str, ...]
+    usage: tuple[AgentUsage, ...]
+
+
+type PlayerHandler = Callable[[int, str, JsonObject], Awaitable[ToolResult]]
+type Leave = Callable[[int], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True)
+class Arena:
+    """What a contestant can touch while attempting a task."""
+
+    tools: list[ToolSpec]
+    handler: PlayerHandler
+    leave: Leave
+    workspace: Workspace | None
+
+
+type Contestant = Callable[[Task, Arena], Awaitable[Attempt]]
+
+NO_ATTEMPT = Attempt("completed", (), (), ())
+
+
+def model_contestant(model: str, effort: str | None) -> Contestant:
+    async def play(task: Task, arena: Arena) -> Attempt:
+        from core.agent import AgentRun, run_agent
+
+        runs = [AgentRun() for _ in range(task.players)]
+
+        async def one(player: int) -> None:
+            async def handle(tool: str, arguments: JsonObject) -> ToolResult:
+                return await arena.handler(player, tool, arguments)
+
+            await run_agent(
+                runs[player], model=model, effort=effort, prompt=task.instruction(player), tools=arena.tools,
+                handler=handle, max_turns=task.max_turns,
+            )  # fmt: skip
+            await arena.leave(player)
+
+        status: RunStatus = "completed"
+        try:
+            async with asyncio.timeout(task.agent_timeout_sec), asyncio.TaskGroup() as group:
+                for player in range(task.players):
+                    group.create_task(one(player))
+        except TimeoutError:
+            status = "timeout"
+        return Attempt(
+            status,
+            tuple(r.transcript for r in runs),
+            tuple(r.final_message for r in runs),
+            tuple(r.usage() for r in runs),
+        )
+
+    return play
+
+
+async def oracle(task: Task, arena: Arena) -> Attempt:
+    """Apply the task's own reference solution. It must always pass."""
+    workspace = arena.workspace
+    if workspace is not None:
+        workspace.copy_in(task.directory / "solution", "/solution")
+        code, output = workspace.bash("bash /solution/solve.sh", 600)
+        if code != 0:
+            raise InfraError(f"reference solution failed: {output}")
+        return NO_ATTEMPT
+    for entry in json.loads((task.directory / "solution" / "actions.json").read_text(encoding="utf-8")):
+        call = ToolCall.from_json(entry)
+        result = await arena.handler(call.player, call.tool, call.arguments)
+        if result.is_error:
+            raise InfraError(f"reference solution was refused: {result.to_json()}")
+    return NO_ATTEMPT
+
+
+async def nothing(task: Task, arena: Arena) -> Attempt:
+    """Do nothing at all. It must never pass."""
+    return NO_ATTEMPT
+
+
+@dataclass(frozen=True, slots=True)
+class Result:
+    attempt: Attempt
+    verdict: Verdict
+
+
+async def attempt(task: Task, contestant: Contestant, output: Path) -> Result:
+    """Leaves `submission/`, `verdict/` and transcripts in `output`."""
+    verifier_image = await asyncio.to_thread(build, task, "verifier")
+    submission, verdict_dir = output / "submission", output / "verdict"
+    submission.mkdir(parents=True)
+    verdict_dir.mkdir()
+    image = await asyncio.to_thread(build, task, task.kind)
+    if task.kind == "session":
+        async with Session(image) as session:
+            turns = TurnTaker(session)
+            # The oracle plays every seat from one script, so it must not wait for its own next turn.
+            direct = contestant is oracle
+
+            async def in_session(player: int, tool: str, arguments: JsonObject) -> ToolResult:
+                if direct:
+                    return await session.call(ToolCall(tool, arguments, player))
+                return await turns.call(player, tool, arguments)
+
+            played = await contestant(task, Arena(await session.tools(), in_session, turns.leave, None))
+            exported = canonical_json(await session.export())
+        (submission / "session.json").write_text(exported, encoding="utf-8")
+    else:
+        with Workspace(image, task.workdir) as workspace:
+
+            async def in_workspace(player: int, tool: str, arguments: JsonObject) -> ToolResult:
+                return await asyncio.to_thread(workspace_tool, workspace, tool, arguments)
+
+            async def stay(player: int) -> None:
+                """Workspaces have nobody else to wait for."""
+
+            tools = [BASH, VIEW_IMAGE] if task.image_tool else [BASH]
+            played = await contestant(task, Arena(tools, in_workspace, stay, workspace))
+            for path in task.artifacts:
+                await asyncio.to_thread(workspace.copy_out, path, submission / Path(path).name)
+    await asyncio.to_thread(verify, verifier_image, submission, verdict_dir, task.verifier_timeout_sec)
+    verdict = Verdict.from_json(json.loads((verdict_dir / "verdict.json").read_text(encoding="utf-8")))
+    return Result(played, verdict)
+
+
+def check(task: Task) -> tuple[Verdict, Verdict]:
+    """Grade the reference solution and an empty attempt."""
+    with tempfile.TemporaryDirectory(prefix="cge-check-") as name:
+        solved = asyncio.run(attempt(task, oracle, Path(name).resolve() / "oracle"))
+        empty = asyncio.run(attempt(task, nothing, Path(name).resolve() / "nothing"))
+    return solved.verdict, empty.verdict
+
+
+def record_rollout(task: Task, model: str, effort: str | None, runs: Path) -> tuple[RolloutRecord, Path]:
+    """Run a model and write the rollout folder. Infrastructure failures raise and record nothing."""
+    started = datetime.now(UTC)
+    task_hash = task.hash()
+    run_id = f"{started:%Y%m%dT%H%M%SZ}-{task.path.name}-{model}"
+    output = (runs / run_id).resolve()
+    output.mkdir(parents=True)
+    clock = time.monotonic()
+    result = asyncio.run(attempt(task, model_contestant(model, effort), output))
+    if task.hash() != task_hash:
+        raise InfraError("the task changed while it was being attempted; run it again")
+    replay = output / "verdict" / "replay.json"
+    record = RolloutRecord(
+        run_id=run_id,
+        task=task.id,
+        task_version=task.version,
+        task_hash=task_hash,
+        environment_version=task.environment_version(),
+        model=model,
+        effort=effort or "default",
+        started_at=started.isoformat(timespec="seconds"),
+        duration_sec=round(time.monotonic() - clock, 1),
+        status=result.attempt.status,
+        verdict=result.verdict,
+        agents=result.attempt.usage,
+        final_messages=result.attempt.final_messages,
+        has_replay=replay.is_file(),
+    )
+    folder = output / "rollout"
+    folder.mkdir()
+    (folder / "rollout.json").write_text(
+        json.dumps(record.to_json(), indent=2, ensure_ascii=False) + "\n", "utf-8"
+    )
+    for player, transcript in enumerate(result.attempt.transcripts):
+        name = "transcript.jsonl" if task.players == 1 else f"transcript_player_{player + 1}.jsonl"
+        (folder / name).write_text("".join(canonical_json(e) + "\n" for e in transcript), "utf-8")
+    if replay.is_file():
+        (folder / "replay.json").write_bytes(replay.read_bytes())
+    return record, folder
