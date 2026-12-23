@@ -42,5 +42,5 @@ out, and they are the best part.
 
 ## Your own game
 
-One level is enough, and it lives in your own folder. Start with [CONTRIBUTING](../CONTRIBUTING.md). To test the idea
-first, [propose it](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml).
+One level is enough, and it lives in your own folder. [Put your first game up](first-game.md) shows every step. To test
+the idea first, [propose it](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml).
