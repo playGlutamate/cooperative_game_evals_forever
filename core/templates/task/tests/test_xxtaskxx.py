@@ -52,7 +52,8 @@ def test_a_forged_record_gets_nothing(tmp_path, record):
 
 def test_doing_nothing_gets_nothing(tmp_path):
     verdict = verdict_of(tmp_path, {"actions": []})
-    assert (verdict.passed, verdict.reward) == (False, 0.0)
+    assert not verdict.passed, "the game is won before anybody has moved"
+    assert verdict.reward == 0.0, "progress() must be 0 at the start"
     assert not grade(tmp_path / "missing.json")[0].passed
     too_many = {"actions": [new_game().action_names()[0]] * (MAX_ACTIONS + 1)}
     assert not verdict_of(tmp_path, too_many).passed

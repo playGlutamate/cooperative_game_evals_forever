@@ -4,26 +4,18 @@ from __future__ import annotations
 
 from island_rules import ISLAND_SEED, MAX_ORDERS, MAX_ORDERS_PER_CALL
 from neapholm.engine import NAMES, NIGHTS, flood, name_of
-from neapholm.env import Neapholm
+from neapholm.env import Neapholm, read_order
 from neapholm.text import RULES, describe
 
 from core.session import GameSession, serve
-from interfaces import Action, Status, TextContent, ToolCall, ToolResult, ToolSpec
+from interfaces import Status, TextContent, ToolCall, ToolResult, ToolSpec
 from interfaces.serialization import JsonObject
+
+HOW_TO_WRITE = 'Write an order as "job TILE", "learn CRAFT", "comb" or "sleep".'
 
 
 def text(message: str, *, is_error: bool = False) -> ToolResult:
     return ToolResult((TextContent(message),), is_error=is_error)
-
-
-def parse(order: object) -> Action | None:
-    """`field D5`, `comb`, `sleep`. None if it cannot be read."""
-    words = order.split() if isinstance(order, str) else []
-    if len(words) == 1:
-        return Action(words[0].lower())
-    if len(words) == 2:
-        return Action(words[0].lower(), args={"tile": words[1].upper()})
-    return None
 
 
 class IslandSession(GameSession):
@@ -92,7 +84,7 @@ class IslandSession(GameSession):
                 f"Nothing was done: `orders` must be a list of 1 to {MAX_ORDERS_PER_CALL} orders.",
                 is_error=True,
             )
-        actions = [parse(order) for order in orders]
+        actions = [read_order(order) for order in orders]
         done: list[str] = []
         for number, action in enumerate(actions):
             if self._game.status() is not Status.PLAYING:
@@ -103,7 +95,7 @@ class IslandSession(GameSession):
             day = self._game.island.night + 1
             result = None if action is None else self._game.step(action)
             if action is None or result is None or not result.changed:
-                reason = result.message if result else 'Write an order as "job TILE", "comb" or "sleep".'
+                reason = result.message if result else HOW_TO_WRITE
                 done.append(f"Not possible: {str(orders[number])[:60]!r}. {reason}")
                 done.append(f"The {len(orders) - number - 1} orders after it were not tried.")
                 break
