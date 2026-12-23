@@ -160,5 +160,5 @@
   {"time": 27.593, "sound": "click", "gain": 0.4, "pitch": 5},
   {"time": 27.6562, "sound": "passed", "gain": 0.75, "pitch": -5, "duck": 0.15, "length": 0.46},
   {"time": 27.6562, "sound": "hit", "gain": 0.6},
-  {"time": 28.125, "sound": "impact", "gain": 0.6, "pitch": 3}
+  {"time": 28.125, "sound": "impact", "gain": 0.85, "pitch": 3}
 ]
