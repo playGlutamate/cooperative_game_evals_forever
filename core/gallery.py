@@ -304,8 +304,8 @@ def _picks(cards: str, source: str) -> str:
         every = f'<a href="{source}/docs/results.md">{every}</a>'
     return f"""<section class="hall" id="start" aria-labelledby="start-here">
 <h2 id="start-here">Start with these</h2>
-<p>Picked because they are fun to watch. {every}, is listed under its task.</p>
-<div class="records">{cards}</div>
+<p>Picked because they are worth watching. {every}, is listed under its task.</p>
+<div class="records picks">{cards}</div>
 </section>"""
 
 
