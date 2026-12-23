@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import logging
 import re
 import secrets
 import signal
@@ -51,7 +52,11 @@ FINISH = ToolSpec(
         },
     },
 )
-HOW_TO = "Call read_task first, do what it says with the other tools of this server, then call finish."
+# Several agents have a `bash` of their own. A weak model that picks it works in the wrong place.
+HOW_TO = (
+    "Call read_task first, do what it says with the other tools of this server, then call finish. "
+    "Your own shell and files are not part of the task."
+)
 
 
 def said(text: str, *, is_error: bool = False) -> ToolResult:
@@ -116,10 +121,16 @@ def mcp_server(desk: Desk) -> Server[object]:
     import mcp_types as types
     from mcp.server.lowlevel import Server
 
+    # True for every tool here, also a shell: its container has no network and is thrown away afterwards.
+    # Without these, agents such as Codex ask a person to approve every call, or refuse if nobody can answer.
+    harmless = types.ToolAnnotations(destructive_hint=False, open_world_hint=False)
+
     async def list_tools(ctx: object, params: object) -> types.ListToolsResult:
         return types.ListToolsResult(
             tools=[
-                types.Tool(name=t.name, description=t.description, input_schema=t.input_schema)
+                types.Tool(
+                    name=t.name, description=t.description, input_schema=t.input_schema, annotations=harmless
+                )
                 for t in desk.tools()
             ]
         )
@@ -171,6 +182,8 @@ async def serving(desk: Desk, port: int):  # type: ignore[no-untyped-def]  # noq
     finally:
         # A moment for the answer to `finish` to leave.
         await asyncio.sleep(0.3)
+        # Agents may keep a connection open. Cutting it is no error, so nobody needs to see a traceback.
+        logging.getLogger("uvicorn.error").setLevel(logging.CRITICAL + 1)
         server.should_exit = True
         with contextlib.suppress(SystemExit):
             await running
