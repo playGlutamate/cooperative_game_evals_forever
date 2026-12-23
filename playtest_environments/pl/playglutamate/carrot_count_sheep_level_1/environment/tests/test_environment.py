@@ -156,6 +156,10 @@ def test_server_compares_with_the_posted_attempts(request_page):
     assert (status, shown["shortest"]) == (200, SHORTEST_WIN)
     assert shown["models"]
     assert all(entry["moves"] >= SHORTEST_WIN for entry in shown["models"])
+    for entry in shown["models"]:
+        assert entry["states"][0] == CarrotCountSheepEnv().view()
+        assert entry["states"][-1]["status"] == "won"
+        assert entry["note"]
 
 
 def test_comparison_without_posted_attempts(tmp_path):
