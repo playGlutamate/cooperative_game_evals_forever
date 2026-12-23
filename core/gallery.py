@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import Image
 
-from core import cards, doctor, films, play, replay, tasks
+from core import cards, doctor, films, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
 from core.probes import UnavailableError
@@ -273,6 +273,38 @@ def _use(task: Task, source: str) -> str:
     return f"<details><summary>Give it to a model{unseen}</summary>\n{run}{check}</details>"
 
 
+def _record(record: records.Record, source: str) -> str:
+    """One record to beat. Its button leads to the task's own instructions."""
+    task = record.task
+    guide = f"{task.path.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}/README.md"
+    holder = f"by {escape(record.holder)}"
+    if record.by_program:
+        holder = "Set by a search program of ours. No person has beaten it yet."
+    beat = _button("beat", "Beat it", record.title, f"{source}/{guide}#beat-the-record", here=True)
+    if not source:
+        beat = f'<p class="note">To beat it, see <code>{escape(guide)}</code></p>'
+    return f"""<article class="record">
+<img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
+<h3>{escape(record.title)}</h3>
+<p class="number"><b>{escape(record.number)}</b> {escape(record.unit)}</p>
+<p>{escape(record.goal)}</p>
+<p class="holder">{holder}</p>
+{beat}
+</article>"""
+
+
+def _hall(found: list[records.Record], source: str) -> str:
+    if not found:
+        return ""
+    cards = "".join(_record(record, source) for record in found)
+    return f"""<section class="hall" id="records" aria-labelledby="hall">
+<h2 id="hall">Records to beat</h2>
+<p>People, programs and models may all enter. One file in a pull request is an entry, and a test
+measures it again.</p>
+<div class="records">{cards}</div>
+</section>"""
+
+
 def _task(task: Task, known: Facts | None, attempts: list[PostedRollout], source: str) -> str:
     name = task.path.name
     return f"""<article class="task" id="{escape(task.id)}">
@@ -416,6 +448,12 @@ class Gallery:
         except (UsageError, *BAD_DATA):
             return None
 
+    def _hall(self) -> str:
+        try:
+            return _hall(records.hall(self.tasks.values()), self.source)
+        except BAD_DATA:  # A record that somebody is still writing does not hide the games.
+            return ""
+
     def html(self) -> str:
         sections, tiles = [], []
         for game in self.games.values():
@@ -430,7 +468,7 @@ class Gallery:
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
         return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
-            "<!--GAMES-->", problem + "".join(sections)
+            "<!--GAMES-->", problem + self._hall() + "".join(sections)
         )
 
 

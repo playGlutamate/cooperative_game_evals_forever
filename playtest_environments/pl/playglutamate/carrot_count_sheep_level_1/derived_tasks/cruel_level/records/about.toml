@@ -1,0 +1,6 @@
+# For the hall of records in the gallery and on the site. The record itself is the best file name in this folder.
+title = "The cruellest level"
+unit = "moves"
+goal = "The most moves that a puzzle's shortest win can take."
+better = "more"
+programs = ["hill-climb"]  # holders that are programs of ours, not people

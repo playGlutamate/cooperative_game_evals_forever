@@ -145,6 +145,18 @@ yourself. A new game does not have to be there.
 If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
 affect. CI does the same for a pull request, and checks all tasks once it is on main.
 
+## Give people something to beat
+
+A task with a number that can always get better, such as moves, frames or a distance, can keep records. The gallery and
+the site then show the best one, with a way to beat it. Add three things:
+
+- `records/`, with one file for each entry: `<number>_<GitHub name>.<ending>`, such as `0341_ada.txt`;
+- `records/about.toml`, which says what the number counts and whether more or less is better. Copy
+  [this one](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/records/about.toml);
+- a section called "Beat the record" in the task's README, and a test that measures every entry again.
+
+List your own search programs under `programs`, so that nobody takes them for people.
+
 ## After it is released
 
 Once a task has rollouts, `validate` and the tests fail if anything in `task/` changes, or any file that the task copies from the

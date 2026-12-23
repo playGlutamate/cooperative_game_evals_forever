@@ -1,0 +1,6 @@
+# For the hall of records in the gallery and on the site. The record itself is the best file name in this folder.
+title = "The fastest battle"
+unit = "frames"
+goal = "The fewest frames from switching the console on to winning."
+better = "less"
+programs = ["choice-search"]  # holders that are programs of ours, not people
