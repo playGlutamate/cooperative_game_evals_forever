@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -135,26 +136,30 @@ def alive(port):
     return True
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send these signals")
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
 def test_play_starts_a_real_game_that_ends_with_the_gallery(stop):
     """With the repository's own first game, because `play` starts a new Python."""
     command = [sys.executable, "-m", "core.cli", "gallery", "--no-open"]
-    with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, text=True) as process:
-        port = int(re.search(r":(\d+)/", process.stdout.readline())[1])
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=40)
-        game = json.dumps({"game": "playglutamate/carrot_count_sheep_level_1"})
-        ports = []
-        for _ in range(2):
-            connection.request("POST", "/play", game, {"Content-Type": "application/json"})
-            reply = json.loads(connection.getresponse().read())
-            ports.append(int(re.search(r":(\d+)/", reply["url"])[1]))
-        assert ports[0] == ports[1], "a second click opens the same game"
-        assert alive(ports[0])
-        # Twice, as `uv run` may do.
-        process.send_signal(stop)
-        time.sleep(0.05)
-        process.send_signal(stop)
-        assert process.wait(15) == 0
+    with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, encoding="utf-8") as process:
+        try:
+            port = int(re.search(r":(\d+)/", process.stdout.readline())[1])
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=40)
+            game = json.dumps({"game": "playglutamate/carrot_count_sheep_level_1"})
+            ports = []
+            for _ in range(2):
+                connection.request("POST", "/play", game, {"Content-Type": "application/json"})
+                reply = json.loads(connection.getresponse().read())
+                ports.append(int(re.search(r":(\d+)/", reply["url"])[1]))
+            assert ports[0] == ports[1], "a second click opens the same game"
+            assert alive(ports[0])
+            # Twice, as `uv run` may do.
+            process.send_signal(stop)
+            time.sleep(0.05)
+            process.send_signal(stop)
+            assert process.wait(15) == 0
+        finally:
+            process.kill()
     deadline = time.monotonic() + 5
     while alive(ports[0]) and time.monotonic() < deadline:
         time.sleep(0.1)
@@ -169,3 +174,17 @@ def test_every_game_of_the_repository_is_on_the_page():
     assert all(shown.known(task) for task in tasks.all_tasks())
     assert all(f"<h4>{t.title}</h4>" in page or "&" in t.title or "'" in t.title for t in tasks.all_tasks())
     assert all(gallery.kind_of(gallery.poster(game)) for game in shown.games.values())
+
+
+def test_a_port_that_somebody_else_uses_is_passed_over(monkeypatch):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        ports = iter([other.getsockname()[1], gallery.any_port()])
+        monkeypatch.setattr(gallery, "any_port", lambda: next(ports))
+        table = gallery.Table()
+        try:
+            [game] = [g for g in gallery.games() if g.name == "carrot_count_sheep_level_1"]
+            assert str(other.getsockname()[1]) not in table.start(game)
+        finally:
+            table.close()

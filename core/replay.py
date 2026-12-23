@@ -8,6 +8,7 @@ import io
 import json
 import math
 import mimetypes
+import os
 import re
 import webbrowser
 from collections.abc import Iterator, Sequence
@@ -220,7 +221,10 @@ def make_server(html: str, port: int = 0) -> HTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             """Requests for one local page are not worth printing."""
 
-    return HTTPServer(("127.0.0.1", port), Page)
+    class Server(HTTPServer):
+        allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
+
+    return Server(("127.0.0.1", port), Page)
 
 
 def find_film(name: str) -> tuple[Player, Path] | None:
@@ -277,6 +281,16 @@ def show_learning(args: argparse.Namespace) -> bool:
     return show_page(args, player.learn_page())
 
 
+def show_pair(args: argparse.Namespace) -> bool:
+    if args.gif or args.model or args.learn:
+        raise UsageError("--pair opens a page of its own, without --gif, --model and --learn")
+    player = players().get(args.path)
+    if player is None or player.pair is None:
+        games = ", ".join(name for name, p in players().items() if p.pair)
+        raise UsageError(f"--pair needs the name of a game with two recorded bots: {games or 'none yet'}")
+    return show_page(args, player.pair_page())
+
+
 def show_page(args: argparse.Namespace, page: str) -> bool:
     if args.html:
         args.html.write_text(page, encoding="utf-8")
@@ -286,6 +300,8 @@ def show_page(args: argparse.Namespace, page: str) -> bool:
 
 
 def cmd_replay(args: argparse.Namespace) -> bool:
+    if args.pair:
+        return show_pair(args)
     if args.learn:
         return show_learning(args)
     if found := find_film(args.path):
@@ -344,6 +360,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     replay.add_argument("--html", type=output_file, metavar="FILE", help="write one self-contained page")
     replay.add_argument("--gif", type=output_file, metavar="FILE", help="write an animated GIF")
     replay.add_argument("--learn", action="store_true", help="with a game: watch its bot learn, run by run")
+    replay.add_argument("--pair", action="store_true", help="with a game: watch two bots that play together")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
     replay.add_argument("--port", type=int, default=0, help="default: any free port")
     replay.set_defaults(run=cmd_replay)

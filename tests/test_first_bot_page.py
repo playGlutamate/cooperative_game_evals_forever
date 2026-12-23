@@ -50,7 +50,9 @@ def printed(home):
                 assert words[:3] == ["uv", "run", "python"]
                 words = [str(REPO / w) if w.startswith("playtest") else w for w in words[3:]]
                 where = REPO if words[0] == "-m" else home
-                done = subprocess.run([sys.executable, *words], cwd=where, capture_output=True, text=True)
+                done = subprocess.run(
+                    [sys.executable, *words], cwd=where, capture_output=True, encoding="utf-8"
+                )
                 assert done.returncode == 0, f"{command}\n{done.stdout}{done.stderr}"
                 said.append(done.stdout)
     return said
@@ -99,7 +101,7 @@ def test_a_wrong_name_or_range_is_explained():
         (["no.py", "--seed", "1"], "no bot called no.py"),
         (["greedy", "--seeds", "5"], "1-50"),
     ):
-        done = subprocess.run([sys.executable, str(SCRIPT), *words], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, str(SCRIPT), *words], capture_output=True, encoding="utf-8")
         assert done.returncode != 0
         assert answer in done.stderr
         assert "Traceback" not in done.stderr

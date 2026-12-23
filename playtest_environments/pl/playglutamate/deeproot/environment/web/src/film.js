@@ -18,11 +18,14 @@ async function readFilmBytes(raw) {
 }
 
 class Film {
-  constructor(json) {
+  // Two keepers make two films of the same world, each about one of them. `partner` leads from one to the other.
+  constructor(json, who = 0, partner = null) {
     if (json.schema !== "deeproot-film/1") throw new Error(`This is not a Deeproot film: schema ${json.schema}`);
     if (!json.frames?.length) throw new Error("This film has no frames");
     this.json = json;
-    this.frames = json.frames;
+    this.who = who;
+    const two = json.frames[0].players?.length > 1;
+    this.frames = two ? json.frames.map((f) => ({ ...f, player: { ...f.players[who] }, inventory: f.players[who].inventory, mobs: f.mobs?.map((m) => ({ ...m })) })) : json.frames;
     this.frames.forEach((frame) => Film.#turnBodies(frame));
     this.count = json.frames.length;
     this.size = json.size;
@@ -35,13 +38,14 @@ class Film {
     if (at !== this.start.length) throw new Error(`The start world has ${at} blocks, not ${this.start.length}`);
     this.#walkThrough();
     this.#findMining();
+    this.partner = two ? partner ?? new Film(json, 1, this) : null;
   }
 
   index(x, y, z) { return (y * this.size[2] + z) * this.size[0] + x; }
 
   // Everything that needs the whole film once: snapshots for seeking, inventories, events and distance walked.
   #walkThrough() {
-    Object.assign(this, { snapshots: [], inventories: [], events: [], milestones: [], walked: [], bloomFrame: Infinity, armourFrame: Infinity, fight: [Infinity, Infinity] });
+    Object.assign(this, { snapshots: [], inventories: [], events: [], says: [], grabs: [], milestones: [], walked: [], bloomFrame: Infinity, armourFrame: Infinity, fight: [Infinity, Infinity] });
     this.latest = this.start.slice();
     this.frames.forEach((_, f) => this.#take(f));
     this.heart = this.#findSapling();
@@ -62,10 +66,15 @@ class Film {
       if (kind === "grow") this.bloomFrame = Math.min(this.bloomFrame, f);
       // The fight lasts from the worm's waking to its end, or to the end of the film.
       if (kind === "boss") this.fight[0] = Math.min(this.fight[0], f);
+      if (kind === "say" && event.player === this.who) this.says.push(known);
+      // Both reached for the heartroot in the same step. Each of them has an event of its own.
+      if (kind === "grip_lost" && event.player === 0) this.grabs.push(f);
+      // For two, the milestone is shared, so whoever makes the last piece of iron wears it from then on.
+      if (frame.players && kind === "craft" && /^iron_(plate|helm|boots)$/.test(name) && event.player === this.who) this.armourFrame = f;
       if (kind !== "milestone") continue;
       this.milestones.push(known);
       if (name === "bloom") this.bloomFrame = Math.min(this.bloomFrame, f);
-      if (name === "armour") this.armourFrame = f;
+      if (name === "armour" && !frame.players) this.armourFrame = f;
       if (name === "boss_down") this.fight[1] = f;
     }
   }

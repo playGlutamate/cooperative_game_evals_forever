@@ -8,6 +8,10 @@ the attempt lasts. Give them a long time limit, or run them in the background. D
 
 If you see `No module named 'core'`, you are in the wrong folder: go to the one that holds this file.
 
+On Windows, every command here works in PowerShell if you type it as one line. The repository needs a short folder, such as
+`C:\src`, and `git clone -c core.longpaths=true`. To set a variable, write `$env:OPENAI_API_KEY = "..."`. This has been
+tried on Linux only, not yet on Windows or macOS.
+
 ## 1. Set up
 
 ```bash
@@ -107,7 +111,10 @@ Docker, prints two lines that start with `ok`. Then change the game in small ste
 Read [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/authoring-tasks.md](docs/authoring-tasks.md) if it is a task. Then:
 
 ```bash
-uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -n auto
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest -n auto
 ```
 
 Success: `All checks passed!`, `... files already formatted`, `Success: no issues found`, and a last line with `passed`

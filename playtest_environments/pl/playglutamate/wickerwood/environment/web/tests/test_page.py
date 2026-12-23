@@ -2,6 +2,7 @@ import gzip
 import json
 import random
 import re
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -14,6 +15,7 @@ WEB = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(WEB), str(WEB.parent)]
 
 import server  # noqa: E402
+from learn_page import WHO, build_learn_page, numbers, recorded_page  # noqa: E402
 from view import book, view  # noqa: E402
 from walk_page import build_page, read_walk  # noqa: E402
 from wickerwood.cards import CARDS, CHARMS, FOES  # noqa: E402
@@ -62,7 +64,7 @@ def test_the_view_has_only_the_fields_that_were_chosen():
 
 
 def test_every_name_in_the_game_has_a_picture():
-    art = (WEB / "art.js").read_text()
+    art = (WEB / "art.js").read_text("utf-8")
 
     def names_in(table):
         body = art.split(f"const {table} = {{\n", 1)[1].split("\n};", 1)[0]
@@ -122,7 +124,7 @@ def test_other_sites_are_refused(ask):
 
 def test_the_files_need_no_other_site():
     for path in server.FILES:
-        assert not re.search(r"https?://", (WEB / server.FILES[path][0]).read_text())
+        assert not re.search(r"https?://", (WEB / server.FILES[path][0]).read_text("utf-8"))
 
 
 WALK = WEB.parent / "films" / "first_walk.json.gz"
@@ -150,3 +152,47 @@ def test_a_walk_with_hidden_or_wrong_things_in_it_is_refused():
         read_walk(broken(picks=picks[1:]))
     with pytest.raises(ValueError, match="not one of the options"):
         read_walk(broken(picks=[99, *picks[1:]]))
+
+
+def told(page):
+    return json.loads(page.split('id="told">', 1)[1].split("</script>", 1)[0])
+
+
+def test_watch_it_learn_shows_what_happened_and_not_more():
+    page = recorded_page()
+    data = told(page)
+    # Both woods were fixed before anybody had seen them played: both lose in the first and win in the second.
+    results = [(wood["seed"], *(wood["runs"][who]["result"] for who in WHO)) for wood in data["woods"]]
+    assert results == [(4242, "lost", "lost"), (4243, "won", "won")]
+    runs = data["woods"][0]["runs"]
+    assert [len(runs[who]["floors"]) - 1 for who in WHO] == [17, 20]
+    assert runs["trained"]["last_foes"] == [{"name": "The Feller", "bark": 79, "max_bark": 165}]
+    curve, comparison = numbers()
+    assert data["comparison"] == comparison
+    assert [row["wins"] for row in data["curve"]] == [row["won_of_400"] for row in curve]
+    # Bark is 0 at the end of whoever lost, and what is told of the bundles adds up.
+    for run in (wood["runs"][who] for wood in data["woods"] for who in WHO):
+        states = run["states"]
+        assert states[0]["changed"] == {}
+        assert (states[-1]["bark"] == 0) == (run["result"] == "lost")
+        assert all(s["cards"] == states[0]["cards"] + sum(s["changed"].values()) for s in states)
+    training = (WEB.parents[1] / "derived_tasks/build_the_walker/training/train.py").read_text()
+    assert "900_000 + n) for n in range(400)" in training and data["curve_seeds"] == [900_000, 900_399]
+    assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://(?!www\.w3\.org/2000/svg)", page)
+
+
+def test_runs_through_different_woods_are_not_put_side_by_side():
+    films = Path(WEB.parent / "films")
+    pair = {"untrained": WALK.read_bytes(), "trained": (films / "seed4242_trained.json.gz").read_bytes()}
+    with pytest.raises(ValueError, match="same wood"):
+        build_learn_page({1: pair}, *numbers())
+
+
+def test_the_learning_page_can_be_made_on_its_own(tmp_path):
+    """`core.cli replay` runs the file by itself, so it may not lean on what other files imported before."""
+    films = [str(WEB.parent / "films" / f"seed4242_{who}.json.gz") for who in WHO]
+    page = tmp_path / "page.html"
+    command = [sys.executable, str(WEB / "learn_page.py"), str(page), *films, "--seed", "4242"]
+    subprocess.run(command, cwd=tmp_path, check=True, capture_output=True)
+    data = told(page.read_text(encoding="utf-8"))
+    assert data["woods"] == told(recorded_page())["woods"][:1]

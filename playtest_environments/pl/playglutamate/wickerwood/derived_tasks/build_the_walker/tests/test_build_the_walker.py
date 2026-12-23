@@ -147,7 +147,7 @@ def test_a_game_can_be_rebuilt_from_what_is_seen(verify, solution):
 
 
 def test_the_agent_gets_the_rules_and_none_of_our_players():
-    text = (TASK / "task/workspace/Dockerfile").read_text()
+    text = (TASK / "task/workspace/Dockerfile").read_text("utf-8")
     copied = [name for line in text.splitlines() if line.startswith("COPY") for name in line.split()[1:-1]]
     base = "playtest_environments/pl/playglutamate/wickerwood/"
     task = base + "derived_tasks/build_the_walker/task/"
@@ -156,7 +156,7 @@ def test_the_agent_gets_the_rules_and_none_of_our_players():
 
 
 def test_the_instruction_names_the_real_numbers(verify):
-    text = " ".join((TASK / "task/instruction.md").read_text().split())
+    text = " ".join((TASK / "task/instruction.md").read_text("utf-8").split())
     assert f"in at least {verify.WINS_NEEDED} of the {len(verify.SEEDS)} woods" in text
     assert f"{verify.SECONDS:.0f} seconds in total" in text
 

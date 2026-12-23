@@ -13,10 +13,16 @@ const TITLES = {
 const titleOf = (name) => TITLES[name] ?? [name.replaceAll("_", " "), ""];
 const options = new URLSearchParams(location.search);
 
+// Two keepers may stand on the same block. Then each is drawn a little to one side, so that both can be seen.
+function beside(one, other, who) {
+  const aside = 0.36 * clamp(1 - len3(sub3(one.pos, other.pos)) / 0.8);
+  return aside ? { ...one, pos: add3(one.pos, [who ? aside : -aside, 0, who ? -aside : aside]) } : one;
+}
+
 class Player {
   // `given` is for pages that show several films at once: a canvas of its own, and a clock that they share.
-  constructor(film, { canvas = $("view"), clock = null } = {}) {
-    this.clock = clock;
+  constructor(film, { canvas = $("view"), clock = null, place = { health: $("health"), food: $("food"), bag: $("bag") } } = {}) {
+    this.clock = clock; this.place = place;
     this.film = film;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches && !options.has("motion");
     this.world = new World(film);
@@ -56,8 +62,10 @@ class Player {
     $("badge").hidden = !film.synthetic;
     $("badge").textContent = "Synthetic film: scripted to build this player. No bot played it.";
     $("opening-note").textContent = this.calm ? "Reduced motion is on: still cameras, no particles." : "";
-    this.hearts = [$("health"), $("food")].map((row) => Array.from({ length: 10 }, () => row.appendChild(document.createElement("i"))));
+    this.rows();
   }
+
+  rows() { this.hearts = [this.place.health, this.place.food].map((row) => Array.from({ length: 10 }, () => row.appendChild(document.createElement("i")))); }
 
   // Moves the world to film frame `f`. Going forward a little replays the changes, with chips flying.
   applyFrame(f, quiet = false) {
@@ -85,9 +93,9 @@ class Player {
     }
   }
 
-  #celebrate({ kind, name }, { player }) {
+  #celebrate({ kind, name, player: who, block }, { player, players }) {
     // What died is already gone from this frame, so look one frame back.
-    const at = add3(player.pos, [0, 1.2, 0]), before = this.film.frames[Math.max(0, this.frame - 1)].mobs ?? [];
+    const at = add3((players?.[who] ?? player).pos, [0, 1.2, 0]), before = this.film.frames[Math.max(0, this.frame - 1)].mobs ?? [];
     const far = (m) => len3(sub3(m.pos, player.pos)), foe = before.filter((m) => m.kind === name).sort((a, b) => far(a) - far(b))[0];
     const there = foe ? add3(foe.pos, [0, 0.8, 0]) : at, worm = name.startsWith("gnaw");
     if (kind === "boss" && name === "wounded") { const head = before.find((m) => m.kind === "gnaw"); if (head) this.dust.sparks(add3(head.pos, [0, 0.8, 0]), 22, [1, 0.35, 0.62], 1.8); }
@@ -95,7 +103,9 @@ class Player {
     if (kind === "kill" && !worm) this.dust.sparks(there, 34, [1, 0.7, 0.3], 2, 6);
     if (kind === "kill" && worm) for (const part of before.filter((m) => m.kind.startsWith("gnaw"))) this.dust.sparks(add3(part.pos, [0, 0.6, 0]), 45, [1, 0.4, 0.68], 2.6, 10);
     if (kind === "milestone") this.dust.sparks(at, 34, [1, 0.8, 0.35], 1.4, 5);
-    if (kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
+    if (kind === "grip_lost") this.dust.sparks(at, 40, [1, 0.35, 0.55], 2.6, 6);
+    // With two keepers, only the broken block tells whose it was.
+    if (players ? kind === "break" && block === "gall" : kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
     if (kind === "grow") this.dust.petals(add3(this.film.heart, [0, 4, 0]), 7, 160);
   }
 
@@ -123,8 +133,11 @@ class Player {
     renderer.refresh();
     const mining = film.mining[whole];
     renderer.actors.clear(); renderer.dust.clear();
-    this.actors.keeper(player, this.time, this.time * 2.4 % 1);
-    for (const mob of film.mobsAt(f)) this.actors.creature(mob, this.time);
+    this.actors.keeper(film.partner ? beside(player, film.partner.playerAt(f), film.who) : player, this.time, this.time * 2.4 % 1, OUTFITS[film.who]);
+    if (film.partner) this.actors.keeper(beside(film.partner.playerAt(f), player, film.partner.who), this.time + 1.3, (this.time * 2.4 + 0.4) % 1, OUTFITS[film.partner.who]);
+    const mobs = film.mobsAt(f), open = film.frames[whole].shell === "open";
+    for (const mob of mobs) this.actors.creature({ ...mob, open }, this.time);
+    if (film.partner) this.grip(f, mobs);
     this.dust.draw(this.time);
     this.decorate(renderer.dust);
     const box = this.renderer.canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 1.6);
@@ -135,12 +148,31 @@ class Player {
     view = this.rig.settle(view, dt);
     // The island and the tree are framed as a whole; every other shot is about the keeper.
     if (!this.manual && !["opening", "wide", "bloom"].includes(view.shot.kind)) view = keepInFrame(view, add3(player.pos, [0, 0.9, 0]), box.width / box.height);
+    if (view.shot.pair && !this.manual) view = bothInFrame(view, [player.pos, film.partner.playerAt(f).pos].map((p) => add3(p, [0, 0.9, 0])), box.width / box.height);
     renderer.draw(view, {
       shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
       fade: this.calm || this.clock ? 1 : mix(0.6, 1, smooth(0, 1.2, this.second)),
     });
     this.hud(whole, player, film.dayAt(f));
+  }
+
+  // Whoever holds the heartroot joins it to the worm.
+  grip(f, mobs) {
+    const worm = mobs.find((m) => m.kind === "gnaw");
+    for (const film of [this.film, this.film.partner]) {
+      const p = film.playerAt(f);
+      if (p.act !== "hold" || !p.target) continue;
+      const root = add3(p.target, [0.5, 0.5, 0.5]), hands = add3(p.pos, [Math.sin((p.yaw * Math.PI) / 180) * 0.6, 1.1, Math.cos((p.yaw * Math.PI) / 180) * 0.6]);
+      this.actors.stream(root, hands, this.time, 0.2);
+      if (worm) this.actors.stream(root, add3(worm.pos, [0, 0.8, 0]), this.time, 1.6);
+    }
+  }
+
+  // Where a place in the world shows on the page, after the last drawing.
+  onScreen(at) {
+    const box = this.renderer.canvas.getBoundingClientRect(), [x, y, z] = M.point(this.renderer.lens.view, at), side = z > 1 ? -1 : 1;
+    return { x: box.left + (x * side * 0.5 + 0.5) * box.width, y: box.top + (0.5 - y * side * 0.5) * box.height, box };
   }
 
   // A picture of the world alone, for tasks: no keeper, no creatures, nothing in the air, and a level camera.
@@ -163,28 +195,33 @@ class Player {
     return { eye: add3(target, [Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)], far), target, fov: 0.85, shot: "manual", free: far > 24 };
   }
 
-  hud(f, player, day) {
-    const { film, second, timeline } = this;
-    $("clock").style.setProperty("--turn", `${(day - 0.25) * 360 - 90}deg`);
+  // Hearts, food and the bag of one keeper.
+  vitals(f, player) {
     this.hearts.forEach((row, r) => {
       const value = [player.health, player.food][r] ?? 0;
       if (row.value === value) return;
       row.value = value;
       row.forEach((icon, i) => { icon.className = value >= i * 2 + 2 ? "full" : value > i * 2 ? "half" : ""; });
     });
+    this.showBag(this.film.inventories[f], player.held);
+  }
+
+  hud(f, player, day) {
+    const { film, second, timeline } = this;
+    $("clock").style.setProperty("--turn", `${(day - 0.25) * 360 - 90}deg`);
+    this.vitals(f, player);
     $("where").textContent = `Step ${film.frames[f].step}`;
     const done = (second / timeline.length) * 100;
     if (document.activeElement !== $("scrub") || this.playing) $("scrub").value = done * 10;
     $("scrub").style.setProperty("--done", `${done}%`);
     for (const li of $("marks").children) li.classList.toggle("done", li.dataset.frame <= f && !li.classList.contains("last"));
-    this.showBag(film.inventories[f], player.held);
     const over = film.bloomFrame === Infinity && second > timeline.at[film.count] + 0.6;
     const card = over ? this.ending : film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < (m.name === "bloom" ? Infinity : Math.min(s + 3.4, s < timeline.second(film.bloomFrame) ? timeline.second(film.bloomFrame) - 0.6 : Infinity)); });
     const late = card?.name === "bloom" && second > timeline.second(card.frame) + 4 && second < timeline.length - HOLD + 0.5;
     $("card").classList.toggle("on", Boolean(card) && !late);
     if (over && card !== this.card) {
       $("card").classList.remove("last");
-      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? "The keeper falls" : "The run stops here",
+      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? (film.partner ? "One keeper falls" : "The keeper falls") : "The run stops here",
         `${film.milestones.length} of 9 milestones in ${film.json.result?.steps ?? film.count} steps`].forEach((text, i) => { $("card").children[i].textContent = text; });
       this.card = card;
     } else if (card && card !== this.card) {
@@ -200,7 +237,7 @@ class Player {
   showBag(bag, held) {
     if (bag === this.bag && held === this.heldBefore) return;
     this.bag = bag; this.heldBefore = held; this.icons ??= new Map();
-    $("bag").replaceChildren(...Object.entries(bag).filter(([, count]) => count > 0).map(([name, count]) => {
+    this.place.bag.replaceChildren(...Object.entries(bag).filter(([, count]) => count > 0).map(([name, count]) => {
       const li = document.createElement("li"), icon = document.createElement("canvas"), label = document.createElement("b");
       if (!this.icons.has(name)) { const c = document.createElement("canvas"); drawIcon(c, name, this.renderer.tiles); this.icons.set(name, c); }
       icon.width = icon.height = 32; icon.getContext("2d").drawImage(this.icons.get(name), 0, 0);
@@ -240,14 +277,17 @@ class Player {
     if (this.playing) this.idle = setTimeout(() => document.body.classList.add("idle"), 2800);
   }
 
-  input() {
-    const view = $("view"), fingers = new Map();
+  letGo() { this.manual = null; }
+
+  // Dragging and pinching on a picture moves the camera of `whose` film.
+  look(view, whose) {
+    const fingers = new Map();
     let pinch = 0;
     const take = () => {
-      if (this.manual) return;
-      const c = this.director.camera(this.second), d = sub3(c.eye, add3(this.film.playerAt(this.timeline.frame(this.second)).pos, [0, 1.2, 0]));
+      if (whose.manual) return;
+      const c = whose.director.camera(this.second), d = sub3(c.eye, add3(whose.film.playerAt(this.timeline.frame(this.second)).pos, [0, 1.2, 0]));
       const far = len3(d);
-      this.manual = { turn: Math.atan2(d[0], d[2]), tilt: Math.asin(clamp(d[1] / far, -0.9, 0.95)), far: clamp(far, 3, 90) };
+      whose.manual = { turn: Math.atan2(d[0], d[2]), tilt: Math.asin(clamp(d[1] / far, -0.9, 0.95)), far: clamp(far, 3, 90) };
       $("director").setAttribute("aria-pressed", "false");
     };
     view.addEventListener("pointerdown", (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); view.setPointerCapture(e.pointerId); pinch = 0; this.stir(); });
@@ -255,22 +295,26 @@ class Player {
       const before = fingers.get(e.pointerId);
       if (!before) return;
       const dx = e.clientX - before[0], dy = e.clientY - before[1];
-      if (!this.manual && fingers.size === 1 && Math.hypot(dx, dy) < 4) return;
+      if (!whose.manual && fingers.size === 1 && Math.hypot(dx, dy) < 4) return;
       fingers.set(e.pointerId, [e.clientX, e.clientY]); take();
       if (fingers.size > 1) {
         const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) this.manual.far = clamp((this.manual.far * pinch) / now, 2.5, 95);
+        if (pinch) whose.manual.far = clamp((whose.manual.far * pinch) / now, 2.5, 95);
         pinch = now; return;
       }
-      this.manual.turn -= dx * 0.006; this.manual.tilt = clamp(this.manual.tilt + dy * 0.005, -0.5, 1.45);
+      whose.manual.turn -= dx * 0.006; whose.manual.tilt = clamp(whose.manual.tilt + dy * 0.005, -0.5, 1.45);
     });
     for (const kind of ["pointerup", "pointercancel"]) view.addEventListener(kind, (e) => { fingers.delete(e.pointerId); pinch = 0; });
-    view.addEventListener("wheel", (e) => { e.preventDefault(); take(); this.manual.far = clamp(this.manual.far * Math.exp(e.deltaY * 0.001), 2.5, 95); }, { passive: false });
+    view.addEventListener("wheel", (e) => { e.preventDefault(); take(); whose.manual.far = clamp(whose.manual.far * Math.exp(e.deltaY * 0.001), 2.5, 95); }, { passive: false });
+  }
+
+  input() {
+    this.look($("view"), this);
     addEventListener("pointermove", () => this.stir());
     const speeds = [0.5, 1, 2, 4];
     const actions = {
       play: () => this.play(), begin: () => this.play(true),
-      director: () => { this.manual = null; $("director").setAttribute("aria-pressed", "true"); },
+      director: () => { this.letGo(); $("director").setAttribute("aria-pressed", "true"); },
       length: () => {
         const f = this.timeline.frame(this.second); this.cut = !this.cut; this.direct(); this.seek(this.timeline.second(f), 0);
         $("length").textContent = this.cut ? "Short cut" : "Every step";

@@ -23,7 +23,8 @@ New here? Read the [constitution](CONSTITUTION.md), the prompt this project bega
 You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
 
 ```bash
-git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
+git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
+cd cooperative_game_evals_forever
 uv sync --all-extras
 uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
@@ -35,6 +36,9 @@ uv run python -m core.cli replay    # watch the four agents above solve it toget
 uv run python -m core.cli play      # play that level yourself
 uv run python -m core.cli gallery   # or see every game on one page, and start it from there
 ```
+
+On Windows, clone into a short folder such as `C:\src`, because some recorded attempts have long names. We have run
+all of this on Linux only so far. Windows and macOS should work, and if something does not, please open an issue.
 
 Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 
@@ -65,6 +69,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 ```bash
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
+uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
 ```
 
 The picture above and the first command show an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -77,16 +82,24 @@ trained on:
 | The same bot, with its fight written by hand | 111 of 200 |
 | Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
 
+![Two pairs of bots fight the same worm. The pair that talks takes it from 182 to 0. The other pair keeps grabbing the root at the same time, and the worm stays at 196 of 200](docs/media/deeproot_pair.webp)
+
+With two players, the worm's shell opens only while one holds the glowing root, and only to the other's sword. Two copies
+that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
+before either pair had played it, and each shows a part of its own fight.
+
 These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 | Task | What the agent must do | |
 |---|---|---|
 | [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
+| [`down_to_the_roots`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots) | Play the rest of the game through tools, from the second morning to the bloom. Each of the five goals counts | |
 | [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
 | [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
-| [`two_bots_one_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into two that win together: one opens the worm's shell, the other strikes. They must win 17 of 40 hidden worlds | |
 | [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
 | [`what_went_wrong`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
+| [`two_bots_one_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into one that can share a fight with its own copy. The two must win 17 of 40 hidden worlds | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world/picture.jpg" width="240" alt="One keeper holds the glowing root while the other stands at the worm"> |
+| [`twelve_wells`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells) | As a team of four, find water in twelve fields with few readings each, relying on what the others report | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells/picture.jpg" width="240" alt="Four keepers in fields of sand and clay, some with a stone well"> |
 | [`draw_the_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world) | Write a program that draws any world from any camera by an exact rule. 98% of the pixels must be right in 18 of 20 hidden pictures | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="240" alt="Four pictures in flat colours: an island from above, a lake, a glowing cave and a wood"> |
 
 No model has been run on these tasks yet.
@@ -155,6 +168,16 @@ A roguelike of our own, played by picking numbers from a list: `uv run python -m
 season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
 ([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
 run on its tasks yet.
+
+![Two bots in the same wood. One falls on floor 17, the other reaches the Feller on floor 20 and falls there](docs/media/wickerwood_learning.webp)
+
+*Our bot before and after training, in one wood that was fixed before anybody had seen it played. Both lose here, the trained
+one three floors later. The command below also has a second wood, fixed in the same way, where both win. Two woods say
+little: on 200 others, training took the bot from 55 wins to 170.*
+
+```bash
+uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
+```
 
 | Task | What the agent must do | |
 |---|---|---|

@@ -17,7 +17,7 @@ import signal
 import socket
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -192,13 +192,21 @@ and grades it. This agent is not isolated, so the result is recorded apart from 
 """
 
 
+def _on_interrupt(loop: asyncio.AbstractEventLoop, act: Callable[[], object]) -> None:
+    """Ctrl+C calls `act` instead of stopping the program."""
+    # Tests run this outside the main thread, where nobody can take a signal.
+    with contextlib.suppress(RuntimeError, ValueError):
+        try:
+            loop.add_signal_handler(signal.SIGINT, act)
+        except NotImplementedError:  # Windows
+            signal.signal(signal.SIGINT, lambda *_: loop.call_soon_threadsafe(act))
+
+
 def outside_contestant(port: int) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
         desk = Desk(task, arena)
         loop = asyncio.get_running_loop()
-        # Windows has no such handlers: there, Ctrl+C stops everything and records nothing.
-        with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
-            loop.add_signal_handler(signal.SIGINT, desk.over.set)
+        _on_interrupt(loop, desk.over.set)
         status: RunStatus = "completed"
         async with serving(desk, port) as address:
             print(welcome(task, address), flush=True)
@@ -238,8 +246,7 @@ def cmd_join(args: argparse.Namespace) -> bool:
     doctor.require_package("claude-agent-sdk", "mcp")
     record, folder = record_rollout(task, lineup, REPO / "runs", outside_contestant(args.port))
     print(finish_rollout(task, record, folder, post=args.post))
-    if sys.platform != "win32":
-        signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     return True
 
 

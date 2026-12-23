@@ -106,7 +106,22 @@ def test_a_game_can_show_how_its_bot_learned(game, tmp_path):
         run("counter", "--learn", "--gif", tmp_path / "a.gif")
 
 
-def test_every_learning_page_in_the_repository_opens():
+def test_a_game_can_show_two_bots_together(game, tmp_path):
+    page = tmp_path / "page.html"
+    with pytest.raises(UsageError, match="two recorded bots: none yet"):
+        run("counter", "--pair", "--html", page)
+    (game.environment / "pair.py").write_text("def recorded_page():\n    return 'hand in hand'\n")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('pair = "pair.py"\n')
+    assert run("counter", "--pair", "--html", page)
+    assert page.read_text(encoding="utf-8") == "hand in hand"
+    with pytest.raises(UsageError, match="without --gif"):
+        run("counter", "--pair", "--learn")
+
+
+def test_every_learning_and_pair_page_in_the_repository_opens():
     for player in films.players().values():
         if player.learn:
             assert "<html" in player.learn_page()
+        if player.pair:
+            assert "<html" in player.pair_page()
