@@ -1,0 +1,35 @@
+{
+  "map": [
+    "        0~  3r  4r  0~  0~",
+    "      1w  0~  0~  1g  0~  1g",
+    "    0~  1g  0~  0~  1w  1w  0~",
+    "  2w  2w  0~  2g  0~  0~  4r  1g",
+    "0~  0~  0~  3T  4H  0~  0~  2w  0~",
+    "  0~  2w  0~  0~  1w  0~  4r  2g",
+    "    2g  2w  0~  0~  0~  1w  2w",
+    "      2w  0~  1w  2w  2w  4r",
+    "        2g  2w  2g  2g  5r"
+  ],
+  "phase": 1,
+  "winds": ["north-east", "east", "east", "north-west", "east", "east", "north-east", "north-west", "east", "east", "north-west"],
+  "masters": ["carpenter", "forester", "dyker", "farmer"],
+  "plan": [
+    "fell G2", "field G1", "fell F2", "sleep", "field I3", "sleep", "tower E4", "house D4", "sleep",
+    "learn carpenter", "field I4", "sleep", "quarry A2", "fell F5", "sleep", "fell C5", "comb", "quarry I5",
+    "sleep", "comb", "tower E4", "tower E4", "tower E4", "comb", "fell H5", "sleep", "comb", "fell H1", "field H1",
+    "learn dyker", "sleep", "comb", "dyke E7", "dyke D5", "comb", "comb", "dyke E3", "fell G7", "sleep",
+    "house G2", "dyke E6", "dyke E7", "sleep", "dyke E6", "comb", "fell G6", "fell I2", "dyke E3", "sleep", "comb",
+    "dyke I4", "house G6", "dyke I1", "comb", "dyke H1", "comb", "sleep", "field F3", "field G4", "field F5",
+    "house H5", "dyke G1", "learn farmer", "dyke F2", "sleep", "dyke I2", "comb", "dyke G7", "comb", "dyke I3",
+    "field H2", "comb", "sleep", "comb", "field F6", "dyke E6", "dyke F2", "house G5", "comb", "field G3", "sleep",
+    "comb", "comb", "fell E8", "comb", "dyke A5", "comb", "dyke D5", "fell H4", "comb", "sleep", "comb", "dyke E3",
+    "dyke G7", "comb", "comb", "comb", "comb", "dyke C2", "house F4", "comb", "comb", "sleep", "comb", "comb",
+    "comb", "dyke D8", "dyke G1", "dyke B2", "comb", "dyke D3", "dyke D3", "dyke D4", "dyke E7", "comb", "comb",
+    "sleep", "house H4", "comb", "comb", "comb", "comb", "dyke D4", "comb", "comb", "comb", "house H5", "comb",
+    "comb", "comb", "comb", "comb", "sleep", "comb", "comb", "dyke D3", "dyke D4", "comb", "dyke G7", "dyke A5",
+    "comb", "comb", "dyke E7", "comb", "comb", "comb", "comb", "comb", "comb", "comb", "sleep", "dyke A2",
+    "dyke G7", "comb", "dyke F2", "comb", "dyke E7", "comb", "comb", "comb", "dyke A4", "comb", "dyke I4", "sleep",
+    "house G2", "comb", "comb", "comb", "comb", "dyke E8", "comb", "comb", "comb", "dyke D4", "comb", "comb",
+    "sleep", "comb"
+  ]
+}
