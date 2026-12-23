@@ -7,6 +7,7 @@ description = "Tasks that a small model can solve in part, with the credit for e
 # suit small models is what we expect, and not what we have measured.
 tasks = [
   "playglutamate/carrot_count_sheep_level_1/predict_the_board",
+  "playglutamate/deeproot/first_night",
   "playglutamate/carrot_count_sheep_level_1/basic_play_test",
   "playglutamate/wickerwood/through_the_wood",
 ]

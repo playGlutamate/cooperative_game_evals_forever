@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/draw_the_world"
+version = "1.0.0"
+title = "Write a program that draws any block world by an exact rule"
+kind = "workspace"
+capabilities = ["procedural_3d_scenes"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 5400
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/painter"]
+image_tool = true
+
+[verifier]
+timeout_sec = 900

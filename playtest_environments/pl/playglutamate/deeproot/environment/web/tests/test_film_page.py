@@ -21,6 +21,7 @@ def load_file(path):
 
 
 def load(name):
+    sys.path[:0] = [] if str(WEB) in sys.path else [str(WEB)]
     return load_file(WEB / f"{name}.py")
 
 
@@ -51,7 +52,7 @@ def test_the_same_seed_gives_the_same_film(film):
 def test_the_page_needs_no_other_file(film, pack):
     page = load("film_page").build_page(pack(json.dumps(film).encode()))
     assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
-    assert page.count("<script>") == len(list((WEB / "src").glob("*.js")))
+    assert page.count("<script>") == len(list((WEB / "src").glob("*.js"))) - 1, "all but the learning page's"
     assert "Content-Security-Policy" in page
 
 
@@ -70,6 +71,68 @@ def test_a_page_never_hides_that_nobody_knows_who_played(tmp_path):
     assert not subprocess.run(
         [*command, "--note", "A bot"], capture_output=True, text=True, check=True
     ).stderr
+
+
+def learn_inputs(film):
+    """A real run cut short, so that three different films of one world are at hand. Only for these tests."""
+    whole = json.loads(json.dumps(film))
+    whole.pop("synthetic", None)
+    films = {}
+    for name, count in (("zero", 40), ("hand", 50), ("trained", 60)):
+        films[name] = json.dumps(whole | {"frames": whole["frames"][:count]}).encode()
+    rows = [
+        {"checkpoint": n, "stage": "fight", "minutes": n, "games": 4, "wins": n, "mean_milestones": 7.0}
+        for n in range(3)
+    ]
+    bot = {"games": 4, "wins": 2, "mean_milestones": 7.0}
+    names = load("learn_page").NAMES.values()
+    comparison = {"curve": {"seeds": [5, 8], "bots": dict.fromkeys(names, bot)}}
+    return films, {"curve_seeds": [5, 8], "rows": rows}, comparison
+
+
+def facts(page):
+    return json.loads(page.split('id="facts-data">', 1)[1].split("</script>", 1)[0])
+
+
+def test_what_is_missing_from_the_learning_page_stays_empty(film):
+    films, curve, comparison = learn_inputs(film)
+    build = load("learn_page").build_learn_page
+    page = build({"zero": films["zero"], "hand": films["hand"]})
+    assert 'id="film-hand"' in page
+    assert 'id="film-trained"' not in page
+    assert (facts(page)["curve"], facts(page)["test"]) == (None, None)
+    full = facts(build(films, curve, comparison, "a </script> note"))
+    assert full["curve"]["hand"] == 2
+    assert [row["wins"] for row in full["curve"]["rows"]] == [0, 1, 2]
+    assert full["test"] is None
+    assert full["note"] == "a </script> note"
+    assert not re.search(r"<script[^>]*\ssrc=|<link\b", page)
+
+
+def test_the_recorded_runs_become_one_page():
+    page = load("learn_page").recorded_page()
+    told = facts(page)
+    assert (told["seed"], told["curve"]["shipped"]) == (4242, 15)
+    assert page.count('id="film-') == 3
+
+
+def test_the_learning_page_refuses_what_cannot_be_compared(film):
+    films, curve, comparison = learn_inputs(film)
+    build = load("learn_page").build_learn_page
+    with pytest.raises(ValueError, match="synthetic"):
+        build({"zero": json.dumps(film).encode()})
+    other = json.dumps(json.loads(films["hand"]) | {"seed": 8}).encode()
+    with pytest.raises(ValueError, match="same world"):
+        build({"zero": films["zero"], "hand": other})
+    comparison["curve"]["bots"][load("learn_page").NAMES["hand"]] = {
+        "games": 60,
+        "wins": 2,
+        "mean_milestones": 7,
+    }
+    with pytest.raises(ValueError, match="another number of games"):
+        build(films, curve, comparison)
+    comparison["curve"]["seeds"] = [9, 12]
+    assert facts(build(films, curve, comparison))["curve"]["hand"] is None
 
 
 def names_in(source, table):
@@ -97,3 +160,12 @@ def test_every_name_in_the_game_has_a_look_of_its_own():
 def test_other_files_are_refused():
     with pytest.raises(ValueError, match="not a Deeproot film"):
         load("film_page").build_page(b'{"schema": "cge-replay/1"}')
+
+
+def test_the_learning_page_has_all_that_the_director_asks_of_a_clock():
+    """`learn.js` stands in for the timeline. What it lacks only shows once a browser opens the page."""
+    code = {name: (WEB / "src" / f"{name}.js").read_text() for name in ("director", "player", "learn")}
+    asked = set(re.findall(r"\btimeline\.(\w+)", code["director"] + code["player"]))
+    [given] = re.findall(r"this\.timeline = \{(.+)\};", code["learn"])
+    assert "frame" in asked
+    assert asked <= set(re.findall(r"(\w+):", given))

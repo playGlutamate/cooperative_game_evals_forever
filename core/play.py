@@ -13,8 +13,7 @@ import webbrowser
 from pathlib import Path
 
 from core import tasks
-from core.errors import UsageError
-from core.tasks import suggest
+from core.errors import UsageError, suggest
 
 FIRST_GAME = "carrot_count_sheep_level_1"
 HOST = "127.0.0.1"
@@ -52,7 +51,7 @@ def find_game(name: str) -> Path:
     return found[name]
 
 
-def _listening(port: int) -> bool:
+def listening(port: int) -> bool:
     with socket.socket() as probe:
         probe.settimeout(1)
         return probe.connect_ex((HOST, port)) == 0
@@ -60,7 +59,7 @@ def _listening(port: int) -> bool:
 
 def free_port() -> int:
     """The usual port, or any free one when something already uses it."""
-    if not _listening(PORT):
+    if not listening(PORT):
         return PORT
     with socket.socket() as probe:
         probe.bind((HOST, 0))
@@ -70,7 +69,7 @@ def free_port() -> int:
 def _open_when_ready(port: int) -> None:
     deadline = time.monotonic() + START_SEC
     while time.monotonic() < deadline:
-        if _listening(port):
+        if listening(port):
             webbrowser.open(f"http://{HOST}:{port}/")
             return
         time.sleep(0.1)

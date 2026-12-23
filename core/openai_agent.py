@@ -22,7 +22,7 @@ from email.message import Message
 from typing import IO
 from urllib.parse import urlsplit
 
-from core.errors import InfraError
+from core.errors import InfraError, suggest
 from core.harness import SYSTEM_PROMPT, AgentRun, Handler, call_tool, note_result, refusal
 from core.models import OPENAI_URL, openai_url
 from interfaces import ImageContent, TextContent, ToolResult, ToolSpec
@@ -34,6 +34,10 @@ RETRY_SEC = 2.0
 MAX_RETRY_SEC = 60.0
 RETRY_CODES = (408, 409, 429, 500, 502, 503, 504, 529)
 LOCAL = ("127.0.0.1", "localhost", "::1")
+NO_TOOLS = re.compile(r"(?:not|n't) support (?:\w+ )?(?:tools?|functions?)\b", re.IGNORECASE)
+# vLLM says this until it is started with two more options.
+TOOLS_OFF = re.compile(r"tool.choice|tool-call-parser", re.IGNORECASE)
+MODELS_SHOWN = 10
 FULL = re.compile(r"context[ _](?:length|window|size)|maximum context|too many tokens", re.IGNORECASE)
 
 
@@ -130,6 +134,24 @@ def _pause(attempt: int, retry_after: str | None) -> float:
     return min(max(wait, 0.0), MAX_RETRY_SEC)
 
 
+async def _hint(server: Server, message: str, model: str) -> str:
+    """What to do about the refusals that beginners meet most."""
+    if NO_TOOLS.search(message):
+        return "Every task needs a model that supports tool calls, so choose another one"
+    if TOOLS_OFF.search(message):
+        return "Start the server with tool calls switched on: see docs/models.md"
+    try:
+        listed = await in_thread(lambda: server.request("/models", timeout=20))
+        names = [str(entry["id"]) for entry in listed["data"]]
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        return "Is OPENAI_BASE_URL right? It usually ends in /v1"
+    if not names or model in names:
+        return ""
+    return (
+        f"This server does not list a model called {model!r}. {suggest(model, names[:MODELS_SHOWN], names)}"
+    )
+
+
 async def complete(server: Server, body: JsonObject) -> JsonObject:
     """One answer from the model. Busy servers and dropped connections get a few more tries."""
     for attempt in range(RETRIES + 1):
@@ -141,6 +163,8 @@ async def complete(server: Server, body: JsonObject) -> JsonObject:
             if error.code in (400, 413) and (code == "context_length_exceeded" or FULL.search(message)):
                 raise ContextFullError from error
             problem = f"the model server answered {error.code}: {message}"
+            if error.code in (400, 404) and (hint := await _hint(server, message, str(body["model"]))):
+                raise InfraError(server.hide_key(f"{problem}. {hint}")) from None
             if error.code not in RETRY_CODES or code == "insufficient_quota":
                 raise InfraError(server.hide_key(problem)) from None
             retry_after = error.headers.get("Retry-After")

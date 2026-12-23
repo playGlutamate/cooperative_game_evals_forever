@@ -6,6 +6,8 @@ repository root, the folder that holds this file. Do the steps in order and comp
 Two commands are silent for a long time, and that is normal: `check` for some minutes the first time, and `run` for as long as
 the attempt lasts. Give them a long time limit, or run them in the background. Do not stop them because nothing is printed.
 
+If you see `No module named 'core'`, you are in the wrong folder: go to the one that holds this file.
+
 ## 1. Set up
 
 ```bash
@@ -23,7 +25,7 @@ https://docs.astral.sh/uv/ first.
 |---|---|
 | See something | Step 3 |
 | Play a game | Step 4 |
-| Know whether a task works | Step 5 |
+| Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
 | Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
 | Change or add something | Step 7 |
@@ -51,18 +53,19 @@ uv run python -m core.cli play --moves URR
 Success: one line of JSON that contains `"status": "playing", "moves": 3`. Every call starts a new game, so send all your
 moves each time.
 
-For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` waits for typed numbers in the
-terminal. Both **keep running until they are stopped**.
+For a person, `uv run python -m core.cli play` opens the game in the browser, and `play wickerwood` and
+`play deeproot` open the other games. They all **keep running until they are stopped**.
 
 ## 5. Test a task (needs Docker)
 
 ```bash
-uv run python -m core.cli list
+uv run python -m core.cli list starter
 uv run python -m core.cli check predict_the_board
 ```
 
-Success: `list` prints one task per line, and `check` prints two lines that start with `ok`. The last part of a task's id
-is enough as its name.
+Success: `list starter` prints four tasks, each marked `[good first task]`, and `check` prints two lines that start with
+`ok`. `list` alone prints every task, grouped by game: how long it may take, whether the model must see images, how many
+players it has, and which models have tried it. The name above a task's title is what `check` and `run` take.
 
 ## 6. Have a model attempt a task (needs Docker and a model)
 

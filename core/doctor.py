@@ -81,7 +81,8 @@ def _unset_game(name: str, file: Path, problem: str) -> Need:
     return Need(name, ok=False, detail="needs a one-time setup", fix=script + needs, optional=True)
 
 
-def _games() -> list[Need]:
+def game_needs() -> list[Need]:
+    """One for each game, called `game <folder>`: whether it runs here, or the command that makes it run."""
     needs: list[Need] = []
     for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
         name = f"game {file.parent.parent.name}"
@@ -145,12 +146,22 @@ def _login() -> Need:
 
 def _play_needs() -> list[Need]:
     base = [_python(), _package("pillow", "PIL")]
-    return [*base, *_games()] if all(n.ok for n in base) else base
+    return [*base, *game_needs()] if all(n.ok for n in base) else base
 
 
 def _model_count(reply: JsonObject) -> str:
     models = reply.get("data")
     return f"answers, {len(models)} model(s)" if isinstance(models, list) else "answers"
+
+
+def _speaks(url: str) -> bool:
+    try:
+        Server(url, "").request("/models", timeout=WAIT_SEC)
+    except urllib.error.HTTPError as error:
+        return error.code in (401, 403)
+    except (OSError, http.client.HTTPException, ValueError):
+        return False
+    return True
 
 
 def _openai() -> Need:
@@ -166,6 +177,9 @@ def _openai() -> Need:
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return Need(name, ok=False, detail="refused the key", fix="set OPENAI_API_KEY to a valid key")
+        if error.code == 404 and _speaks(f"{openai_url()}/v1"):
+            fix = f"export OPENAI_BASE_URL={openai_url()}/v1"
+            return Need(name, ok=False, detail="the address lacks /v1 at its end", fix=fix)
         # Not every server lists its models.
         return Need(name, ok=True, detail=f"answers, but has no list of models ({error.code})")
     except (OSError, http.client.HTTPException):

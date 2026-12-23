@@ -55,6 +55,25 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 | `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
 | `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
 
+## Watch it learn
+
+```bash
+uv run python -m core.cli replay deeproot --learn
+```
+
+This plays the three recorded runs of seed 4242 again (`../films/seed4242_*.actions.json`) and opens them side by side, with
+the numbers from `reference_bot/training/`. Add `--html FILE` for one file to share. For other runs:
+
+`learn_page.py` puts up to three runs of one world side by side on one clock, with the learning curve and the last test:
+
+```bash
+python3 learn_page.py /tmp/learn.html --zero zero.json --hand hand.json --trained trained.json \
+    --curve training/curve.json --comparison training/comparison.json
+```
+
+Every part may be left out. Its place then stays empty and says so. Synthetic films, and films of different worlds, are
+refused. The page works out from the films until which step the bots do exactly the same.
+
 ## What is decoration
 
 The rocky underside, the faint light around the keeper underground, clouds, blades of grass, the flowers that open after the bloom, the scarf and all particles are
@@ -74,3 +93,5 @@ added by the player. They are not in the film and mean nothing in the game.
 No libraries and no image files. Code and the art it draws are Apache-2.0.
 
 `docs/media/deeproot_*` shows that real run: seed 23, the reference bot with numbers set by hand, before any training.
+`deeproot_learning.webp` shows three real runs on seed 4242, which was fixed before anybody had seen it played. It cuts from
+the two lost fights to the trained bot's later win.

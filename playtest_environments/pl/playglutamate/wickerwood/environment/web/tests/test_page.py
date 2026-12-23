@@ -1,3 +1,4 @@
+import gzip
 import json
 import random
 import re
@@ -14,6 +15,7 @@ sys.path[:0] = [str(WEB), str(WEB.parent)]
 
 import server  # noqa: E402
 from view import book, view  # noqa: E402
+from walk_page import build_page, read_walk  # noqa: E402
 from wickerwood.cards import CARDS, CHARMS, FOES  # noqa: E402
 from wickerwood.engine import Game  # noqa: E402
 
@@ -119,5 +121,32 @@ def test_other_sites_are_refused(ask):
 
 
 def test_the_files_need_no_other_site():
-    for path in ("/", "/style.css", "/art.js", "/page.js"):
+    for path in server.FILES:
         assert not re.search(r"https?://", (WEB / server.FILES[path][0]).read_text())
+
+
+WALK = WEB.parent / "films" / "first_walk.json.gz"
+
+
+def test_a_recorded_walk_becomes_one_page_that_says_who_played():
+    page = build_page(WALK.read_bytes(), 'a "model" <b>: lost')
+    assert 'data-note="a &quot;model&quot; &lt;b&gt;: lost"' in page
+    assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
+    assert page == build_page(gzip.decompress(WALK.read_bytes()), 'a "model" <b>: lost')
+    assert 'data-note=""' in build_page(WALK.read_bytes())
+
+
+def test_a_walk_with_hidden_or_wrong_things_in_it_is_refused():
+    def broken(**changes):
+        return json.dumps(read_walk(WALK.read_bytes()) | changes).encode()
+
+    whole = read_walk(WALK.read_bytes())
+    views, picks = whole["views"], whole["picks"]
+    with pytest.raises(ValueError, match="not a Wickerwood walk"):
+        read_walk(broken(schema="deeproot-film/1"))
+    with pytest.raises(ValueError, match="nothing else"):
+        read_walk(broken(views=[views[0] | {"seed": 7}, *views[1:]]))
+    with pytest.raises(ValueError, match="one view more"):
+        read_walk(broken(picks=picks[1:]))
+    with pytest.raises(ValueError, match="not one of the options"):
+        read_walk(broken(picks=[99, *picks[1:]]))

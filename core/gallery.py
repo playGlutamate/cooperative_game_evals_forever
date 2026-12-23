@@ -1,0 +1,538 @@
+"""One local page with a poster for each game, and buttons that watch it, play it and show its tasks.
+
+Everything on it comes from the repository: `environment.toml`, `task.toml` and the recorded attempts. A game
+may bring a `poster.jpg` beside its `environment/`, and a task a `picture.jpg` beside its README. Without one,
+the picture comes from a recorded attempt or is drawn from the name.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+import webbrowser
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from html import escape
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from typing import IO
+from urllib.parse import unquote, urlsplit
+
+from core import doctor, films, play, replay, tasks
+from core.errors import InfraError, UsageError
+from core.listing import Facts, facts
+from core.probes import UnavailableError
+from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
+from core.tasks import Task
+from interfaces.serialization import JsonObject
+
+HERE = Path(__file__).resolve().parent / "gallery_page"
+HOST = "127.0.0.1"
+MAX_BODY = 1024
+START_SEC = 30
+STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
+POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+# Pages of games and attempts may run their own scripts, but cannot reach this server or start anything.
+SEALED = "sandbox allow-scripts allow-downloads"
+PALETTES = (
+    ("#17324d", "#f2b134", "#ed553b", "#f6e8cf"), ("#2b2d42", "#ef6f6c", "#56e39f", "#f7f1e1"),
+    ("#0b4f4a", "#ffb400", "#f6511d", "#e9f2dc"), ("#472d5b", "#ff9b71", "#ffd97d", "#e8f0f2"),
+    ("#243b1f", "#e4b363", "#e0533d", "#efefd0"), ("#5a1f33", "#f3a712", "#7fc6a4", "#f8ecd7"),
+)  # fmt: skip
+
+
+@dataclass(frozen=True, slots=True)
+class GameCard:
+    """What the page says about one game. `fix` is the command that makes it run here, if it does not yet."""
+
+    id: str
+    title: str
+    about: str
+    home: Path
+    in_browser: bool
+    in_terminal: bool
+    fix: str
+    player: films.Player | None
+
+    @property
+    def name(self) -> str:
+        return self.home.name
+
+
+def games() -> list[GameCard]:
+    problems = {n.name.removeprefix("game "): n.fix or n.detail for n in doctor.game_needs() if not n.ok}
+    players, playable = films.players(), play.games()
+    found = []
+    for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
+        settings, home = tomllib.loads(file.read_text(encoding="utf-8")), file.parent.parent
+        controls = set(settings.get("controls", ())) if home.name in playable else set()
+        found.append(
+            GameCard(
+                str(settings["id"]), str(settings["title"]), str(settings["description"]), home,
+                bool(controls & {"keyboard", "mouse"}), "terminal" in controls,
+                problems.get(home.name, ""), players.get(home.name),
+            )
+        )  # fmt: skip
+    # Games with a film to watch come first, then those with the most tasks.
+    return sorted(found, key=lambda g: (g.player is None, -len(list(g.home.glob("derived_tasks/*/task")))))
+
+
+# --- pictures ---
+
+
+def drawn(name: str, title: str = "") -> bytes:
+    """A poster made of one tile for each letter of the name, always the same for the same name."""
+    seed = hashlib.sha256(name.encode()).digest()
+    ground, *inks = PALETTES[seed[0] % len(PALETTES)]
+    letters = [c for c in name.lower() if c.isalnum()] or ["?"]
+    size, tiles = 100, []
+    for n in range(8 * 5):
+        x, y, letter = n % 8 * size, n // 8 * size, ord(letters[n % len(letters)]) + n // len(letters)
+        ink, turn = inks[(letter + n) % 3], letter * 90 % 360
+        shape = (
+            f'<path d="M0 0H100A100 100 0 0 1 0 100Z" fill="{ink}"/>',
+            f'<circle cx="50" cy="50" r="34" fill="{ink}"/><circle cx="50" cy="50" r="14" fill="{ground}"/>',
+            f'<path d="M0 0L100 100H0Z" fill="{ink}"/>',
+            f'<path d="M0 20H100M0 50H100M0 80H100" stroke="{ink}" stroke-width="14"/>',
+            f'<path d="M0 100A50 50 0 0 1 100 100ZM0 50A50 50 0 0 1 100 50Z" fill="{ink}"/>',
+        )[letter % 5]
+        tiles.append(f'<g transform="translate({x} {y}) rotate({turn} 50 50)">{shape}</g>')
+    words = ""
+    if title:
+        lines = _wrap(title, 16)[:3]
+        top = 500 - 40 - 76 * (len(lines) - 1)
+        rows = "".join(f'<tspan x="36" y="{top + 76 * n}">{escape(t)}</tspan>' for n, t in enumerate(lines))
+        words = (
+            f'<rect y="{top - 90}" width="800" height="{500 - top + 90}" fill="{ground}"/>'
+            f'<text font-family="system-ui, sans-serif" font-weight="800" font-size="72" fill="{inks[2]}">'
+            f"{rows}</text>"
+        )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">'
+        f'<rect width="800" height="500" fill="{ground}"/>{"".join(tiles)}{words}</svg>'
+    ).encode()
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    lines = [""]
+    for word in text.split():
+        if lines[-1] and len(lines[-1]) + len(word) >= width:
+            lines.append("")
+        lines[-1] = f"{lines[-1]} {word}".strip()
+    return lines
+
+
+def kind_of(picture: bytes) -> str:
+    for start, kind in ((b"\x89PNG", "image/png"), (b"\xff\xd8", "image/jpeg"), (b"<svg", "image/svg+xml")):
+        if picture.startswith(start):
+            return kind
+    raise ValueError("not a PNG, JPEG or SVG picture")
+
+
+def poster(game: GameCard) -> bytes:
+    file = game.home / "poster.jpg"
+    return file.read_bytes() if file.is_file() else drawn(game.name, game.title)
+
+
+def picture(task: Task, attempts: list[PostedRollout]) -> bytes:
+    """The task's own picture, or a moment from the middle of a recorded attempt, or a drawing."""
+    file = task.path / "picture.jpg"
+    if file.is_file():
+        return file.read_bytes()
+    best = sorted(attempts, key=lambda a: (not a.record.verdict.passed, a.record.run_id))
+    return next((p for a in best if (p := _moment(a.path))), None) or drawn(task.path.name)
+
+
+@cache
+def _moment(folder: Path) -> bytes | None:
+    try:
+        if frames := replay.saved_frames(folder):
+            return frames[len(frames) // 2].read_bytes()
+        recorded, _ = replay.open_replay(folder)
+        states = list(replay.render_states(recorded))
+    except (*BAD_DATA, UnavailableError, NotImplementedError):
+        return None
+    return states[len(states) // 2]
+
+
+# --- the page ---
+
+
+def _button(kind: str, words: str, about: str, href: str = "", **data: str) -> str:
+    extra = "".join(f' data-{k}="{escape(v)}"' for k, v in data.items())
+    inside = f'{escape(words)}<span class="unseen"> {escape(about)}</span>'
+    if href:
+        return f'<a class="button {kind}" href="{escape(href)}" target="_blank" rel="noopener">{inside}</a>'
+    return f'<button class="button {kind}" type="button"{extra}>{inside}</button>'
+
+
+def _command(what: str, command: str) -> str:
+    return (
+        f'<div class="command"><p>{escape(what)}</p><div><code>{escape(command)}</code>'
+        f'<button type="button" data-copy="{escape(command)}">Copy<span class="unseen"> the command</span>'
+        f"</button></div></div>"
+    )
+
+
+def _result(attempt: PostedRollout, task: Task) -> str:
+    verdict = attempt.record.verdict
+    names = [p.model for p in attempt.record.players]
+    if task.competitive and verdict.passed:
+        winner = "Draw" if verdict.winner is None else f"{names[verdict.winner]} won"
+        return f"{' against '.join(names)}: {winner}"
+    return f"{attempt.record.model} {'passed' if verdict.passed else 'did not pass'}"
+
+
+def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
+    if not attempts:
+        return '<p class="none">No model has tried it yet.</p>'
+    rows = []
+    for attempt in attempts:
+        words, more = _result(attempt, task), attempt.record.verdict.summary
+        old = "" if attempt.current else " This was an older version of the task."
+        mark = "won" if attempt.record.verdict.passed else "lost"
+        text = f"<b>{escape(words)}</b><small>{escape(more + old)}</small>"
+        if attempt.record.has_replay or replay.find_watcher(attempt.path):
+            link = f"/attempt/{attempt.record.run_id}"
+            text = f'<a href="{escape(link)}" target="_blank" rel="noopener">{text}</a>'
+        rows.append(f'<li class="{mark}">{text}</li>')
+    return f'<ul class="attempts">{"".join(rows)}</ul>'
+
+
+def _known(known: Facts | None) -> str:
+    """How long it takes, and what it needs beside Docker and a model, which the page says once."""
+    if known is None:
+        return ""
+    first = '<span class="first">Good first task</span> ' if known.starter else ""
+    words = "; ".join([known.length, *known.needs])
+    return f'<p class="facts">{first}{escape(words[:1].upper() + words[1:])}.</p>'
+
+
+def _task(task: Task, known: Facts | None, attempts: list[PostedRollout]) -> str:
+    name = task.path.name
+    return f"""<article class="task" id="{escape(task.id)}">
+<img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
+<h4>{escape(task.title)}</h4>
+<p class="name">{escape(name)}</p>
+{_known(known)}
+{_attempts(task, attempts)}
+<details><summary>Give it to a model<span class="unseen">: {escape(name)}</span></summary>
+{
+        _command(
+            "Have a model attempt it. This uses your own plan, credits or server.",
+            f"{doctor.CLI} run {name} --model <model>",
+        )
+    }
+{_command("Test the task itself, without a model.", f"{doctor.CLI} check {name}")}
+</details>
+</article>"""
+
+
+def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
+    """The recorded attempt to show for a game without a film: one that passed."""
+    good = [a for a in attempts if a.record.has_replay and a.record.verdict.passed]
+    return max(
+        good, key=lambda a: (a.record.task.endswith(f"/{replay.FIRST_WATCH}"), a.record.run_id), default=None
+    )
+
+
+def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
+    buttons, note, command = [], "", ""
+    if game.in_browser and not game.fix:
+        buttons.append(_button("play", "Play", game.title, game=game.id))
+    if game.player:
+        buttons.append(_button("watch", "Watch a run", f"of {game.title}", f"/watch/{game.id}"))
+        note = game.player.note
+        if game.player.learn:
+            buttons.append(_button("watch", "Watch it learn", game.title, f"/learn/{game.id}"))
+    elif best := _best(attempts):
+        about = f"of {game.title}"
+        buttons.append(_button("watch", "Watch a run", about, f"/attempt/{best.record.run_id}"))
+        note = f"{replay.attempt_note(best.record)} ({best.record.task.rpartition('/')[2]})"
+    if game.fix and (game.in_browser or game.in_terminal):
+        # `doctor` puts what the command needs behind it, in brackets.
+        fix, _, needs = game.fix.partition("    (")
+        what = f"To play it, run this once ({needs}, then load this page again." if needs else ""
+        command = _command(what or "To play it, run this once, then load this page again.", fix)
+    elif game.in_terminal and not game.in_browser:
+        command = _command("It is played in the terminal.", f"{doctor.CLI} play {game.name}")
+    row = f'<div class="buttons">{"".join(buttons)}</div><p class="state" role="status"></p>'
+    return row + (f'<p class="note">The run: {escape(note)}</p>' if note else "") + command
+
+
+def _game(game: GameCard, attempts: list[PostedRollout], cards: str, count: int) -> str:
+    heading = "1 task" if count == 1 else f"{count} tasks"
+    below = f'<h3>{heading}</h3><div class="tasks">{cards}</div>' if count else "<p>It has no tasks yet.</p>"
+    return f"""<section class="game" aria-labelledby="{escape(game.name)}">
+<div class="front">
+<img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
+<h2 id="{escape(game.name)}">{escape(game.title)}</h2>
+<p>{escape(game.about)}</p>
+{_actions(game, attempts)}
+</div>
+<div class="below">{below}</div>
+</section>"""
+
+
+class Gallery:
+    """What the page shows now. Read again each time the page is loaded, so that new games appear."""
+
+    def __init__(self) -> None:
+        self.games = {game.id: game for game in games()}
+        self.problem = ""
+        self.attempts: dict[str, PostedRollout] = {}
+        try:
+            self.catalog = catalog = load_catalog()
+        except (UsageError, *BAD_DATA) as error:
+            self.catalog = Catalog((), (), ())
+            self.tasks: dict[str, Task] = {}
+            self.problem = f"The tasks could not be read: {error}"
+            return
+        self.tasks = {task.id: task for task in catalog.tasks}
+        self.attempts = {attempt.record.run_id: attempt for attempt in catalog.rollouts}
+
+    def of(self, task: Task) -> list[PostedRollout]:
+        return [a for a in self.attempts.values() if a.record.task == task.id]
+
+    def known(self, task: Task) -> Facts | None:
+        """None if a list of tasks names one that is not there. The page is still worth showing then."""
+        try:
+            return facts(task, self.catalog)
+        except (UsageError, *BAD_DATA):
+            return None
+
+    def html(self) -> str:
+        sections = []
+        for game in self.games.values():
+            mine = [task for task in self.tasks.values() if task.id.rpartition("/")[0] == game.id]
+            attempts = [attempt for task in mine for attempt in self.of(task)]
+            cards = "".join(_task(task, self.known(task), self.of(task)) for task in mine)
+            sections.append(_game(game, attempts, cards, len(mine)))
+        problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
+        template = (HERE / "index.html").read_text(encoding="utf-8")
+        links = "".join(f'<a href="#{escape(g.name)}">{escape(g.title)}</a>' for g in self.games.values())
+        return template.replace("<!--LINKS-->", links).replace("<!--GAMES-->", problem + "".join(sections))
+
+
+# --- games that run ---
+
+
+@dataclass(slots=True)
+class Running:
+    process: subprocess.Popen[bytes]
+    port: int
+    errors: IO[bytes]
+
+
+class Table:
+    """The games started from the page, one of each. They end with this server."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._running: dict[str, Running] = {}
+
+    def start(self, game: GameCard) -> str:
+        with self._lock:
+            running = self._running.get(game.id)
+            if running is None or running.process.poll() is not None:
+                running = self._running[game.id] = self._launch(game)
+            return f"http://{HOST}:{running.port}/"
+
+    def _launch(self, game: GameCard) -> Running:
+        port, errors = play.free_port(), tempfile.TemporaryFile()
+        command = [sys.executable, "-m", "core.cli", "play", game.name, "--no-open", "--port", str(port)]
+        process = subprocess.Popen(command, cwd=tasks.REPO, stdout=subprocess.DEVNULL, stderr=errors)
+        deadline = time.monotonic() + START_SEC
+        while time.monotonic() < deadline and process.poll() is None:
+            if play.listening(port):
+                return Running(process, port, errors)
+            time.sleep(0.05)
+        _end(process)
+        errors.seek(0)
+        last = errors.read().decode(errors="replace").strip().split("\n")[-1]
+        errors.close()
+        raise InfraError(f"{game.title} did not start. {last}".strip())
+
+    def close(self) -> None:
+        with self._lock:
+            for running in self._running.values():
+                running.process.terminate()
+            for running in self._running.values():
+                _end(running.process)
+                running.errors.close()
+            self._running.clear()
+
+
+def _end(process: subprocess.Popen[bytes]) -> None:
+    process.terminate()
+    try:
+        process.wait(5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+# --- the server ---
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port: int) -> None:
+        super().__init__((HOST, port), Handler)
+        self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
+        self.table = Table()
+        self.gallery = Gallery()
+
+    def server_close(self) -> None:
+        self.table.close()
+        super().server_close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: Server
+    timeout = 10
+
+    def do_GET(self) -> None:
+        if not self._is_local():
+            return
+        path = unquote(urlsplit(self.path).path)
+        if path == "/":
+            self.server.gallery = Gallery()
+            self._send(HTTPStatus.OK, "text/html; charset=utf-8", self.server.gallery.html().encode())
+        elif path in STATIC:
+            self._send(HTTPStatus.OK, STATIC[path], (HERE / path[1:]).read_bytes())
+        else:
+            self._find(path)
+
+    def _find(self, path: str) -> None:
+        """Names are only ever looked up among what the page shows, never used as a path."""
+        what, _, name = path[1:].partition("/")
+        shown = self.server.gallery
+        game, task, attempt = shown.games.get(name), shown.tasks.get(name), shown.attempts.get(name)
+        if what == "poster" and game:
+            self._picture(poster(game))
+        elif what == "picture" and task:
+            self._picture(picture(task, shown.of(task)))
+        elif what == "watch" and game and (player := game.player):
+            self._page(lambda: player.page(player.first))
+        elif what == "learn" and game and game.player and game.player.learn:
+            self._page(game.player.learn_page)
+        elif what == "attempt" and attempt:
+            self._page(lambda: replay.replay_page(attempt.path))
+        else:
+            self._refuse(HTTPStatus.NOT_FOUND, "There is nothing here.")
+
+    def do_POST(self) -> None:
+        self.close_connection = True  # The body may be left unread.
+        if not self._is_local():
+            return
+        try:
+            game = self.server.gallery.games.get(str(self._read_json().get("game")))
+        except ValueError as error:
+            self._refuse(HTTPStatus.BAD_REQUEST, str(error))
+            return
+        if self.path != "/play" or game is None or not game.in_browser or game.fix:
+            self._refuse(HTTPStatus.NOT_FOUND, "There is no such game to play.")
+            return
+        try:
+            answer = {"url": self.server.table.start(game)}
+        except InfraError as error:
+            self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
+            return
+        self._send(HTTPStatus.OK, "application/json", json.dumps(answer).encode())
+
+    def _is_local(self) -> bool:
+        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
+        origin = self.headers.get("Origin")
+        local = self.headers.get("Host") in self.server.hosts
+        if local and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
+            return True
+        self._refuse(HTTPStatus.FORBIDDEN, "Only this machine's own page may use this server.")
+        return False
+
+    def _read_json(self) -> JsonObject:
+        if self.headers.get("Content-Type") != "application/json":
+            raise ValueError("expected JSON")
+        length = int(self.headers.get("Content-Length", 0))
+        if not 0 < length <= MAX_BODY:
+            raise ValueError(f"expected a JSON body of at most {MAX_BODY} bytes")
+        data = json.loads(self.rfile.read(length))
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+        return data
+
+    def _picture(self, data: bytes) -> None:
+        self._send(HTTPStatus.OK, kind_of(data), data)
+
+    def _page(self, build: Callable[[], str]) -> None:
+        try:
+            html = build()
+        except (*BAD_DATA, UsageError, UnavailableError, subprocess.SubprocessError) as error:
+            self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"This cannot be shown: {error}")
+            return
+        self._send(HTTPStatus.OK, "text/html; charset=utf-8", html.encode(), SEALED)
+
+    def _refuse(self, status: HTTPStatus, why: str) -> None:
+        self._send(status, "text/plain; charset=utf-8", why.encode())
+
+    def _send(self, status: HTTPStatus, kind: str, body: bytes, policy: str = POLICY) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", policy)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Requests for one local page are not worth printing."""
+
+
+def cmd_gallery(args: argparse.Namespace) -> bool:
+    try:
+        server = Server(args.port)
+    except (OSError, OverflowError) as error:
+        why = getattr(error, "strerror", None) or "it must be from 0 to 65535"
+        raise UsageError(f"cannot use port {args.port}: {why}. Try another with --port") from error
+
+    def stop(*_: object) -> None:
+        # `uv run` passes signals on, so each may come twice. The second must not cut the tidying short.
+        for number in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(number, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    # Without this, a plain `kill` would leave the started games running.
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, stop)
+    with server:
+        url = f"http://{HOST}:{server.server_port}/"
+        print(f"{url}  (Ctrl+C stops it, and every game started from it)", flush=True)
+        if not args.no_open:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print()
+    return True
+
+
+def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    gallery = commands.add_parser("gallery", help="see every game on one page, and start it from there")
+    gallery.add_argument("--port", type=int, default=0, help="default: any free port")
+    gallery.add_argument("--no-open", action="store_true", help="do not open a browser")
+    gallery.set_defaults(run=cmd_gallery)

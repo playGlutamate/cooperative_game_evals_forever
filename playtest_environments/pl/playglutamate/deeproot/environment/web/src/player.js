@@ -14,12 +14,14 @@ const titleOf = (name) => TITLES[name] ?? [name.replaceAll("_", " "), ""];
 const options = new URLSearchParams(location.search);
 
 class Player {
-  constructor(film) {
+  // `given` is for pages that show several films at once: a canvas of its own, and a clock that they share.
+  constructor(film, { canvas = $("view"), clock = null } = {}) {
+    this.clock = clock;
     this.film = film;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches && !options.has("motion");
     this.world = new World(film);
     this.world.load(film.start);
-    this.renderer = new Renderer($("view"), this.world);
+    this.renderer = new Renderer(canvas, this.world);
     this.actors = new Actors(this.renderer.actors);
     this.dust = new Particles(this.world, this.renderer.dust, this.calm);
     this.rig = new Rig(this.world);
@@ -136,7 +138,7 @@ class Player {
     renderer.draw(view, {
       shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
-      fade: this.calm ? 1 : smooth(0, 1.2, this.second + 0.25),
+      fade: this.calm || this.clock ? 1 : mix(0.6, 1, smooth(0, 1.2, this.second)),
     });
     this.hud(whole, player, film.dayAt(f));
   }

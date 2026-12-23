@@ -43,7 +43,10 @@ uses pictures from the environment's `render_png()`. GIFs always do.
 ### Games with a player of their own
 
 A game that is better watched in another way can bring its own page. `replay <game>` then opens its first film, and
-`replay <film file>` any other one. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
+`replay <film file>` any other one. With `from_replay`, the recorded runs of its tasks open there too. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
+
+A task can also bring a page for its own attempts, in `watch/page.py` next to its `task/` folder. `replay` then uses that one, and
+it needs no `replay.json`. `two_walkers` is the example.
 
 ## Check rollouts before posting
 

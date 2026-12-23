@@ -138,5 +138,6 @@ The first command tidies your files. Then you should see `All checks passed!`, `
 name two lines that start with `ok`.
 
 Then write down in the two `README.md` files what your game is and what the task measures, and say who made the art and under
-which license. [CONTRIBUTING](../CONTRIBUTING.md) has the rules for a pull request, and
+which license. If you like, add two pictures for `core.cli gallery`: `poster.jpg` in your game's folder, and `picture.jpg` beside
+the task's `README.md`, never inside `task/`. [CONTRIBUTING](../CONTRIBUTING.md) has the rules for a pull request, and
 [authoring tasks](authoring-tasks.md) explains teams, opponents, tasks with a shell, and graders.

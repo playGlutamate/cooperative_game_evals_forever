@@ -3,10 +3,10 @@
 An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
 one level, and they play it, build on it and tell you what was fun and what was confusing.
 
-![A bot fights a giant worm underground in a 3D block world, then a dying tree blooms](docs/media/deeproot_win.webp)
+![Three bots fight the same giant worm in the same world. Two fall, and the trained one wins and makes a dying tree bloom](docs/media/deeproot_learning.webp)
 
-*A bot wins [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. This is our reference bot, before any
-training: its numbers were set by hand.*
+*Three bots in the same world of [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. Only the trained one
+wins here. On 200 worlds that it had not trained on, it wins 188, and the hand-written one 111.*
 
 ![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
 
@@ -33,6 +33,7 @@ Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
 ```bash
 uv run python -m core.cli replay    # watch the four agents above solve it together
 uv run python -m core.cli play      # play that level yourself
+uv run python -m core.cli gallery   # or see every game on one page, and start it from there
 ```
 
 Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
@@ -57,14 +58,37 @@ You wake beside a dying sapling. Gather, craft, live through the nights, dig dow
 the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
 original, and inspired by METR's Minecraft Bot tasks.
 
-Write the run above as a 3D film in one file, and open it in a browser with WebGL 2:
+![A bot fights the worm underground, then the dying tree blooms](docs/media/deeproot_win.webp)
+
+Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 
 ```bash
-uv run python playtest_environments/pl/playglutamate/deeproot/environment/web/film_page.py playtest_environments/pl/playglutamate/deeproot/environment/films/first_win.json deeproot.local.html
+uv run python -m core.cli replay deeproot            # one whole game
+uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 ```
 
-The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) wins 34 of the worlds with seeds 1 to 60, before any training. **The tasks are still being
-built,** so there are no model results yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+The picture above and the first command show an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
+under slightly older rules. Its plan is still written by hand, and it has since learned how to move in the fight with the worm. On 200 worlds that it never
+trained on:
+
+| Bot | Won |
+|---|---|
+| **Trained** | **188 of 200** |
+| The same bot, with its fight written by hand | 111 of 200 |
+| Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
+
+These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+
+| Task | What the agent must do | |
+|---|---|---|
+| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
+| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
+| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
+| [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
+| [`what_went_wrong`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
+| [`draw_the_world`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world) | Write a program that draws any world from any camera by an exact rule. 98% of the pixels must be right in 18 of 20 hidden pictures | <img src="playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="240" alt="Four pictures in flat colours: an island from above, a lake, a glowing cave and a wood"> |
+
+No model has been run on these tasks yet.
 
 ## Carrot Count Sheep: one game, six evals
 
@@ -131,11 +155,12 @@ season, and cards bloom in theirs. Over 200 woods a random player and a greedy o
 ([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
 run on its tasks yet.
 
-| Task | What the agent must do |
-|---|---|
-| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
-| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
-| [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it |
+| Task | What the agent must do | |
+|---|---|---|
+| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts | <img src="playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood/picture.jpg" width="240" alt="A map of twenty floors with many paths"> |
+| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line | <img src="playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line/picture.jpg" width="240" alt="A walker faces the Hollow Stag with five cards in hand"> |
+| [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it | <img src="playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers/picture.jpg" width="240" alt="Two players side by side, each with their own hand and a short message"> |
+| [`build_the_walker`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | Write a program that plays the whole game, with no score to go by. It must win 18 of 30 hidden woods. The search program wins too few, and our trained one wins 170 of the 200 above | <img src="playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/picture.jpg" width="240" alt="Four moments of one wood: the map, a choice of cards, the last fight and the win"> |
 
 ## Reading these results
 
@@ -148,7 +173,7 @@ the repository with its full log, wins and failures alike. Both
 ## Watch, run and add
 
 ```bash
-uv run python -m core.cli list                                        # every task
+uv run python -m core.cli list                                        # every task: how long, what it needs, who tried it
 uv run python -m core.cli catalog                                     # the results table
 uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
 uv run python -m core.cli replay play_visual --model haiku            # watch an attempt (or --gif, --html)
