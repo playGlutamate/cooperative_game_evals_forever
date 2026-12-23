@@ -30,6 +30,8 @@ const SLOTS = [
   [1715, 490, -0.05], [395, 585, -0.05], [1525, 585, 0.05], [205, 705, -0.03], [1715, 705, 0.04],
 ];
 const PHOTO = 350;
+// Nothing in flight rises above this, so the title and the model's name stay clear.
+const CEILING = 152;
 
 let start;
 let run;
@@ -120,8 +122,8 @@ function board3d(ctx, t, env) {
   const view = {
     pitch: lerp(lerp(90, 33, tip), 44, away) + 40 * leave,
     turn: lerp(0, -38, tip) + ramp(t, FOLD[1], BLACKOUT) * 56,
-    distance: lerp(lerp(flatDistance, 13.6, tip), 23.5, away),
-    shiftY: lerp(lerp(LOW, 60, tip), -35, away),
+    distance: lerp(lerp(flatDistance, 16.2, tip), 25, away),
+    shiftY: lerp(lerp(LOW, 18, tip), -12, away),
     height: lerp(0, 0.4, tip),
   };
   const picture = scene.render(fold, t, view, (i) => ({
@@ -177,9 +179,11 @@ function piles(ctx, t) {
     // Each photo slides in behind the near edge of the map.
     const target = [BUILD[0] + (i % 2 ? 5.5 : 2.5) * BUILD[2], BUILD[1] + (1.5 + i * 0.55) * BUILD[2]];
     const x = lerp(lerp(cx, sx, k), target[0], go);
-    const y = lerp(lerp(cy, sy, k) - Math.sin(k * Math.PI) * 90, target[1], go);
     const width = lerp(40, PHOTO, outBack(ramp(age, 0, 0.24))) * (1 - 0.45 * go);
-    photo(ctx, i, x, y, width, tilt + (1 - k) * (i % 2 ? 0.9 : -0.9), 1 - ramp(age, 0, 0.3));
+    const lean = tilt + (1 - k) * (i % 2 ? 0.9 : -0.9);
+    const reach = width * (0.53 * Math.abs(Math.sin(lean)) + 0.364 * Math.cos(lean));
+    const y = Math.max(CEILING + reach, lerp(lerp(cy, sy, k) - Math.sin(k * Math.PI) * 90, target[1], go));
+    photo(ctx, i, x, y, width, lean, 1 - ramp(age, 0, 0.3));
   });
 }
 
