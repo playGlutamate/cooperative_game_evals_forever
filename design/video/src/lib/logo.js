@@ -1,7 +1,7 @@
 // The "Cooperative Game Evals Forever" logo: an endless track that the four carrots and the three sheep run round,
 // over the name. It is type, shapes and the game's own sprites, all drawn in code.
 import { drawCarrot, drawSheep } from "./actors.js";
-import { clamp, inOut, outBack, ramp } from "./ease.js";
+import { clamp, inOut, out, ramp } from "./ease.js";
 import { COLOR, FONT } from "./theme.js";
 
 export const LOGO = { width: 1200, height: 1000 };
@@ -93,7 +93,7 @@ export function slab(ctx, text, x, y, width, { fill = COLOR.paper, drop = 0.07, 
 
 /**
  * Draw the logo centred on `x, y`. At scale 1 it is about LOGO.width by LOGO.height.
- * `progress` 0..1 builds it: the name slams in line by line while the track draws itself. 1 is the finished logo.
+ * `progress` 0..1 builds it: the name rises in line by line while the track draws itself. 1 is the finished logo.
  * `spin` moves the runners, in laps.
  */
 export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0.03 }) {
@@ -102,7 +102,7 @@ export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0
   ctx.scale(scale, scale);
   ctx.save();
   ctx.translate(0, -210);
-  drawLoop(ctx, { sprites, spin, built: inOut(ramp(progress, 0.05, 0.7)) });
+  drawLoop(ctx, { sprites, spin, built: inOut(ramp(progress, 0, 1)) });
   ctx.restore();
   const lines = [
     ["COOPERATIVE", 130, 760, COLOR.paper, "#4a4c58"],
@@ -110,38 +110,13 @@ export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0
     ["FOREVER", 420, 720, COLOR.hot, "#7d1f04"],
   ];
   lines.forEach(([text, baseline, width, fill, side], i) => {
-    const k = ramp(progress, i * 0.14, i * 0.14 + 0.3);
+    const k = out(ramp(progress, i * 0.12, i * 0.12 + 0.4));
     if (k <= 0) return;
     ctx.save();
-    ctx.globalAlpha = clamp(k * 4);
-    ctx.translate(0, baseline - 40);
-    const size = 1 + (1 - outBack(k)) * 0.9;
-    ctx.scale(size, size);
-    slab(ctx, text, 0, 40, width, { fill, side });
+    ctx.globalAlpha = clamp(k * 2);
+    ctx.translate(0, baseline + 46 * (1 - k));
+    slab(ctx, text, 0, 0, width, { fill, side });
     ctx.restore();
   });
-  ctx.restore();
-}
-
-/** A one-line corner mark: the small loop and the name, starting at `x` with its middle on `y`. */
-export function drawBug(ctx, { x, y, spin = 0, alpha = 1 }) {
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.save();
-  ctx.translate(x + 52, y);
-  drawLoop(ctx, { spin, width: 13, rx: 50, ry: 26 });
-  ctx.restore();
-  ctx.font = `30px "${FONT.display}"`;
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 8;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = COLOR.ink;
-  let left = x + 124;
-  for (const [text, fill] of [["COOPERATIVE GAME EVALS ", COLOR.paper], ["FOREVER", COLOR.hot]]) {
-    ctx.strokeText(text, left, y + 2);
-    ctx.fillStyle = fill;
-    ctx.fillText(text, left, y + 2);
-    left += ctx.measureText(text).width;
-  }
   ctx.restore();
 }
