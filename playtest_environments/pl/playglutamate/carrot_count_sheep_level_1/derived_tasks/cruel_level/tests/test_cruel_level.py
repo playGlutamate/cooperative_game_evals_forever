@@ -141,3 +141,6 @@ def test_a_record_is_worth_what_its_name_says(judge, file):
     assert verdict.metrics.get("moves") == int(name[1]), verdict.summary
     assert verdict.passed, f"a record needs {PASS_MOVES} moves or more"
     assert replay.initial_state["countdown"] == load_level(file).countdown
+    said = [step.message for step in replay.steps if step.message]
+    assert said[0].startswith("The judge plays the shortest win")
+    assert sum("goes into the pen" in words for words in said) == load_level(file).countdown

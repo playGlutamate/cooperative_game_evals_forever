@@ -28,7 +28,7 @@ The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/te
 
 | Action | Mouse or touch | Keyboard | API name |
 |---|---|---|---|
-| Give a job on a tile | Click the tile, then the job | Arrow keys, then a number | `fell` `quarry` `field` `house` `dyke` `tower` with `tile` |
+| Give a job on a tile | Click the tile, then the job | Arrow keys, then 1 to 6: each job keeps its number | `fell` `quarry` `field` `house` `dyke` `tower` with `tile` |
 | Comb the beach | Button | C | `comb` |
 | End the day | Sleep button | Space | `sleep` |
 | See what a night would cover | Point at it in the tide table | Tab to it | |

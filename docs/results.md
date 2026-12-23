@@ -4,10 +4,25 @@ One attempt per model on every task run so far, Claude Opus 5.6 at high effort a
 shows that the tasks work, not how the models rank: see [before you compare models](research.md#before-you-compare-models).
 Every attempt, won or lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
-The tables are filled from the tasks and the posted records by `uv run python -m core.cli results`. The words between them are
-written by hand. For pass counts, run `uv run python -m core.cli catalog`.
+![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](media/results.svg)
+
+```bash
+uv run python -m core.cli catalog                                       # pass counts, straight from the logs
+uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+```
+
+Making your own needs Docker, a model, and one more install, `uv sync --all-extras`. It uses your own plan, credits or
+server: see [choosing a model](models.md).
+
+The tables below are filled from the tasks and the posted records by `uv run python -m core.cli results`. The words between them
+are written by hand.
 
 ## Carrot Count Sheep, level 1
+
+![Claude Opus 5.6 wins from screenshots, with only a mouse](media/mouse_only.gif)
+
+*`play_visual`: Claude Opus 5.6 wins from screenshots, with only a mouse.*
 
 <!-- tasks: playglutamate/carrot_count_sheep_level_1 -->
 
@@ -28,6 +43,11 @@ Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug 
 
 ## Dendrology Battle
 
+![A patched ROM, where the attack TURBOSMAK wins in one hit](media/turbosmak.gif)
+
+*`patch_turbosmak`: Claude Opus 5.6 changed the ROM without its source. Scrape is now TURBOSMAK, and it ends the battle in
+one hit.*
+
 The extraction tasks give the agent the ROM and a disassembler, but no emulator. Only the built ROM is in the
 repository, not its source.
 
@@ -43,7 +63,7 @@ repository, not its source.
 |   | [`patch_turbosmak_no_emulator`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak_no_emulator)<br>Patch a Game Boy Advance ROM: a new move that always knocks out, without an emulator. | Claude Haiku 5.5: **passed**, 6 of 6 parts of the change work (35 min)<br>Claude Opus 5.6: **passed**, 6 of 6 parts of the change work (61 min, stopped by the time limit) |
 |   | [`play_from_images`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images)<br>Win a battle from pictures alone. | Claude Haiku 5.5: failed, lost after 9 turns, the foe had 32 Vigor left (1 min)<br>Claude Opus 5.6: **passed**, won in 13 turns with 36 of 265 Vigor left (1 min) |
 |   | [`play_with_state`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state)<br>Win a battle by reading its state. | Claude Haiku 5.5: failed, lost after 10 turns, the foe had 23 Vigor left (1 min)<br>Claude Opus 5.6: **passed**, won in 14 turns with 59 of 265 Vigor left (1 min) |
-|   | [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun)<br>Win a Game Boy Advance battle in as few frames as possible. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/picture.jpg" width="200" alt=""> | [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun)<br>Win a Game Boy Advance battle in as few frames as possible. | None yet |
 
 <!-- end of tasks -->
 
@@ -158,5 +178,6 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 | | Task | Posted attempts |
 |---|---|---|
 | <img src="../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations/picture.jpg" width="200" alt=""> | [`four_stations`](../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations)<br>Four stations, one submarine. | None yet |
+|   | [`lone_captain`](../playtest_environments/pl/playglutamate/hush/derived_tasks/lone_captain)<br>One captain, four screens. | None yet |
 
 <!-- end of tasks -->
