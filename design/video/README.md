@@ -33,6 +33,6 @@ carrots and sheep with squash, tilt and shadows, and gives smooth positions betw
 grain. Nothing moves on the beat by itself. A scene marks an event in the story with one optional export, in seconds
 from its own start: `hits: [[0.94, 0.8]]` is a shake and glow at 0.94 s with power 0.8. A cut has power 0.6.
 
-`src/lib/chapter.js` holds what the four tests share: the "TEST 1" title, the PASSED / FAILED stamp and the pen's outline.
+`src/lib/chapter.js` holds what the four challenges share: the "CHALLENGE 1" title, the PASSED / FAILED stamp and the pen's outline.
 
 Game art is by PlayGlutamate under CC BY-NC 4.0. Code is Apache-2.0.

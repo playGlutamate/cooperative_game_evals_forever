@@ -1,10 +1,10 @@
-// What all four tests share: the title that opens one, the stamp that ends one, and the outline that marks the pen.
+// What all four challenges share: the title that opens one, the stamp that ends one, and the outline that marks the pen.
 import { clamp, inOut, lerp, out, outBack, ramp } from "./ease.js";
 import { COLOR, FONT } from "./theme.js";
 
 const VERB = 210;
 const LABEL = 92;
-const DOCKED = { x: 96, y: 120, size: 56 };
+const DOCKED = { x: 96, y: 120, size: 56, width: 900 };
 
 function word(ctx, text, x, y, size, color) {
   ctx.font = `${size}px "${FONT.display}"`;
@@ -17,12 +17,12 @@ function word(ctx, text, x, y, size, color) {
 }
 
 /**
- * "TEST 1" above "PLAY IT", `t` seconds into its scene. It slams in at the centre and by 0.75 s it has docked at the
- * top left as one line, where it stays. While it is at the centre it hides the picture behind it: draw it last.
+ * "CHALLENGE 1" above "PLAY IT", `t` seconds into its scene. It slams in at the centre and by 0.75 s it has docked at
+ * the top left as one line, where it stays. A line too long for that corner docks as "4  CHANGE THE GAME". While it is
+ * at the centre it hides the picture behind it: draw it last.
  */
 export function chapter(ctx, t, number, verb) {
   if (t < 0) return;
-  const label = `TEST ${number}`;
   const dock = inOut(ramp(t, 0.5, 0.75));
   const slam = lerp(1.14, 1, out(ramp(t, 0, 0.18)));
   ctx.save();
@@ -35,19 +35,29 @@ export function chapter(ctx, t, number, verb) {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `100px "${FONT.display}"`;
-  const wide = { label: ctx.measureText(label).width / 100, verb: ctx.measureText(verb).width / 100 };
+  const measure = (text) => ctx.measureText(text).width / 100;
+  const wide = { name: measure("CHALLENGE "), number: measure(`${number}`), verb: measure(verb) };
+  const label = wide.name + wide.number;
   const big = Math.min(VERB, 1728 / wide.verb);
-  const place = (text, width, from, to, color) => {
-    const size = lerp(from.size * slam, DOCKED.size, dock);
-    const x = lerp(960 - (width * from.size * slam) / 2, to, dock);
-    word(ctx, text, x, lerp(540 + (from.y - 540) * slam, DOCKED.y, dock), size, color);
+  const short = (label + 0.5 + wide.verb) * DOCKED.size > DOCKED.width;
+  const lead = short ? 0 : wide.name;
+  // The label leaves first and the verb rises after it, so the two never cross on the way to one line.
+  const go = inOut(ramp(t, 0.5, 0.66));
+  const rise = inOut(ramp(t, 0.55, 0.75));
+  const place = (text, from, to, color, y = go) => {
+    const size = lerp(from.size * slam, DOCKED.size, go);
+    const x = lerp(960 + from.x * from.size * slam, DOCKED.x + to * DOCKED.size, go);
+    word(ctx, text, x, lerp(540 + (from.y - 540) * slam, DOCKED.y, y), size, color);
   };
-  place(label, wide.label, { size: LABEL, y: 420 }, DOCKED.x, COLOR.hot);
-  place(verb, wide.verb, { size: big, y: 460 + big * 0.72 }, DOCKED.x + (wide.label + 0.5) * DOCKED.size, COLOR.paper);
+  ctx.globalAlpha = short ? 1 - ramp(t, 0.5, 0.55) : 1;
+  if (ctx.globalAlpha > 0) place("CHALLENGE", { x: -label / 2, size: LABEL, y: 420 }, 0, COLOR.hot);
+  ctx.globalAlpha = 1;
+  place(`${number}`, { x: wide.name - label / 2, size: LABEL, y: 420 }, lead, COLOR.hot);
+  place(verb, { x: -wide.verb / 2, size: big, y: 460 + big * 0.72 }, lead + wide.number + 0.5, COLOR.paper, rise);
   ctx.restore();
 }
 
-/** The result of a test, `t` seconds after it lands, centred on `x, y`. `note` is a small second line such as "41 CLICKS". */
+/** The result of a challenge, `t` seconds after it lands, centred on `x, y`. `note` is a small second line such as "41 CLICKS". */
 export function stamp(ctx, t, { x, y, passed, note, scale = 1 }) {
   if (t < 0) return;
   const color = passed ? COLOR.win : COLOR.fail;
