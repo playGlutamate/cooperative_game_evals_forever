@@ -5,24 +5,26 @@ import { inOut, lerp, noise, out, outBack, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
 import { BEAT } from "../timeline.js";
 
-const FOLD = [0.6, 1.45];
-const POP = (i) => 1.24 + i * 0.02;
-const FLASH = (i) => BEAT * 3 + i * 0.1;
-const GIVEN = 1.44;
-const BLACKOUT = 2.5;
-const SEND = (i) => BLACKOUT + 0.12 + i * 0.05;
+const FOLD = [0.6, 1.4];
+const POP = (i) => 1.2 + i * 0.02;
+const FLASH = (i) => BEAT * 3 + i * 0.075;
+const GIVEN = 1.2;
+const BLACKOUT = 2.46;
+const SEND = (i) => BLACKOUT + 0.08 + i * 0.035;
 const FLIGHT = 0.16;
-const RIGHT = 3.51;
-const RUN = [RIGHT + 0.03, 3.85];
-const PASSED = 3.86;
+const RIGHT = 3.2;
+const RUN = [RIGHT + 0.05, 3.72];
+const PASSED = BEAT * 8;
 const TILE = 96;
 // The flat board: pixels a tile, and how far below the middle of the frame it sits, clear of the title.
-const FLAT = 100;
-const LOW = 56;
+const FLAT = 90;
+const LOW = 0;
 const PEN = [4, 4];
 // The map is built in the middle, then moves left to make room for the verdict. x, y, tile size.
 const BUILD = [960 - 4 * 84, 190, 84];
 const VERDICT = [110, 190, 84];
+// It fills the height once the caption has gone.
+const LARGE = 97;
 
 // Where each photo lands: centre x, centre y, tilt. Both piles keep clear of the map and the captions.
 const SLOTS = [
@@ -85,16 +87,17 @@ export default {
     if (t >= GIVEN) {
       const given = t < BLACKOUT;
       ctx.save();
+      ctx.globalAlpha = 1 - ramp(t, PASSED, PASSED + 0.15);
       arrive(ctx, t, given ? GIVEN : BLACKOUT);
       if (given) caption(ctx, [["Agent only gets ", COLOR.paper], ["10 photos", COLOR.gold]], 960, 975, 104, { align: "center" });
       else caption(ctx, [["It must ", COLOR.paper], ["rebuild the map", COLOR.gold], [" and find the solution", COLOR.paper]], 960, 975, 76, { align: "center" });
       ctx.restore();
     }
     if (t >= PASSED) {
-      stamp(ctx, t - PASSED, { x: 1370, y: 480, passed: true, note: "Map 100% correct", scale: 1.25 });
+      stamp(ctx, t - PASSED, { x: 1400, y: 480, passed: true, note: "Map 100% correct", scale: 1.25 });
       ctx.save();
-      arrive(ctx, t, PASSED + 0.1);
-      caption(ctx, [["Solved in 23 moves, one attempt", COLOR.paper]], 1370, 740, 50, { align: "center" });
+      arrive(ctx, t, PASSED + 0.06);
+      caption(ctx, [["Solved in 23 moves, one attempt", COLOR.paper]], 1400, 760, 52, { align: "center" });
       ctx.restore();
     }
     chapter(ctx, t, 2, "3D reconstruction");
@@ -122,8 +125,8 @@ function board3d(ctx, t, env) {
   const view = {
     pitch: lerp(lerp(90, 33, tip), 44, away) + 40 * leave,
     turn: lerp(0, -38, tip) + ramp(t, FOLD[1], BLACKOUT) * 56,
-    distance: lerp(lerp(flatDistance, 16.2, tip), 25, away),
-    shiftY: lerp(lerp(LOW, 18, tip), -12, away),
+    distance: lerp(lerp(flatDistance, 21.5, tip), 25, away),
+    shiftY: lerp(lerp(LOW, -30, tip), -24, away),
     height: lerp(0, 0.4, tip),
   };
   const picture = scene.render(fold, t, view, (i) => ({
@@ -189,7 +192,8 @@ function piles(ctx, t) {
 
 function map(ctx, t, env) {
   const slide = inOut(ramp(t, RIGHT - 0.02, RIGHT + 0.14));
-  const [left, top, size] = BUILD.map((v, i) => lerp(v, VERDICT[i], slide));
+  const [left, top, tile] = BUILD.map((v, i) => lerp(v, VERDICT[i], slide));
+  const size = lerp(tile, LARGE, inOut(ramp(t, PASSED + 0.05, PASSED + 0.3)));
   ctx.save();
   ctx.translate(left, top);
   ctx.fillStyle = "#171b25";

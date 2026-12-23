@@ -2,7 +2,7 @@ import { drawSheep } from "../lib/actors.js";
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { arrive, backdrop, caption, cursor, ripple } from "../lib/cursor.js";
 import { inOut, lerp, out, outBack, ramp } from "../lib/ease.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { COLOR, FONT, face } from "../lib/theme.js";
 import { BEAT } from "../timeline.js";
 
 const SCREEN = { x: 960, y: 96, scale: 1.075 };
@@ -106,7 +106,7 @@ function words(ctx, t, { when, lines }, start) {
   ctx.save();
   arrive(ctx, t, start);
   caption(ctx, [["Opus 5.6's ", COLOR.gold], [when, COLOR.gold]], 96, 250, 44);
-  lines.forEach((line, i) => caption(ctx, [[line, COLOR.paper]], 96 + (i ? 22 : 0), 345 + i * 84, 66));
+  lines.forEach((line, i) => caption(ctx, [[line, COLOR.paper]], 96 + (i ? 22 : 0), 338 + i * 78, 66));
   ctx.restore();
 }
 
@@ -130,21 +130,75 @@ function badge(ctx, k, x, y, good) {
   ctx.restore();
 }
 
+/** The game's own verdict, across the top of the board until Opus restarts. Level and still: it is feedback, not a result. */
+function lost(ctx, age) {
+  if (age < 0) return;
+  const zoom = lerp(1.35, 1, outBack(ramp(age, 0, 0.18)));
+  ctx.save();
+  ctx.translate(SCREEN.x + 384 * SCREEN.scale, 200);
+  ctx.scale(zoom, zoom);
+  ctx.globalAlpha = ramp(age, 0, 0.06);
+  ctx.fillStyle = COLOR.fail;
+  ctx.beginPath();
+  ctx.roundRect(-330, -80, 660, 160, 24);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  face(ctx, 116);
+  ctx.fillText("You lost", 0, 38);
+  ctx.restore();
+}
+
 /** The order it means to deliver them in: 1 2 3, then 3 2 1 once the game has said no. */
 function order(ctx, t, env) {
+  const [left, y, step, size] = [191, 720, 262, 184];
   const swap = inOut(ramp(t, ...SWAP));
-  [1, 2, 3].forEach((value, i) => {
-    const show = ramp(t, PLAN + 0.15 + i * 0.1, PLAN + 0.4 + i * 0.1);
-    if (show <= 0) return;
-    const x = 200 + lerp(i, 2 - i, swap) * 250;
-    const y = 690 + Math.sin(swap * Math.PI) * (value === 1 ? -70 : value === 3 ? 70 : 0);
+  const rejected = ramp(t, LOSS, LOSS + 0.12) * (1 - ramp(t, SWAP[0], SWAP[0] + 0.15));
+  ctx.save();
+  arrive(ctx, t, PLAN + 0.1);
+  caption(ctx, [[swap < 0.5 ? "Its plan" : "Its new plan", COLOR.gold]], 96, 577, 44);
+  ctx.restore();
+  const shown = (slot) => ramp(t, PLAN + 0.15 + slot * 0.1, PLAN + 0.4 + slot * 0.1);
+  for (let slot = 0; slot < 3; slot++) {
+    const x = left + slot * step;
+    const done = ramp(t, delivered[3 - slot], delivered[3 - slot] + 0.12);
     ctx.save();
-    ctx.globalAlpha *= show;
-    drawSheep(ctx, env.sprites, x, y + 24 * (1 - out(show)), 210, { value, frame: Math.floor(t * 5) });
-    if (value === 1) badge(ctx, ramp(t, LOSS, LOSS + 0.16) * (1 - ramp(t, SWAP[0], SWAP[0] + 0.15)), x + 78, y - 78, false);
-    badge(ctx, ramp(t, delivered[value], delivered[value] + 0.16), x + 78, y - 78, true);
+    ctx.globalAlpha = shown(slot);
+    ctx.fillStyle = COLOR.grass;
+    ctx.strokeStyle = done > 0 ? COLOR.win : slot === 0 && rejected > 0 ? COLOR.fail : "#59627a";
+    ctx.lineWidth = done > 0 || (slot === 0 && rejected > 0) ? 10 : 5;
+    ctx.beginPath();
+    ctx.roundRect(x - size / 2, y - size / 2, size, size, 22);
+    ctx.fill();
+    ctx.stroke();
+    if (slot < 2) {
+      ctx.strokeStyle = COLOR.paper;
+      ctx.lineWidth = 9;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath();
+      const tip = x + step / 2 + 9;
+      ctx.moveTo(tip - 15, y - 18);
+      ctx.lineTo(tip, y);
+      ctx.lineTo(tip - 15, y + 18);
+      ctx.stroke();
+    }
     ctx.restore();
-  });
+  }
+  // 1 passes behind and 3 in front, so the two trade places without leaving the row.
+  const lean = Math.sin(swap * Math.PI);
+  for (const value of [1, 2, 3]) {
+    const show = shown(value - 1);
+    if (show <= 0) continue;
+    const slot = lerp(value - 1, 3 - value, swap);
+    const grow = 1 + lean * { 1: -0.22, 2: 0, 3: 0.22 }[value];
+    ctx.save();
+    ctx.globalAlpha = show;
+    const height = y + lean * { 1: -34, 2: 0, 3: 26 }[value];
+    drawSheep(ctx, env.sprites, left + slot * step, height + 24 * (1 - out(show)), 172 * grow, { value, frame: Math.floor(t * 5) });
+    ctx.restore();
+  }
+  badge(ctx, rejected, left + 86, y - 86, false);
+  for (const value of [3, 2, 1]) badge(ctx, ramp(t, delivered[value], delivered[value] + 0.16), left + (3 - value) * step + 86, y - 86, true);
 }
 
 export default {
@@ -163,9 +217,10 @@ export default {
     gameWindow(ctx, t, n, env);
     if (t < RETHINK) words(ctx, t, FIRST, PLAN);
     else words(ctx, t, SECOND, RETHINK);
+    if (n === LOST) lost(ctx, t - LOSS);
     order(ctx, t, env);
     if (n && t < WON) caption(ctx, [["Input ", COLOR.paper], [String(n), COLOR.hot]], 96, 975, 96);
-    stamp(ctx, t - WON, { x: 450, y: 920, passed: true, note: "Solved in 41 inputs", scale: 0.95 });
+    stamp(ctx, t - WON, { x: 400, y: 948, passed: true, note: "Solved in 41 inputs", scale: 0.75 });
     chapter(ctx, t, 1, "Blind playtesting with no rules");
   },
 };
