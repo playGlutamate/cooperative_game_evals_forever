@@ -5,10 +5,11 @@ import { alpha, bubble, lookHere, moveAt, tween, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
 const beat = (n) => n * BEAT;
-const MOVE_TIMES = [3, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.4, 6.8, 7.05, 7.3, 7.75, 8.9].map(beat);
+const MOVE_TIMES = [3, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.3, 6.6, 6.85, 7.1, 7.5, 8.5].map(beat);
 const [THIRD, LAST] = MOVE_TIMES.slice(16);
-const RESULT = beat(9.25);
+const RESULT = beat(9);
 const SORRY = beat(9.95);
+const CAPTION_OUT = beat(3.9);
 const TILE = 124;
 // The walkable part of the level. The rest is water and wall.
 const CROP = { x: 1, y: 1, columns: 6, rows: 5 };
@@ -19,7 +20,7 @@ const SIDES = { haiku: 58, opus: 1862 - WIDTH };
 const PEN = [4, 4];
 
 // Each quote is cut from the message sent with that move. load() checks it against the replay.
-const CHECKED = { move: 2, from: MOVE_TIMES[1], to: beat(6.4), text: "I checked P1's plan step by step: it works, no errors." };
+const CHECKED = { move: 2, from: CAPTION_OUT, to: beat(7), text: "I checked P1's plan step by step: it works, no errors." };
 const REGRET = { move: 17, from: SORRY, to: Infinity, text: "Sorry team...", size: 84 };
 
 let runs;
@@ -109,7 +110,7 @@ function say(ctx, t, run, state, quote, { left, y, width }) {
 export default {
   id: "multiplayer",
   hits: [[THIRD + 0.12, 0.35], [RESULT, 0.6]],
-  calm: [[beat(2), beat(6)], [SORRY - 0.05, beat(12)]],
+  calm: [[beat(2), beat(7)], [SORRY - 0.05, beat(12)]],
   async load(env) {
     const [haiku, opus] = await Promise.all([env.replay("multi_agent_4p/haiku"), env.replay("multi_agent_4p/opus")]);
     check(opus, CHECKED);
@@ -132,13 +133,13 @@ export default {
     stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 400, passed: true, note: "3/3 SHEEP" });
     const quiet = inOut(ramp(t, SORRY - 0.12, SORRY + 0.12));
     if (quiet > 0) {
-      ctx.fillStyle = alpha(COLOR.ink, 0.72 * quiet);
+      ctx.fillStyle = alpha(COLOR.ink, 0.5 * quiet);
       ctx.fillRect(SIDES.haiku + WIDTH + 6, 0, 1920, 1080);
     }
     stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2/3 SHEEP" });
     say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 880, width: WIDTH });
 
-    const caption = ramp(t, 0.68, 0.84) * (1 - ramp(t, MOVE_TIMES[1] - 0.1, MOVE_TIMES[1]));
+    const caption = ramp(t, 0.68, 0.84) * (1 - ramp(t, CAPTION_OUT - 0.1, CAPTION_OUT));
     if (caption > 0) {
       ctx.save();
       ctx.globalAlpha = caption;
