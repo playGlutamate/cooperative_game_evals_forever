@@ -1,18 +1,13 @@
 // The mouse pointer, plus the captions and backdrop that `play` and `multiview` share.
 import { lerp, out, ramp } from "./ease.js";
-import { COLOR, FONT } from "./theme.js";
+import { COLOR, face } from "./theme.js";
 
-/** Big type with a hard drop edge. `parts` is a list of [text, colour] drawn on one line. */
+/** Title type. `parts` is a list of [text, colour] drawn on one line. */
 export function caption(ctx, parts, x, y, size, { align = "left" } = {}) {
   ctx.save();
-  ctx.font = `${size}px "${FONT.display}"`;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = size * 0.16;
-  ctx.strokeStyle = COLOR.ink;
+  face(ctx, size);
   const width = parts.reduce((sum, [text]) => sum + ctx.measureText(text).width, 0);
-  const from = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
-  for (const drop of [0, size * 0.055]) ctx.strokeText(parts.map(([text]) => text).join(""), from, y + drop);
-  let at = from;
+  let at = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
   for (const [text, colour] of parts) {
     ctx.fillStyle = colour;
     ctx.fillText(text, at, y);
@@ -74,7 +69,7 @@ export function cursor(ctx, x, y, press, size = 92) {
 
 /** Fades and settles what follows into place from `start`. Call inside save/restore. */
 export function arrive(ctx, t, start, rise = 24) {
-  const k = ramp(t, start, start + 0.1);
+  const k = ramp(t, start, start + 0.22);
   ctx.globalAlpha *= k;
   ctx.translate(0, rise * (1 - out(k)));
 }

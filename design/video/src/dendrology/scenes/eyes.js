@@ -1,7 +1,7 @@
-import { chapter, stamp } from "../../lib/chapter.js";
-import { arrive, backdrop, caption } from "../../lib/cursor.js";
+import { chapter, stamp } from "../lib/chapter.js";
+import { arrive, backdrop, caption } from "../lib/cursor.js";
 import { clamp, lerp, outBack, ramp } from "../../lib/ease.js";
-import { COLOR, FONT } from "../../lib/theme.js";
+import { COLOR, FONT } from "../lib/theme.js";
 import { BEAT } from "../../timeline.js";
 import { pace, run, rush, screen } from "../game.js";
 

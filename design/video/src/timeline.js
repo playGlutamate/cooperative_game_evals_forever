@@ -29,11 +29,11 @@ export function print(url, film) {
 /** The Carrot Count Sheep trailer. */
 export const CARROT = plan([
   ["hook", 2.5],
-  ["play", 2.5],
+  ["play", 3],
   ["multiview", 2.5],
   ["multiplayer", 3],
   ["holes", 2.5],
-  ["finale", 3],
+  ["finale", 2.5],
 ]);
 export const { SCENES, DURATION, CUES } = CARROT;
 export const FRAMES = Math.round(DURATION * FPS);

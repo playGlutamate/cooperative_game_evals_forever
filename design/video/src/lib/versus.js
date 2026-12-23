@@ -5,7 +5,7 @@ const MOVES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export const alpha = (hex, a) => hex + Math.round(clamp(a) * 255).toString(16).padStart(2, "0");
 
-export function type(ctx, text, x, y, size, { color = COLOR.paper, font = FONT.display, weight = 400, align = "left", glow, stroke } = {}) {
+export function type(ctx, text, x, y, size, { color = COLOR.paper, font = FONT.display, weight = 600, align = "left", glow, stroke } = {}) {
   ctx.save();
   ctx.font = `${weight} ${size}px "${font}"`;
   ctx.textAlign = align;
@@ -103,7 +103,7 @@ export function bubble(ctx, { text, player, x, y, width, target, enter, size = 4
   const color = COLOR.players[player];
   ctx.save();
   ctx.globalAlpha *= clamp(enter * 3);
-  ctx.font = `700 ${size}px "${FONT.body}"`;
+  ctx.font = `600 ${size}px "${FONT.body}"`;
   const lines = wrap(ctx, text, width - 176);
   const height = Math.max(116, lines.length * size * 1.16 + 48);
   const pop = lerp(0.7, 1, outBack(clamp(enter)));
@@ -137,6 +137,6 @@ export function bubble(ctx, { text, player, x, y, width, target, enter, size = 4
   ctx.fill();
   type(ctx, `P${player + 1}`, 66, height / 2 + 17, 46, { color: COLOR.ink, align: "center" });
   const top = height / 2 - ((lines.length - 1) * size * 1.16) / 2 + size * 0.34;
-  lines.forEach((line, i) => type(ctx, line, 136, top + i * size * 1.16, size, { color: COLOR.ink, font: FONT.body, weight: 700 }));
+  lines.forEach((line, i) => type(ctx, line, 136, top + i * size * 1.16, size, { color: COLOR.ink, font: FONT.body }));
   ctx.restore();
 }

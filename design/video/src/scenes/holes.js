@@ -110,23 +110,23 @@ function board(ctx, t, env) {
   ctx.globalAlpha = iris;
   ctx.fillStyle = COLOR.ink;
   ctx.beginPath();
-  ctx.roundRect(68, 58, 668, 88, 18);
+  ctx.roundRect(68, 32, 840, 138, 18);
   ctx.fill();
   ctx.globalAlpha = 1;
 
   const sum = ramp(t, RISE - 0.05, RISE + 0.12);
   if (sum > 0) {
     const from = run.steps[MOVE - 2].state;
-    const text = `${from.sheep[0][2]} - ${from.holes[0][2]} = ${run.steps[MOVE - 1].state.sheep[0][2]}`;
+    const text = `Sheep ${from.sheep[0][2]} − hole ${from.holes[0][2]} = sheep ${run.steps[MOVE - 1].state.sheep[0][2]}`;
     ctx.save();
     ctx.globalAlpha = sum;
     ctx.translate(hole[0], 850);
     ctx.scale(lerp(0.8, 1, outBack(sum)), lerp(0.8, 1, outBack(sum)));
     ctx.fillStyle = COLOR.ink;
     ctx.beginPath();
-    ctx.roundRect(-340, -92, 680, 184, 24);
+    ctx.roundRect(-520, -76, 1040, 152, 24);
     ctx.fill();
-    type(ctx, text, 0, 50, 138, { align: "center", color: COLOR.gold });
+    type(ctx, text, 0, 28, 78, { align: "center", color: COLOR.gold });
     ctx.restore();
   }
 }
@@ -138,9 +138,9 @@ function editor(ctx, t) {
   ctx.roundRect(96, 420, 1728, 464, 24);
   ctx.fill();
   // It waits until the title has passed on its way to the corner.
-  type(ctx, "AN AGENT ADDS A RULE", 96, 330, 118, { color: alpha(COLOR.paper, ramp(t, 0.7, 0.78)) });
+  type(ctx, "Holes subtract from sheep", 96, 330, 112, { color: alpha(COLOR.paper, ramp(t, 0.7, 0.78)) });
   type(ctx, "engine.py", 136, 490, 40, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
-  type(ctx, "code by Claude Opus 5.6", 1784, 490, 40, { font: FONT.body, weight: 700, align: "right", color: alpha(COLOR.paper, 0.75) });
+  type(ctx, "Code written by Claude Opus 5.6", 1784, 490, 40, { align: "right", color: alpha(COLOR.paper, 0.75) });
   drawDiff(ctx, code, ramp(t, 0.3, 0.78), { x: 126, y: 530, size: 66, width: 1668 });
 }
 
@@ -166,7 +166,7 @@ export default {
     ctx.fillRect(0, 0, 1920, 1080);
     editor(ctx, t);
     board(ctx, t, env);
-    stamp(ctx, t - VERDICT, { x: 500, y: 520, passed: true, note: "ALL 15 NEW FEATURES WORK" });
-    chapter(ctx, t, 4, "CHANGE THE GAME");
+    stamp(ctx, t - VERDICT, { x: 500, y: 520, passed: true, note: "15 of 15 new features work" });
+    chapter(ctx, t, 4, "Implement new game mechanic");
   },
 };

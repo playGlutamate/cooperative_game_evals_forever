@@ -1,8 +1,8 @@
 import { image } from "../../lib/assets.js";
 import { out, ramp } from "../../lib/ease.js";
-import { slab } from "../../lib/logo.js";
-import { COLOR, FONT } from "../../lib/theme.js";
-import hook from "../../scenes/hook.js";
+import { slab } from "../lib/logo.js";
+import { COLOR, FONT } from "../lib/theme.js";
+import shared from "../lib/shared.js";
 import { BAR, BEAT, HEIGHT, WIDTH } from "../../timeline.js";
 import { SPRITES, TASKS, pace, rom, run, screen, sprite } from "../game.js";
 
@@ -42,8 +42,8 @@ export default {
   announce(ctx, t) {
     screen(ctx, this.opus.picture(this.reel, t), 692, 140, 1200);
     if (t < PLAYTEST - 1e-6)
-      hook.column(ctx, [["OPEN", COLOR.paper, GREY], ["SOURCE.", COLOR.paper, GREY], ["FOR ALL", COLOR.hot, EMBER], ["GAMERS.", COLOR.hot, EMBER]], 240);
-    else hook.column(ctx, [["AGENTS", COLOR.paper, GREY, 88], ["PLAYTEST", COLOR.hot, EMBER], ["YOUR", COLOR.paper, GREY, 88], ["GAMES.", COLOR.paper, GREY, 88]], 325);
+      shared.column(ctx, [["OPEN", COLOR.paper, GREY], ["SOURCE.", COLOR.paper, GREY], ["FOR ALL", COLOR.hot, EMBER], ["GAMERS.", COLOR.hot, EMBER]], 240);
+    else shared.column(ctx, [["AGENTS", COLOR.paper, GREY, 88], ["PLAYTEST", COLOR.hot, EMBER], ["YOUR", COLOR.paper, GREY, 88], ["GAMES.", COLOR.paper, GREY, 88]], 325);
   },
 
   /** The two trees, nose to nose. The Ginkgo is mirrored here so that they face each other. */

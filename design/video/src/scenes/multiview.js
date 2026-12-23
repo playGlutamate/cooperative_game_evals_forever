@@ -22,7 +22,7 @@ const LOW = 56;
 const PEN = [4, 4];
 // The map is built in the middle, then moves left to make room for the verdict. x, y, tile size.
 const BUILD = [960 - 4 * 84, 190, 84];
-const VERDICT = [110, 206, 96];
+const VERDICT = [110, 190, 84];
 
 // Where each photo lands: centre x, centre y, tilt. Both piles keep clear of the map and the captions.
 const SLOTS = [
@@ -82,24 +82,23 @@ export default {
       map(ctx, t, env);
       ctx.restore();
     }
-    if (t >= GIVEN && t < RIGHT) {
+    if (t >= GIVEN) {
       const given = t < BLACKOUT;
       ctx.save();
       arrive(ctx, t, given ? GIVEN : BLACKOUT);
-      const words = given ? [["IT ONLY GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]] : [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]];
-      caption(ctx, words, 960, 975, 104, { align: "center" });
+      if (given) caption(ctx, [["Agent only gets ", COLOR.paper], ["10 photos", COLOR.gold]], 960, 975, 104, { align: "center" });
+      else caption(ctx, [["It must ", COLOR.paper], ["rebuild the map", COLOR.gold], [" and find the solution", COLOR.paper]], 960, 975, 76, { align: "center" });
       ctx.restore();
     }
-    if (t >= RIGHT) {
+    if (t >= PASSED) {
+      stamp(ctx, t - PASSED, { x: 1370, y: 480, passed: true, note: "Map 100% correct", scale: 1.25 });
       ctx.save();
-      arrive(ctx, t, RIGHT + 0.04);
-      caption(ctx, [["IT GOT THE", COLOR.paper]], 1010, 350, 104);
-      caption(ctx, [["MAP RIGHT", COLOR.paper]], 1010, 470, 104);
+      arrive(ctx, t, PASSED + 0.1);
+      caption(ctx, [["Solved in 23 moves, one attempt", COLOR.paper]], 1370, 740, 50, { align: "center" });
       ctx.restore();
-      stamp(ctx, t - PASSED, { x: 1400, y: 740, passed: true, note: "ONE ATTEMPT", scale: 1.15 });
     }
-    chapter(ctx, t, 2, "SEE IT IN 3D");
-    if (t > 0.75) player(ctx, "CLAUDE OPUS 5.6");
+    chapter(ctx, t, 2, "3D reconstruction");
+    if (t > 0.75) player(ctx, "Claude Opus 5.6");
   },
 };
 
@@ -203,7 +202,7 @@ function map(ctx, t, env) {
     ctx.restore();
     return;
   }
-  ctx.font = `46px "${FONT.display}"`;
+  ctx.font = `600 46px "${FONT.display}"`;
   ctx.textAlign = "center";
   finder.forEach((source, i) => {
     const x = i % 8;

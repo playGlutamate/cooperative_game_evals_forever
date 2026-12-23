@@ -11,5 +11,11 @@ export const COLOR = {
   fail: "#ff3b4e",
   players: ["#b9bccb", "#5a8cff", "#ff69b4", "#be6eff"],
 };
-// All three are open fonts (OFL), installed from npm and loaded in index.html.
-export const FONT = { display: "Bungee", body: "Space Grotesk", mono: "JetBrains Mono" };
+// Open fonts (OFL), installed from npm and loaded in index.html. Titles and text are one calm typeface, always at weight 600.
+export const FONT = { display: "Wix Madefor Display", body: "Wix Madefor Display", mono: "JetBrains Mono" };
+
+/** Sets the type for titles and text, a little tighter than the font's own spacing. */
+export function face(ctx, size) {
+  ctx.font = `600 ${size}px "${FONT.display}"`;
+  ctx.letterSpacing = `${(-0.015 * size).toFixed(2)}px`;
+}

@@ -1,6 +1,6 @@
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { COLOR } from "../lib/theme.js";
 import { alpha, bubble, lookHere, moveAt, tween, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
@@ -33,7 +33,7 @@ function check(run, { move, text }) {
 const place = (left, x, y) => [left + (x - CROP.x + 0.5) * TILE, TOP + (y - CROP.y + 0.5) * TILE];
 
 function sheepIcon(ctx, env, x, y, value, since) {
-  const size = 76;
+  const size = 60;
   const lit = since >= 0;
   const pop = lit ? 0.5 * (1 - out(ramp(since, 0, 0.35))) : 0;
   ctx.save();
@@ -55,8 +55,8 @@ function counter(ctx, t, n) {
   const left = 18 - n;
   const kick = n ? 1 - out(ramp(t - MOVE_TIMES[n - 1], 0, 0.2)) : 0;
   const color = left <= 5 ? COLOR.fail : left <= 9 ? COLOR.gold : COLOR.paper;
-  type(ctx, "MOVES", 960, 392, 62, { align: "center" });
-  type(ctx, "LEFT", 960, 456, 62, { align: "center" });
+  type(ctx, "Moves", 960, 392, 62, { align: "center" });
+  type(ctx, "left", 960, 456, 62, { align: "center" });
   ctx.save();
   ctx.translate(960, 594);
   ctx.scale(1 + 0.16 * kick, 1 + 0.16 * kick);
@@ -71,7 +71,7 @@ function side(ctx, t, env, { run, name, left, passed }) {
   type(ctx, name, left, 212, 58);
   for (const value of [3, 2, 1]) {
     const at = MOVE_TIMES[run.steps.findIndex((s) => s.state.penned.includes(value))];
-    sheepIcon(ctx, env, left + WIDTH - value * 88 + 12, 150, value, at === undefined ? -1 : t - at - 0.12);
+    sheepIcon(ctx, env, left + WIDTH - value * 70 + 10, 166, value, at === undefined ? -1 : t - at - 0.12);
   }
 
   ctx.fillStyle = t < RESULT ? COLOR.paper : passed ? COLOR.win : COLOR.fail;
@@ -121,8 +121,8 @@ export default {
     ctx.fillStyle = COLOR.ink;
     ctx.fillRect(0, 0, 1920, 1080);
     const { n } = moveAt(t, MOVE_TIMES);
-    const opus = side(ctx, t, env, { run: runs.opus, name: "OPUS 5.6", left: SIDES.opus, passed: true });
-    const haiku = side(ctx, t, env, { run: runs.haiku, name: "HAIKU 5.5", left: SIDES.haiku, passed: false });
+    const opus = side(ctx, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus, passed: true });
+    const haiku = side(ctx, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku, passed: false });
     counter(ctx, t, n);
 
     lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.4), { color: COLOR.win, radius: 84 });
@@ -130,13 +130,13 @@ export default {
     say(ctx, t, runs.opus, opus, CHECKED, { left: SIDES.opus, y: 880, width: 1010 });
 
     const middle = (left) => left + WIDTH / 2;
-    stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 400, passed: true, note: "3/3 SHEEP" });
+    stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 400, passed: true, note: "3 of 3 sheep" });
     const quiet = inOut(ramp(t, SORRY - 0.12, SORRY + 0.12));
     if (quiet > 0) {
       ctx.fillStyle = alpha(COLOR.ink, 0.5 * quiet);
       ctx.fillRect(SIDES.haiku + WIDTH + 6, 0, 1920, 1080);
     }
-    stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2/3 SHEEP" });
+    stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2 of 3 sheep" });
     say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 880, width: WIDTH });
 
     // The boards wait until the title has passed over them on its way to the corner.
@@ -147,10 +147,10 @@ export default {
     if (caption > 0) {
       ctx.save();
       ctx.globalAlpha = caption;
-      type(ctx, "4 AGENTS. 18 MOVES.", 960, lerp(1000, 966, out(ramp(t, 0.68, 0.9))), 100, { align: "center" });
+      type(ctx, "4 agents, 18 moves", 960, lerp(1000, 966, out(ramp(t, 0.68, 0.9))), 100, { align: "center" });
       ctx.restore();
     }
-    type(ctx, "Real replays. One attempt per model.", 1862, 108, 36, { align: "right", font: FONT.body, weight: 700, color: alpha(COLOR.paper, 0.85) });
-    chapter(ctx, t, 3, "TEAM UP");
+    type(ctx, "Real replays, one attempt per model", 1862, 108, 36, { align: "right", color: alpha(COLOR.paper, 0.85) });
+    chapter(ctx, t, 3, "Multi-agent coordination");
   },
 };

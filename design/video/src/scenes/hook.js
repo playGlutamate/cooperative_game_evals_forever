@@ -1,13 +1,12 @@
 import { blend, drawCarrot, drawCell, drawSheep } from "../lib/actors.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
-import { slab } from "../lib/logo.js";
+import { drawLockup, headline } from "../lib/logo.js";
 import { COLOR, FONT } from "../lib/theme.js";
 import { BAR, BEAT, HEIGHT, WIDTH } from "../timeline.js";
 
 const TILE = 160;
 const STAGE = { x: 700, y: -20, scale: 1 };
 const SHELF = { x: 96, y: 204, scale: 0.525 };
-const COLUMN = 560;
 const TESTED = 2 * BEAT;
 const PEN = [4, 4];
 const STEPS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
@@ -15,8 +14,6 @@ const CARD = 2 * BAR;
 const FOUR = CARD + BEAT / 2;
 // When sheep 3, 2 and 1 and then the carrot reach the pen.
 const LANDED = [4.75, 5.625, 6.5, 7.25].map((beat) => beat * BEAT);
-const GREY = "#4a4c58";
-const EMBER = "#7d1f04";
 
 /** Plays legal moves from the README's 23-move win. This is a demonstration, not a model's run. */
 function demonstrate(start, moves) {
@@ -36,6 +33,8 @@ export default {
   hits: LANDED.map((time) => [time, 0.3]),
 
   async load(env) {
+    // The game's own title art. It is not in the repository, so without it the name is set in type.
+    this.title = await env.image("/design/video/assets/title_logo.local.png").catch(() => null);
     const run = await env.replay("multi_agent_4p/opus");
     this.team = [run.initial_state, ...run.steps.map((step) => step.state)];
     this.demo = demonstrate({ ...run.initial_state, players: [[2, 5]] }, "URURRRULULDDLULLDRRURDD");
@@ -54,6 +53,7 @@ export default {
     if (t < BAR - 1e-6) this.announce(ctx, t, env);
     else if (t < CARD - 1e-6) this.teach(ctx, t, env);
     else this.ask(ctx, t, env);
+    drawLockup(ctx, 84, 96);
   },
 
   board(ctx, t, env, scene, { tags = 0, next = null, at = STAGE, front = () => {} } = {}) {
@@ -86,12 +86,12 @@ export default {
     if (!tags) return;
     ctx.globalAlpha = tags;
     scene.players.forEach((one, player) => {
-      ctx.font = `34px "${FONT.display}"`;
+      ctx.font = `600 36px "${FONT.display}"`;
       ctx.textAlign = "center";
       ctx.lineJoin = "round";
       ctx.lineWidth = 10;
       ctx.strokeStyle = COLOR.ink;
-      const at = [`AGENT ${player + 1}`, centre(one.x), centre(one.y) - TILE * 0.5];
+      const at = [`Agent ${player + 1}`, centre(one.x), centre(one.y) - TILE * 0.5];
       ctx.strokeText(...at);
       ctx.fillStyle = COLOR.players[player];
       ctx.fillText(...at);
@@ -115,24 +115,10 @@ export default {
     ctx.restore();
   },
 
-  /** Lines of type down the left, as wide as the column unless `most` caps their size. */
-  column(ctx, lines, top) {
-    let y = top;
-    for (const [text, fill, side, most = 210] of lines) {
-      ctx.font = `100px "${FONT.display}"`;
-      const size = Math.min(most, (100 * COLUMN) / ctx.measureText(text).width);
-      const width = (ctx.measureText(text).width * size) / 100;
-      y += size * 0.72;
-      slab(ctx, text, 96, y, width, { fill, side, align: "left" });
-      y += 46 + size * 0.07;
-    }
-  },
-
   announce(ctx, t, env) {
-    this.board(ctx, t, env, blend(this.team, 1.4 + (t / BAR) * 16.4), { tags: ramp(t, TESTED - 0.02, TESTED + 0.1) });
-    if (t < TESTED - 1e-6)
-      this.column(ctx, [["OPEN", COLOR.paper, GREY], ["SOURCE.", COLOR.paper, GREY], ["FOR ALL", COLOR.hot, EMBER], ["GAMERS.", COLOR.hot, EMBER]], 240);
-    else this.column(ctx, [["AGENTS", COLOR.paper, GREY, 88], ["PLAYTEST", COLOR.hot, EMBER], ["YOUR", COLOR.paper, GREY, 88], ["GAMES.", COLOR.paper, GREY, 88]], 325);
+    this.board(ctx, t, env, blend(this.team, 1.4 + (t / BAR) * 16.4), { tags: ramp(t, 0.1, 0.3) });
+    const lines = [["Open source", COLOR.paper], ["playtest", COLOR.paper], ["framework", COLOR.paper], ["for all gamers", COLOR.hot]];
+    lines.forEach(([text, fill], i) => headline(ctx, text, 92, 430 + i * 112, 92, { fill, align: "left" }));
   },
 
   /** Fractional step of the demonstration: the walk is fast, each arrival in the pen lands on its time. */
@@ -170,7 +156,21 @@ export default {
     };
     this.board(ctx, t, env, scene, { next: done < 4 ? 3 - done : null, front });
 
-    this.column(ctx, [["PUSH", COLOR.paper, GREY], ["SHEEP", COLOR.paper, GREY], ["INTO THE PEN", COLOR.gold, "#6b4a00"]], 215);
+    ctx.save();
+    ctx.globalAlpha = ramp(local, 0, 0.18);
+    if (this.title) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.title, 65 * (Math.floor(t * 4) % 2), 0, 65, 52, 152, 192, 455, 364);
+    } else headline(ctx, "Carrot Count Sheep", 96, 440, 60, { align: "left" });
+    ctx.fillStyle = "#1b202b";
+    ctx.strokeStyle = COLOR.paper;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(96, 606, 560, 104, 20);
+    ctx.fill();
+    ctx.stroke();
+    headline(ctx, "Push sheep into the pen", 376, 674, 46);
+    ctx.restore();
 
     const [side, pitch, row] = [116, 148, 815];
     ctx.save();
@@ -187,9 +187,9 @@ export default {
       if (what === "carrot") drawCarrot(ctx, env.sprites, 0, 0, 118, { shadow: 0, frame: Math.floor(t * 9), alpha: i <= done ? 1 : 0.45 });
       else {
         ctx.fillStyle = i > done ? "#8a8f9e" : COLOR.ink;
-        ctx.font = `94px "${FONT.display}"`;
+        ctx.font = `600 88px "${FONT.display}"`;
         ctx.textAlign = "center";
-        ctx.fillText(what, 0, 34);
+        ctx.fillText(what, 0, 31);
       }
       ctx.restore();
       if (i === 3) return;
@@ -209,11 +209,15 @@ export default {
   /** The board steps back to its first position: the one level that all four challenges share. */
   ask(ctx, t, env) {
     this.board(ctx, t, env, blend(this.demo, 0), { at: SHELF });
-    slab(ctx, "ONE LEVEL.", 850, 400, 974, { side: GREY, align: "left" });
-    const k = out(ramp(t, FOUR - 0.02, FOUR + 0.12));
-    if (k <= 0) return;
-    ctx.globalAlpha = k;
-    slab(ctx, "4 UNIQUE", 850, 620 + 30 * (1 - k), 974, { fill: COLOR.hot, side: EMBER, align: "left" });
-    slab(ctx, "CHALLENGES.", 850, 790 + 30 * (1 - k), 974, { fill: COLOR.hot, side: EMBER, align: "left" });
+    const line = (text, at, y, size, fill) => {
+      const k = ramp(t, at, at + 0.22);
+      ctx.save();
+      ctx.globalAlpha = k;
+      headline(ctx, text, 850, y + 30 * (1 - out(k)), size, { fill, align: "left" });
+      ctx.restore();
+    };
+    line("One level,", CARD, 460, 150);
+    line("4 unique", FOUR, 640, 150, COLOR.hot);
+    line("challenges", FOUR + 0.05, 800, 150, COLOR.hot);
   },
 };

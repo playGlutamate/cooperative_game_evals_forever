@@ -1,22 +1,19 @@
 import { drawCarrot, drawCell, drawHole, drawRun, drawSheep, loadHoleArt } from "../lib/actors.js";
 import { clamp, lerp, out, ramp } from "../lib/ease.js";
-import { drawLogo, drawLoop, slab } from "../lib/logo.js";
+import { drawLogo, drawLoop, headline } from "../lib/logo.js";
 import { COLOR, FONT } from "../lib/theme.js";
 import { BEAT, HEIGHT, WIDTH } from "../timeline.js";
 
-const AUTHOR = 2.5 * BEAT;
+const AUTHOR = 2 * BEAT;
 const BUILD = AUTHOR + 0.4;
-const PLAY = 4.5 * BEAT;
-const OPEN = 6 * BEAT;
-const CALL = 8 * BEAT;
+const PLAY = 4 * BEAT;
+const CALL = 6 * BEAT;
 const TILE = 116;
 const SHEET = { x: 990, y: 176 };
 // Three boards side by side. The level from the file takes the middle one.
 const SLOT = { width: 560, gap: 24, middle: 578 };
 const HOLES = "derived_tasks/add_hole_mechanic";
 const REPO = ["github.com/playGlutamate/", "cooperative_game_evals_forever"];
-const GREY = "#4a4c58";
-const EMBER = "#7d1f04";
 const INKS = { "#": "#cfe8bd", "~": "#6ea8ee", ".": "#5f8f63", P: COLOR.gold, "@": COLOR.hot, s: COLOR.paper, h: "#c9a7ff" };
 
 /** The level file of a board, in the game's own format of two characters a cell. */
@@ -64,21 +61,18 @@ export default {
   pitch(ctx, t, env) {
     if (t < PLAY - 1e-6) this.author(ctx, t, env);
     else this.library(ctx, t, env);
-    const say = (text, at, y, width, style) => {
-      const k = out(ramp(t, at - 0.04, at + 0.12));
+    const say = (text, at, y, size, style) => {
+      const k = ramp(t, at - 0.02, at + 0.22);
       if (k <= 0) return;
       ctx.save();
       ctx.globalAlpha = k;
-      slab(ctx, text, 96, y + 24 * (1 - k), width, { align: "left", ...style });
+      headline(ctx, text, 96, y + 30 * (1 - out(k)), size, { align: "left", ...style });
       ctx.restore();
     };
     if (t < PLAY - 1e-6) {
-      say("YOUR", AUTHOR, 530, 760, { side: GREY });
-      say("LEVEL.", AUTHOR, 720, 760, { side: GREY });
-    } else {
-      say("AGENTS PLAYTEST IT.", PLAY, 222, 1728, { fill: COLOR.hot, side: EMBER });
-      say("OPEN SOURCE. FOR ALL GAMERS.", OPEN, 974, 1728, { fill: COLOR.gold, side: "#6b4a00" });
-    }
+      say("Your", AUTHOR, 510, 220);
+      say("level", AUTHOR + 0.06, 730, 220);
+    } else say("Agents playtest it", PLAY, 210, 160, { fill: COLOR.hot });
   },
 
   /** A level file, in which two characters make one cell, turns into the board it describes. */
@@ -149,15 +143,10 @@ export default {
     ctx.translate(500, 250);
     drawLoop(ctx, { sprites: env.sprites, spin, rx: 360, ry: 180, width: 56, size: 126 });
     ctx.restore();
-    slab(ctx, "COOPERATIVE", 960, 176, 640, { align: "left", side: GREY });
-    slab(ctx, "GAME EVALS", 960, 296, 864, { align: "left", side: GREY });
-    slab(ctx, "FOREVER", 960, 406, 600, { align: "left", fill: COLOR.hot, side: "#7d1f04" });
-
-    slab(ctx, "AUTHOR AN EVAL TODAY", 960, 602, 1728, { fill: COLOR.gold, side: "#6b4a00" });
-    ctx.textAlign = "center";
-    ctx.fillStyle = COLOR.paper;
-    ctx.font = `60px "${FONT.display}"`;
-    ctx.fillText("MAKE A LEVEL. SEE IF AGENTS CAN BEAT IT.", 960, 706);
+    headline(ctx, "Cooperative", 960, 170, 124, { align: "left" });
+    headline(ctx, "Game Evals", 960, 300, 124, { align: "left" });
+    headline(ctx, "Forever", 960, 430, 124, { fill: COLOR.hot, align: "left" });
+    headline(ctx, "Author an eval today", 960, 652, 172, { fill: COLOR.gold });
 
     ctx.fillStyle = "#151821";
     ctx.strokeStyle = COLOR.hot;
@@ -167,6 +156,7 @@ export default {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = COLOR.paper;
+    ctx.textAlign = "center";
     ctx.font = `700 58px "${FONT.mono}"`;
     ctx.fillText(REPO[0], 960, 838);
     ctx.font = `700 90px "${FONT.mono}"`;
