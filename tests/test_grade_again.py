@@ -321,6 +321,7 @@ def test_a_pull_request_with_a_forged_attempt_fails(posted, monkeypatch, capsys)
     # The grader of such a task runs the agent's program, which can do better one time than another.
     find = cli.find_task
     monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(find(name), kind="workspace"))
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     assert grade_changed()
     said = capsys.readouterr().out
     assert "look " in said and "::warning::" not in said
