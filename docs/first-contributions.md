@@ -95,7 +95,7 @@ such as a level, [the browser is enough](../playtest_environments/pl/playglutama
 4. Send it:
 
    ```bash
-   git add -A
+   git add <the files you changed>
    git commit -m "Say what changed"
    git push -u origin my-change
    ```

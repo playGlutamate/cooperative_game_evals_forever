@@ -56,7 +56,7 @@ ok   Six Ones, by playGlutamate
 ```
 
 It keeps the answer to itself unless you add `--spoil`. If your level cannot be won, it says so, and names
-any sheep that is stuck. A large open field with
+any sheep that is stuck. Columns and rows count from 1 in the top left corner, walls included. A large open field with
 many sheep has too many positions to search, so start small: a field of 5 by 4 is plenty.
 
 ## Share it
