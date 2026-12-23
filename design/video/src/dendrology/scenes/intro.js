@@ -86,16 +86,18 @@ export default {
       }, { radius: 24 });
       fade(layer, ramp(t, PLAY - 0.05, PLAY + 0.15), (inner) => screen(inner, this.opus.picture(this.reel, t), x, y, width));
     });
-    // The file's name starts on the file and ends as the caption of the game it runs.
-    fade(ctx, ramp(t, FILE + 0.1, FILE + 0.3) * (1 - ramp(t, SEVEN - 0.15, SEVEN)), (layer) => {
+    // The file's name is on the file, and then under the game it runs. It fades between the two, so it never crosses the edge.
+    const caption = (alpha, { x, width }, y) => fade(ctx, alpha, (layer) => {
       layer.textAlign = "center";
       layer.fillStyle = COLOR.ink;
       layer.font = `600 44px "${FONT.display}"`;
-      layer.fillText("dendrology_battle.gba", box.x + box.width / 2, lerp(740, 908, toGame));
+      layer.fillText("dendrology_battle.gba", x + width / 2, y);
       layer.fillStyle = COLOR.quiet;
       layer.font = `500 36px "${FONT.display}"`;
-      layer.fillText(`One file, ${this.size}`, box.x + box.width / 2, lerp(792, 958, toGame));
+      layer.fillText(`One file, ${this.size}`, x + width / 2, y + 51);
     });
+    caption(ramp(t, FILE + 0.1, FILE + 0.3) * (1 - ramp(t, PLAY - 0.2, PLAY - 0.08)), box, 740);
+    caption(ramp(t, PLAY + 0.08, PLAY + 0.25) * (1 - ramp(t, SEVEN - 0.15, SEVEN)), GAME, 908);
   },
 
   title(ctx, { x, y, width }) {
