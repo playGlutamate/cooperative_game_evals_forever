@@ -13,7 +13,10 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from core.containers import InfraError, Session, Workspace, build, verify
+from core.containers import Session, Workspace, build, verify
+from core.errors import InfraError
+from core.harness import AgentRun, load
+from core.models import harness_label
 from core.tasks import Task, find_task
 from interfaces import (
     AgentUsage,
@@ -128,17 +131,16 @@ NO_ATTEMPT = Attempt("completed", (), (), ())
 
 def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
-        from core.agent import AgentRun, run_agent
-
         runs = [AgentRun() for _ in range(task.players)]
 
         async def one(player: int, seat: PlayerModel) -> None:
             async def handle(tool: str, arguments: JsonObject) -> ToolResult:
                 return await arena.handler(player, tool, arguments)
 
-            await run_agent(
-                runs[player], model=seat.model, effort=None if seat.effort == "default" else seat.effort,
-                prompt=task.instruction(player), tools=arena.tools, handler=handle, max_turns=task.max_turns,
+            await load(seat.harness)(
+                runs[player], model=seat.requested or seat.model,
+                effort=None if seat.effort == "default" else seat.effort, prompt=task.instruction(player),
+                tools=arena.tools, handler=handle, max_turns=task.max_turns,
             )  # fmt: skip
             await arena.leave(player)
 
@@ -265,6 +267,7 @@ def record_rollout(task: Task, lineup: Sequence[PlayerModel], runs: Path) -> tup
         final_messages=result.attempt.final_messages,
         has_replay=replay.is_file(),
         players=tuple(lineup),
+        harness=harness_label(lineup),
     )
     folder = output / "rollout"
     folder.mkdir()

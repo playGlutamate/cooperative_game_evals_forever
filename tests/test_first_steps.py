@@ -1,0 +1,182 @@
+"""What a newcomer types first, and what they see when something is missing or misspelled."""
+
+import subprocess
+import sys
+
+import pytest
+
+from core import cli, doctor, play, replay
+from core.containers import InfraError
+from core.doctor import Need
+from core.tasks import REPO, UsageError
+
+
+@pytest.fixture
+def machine(monkeypatch):
+    """Replace what each goal finds, so that tests do not depend on this machine."""
+
+    def set_needs(**needs):
+        for goal in doctor.GOALS:
+            found = needs.get(goal, [Need("something", ok=True)])
+            monkeypatch.setitem(doctor.NEEDS, goal, lambda found=found: found)
+
+    return set_needs
+
+
+def command(monkeypatch, *words):
+    monkeypatch.setattr(sys, "argv", ["cli", *words])
+    return cli.main()
+
+
+def test_no_command_shows_where_to_start(monkeypatch, capsys):
+    assert command(monkeypatch) == 0
+    assert "New here?" in capsys.readouterr().out
+
+
+def test_doctor_names_the_fix_and_only_suggests_what_works(machine, monkeypatch, capsys):
+    machine(check=[Need("Docker", ok=False, detail="not answering", fix="start it")])
+    assert command(monkeypatch, "doctor") == 0
+    out = capsys.readouterr().out
+    assert "MISSING Docker: not answering\n          fix: start it" in out
+    assert doctor.NEXT["play"] in out
+    # Running a model needs Docker too, so it is not offered even though its own needs are met.
+    assert doctor.NEXT["check"] not in out and doctor.NEXT["run"] not in out
+
+
+def test_doctor_with_a_goal_fails_until_that_goal_is_ready(machine, monkeypatch):
+    machine(check=[Need("Docker", ok=False)])
+    assert command(monkeypatch, "doctor", "play") == 0
+    assert command(monkeypatch, "doctor", "check") == 1
+    assert command(monkeypatch, "doctor", "run") == 1
+    machine()
+    assert command(monkeypatch, "doctor", "run") == 0
+
+
+def test_a_game_that_needs_setup_does_not_hold_anyone_back(machine, monkeypatch, capsys):
+    machine(play=[Need("game", ok=False, detail="needs setup", fix="build.sh", optional=True)])
+    assert command(monkeypatch, "doctor", "play") == 0
+    assert "skipped game: needs setup\n          fix: build.sh" in capsys.readouterr().out
+
+
+def test_every_setup_script_named_by_a_game_exists():
+    for file in REPO.glob("playtest_environments/*/*/*/environment/environment.toml"):
+        need = doctor._unset_game("game", file, "it broke")
+        assert need.optional
+        if need.fix:
+            assert (REPO / need.fix.split()[0]).is_file()
+
+
+@pytest.mark.parametrize(
+    ("error", "platform", "fix"),
+    [
+        ("permission denied while trying to connect", "linux", "usermod"),
+        ("failed to connect to the docker API", "linux", "systemctl start docker"),
+        ("failed to connect to the docker API", "darwin", "open -a Docker"),
+        ("failed to connect to the docker API", "win32", "Docker Desktop"),
+    ],
+)
+def test_the_docker_fix_fits_the_problem(error, platform, fix):
+    assert fix in doctor.docker_fix(error, platform)
+
+
+def test_docker_missing_and_docker_stopped_are_told_apart(monkeypatch):
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    assert doctor._docker().detail == "not installed"
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/docker")
+
+    def refuse(*args, **kwargs):
+        raise InfraError("docker version failed: permission denied")
+
+    monkeypatch.setattr(doctor, "docker", refuse)
+    assert "usermod" in doctor._docker().fix
+
+
+@pytest.mark.parametrize(
+    ("printed", "ok"),
+    [
+        ('{"loggedIn": true, "email": "someone@example.com"}', True),
+        ('{"loggedIn": false}', False),
+        ("a newer format", False),
+    ],
+)
+def test_the_login_check_never_shows_the_account(monkeypatch, printed, ok):
+    monkeypatch.setattr(doctor, "_claude", lambda: "/bin/claude")
+    done = subprocess.CompletedProcess([], 0, stdout=printed.encode())
+    monkeypatch.setattr(doctor.subprocess, "run", lambda *a, **k: done)
+    need = doctor._login()
+    assert need.ok is ok
+    assert "someone" not in repr(need)
+    assert ok or "auth login" in need.fix
+
+
+def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatch, capsys):
+    machine(check=[Need("Docker", ok=False, fix="start it")])
+    monkeypatch.setattr(cli, "check", lambda task: pytest.fail("started anyway"))
+    monkeypatch.setattr(cli, "record_rollout", lambda *a: pytest.fail("started anyway"))
+    for words in (["check", "count_up"], ["run", "count_up", "--model", "claude-test-1"]):
+        assert command(monkeypatch, *words) == 1
+        assert "fix: start it" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("words", "message"),
+    [
+        (["check", "count_upp"], "Did you mean count_up"),
+        (["check", "zzz"], "There is: count_together, count_up."),
+        (["run", "count_up", "--model", "a", "--model", "b"], "1 player"),
+        (["replay", "count_uq"], "Did you mean count_up"),
+        (["replay", "no/such/folder/here"], "no folder or file"),
+        (["replay", "count_together"], "no game has been posted"),
+        (["replay", "count_up", "--model", "other"], "called 'other'"),
+        (["play", "countre"], "no game called"),
+    ],
+)
+def test_a_wrong_name_is_one_line_with_a_suggestion(repo, monkeypatch, capsys, words, message):
+    assert command(monkeypatch, *words) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: ") and message in err and "Traceback" not in err
+
+
+def test_replay_finds_the_best_game_posted_for_a_task(repo):
+    assert replay.find_rollout("count_up") == repo.rollout
+    assert replay.find_rollout(str(repo.rollout)) == repo.rollout
+    (repo.rollout / "replay.json").unlink()
+    with pytest.raises(UsageError, match="nothing to watch"):
+        replay.find_rollout(str(repo.rollout))
+
+
+def test_the_first_things_to_try_exist():
+    assert (replay.find_rollout(replay.FIRST_WATCH) / "replay.json").is_file()
+    assert play.find_game(play.FIRST_GAME).is_file()
+
+
+def test_a_game_without_a_page_says_so(repo):
+    script = repo.environment / "play.py"
+    script.write_text("", encoding="utf-8")
+    with pytest.raises(UsageError, match="no page to play it on"):
+        play.find_game("counter")
+    with (repo.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('controls = ["keyboard"]')
+    assert play.find_game("counter") == script
+
+
+def test_a_game_is_played_from_the_terminal():
+    words = [sys.executable, "-m", "core.cli", "play", "--moves", "URR"]
+    done = subprocess.run(words, cwd=REPO, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert '"moves": 3' in done.stdout
+
+
+def test_a_taken_port_is_avoided(monkeypatch):
+    with play.socket.socket() as busy:
+        busy.bind((play.HOST, 0))
+        busy.listen()
+        monkeypatch.setattr(play, "PORT", busy.getsockname()[1])
+        assert play.free_port() != play.PORT
+
+
+def test_output_can_be_cut_short():
+    script = f"{sys.executable} -u -m core.cli list | head -n 1"
+    done = subprocess.run(["bash", "-c", script], cwd=REPO, capture_output=True, text=True)
+    assert done.stdout.count("\n") == 1
+    assert done.stderr == ""
