@@ -139,13 +139,16 @@ uv run python -m core.cli check <task>
 
 The reference solution must pass and an empty attempt must fail.
 
+If you changed something that several tasks share, `check all --changed-since main` checks every task that your change can
+affect. CI does the same for a pull request, and checks all tasks once it is on main.
+
 ## After it is released
 
 Once a task has rollouts, two things are frozen, or old and new attempts stop being comparable:
 
 - **Everything in `task/`.** Each rollout stores a hash of that folder, and `validate` fails if it changes.
-- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The hash does **not**
-  cover these files, so nothing warns you about most changes. Look before you edit an `environment/`:
+- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The
+  game's `seal.json` records those from an `environment/`, and `validate` fails if one changes. To see which they are:
 
 ```bash
 grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile

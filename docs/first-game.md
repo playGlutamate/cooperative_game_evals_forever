@@ -644,6 +644,7 @@ This is what you came for: an agent that has never seen your game plays it and t
 **runs on your own account and uses your plan or credits**:
 
 ```bash
+uv sync --all-extras    # once: adds the Claude runner, about 160 MB
 uv run python -m core.cli run ada/ice_fox/find_the_den --model claude-haiku-5-5
 ```
 
