@@ -47,9 +47,13 @@ To put all of it on the web, or to send it to somebody:
 uv run python -m core.cli site my_site --url https://you.github.io/my_site
 ```
 
-This writes the gallery, every replay and every card into a new folder as plain files, about 20 MB. Open its `index.html`,
-or let GitHub Pages or any other host serve it. `--url` is optional: with it, a link to an attempt shows its card as the
-preview. Nothing is published by the command itself.
+This writes the gallery, every replay and every card into a new folder as plain files, about 40 MB. `--url` is optional:
+with it, a link to an attempt shows its card as the preview. Nothing is published by the command itself.
+
+Five games can be played on that site with nothing installed. Their own Python servers run inside the browser tab, with
+[Pyodide](https://pyodide.org), which the command downloads (`--no-games` leaves it out). Browsers allow that only for a page
+that a web server sends, so the command also prints how to try it on your machine. To add your game, see `GAMES` in
+`core/browser.py`: it must need nothing but Python's standard library to play.
 
 Replays store states, so the viewer holds no game rules. It draws them with the environment's
 `web/render.js`, a module without imports that exports two functions:
