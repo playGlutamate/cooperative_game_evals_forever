@@ -84,6 +84,10 @@ description = "Follow a written description of a system step by step and say wha
 title = "Tool-assisted speedrunning"
 description = "Win a game in the least time by choosing the input of every frame, with as many tries as needed."
 
+[capabilities.training_a_policy]
+title = "Training a policy"
+description = "Find numbers that control something no rule is known for, by a search that learns from many trials."
+
 [capabilities.visual_event_reconstruction]
 title = "Visual event reconstruction"
 description = "Work out from separate pictures in what order things happened, and what led to the end."
