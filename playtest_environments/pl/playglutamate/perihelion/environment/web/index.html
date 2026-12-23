@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perihelion</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<main id="stage">
+  <canvas id="game" width="1600" height="900" aria-label="Space, with planets, rings and a comet to launch"></canvas>
+  <header>
+    <h1 id="title"></h1>
+    <p id="progress"></p>
+  </header>
+  <aside>
+    <p id="rings"></p>
+    <p id="aim"></p>
+  </aside>
+  <p id="message" role="status"></p>
+  <nav>
+    <button id="next" hidden>Next level</button>
+    <button id="restart">Restart</button>
+    <button id="sound" aria-pressed="true">Sound on</button>
+  </nav>
+</main>
+<script type="module" src="game.js"></script>
+</html>

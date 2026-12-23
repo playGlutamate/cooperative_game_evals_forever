@@ -32,3 +32,7 @@ description = "Understand, extract from or change a compiled program without its
 [capabilities.competitive_multi_agent_play]
 title = "Competitive multi-agent play"
 description = "Separate agents play against each other, each reading and outguessing the other."
+
+[capabilities.physical_intuition]
+title = "Physical intuition"
+description = "Predict how things move under forces, and correct the prediction from what actually happens."

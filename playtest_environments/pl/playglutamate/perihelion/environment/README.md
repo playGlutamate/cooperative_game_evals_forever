@@ -1,0 +1,65 @@
+# Perihelion
+
+Throw one comet. Let gravity carry it through every ring.
+
+![One launch threads all five rings of the third level](../../../../../docs/media/perihelion.gif)
+
+```bash
+uv run python playtest_environments/pl/playglutamate/perihelion/environment/play.py
+```
+
+Run it from the repository root, then open <http://127.0.0.1:8000>. `--level 3` starts at the third level and `--port`
+picks another port.
+
+## Rules
+
+- You choose an angle and a power, and cannot steer afterwards.
+- Every planet pulls the comet with `mass / distance²`. Moons ride their orbit, starting from the same place each time.
+- One flight has to thread **all** rings, in any order. That clears the level. Clearing the third level wins.
+- A flight ends early if it hits something, drifts more than 500 units outside the picture, or lasts 24 seconds.
+
+There is no randomness and no limit on launches. The colour of the trail is the comet's speed, from slow blue to fast
+orange.
+
+## Controls
+
+| Action | Mouse or touch | Keyboard |
+|---|---|---|
+| Aim | Drag away from the comet | Arrow keys, with Shift for tenths |
+| Launch | Let go | Space |
+| Fast forward | Hold during a flight | Hold Space |
+| Next level | Button | Enter |
+| Restart, sound | Buttons | R, M |
+
+## Headless
+
+```bash
+uv run python <environment>/play.py --launch="0,50 45,20"                     # angle,power pairs; prints the state
+uv run python <environment>/play.py --level 3 --launch="0,50" --gif out.gif   # and films them
+```
+
+From Python, use `PerihelionEnv` in `perihelion/env.py`. Its actions are `left`, `right`, `up` and `down` to aim,
+`launch` (which also takes `angle` and `power` in `args`), `next` and `restart`.
+
+The local server answers `GET /api/state`, `GET /api/frame.png`, `POST /api/reset` and `POST /api/step`:
+
+```bash
+curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.1:8000/api/step
+```
+
+## Add a level
+
+Levels are small JSON files in `levels/`, in a picture 1600 wide and 900 high, with y growing downwards. A body has a
+`mass`, a `radius` and a `look` from `perihelion/render.py`, and either a place or an `orbit`. A ring is `[x, y, radius]`.
+The easiest way to a level that can be won is to find a flight you like first, then put the rings on it.
+
+New levels change what every task in this environment plays, so add them together with a new task.
+
+## Exactness
+
+Flights are the same to the last digit on every machine. `perihelion/physics.py` uses only operations that the
+floating point standard fixes, and has its own sine and cosine.
+
+## License
+
+Code is Apache-2.0. All pictures and sounds are made by that code, so they are Apache-2.0 too.
