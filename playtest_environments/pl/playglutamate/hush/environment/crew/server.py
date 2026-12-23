@@ -170,6 +170,11 @@ class Handler(BaseHTTPRequestHandler):
                 with self.server.changed:
                     story = list(self.server.room.story())
                 self._send_json({"story": story})
+            elif path == "/api/leave":
+                with self.server.changed:
+                    self.server.room.leave(token)
+                    self.server.changed.notify_all()
+                self._send_json({})
             elif action := self._actions(token, data).get(path):
                 with self.server.changed:
                     action()
@@ -187,6 +192,7 @@ class Handler(BaseHTTPRequestHandler):
         room, station = self.server.room, data.get("station")
         return {
             "/api/sit": lambda: room.sit(token, station),
+            "/api/give": lambda: room.give(token, station, data.get("to")),
             "/api/start": lambda: room.start(token),
             "/api/say": lambda: room.say(token, data.get("text")),
             "/api/ping": lambda: room.ping(token),
@@ -204,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.FORBIDDEN, "That is not the code of this submarine.")
             return
         with self.server.changed:
-            token = self.server.room.join(data.get("name"))
+            token = self.server.room.join(data.get("name"), agent=data.get("agent") is True)
             self.server.changed.notify_all()
         self._send_json({"key": token, "link": self.server.link})
 
@@ -213,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
         room = self.server.room
         with self.server.changed:
             self.server.changed.wait_for(lambda: room.version != version, timeout=WAIT_SECONDS)
+            if not room.knows(token):
+                raise RoomError("You have left.")
             return room.view(token)
 
     def _path(self) -> str:
