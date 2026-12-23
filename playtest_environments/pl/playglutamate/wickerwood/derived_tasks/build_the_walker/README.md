@@ -43,6 +43,12 @@ It plays each turn out in six imagined futures, and otherwise goes by numbers: w
 - To be quick, training plays with one imagined future for each turn, so its wins are not those of the table above.
 - The change is in the numbers alone. The code of the first and the last bot is the same.
 
+- `training/comparison.json` has the wins of the table above.
+
+`training/record.py` recorded the bot before and after training in one wood, seed 4242, which was fixed before anybody saw it
+played. Both lose there: the untrained one on floor 17, and the trained one on floor 20, with the Feller at 79 of 165 bark. A
+better bot does not win every wood.
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/training/evaluate.py
 ```
