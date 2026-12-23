@@ -39,6 +39,7 @@ RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.
 COUNTED = ("pyodide.asm.wasm", "python_stdlib.zip")
 PACKED = {".py", ".toml", ".json", ".txt", ".png", ".html", ".css", ".js"}
 LEFT_OUT = {"tests", "films", "__pycache__"}
+INVITATION, ADD = "Join in", "docs/first-contributions.md"
 CHARSET = '<meta charset="utf-8">'
 
 LICENSES = """\
@@ -86,8 +87,8 @@ class BrowserGame:
     asks: tuple[str, ...]
     folders: tuple[str, ...] = ("environment",)
     data: tuple[str, ...] = ()
-    invitation: str = "Join in"
-    add: str = "docs/first-contributions.md"
+    invitation: str = INVITATION
+    add: str = ADD
 
     @property
     def home(self) -> Path:
@@ -117,6 +118,27 @@ GAMES = (
     BrowserGame("perihelion", "perihelion.server", "GameServer", ("api/state",)),
     BrowserGame(
         "wickerwood", "server", "WoodServer", ("api/view", "api/book"), ("environment/web", "environment")
+    ),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class BuiltGame:
+    """A game that needs no Python in the tab: its own script writes the whole page into a folder."""
+
+    name: str
+    script: str
+    tool: str
+    install: str
+
+    @property
+    def home(self) -> Path:
+        return next(ENVIRONMENTS.glob(f"*/*/{self.name}"))
+
+
+BUILT = (
+    BuiltGame(
+        "dendrology_battle", "browser/build.sh", "emcc", "Emscripten, such as `apt install emscripten`"
     ),
 )
 
@@ -184,12 +206,7 @@ def pages(game: BrowserGame) -> dict[str, bytes]:
         raise ValueError(f"{game.name}: index.html needs one {CHARSET}")
     scripts = f'<script>window.browserGame = {data};</script>\n<script src="../runtime/shim.js"></script>'
     html = html.replace(CHARSET, f"{CHARSET}\n{scripts}")
-    title = tomllib.loads((game.home / "environment" / "environment.toml").read_text(encoding="utf-8"))[
-        "title"
-    ]
-    frame = (PAGE / "frame.html").read_text(encoding="utf-8")
-    add = f"{REPOSITORY}/blob/main/{game.add}"
-    index = frame.format(title=escape(title), add=add, invitation=game.invitation)
+    index = _frame(game.home, game.invitation, game.add)
     return {**found, "index.html": index.encode(), "game.html": html.encode(), "game.zip": _pack(game)}
 
 
@@ -208,18 +225,46 @@ def _pyodide() -> dict[str, bytes]:
         return {name: member.read() for name, member in members.items() if member}
 
 
+def _frame(home: Path, invitation: str, add: str) -> str:
+    """The page around a game: a bar that leads back to all games, and on to taking part."""
+    settings = (home / "environment" / "environment.toml").read_text(encoding="utf-8")
+    title = escape(tomllib.loads(settings)["title"])
+    frame = (PAGE / "frame.html").read_text(encoding="utf-8")
+    return frame.format(title=title, add=f"{REPOSITORY}/blob/main/{add}", invitation=invitation)
+
+
+def missing() -> dict[str, str]:
+    """The games that this machine cannot build for the browser, and what they need."""
+    return {game.name: game.install for game in BUILT if shutil.which(game.tool) is None}
+
+
+def _build(game: BuiltGame, target: Path) -> None:
+    done = subprocess.run(["sh", str(game.home / game.script), str(target)], capture_output=True, text=True)
+    if done.returncode:
+        raise UsageError(f"{game.name} could not be built for the browser:\n{done.stderr[-2000:].strip()}")
+    (target / "index.html").rename(target / "game.html")
+    index = _frame(game.home, INVITATION, ADD)
+    (target / "index.html").write_text(index, encoding="utf-8")
+
+
 def write(folder: Path) -> dict[str, str]:
-    """Writes the games and what they share into `folder`. Returns each game's page, relative to it."""
+    """Writes the games and what they share into `folder`. Returns each game's page, relative to it.
+
+    Leaves out what is `missing()`.
+    """
     python = _pyodide()  # first, so that nothing is left behind when there is no network
     runtime = folder / "runtime"
     (runtime / "pyodide").mkdir(parents=True, exist_ok=True)
     for name, content in python.items():
         (runtime / "pyodide" / name).write_bytes(content)
     sizes = {name: len(python[name]) for name in COUNTED}
-    about = json.dumps({"version": VERSION, "sizes": sizes})
+    about = json.dumps({"version": VERSION, "sizes": sizes, "without": [game.name for game in BUILT]})
     (runtime / "sizes.json").write_text(about, encoding="utf-8")
     number = json.loads(python["pyodide-lock.json"])["info"]["python"]
     notice = LICENSES.format(repository=REPOSITORY, version=VERSION, python=number)
+    left_out = missing()
+    built = [game for game in BUILT if game.name not in left_out]
+    notice += "".join(f"\n{game.name}: see {game.name}/LICENSES.txt.\n" for game in built)
     (folder / "LICENSES.txt").write_text(notice, encoding="utf-8")
     shutil.copy(REPO / "docs" / "media" / "logo.svg", folder)
     for name in ("shim.js", "worker.js", "ahead.js", "keep.js"):
@@ -227,9 +272,14 @@ def write(folder: Path) -> dict[str, str]:
     with ProcessPoolExecutor(
         max_tasks_per_child=1, mp_context=multiprocessing.get_context("spawn")
     ) as processes:
+        building = [processes.submit(_build, game, folder / game.name) for game in built]
         for game, found in zip(GAMES, processes.map(pages, GAMES), strict=True):
             for path, content in found.items():
                 target = folder / game.name / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
-    return {game.name: f"{game.name}/index.html" for game in GAMES}
+        for build in building:
+            build.result()
+    return {game.name: f"{game.name}/index.html" for game in [*GAMES]} | {
+        game.name: f"{game.name}/index.html" for game in built
+    }

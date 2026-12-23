@@ -1,5 +1,6 @@
 """The games that run in a browser tab alone. Python stands in for Pyodide: it runs the very same pack."""
 
+import dataclasses
 import json
 import re
 import subprocess
@@ -38,6 +39,7 @@ def site(tmp_path_factory):
         python = dict.fromkeys(browser.RUNTIME, b"python")
         python["pyodide-lock.json"] = b'{"info": {"python": "3.14.2"}}'
         changes.setattr(browser, "_pyodide", lambda: python)
+        changes.setattr(browser, "BUILT", ())
         return folder, browser.write(folder)
 
 
@@ -90,6 +92,21 @@ def test_a_stray_file_or_a_link_is_never_packed(tmp_path, monkeypatch):
     subprocess.run([*git, "add", "."], check=True)
     with pytest.raises(UsageError, match=r"link\.json"):
         browser._files(game)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the script needs a Unix shell")
+def test_a_built_game_gets_the_same_bar(tmp_path, monkeypatch):
+    game = browser.BUILT[0]
+    script = tmp_path / "build.sh"
+    script.write_text('mkdir "$1" && echo "the game" >"$1/index.html"', encoding="utf-8")
+    browser._build(dataclasses.replace(game, script=str(script)), tmp_path / "page")
+    assert (tmp_path / "page" / "game.html").read_text("utf-8") == "the game\n"
+    assert "All games" in (tmp_path / "page" / "index.html").read_text("utf-8")
+    script.write_text("echo no compiler here >&2; exit 3", encoding="utf-8")
+    with pytest.raises(UsageError, match="no compiler here"):
+        browser._build(dataclasses.replace(game, script=str(script)), tmp_path / "other")
+    monkeypatch.setattr(browser.shutil, "which", lambda tool: None)
+    assert browser.missing() == {game.name: game.install}
 
 
 def test_the_licenses_are_told(site):
