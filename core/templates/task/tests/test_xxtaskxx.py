@@ -27,7 +27,7 @@ def verdict_of(tmp_path, record):
     problem = ""
     try:
         return grade(file)[0]
-    except ValueError as error:
+    except RuntimeError as error:
         problem = str(error)
     pytest.fail(problem, pytrace=False)
 

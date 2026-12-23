@@ -134,12 +134,15 @@ def test_after_new_rules_the_tests_say_which_file_to_change(empty):
     code, said = run_tests(empty, folder)
     assert code == 1 and "task/solution/actions.json does not win your game" in said
     sentence = (
-        "progress() in task/shared/win_lamp_row_rules.py does not fit the game's state(): KeyError: 'found'"
+        "progress() in task/shared/win_lamp_row_rules.py fails on the game's state(): KeyError: 'found'"
     )
     assert sentence in said and "Traceback" not in said
 
     rules = folder / "task" / "shared" / "win_lamp_row_rules.py"
-    rules.write_text(rules.read_text("utf-8").replace('state["found"]', 'state["lit"]'), encoding="utf-8")
+    broken = rules.read_text("utf-8").replace('state["found"]', '"three"')
+    rules.write_text(broken, encoding="utf-8")
+    assert "fails on the game's state(): ValueError: could not convert" in run_tests(empty, folder)[1]
+    rules.write_text(broken.replace('"three"', 'state["lit"]'), encoding="utf-8")
     solution = [{"tool": "act", "arguments": {"actions": ["fly"] * 3}}]
     (folder / scaffold.SOLUTION).write_text(json.dumps(solution), encoding="utf-8")
     code, said = run_tests(empty, folder.parent.parent)

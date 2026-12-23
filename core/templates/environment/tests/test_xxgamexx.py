@@ -11,6 +11,7 @@ def test_it_is_deterministic_and_resumes():
     assert all(check.passed for check in checks), checks
 
 
+# If your levels are random and you can write a solver, let it win these 20 seeds too.
 def test_every_seed_starts_a_game_that_can_be_played():
     for seed in range(20):
         game = XxClassxX()

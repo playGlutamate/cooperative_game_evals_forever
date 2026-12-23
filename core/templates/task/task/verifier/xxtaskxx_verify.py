@@ -48,10 +48,10 @@ def grade(path: Path) -> tuple[Verdict, Replay | None]:
     replay = Replay(ENVIRONMENT_ID, ENVIRONMENT_VERSION, start, tuple(steps), game.status())
     try:
         best = max(progress(state) for state in (start, *(step.state for step in steps)))
-    except (LookupError, TypeError) as error:
+    except Exception as error:
         rules = f"task/shared/{progress.__module__}.py"
         problem = f"{type(error).__name__}: {error}"
-        raise ValueError(f"progress() in {rules} does not fit the game's state(): {problem}") from None
+        raise RuntimeError(f"progress() in {rules} fails on the game's state(): {problem}") from error
     won = game.status() is Status.WON
     summary = f"won in {len(actions)} actions" if won else f"not won: {best:.0%} of the way at best"
     verdict = Verdict(
