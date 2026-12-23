@@ -1,0 +1,28 @@
+{
+ "seeds": [
+  13000,
+  13199
+ ],
+ "pairs": {
+  "knowing": {
+   "games": 200,
+   "wins": 0,
+   "mean_milestones": 6.41
+  },
+  "guessing": {
+   "games": 200,
+   "wins": 35,
+   "mean_milestones": 6.735
+  },
+  "silent": {
+   "games": 200,
+   "wins": 61,
+   "mean_milestones": 7.015
+  },
+  "agreeing": {
+   "games": 200,
+   "wins": 111,
+   "mean_milestones": 7.525
+  }
+ }
+}

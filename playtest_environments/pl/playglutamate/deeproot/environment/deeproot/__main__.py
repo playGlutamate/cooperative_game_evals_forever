@@ -9,19 +9,21 @@ import random
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from deeproot.engine import DIRECTIONS, Game
 from deeproot.film import Recorder
-from interfaces.serialization import JsonObject
 
 
-def play(seed: int, actions: list[JsonObject]) -> tuple[Game, Recorder]:
-    game = Game(seed)
+def play(seed: int, actions: list[Any]) -> tuple[Game, Recorder]:
+    """Each step is one action or, with several players, the list of what everybody does."""
+    game = Game(seed, len(actions[0]) if actions and isinstance(actions[0], list) else 1)
     recorder = Recorder(game)
     for action in actions:
         if game.status != "playing":
             break
-        game.step(str(action["name"]), action.get("args"))
+        for player, one in enumerate(action if isinstance(action, list) else [action]):
+            game.step(str(one["name"]), one.get("args"), player)
         recorder.frame()
     return game, recorder
 

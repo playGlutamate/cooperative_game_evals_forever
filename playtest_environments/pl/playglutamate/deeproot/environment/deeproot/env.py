@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from deeproot.engine import ACTIONS, Game
+from deeproot.engine import ACTIONS, TOGETHER_ACTIONS, Game
 from interfaces.environment import Action, GameEnvironment, Status, StepResult
 from interfaces.serialization import JsonObject
 
@@ -37,7 +37,7 @@ class DeeprootEnv(GameEnvironment):
         return Status(self.game.status)
 
     def action_names(self) -> tuple[str, ...]:
-        return ACTIONS
+        return TOGETHER_ACTIONS if self._players > 1 else ACTIONS
 
     def render_png(self) -> bytes:
         from deeproot.render import render_png
