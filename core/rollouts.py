@@ -41,6 +41,8 @@ CATALOG_SCHEMA = "cge-catalog/1"
 RESULTS = ("Wins", "Losses", "Draws", "Not finished")
 ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
 RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
+# How the detail of a check starts when this machine cannot run the game. It says nothing about the rollout.
+NOT_PLAYED = "NOT PLAYED BACK"
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -366,7 +368,7 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
     try:
         problem = resimulate(load_environment(directory), replay)
     except UnavailableError as error:
-        problem = str(error)
+        return [*checks, Check(name, passed=False, detail=f"{NOT_PLAYED}: {error}")]
     except BAD_DATA as error:
         problem = f"playback stopped with {error!r}"
     return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
@@ -448,9 +450,15 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
 
 
 def cmd_validate(args: argparse.Namespace) -> bool:
+    """Fails also when a game could not run, because a check that did not happen must not look like one."""
     total = failed = 0
+    not_played: Counter[str] = Counter()
     for name, checks in validate():
         total += 1
+        waiting = [c for c in checks if c.detail.startswith(NOT_PLAYED)]
+        if waiting and not args.all:
+            not_played[Path(name).parts[3]] += 1
+            checks = [c for c in checks if c not in waiting]
         failed += not all(c.passed for c in checks)
         shown = checks if args.all else [c for c in checks if not c.passed]
         if shown:
@@ -458,7 +466,11 @@ def cmd_validate(args: argparse.Namespace) -> bool:
         for item in shown:
             print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
     print(f"{total} checked, {failed} failed")
-    return failed == 0
+    for game, count in not_played.items():
+        print(f"{count} replays of {game} were not played back: this machine cannot run that game yet.")
+    if not_played:
+        print("`uv run python -m core.cli doctor` says what to set up. Every other check was made.")
+    return failed == 0 and not not_played
 
 
 def cmd_catalog(args: argparse.Namespace) -> bool:

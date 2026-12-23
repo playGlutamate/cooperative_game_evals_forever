@@ -264,3 +264,10 @@ def test_posted_attempts_match_their_tasks_on_this_machine():
     versions = {t.id: t.version for t in catalog.tasks}
     same = [r for r in catalog.rollouts if r.record.task_version == versions[r.record.task]]
     assert same and all(r.current for r in same)
+
+
+def test_a_wrong_name_does_not_list_every_task():
+    with pytest.raises(UsageError) as error:
+        replay.find_rollout("nope")
+    assert "`replay` also takes a rollout folder" in str(error.value)
+    assert len(str(error.value)) < 250

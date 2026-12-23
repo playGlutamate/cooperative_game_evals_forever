@@ -53,7 +53,10 @@ def find_rollout(name: str, model: str | None = None) -> Path:
         return path
     if path.suffix or ("/" in name and name.count("/") != 2):
         raise UsageError(f"there is no folder or file at {name}")
-    task = find_task(name)
+    try:
+        task = find_task(name)
+    except UsageError as error:
+        raise UsageError(f"{error} `replay` also takes a rollout folder, a replay.json or a game") from None
     posted = load_catalog().select(task=task.id, model=model).rollouts
 
     def merit(rollout: PostedRollout) -> tuple[bool, bool, str]:

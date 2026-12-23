@@ -69,7 +69,13 @@ def cmd_probe(args: argparse.Namespace) -> bool:
         print(directory.parent.relative_to(tasks.ENVIRONMENTS))
         ok &= _report(probe_environment(directory))
     if not args.no_docker and not args.game:
-        doctor.require("check")
+        try:
+            doctor.require("check")
+        except InfraError as error:
+            raise InfraError(
+                f"the games were probed, but not the sandbox: {error}\n"
+                "To leave the sandbox out: probe --no-docker"
+            ) from None
         ok &= _report(probe_sandbox())
     return ok
 

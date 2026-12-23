@@ -19,7 +19,7 @@ def test_tasks_are_found_and_loaded(repo):
     assert repo.task.players == 1
     assert repo.task.instruction(0) == "You are player 1."
     assert repo.task.environment_version() == "1.0.0"
-    with pytest.raises(ValueError, match="matches 0"):
+    with pytest.raises(ValueError, match="there is no task called"):
         tasks.find_task("up")
 
 

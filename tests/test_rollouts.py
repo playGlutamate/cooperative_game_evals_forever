@@ -5,7 +5,7 @@ import json
 import pytest
 
 from core import rollouts, tasks
-from core.probes import probe_environment
+from core.probes import UnavailableError, probe_environment
 from interfaces import PlayerModel, Status, Verdict
 from tests.conftest import MODEL, RUN_ID, make_record, play, write_json
 
@@ -241,3 +241,16 @@ def test_every_mode_of_an_environment_is_probed(repo):
     checks = probe_environment(repo.environment)
     assert [c.name for c in checks][2:] == [f"from two: {c.name}" for c in checks[:2]]
     assert all(c.passed for c in checks)
+
+
+def test_a_game_that_cannot_run_here_is_one_line_and_not_a_broken_rollout(repo, monkeypatch, capsys):
+    def unavailable(directory):
+        raise UnavailableError("the library is not there")
+
+    monkeypatch.setattr(rollouts, "load_environment", unavailable)
+    assert not run_command("validate"), "a check that did not happen is not a pass"
+    said = capsys.readouterr().out
+    assert "1 checked, 0 failed\n1 replays of counter were not played back" in said
+    assert "library" not in said
+    run_command("validate", "--all")
+    assert "the library is not there" in capsys.readouterr().out
