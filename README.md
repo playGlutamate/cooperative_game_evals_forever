@@ -3,6 +3,11 @@
 An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
 one level, and they play it, build on it and tell you what was fun and what was confusing.
 
+![A bot fights a giant worm underground in a 3D block world, then a dying tree blooms](docs/media/deeproot_win.webp)
+
+*A bot wins [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. This is our reference bot, before any
+training: its numbers were set by hand.*
+
 ![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
 
 *Four separate agents, one carrot each, one message per move, and exactly as many moves as the puzzle needs.*
@@ -26,7 +31,7 @@ uv run python -m core.cli doctor    # what works on your machine, and how to fix
 Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
 
 ```bash
-uv run python -m core.cli replay    # watch the four agents above, step by step
+uv run python -m core.cli replay    # watch the four agents above solve it together
 uv run python -m core.cli play      # play that level yourself
 ```
 
@@ -44,7 +49,24 @@ playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/bu
 uv run python -m core.cli play dendrology_battle
 ```
 
-## Carrot Count Sheep: one level, five evals
+## Deeproot: a whole survival game
+
+![The floating island at the start of the run](docs/media/deeproot_island.jpg)
+
+You wake beside a dying sapling. Gather, craft, live through the nights, dig down to the Rootworld, beat the worm that eats
+the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
+original, and inspired by METR's Minecraft Bot tasks.
+
+Write the run above as a 3D film in one file, and open it in a browser with WebGL 2:
+
+```bash
+uv run python playtest_environments/pl/playglutamate/deeproot/environment/web/film_page.py playtest_environments/pl/playglutamate/deeproot/environment/films/first_win.json deeproot.local.html
+```
+
+The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) wins 34 of the worlds with seeds 1 to 60, before any training. **The tasks are still being
+built,** so there are no model results yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+
+## Carrot Count Sheep: one game, six evals
 
 | Task | What the agent must do |
 |---|---|
@@ -53,6 +75,7 @@ uv run python -m core.cli play dendrology_battle
 | [`multi_view`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper |
 | [`multi_agent_4p`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare |
 | [`add_hole_mechanic`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it |
+| [`predict_the_board`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself |
 
 ### Results
 
@@ -63,6 +86,7 @@ uv run python -m core.cli play dendrology_battle
 | `multi_view` | Won, map 100% right | Won, map 92% right |
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+| `predict_the_board` | Not run yet | Not run yet |
 
 ## Dendrology Battle: one ROM, eight evals
 

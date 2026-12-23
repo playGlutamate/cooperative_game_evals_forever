@@ -90,6 +90,8 @@ def cmd_run(args: argparse.Namespace) -> bool:
 
 
 def cmd_regrade(args: argparse.Namespace) -> bool:
+    if not (args.run_folder / "rollout" / "rollout.json").is_file():
+        raise UsageError(f"{args.run_folder} is not a saved run. They are the folders in runs/")
     doctor.require("check")
     record = regrade(args.run_folder)
     print(f"{describe_outcome(record, find_task(record.task))} {record.run_id}: {record.verdict.summary}")

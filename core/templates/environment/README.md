@@ -6,7 +6,7 @@ This is the small game that `core.cli new` starts you with. Change it into yours
 
 ```bash
 uv run python -m core.cli play xxgamexx
-uv run python -m core.cli play xxgamexx --moves up,right
+uv run python -m core.cli play xxgamexx --moves UR
 ```
 
 - `xxgamexx/env.py`: the rules, the picture and the saved states.

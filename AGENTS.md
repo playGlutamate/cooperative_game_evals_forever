@@ -82,7 +82,7 @@ To add a game, start with the command below. `newcomer` is the person's GitHub n
 
 ```bash
 uv run python -m core.cli new newcomer/pebbles
-uv run python -m core.cli play pebbles --moves right,down
+uv run python -m core.cli play pebbles --moves RD
 uv run python -m core.cli check win_pebbles
 ```
 

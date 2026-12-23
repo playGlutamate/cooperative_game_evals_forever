@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from core.errors import UsageError
+from core.films import Player, player_for, players
 from core.probes import load_environment
 from core.rollouts import PostedRollout, environment_directory, load_catalog, load_record, load_replay
 from core.tasks import find_task
@@ -42,7 +43,7 @@ def find_rollout(name: str, model: str | None = None) -> Path:
                 f"{name} has no replay.json: no game was played in it, so there is nothing to watch"
             )
         return path
-    if "/" in name and name.count("/") != 2:
+    if path.suffix or ("/" in name and name.count("/") != 2):
         raise UsageError(f"there is no folder or file at {name}")
     task = find_task(name)
     posted = load_catalog().select(task=task.id, model=model).rollouts
@@ -215,7 +216,31 @@ def make_server(html: str, port: int = 0) -> HTTPServer:
     return HTTPServer(("127.0.0.1", port), Page)
 
 
+def find_film(name: str) -> tuple[Player, Path] | None:
+    """A film file, or the name of a game that has a film to show. None means that it is a replay."""
+    if Path(name).is_file():
+        player = player_for(Path(name))
+        return (player, Path(name)) if player else None
+    named = players().get(name)
+    return (named, named.first) if named else None
+
+
+def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
+    if args.gif or args.model:
+        raise UsageError(f"{player.game} is shown in its own player, which works without --gif and --model")
+    if film == player.first:
+        print(f"{player.game}: {player.note}")
+    page = player.page(film)
+    if args.html:
+        args.html.write_text(page, encoding="utf-8")
+        print(f"wrote {args.html}")
+        return True
+    return serve_page(args, page)
+
+
 def cmd_replay(args: argparse.Namespace) -> bool:
+    if found := find_film(args.path):
+        return show_film(args, *found)
     path = find_rollout(args.path, args.model)
     replay, record = open_replay(path)
     frames = saved_frames(path)
@@ -229,7 +254,11 @@ def cmd_replay(args: argparse.Namespace) -> bool:
         print(f"wrote {args.gif}")
     if args.html or args.gif:
         return True
-    with make_server(build_html(replay, record, frames), args.port) as server:
+    return serve_page(args, build_html(replay, record, frames))
+
+
+def serve_page(args: argparse.Namespace, html: str) -> bool:
+    with make_server(html, args.port) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"{url}  (Ctrl+C to stop)", flush=True)
         if not args.no_open:
@@ -245,7 +274,7 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     replay = commands.add_parser("replay", help="watch a recorded game, or export it")
     replay.add_argument(
         "path", nargs="?", default=FIRST_WATCH,
-        help=f"a task name, a rollout folder or a replay.json. Default: {FIRST_WATCH}",
+        help=f"a task, a rollout folder, a replay.json, or a game with films. Default: {FIRST_WATCH}",
     )  # fmt: skip
     replay.add_argument("--model", help="with a task name: any part of the model to watch")
     replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
