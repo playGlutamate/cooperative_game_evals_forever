@@ -25,6 +25,8 @@ COUNTDOWN = 3
 MAX_COLUMNS, MAX_ROWS = 16, 12
 # Enough for the first level of the game. The search then takes about ten seconds.
 MAX_POSITIONS = 500_000
+# What lies in this folder beside the levels.
+OURS = ("README.md", "level.py", "six_ones.png")
 LETTERS = {"up": "U", "down": "D", "left": "L", "right": "R"}
 
 type Key = tuple[Position, tuple[tuple[Position, int], ...], int]
@@ -225,7 +227,40 @@ def home(author: str) -> Path:
 
 
 def community_levels() -> Iterator[Path]:
-    yield from sorted(HERE.glob("*/*/*.txt"))
+    # On Windows the pattern alone would also find Mine.TXT.
+    yield from sorted(p for p in HERE.glob("*/*/*.txt") if p.suffix == ".txt")
+
+
+def misplaced(file: Path) -> str | None:
+    """Where a file in this folder has to go to appear in the game. None if it is there, or lies elsewhere."""
+    file = file.resolve()
+    if not file.is_relative_to(HERE):
+        return None
+    try:
+        right = home(open_level(file).author) / f"{file.stem}.txt"
+    except (LevelError, OSError, UnicodeDecodeError):
+        found = file.suffix == ".txt" and len(file.relative_to(HERE).parts) == 3
+        return (
+            None
+            if found
+            else "Wrong folder. A level belongs in <first two letters>/<your github name>/<level>.txt"
+        )
+    # As text, because Windows takes Mine.TXT and mine.txt for the same path, and the game online does not.
+    if str(file) == str(right):
+        return None
+    return f"Wrong folder or name. Move it to {right.relative_to(HERE).as_posix()}"
+
+
+def strays() -> dict[Path, str]:
+    """Files that somebody put here as a level, and that the game does not find."""
+    found = {}
+    for file in sorted(p for p in HERE.rglob("*") if p.is_file()):
+        parts = file.relative_to(HERE).parts
+        ours = (len(parts) == 1 and file.name in OURS) or parts[0] == "tests"
+        ignored = file.suffix.lower() == ".gif" or any(p.startswith((".", "__")) for p in parts)
+        if not ours and not ignored and (place := misplaced(file)):
+            found[file] = place
+    return found
 
 
 def film(file: Path, path: tuple[str, ...]) -> Replay:
@@ -243,6 +278,8 @@ def film(file: Path, path: tuple[str, ...]) -> Replay:
 def report(file: Path, *, spoil: bool = False) -> None:
     level = open_level(file)
     solution = prove(level.board)
+    if place := misplaced(file):
+        raise LevelError(place)
     print(f"ok   {level.title}, by {level.author}")
     print(f"     shortest win: {len(solution.path)} moves" + (f", {solution.letters}" if spoil else ""))
     print(f"     at {solution.traps} of those moves, a wrong step ruins the level")
@@ -279,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     ok = True
     if args.command == "check":
-        for file in args.file or community_levels():
+        for file in args.file or sorted({*community_levels(), *strays()}):
             try:
                 report(file, spoil=args.spoil)
             except (LevelError, OSError, UnicodeDecodeError) as error:
