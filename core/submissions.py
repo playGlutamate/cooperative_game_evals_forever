@@ -16,6 +16,8 @@ from core.containers import keep_plain_files
 from core.errors import UsageError
 
 SUBMISSION = "submission.tar"
+# Stands next to the record instead, so that nobody can leave the other one out without saying so.
+TOO_LARGE = "submission_too_large.txt"
 # A larger one stays out of the repository. Today's tasks take a ROM of 512 kB or a small game.
 MAX_BYTES = 10 * 1024 * 1024
 MAX_FILES = 10_000
@@ -38,9 +40,14 @@ def _tar(items: Iterable[Item]) -> bytes:
 
 
 def pack(folder: Path, target: Path) -> bool:
-    """False, and no file, if it is too large to post."""
+    """False, and only a note, if it is too large to post."""
     found = [p for p in folder.rglob("*") if p.is_file() or p.is_dir()]
-    if len(found) > MAX_FILES or sum(p.stat().st_size for p in found if p.is_file()) > MAX_BYTES:
+    size = sum(p.stat().st_size for p in found if p.is_file())
+    if len(found) > MAX_FILES or size > MAX_BYTES:
+        note = (
+            f"The agent handed in {len(found)} files and folders, {size} bytes. That is too much to post.\n"
+        )
+        target.with_name(TOO_LARGE).write_text(note, encoding="utf-8")
         return False
     items: list[Item] = [
         (

@@ -17,19 +17,19 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 
 - **[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/README.md)**: A sheep-pushing puzzle. In the picture, four Claude Opus 5.6 agents win as a team, with no moves to
   spare.
-- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet, and let gravity do the rest. A search program found the flight that
-  draws this heart.
+- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: One comet, one launch, and gravity does the rest. A search program found this heart. There is a
+  [new level every day](playtest_environments/pl/playglutamate/perihelion/environment/README.md#the-daily-level).
 - **[Deeproot](playtest_environments/pl/playglutamate/deeproot/environment/README.md)**: A whole survival game in blocks. Agents write the bot that wins it. The one in the picture is ours.
 - **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours,
   and falls on the last floor.
-- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted. Or
-  [be the crew with friends](playtest_environments/pl/playglutamate/hush/environment/README.md#play-with-friends), one station on each screen.
+- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: One submarine, four stations, and a beast that hunts by sound. This crew is scripted. Yours can be
+  [friends, with a seat for an AI](playtest_environments/pl/playglutamate/hush/environment/README.md#play-with-friends) that no real model has taken yet.
 - **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A Game Boy Advance duel between trees. Here Claude Opus 5.6 (pine) beats Claude Haiku 5.5
   (ginkgo). Agents also hack the ROM.
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: Keep an island above a rising sea for 24 nights, with the tide table known from
   the start. A search program plays the picture.
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
-  like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
+  like our Game Boy Advance ROM. Made it in Unity or Godot? [Rebuilding one small level](docs/bring-your-game.md) is often the easiest start.
 
 Most of these games are still waiting for their first model. **[Be the first](docs/models.md).**
 
@@ -48,7 +48,7 @@ After a playtest, the agent writes the designer a note. From two real ones:
 > *Claude Opus 5.6 on Dendrology Battle, after a win* ([full note](docs/playtest-notes.md#dendrology-battle-claude-opus-56-play_with_state))
 
 **You run the agent yourself**, on your own machine and your own account or server. It needs Docker. So far only Claude has
-been tried for real: [choosing a model](docs/models.md).
+been tried for real. Bring [another model](docs/models.md) or [your own agent](docs/your-agent.md), and be the first.
 
 ## Try it
 
@@ -66,7 +66,8 @@ Or go straight to one:
 ```bash
 uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
 uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli replay deeproot --learn  # watch a bot learn a whole survival game, in 3D
+uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to beat a survival game, in 3D
+uv run python -m core.cli train deeproot           # train one yourself and watch it learn, in about four minutes
 ```
 
 Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
@@ -77,15 +78,9 @@ short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.m
 
 <img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
-**Beat a record.** Search programs hold all three. Can you, or your agent, do better? Send one small file, and a program
-measures it. [One command leads you through it](docs/records.md).
-
-- [Draw a heart with gravity](playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/README.md#beat-the-record): 1.97 units off a
-  perfect one.
-- [Design a cruel sheep level](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/README.md#beat-the-record): this one takes 341 moves, and
-  there is no shorter way.
-- [Win Dendrology Battle fast](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/README.md#beat-the-record): 19.6 seconds from switching the
-  console on.
+**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, or design a crueler sheep level
+than this one, which takes 341 moves. Search programs hold all three records. You, or your coding agent, need one command and
+one small file: [here is how](docs/records.md).
 
 Or pick another way in, the quickest first:
 

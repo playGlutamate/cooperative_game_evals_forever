@@ -2,8 +2,10 @@
 
 import asyncio
 import dataclasses
+import http.client
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -18,7 +20,7 @@ from core.models import is_isolated, outside_seat
 from core.runner import Arena, record_rollout
 from core.tasks import REPO, find_task
 from interfaces import ImageContent, TextContent, ToolResult, ToolSpec
-from tests.conftest import make_record, write_json
+from tests.conftest import hand_in, make_record, write_json
 from tests.test_openai_agent import needs_docker
 
 mcp = pytest.importorskip("mcp")
@@ -123,6 +125,61 @@ def test_the_address_is_secret_and_local(repo):
     assert first.split("/")[3] != second.split("/")[3] and len(first.split("/")[3]) >= 20
 
 
+def test_the_page_about_agents_agrees_with_what_join_prints(repo):
+    page = (REPO / "docs" / "your-agent.md").read_text("utf-8")
+    commands = [
+        line.strip() for line in outside.welcome(repo.task, "ADDRESS").splitlines() if "mcp add" in line
+    ]
+    assert len(commands) == 2 and all(f"\n{command}\n" in page for command in commands)
+    settings = re.findall(r"^```json\n(.*?)^```", page, re.MULTILINE | re.DOTALL)
+    assert len(settings) == 4
+    for text in settings:
+        [servers] = [value for value in json.loads(text).values() if isinstance(value, dict)]
+        assert servers["game"]["url"] == "ADDRESS"
+
+
+def test_the_tools_say_that_they_are_harmless(repo):
+    """Or Codex asks before every call, and refuses all of them when nobody is there to answer."""
+
+    async def scenario():
+        desk = outside.Desk(repo.task, Arena([ADD], None, None, None))
+        async with outside.serving(desk, 0) as address, mcp.Client(address) as client:
+            return (await client.list_tools()).tools
+
+    hints = [tool.annotations for tool in asyncio.run(scenario())]
+    assert len(hints) == 3
+    assert all(h.destructive_hint is False and h.open_world_hint is False for h in hints)
+
+
+def open_stream(address):
+    """Join the server and leave the stream for its news open, as Kimi Code does."""
+    host, path = address.removeprefix("http://").split("/", 1)
+    headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+    hello = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+    first = http.client.HTTPConnection(host, timeout=10)
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello})
+    first.request("POST", f"/{path}", body, headers)
+    answer = first.getresponse()
+    answer.read()
+    first.close()
+    headers["Mcp-Session-Id"] = answer.headers["Mcp-Session-Id"]
+    stream = http.client.HTTPConnection(host, timeout=10)
+    stream.request("GET", f"/{path}", headers=headers)
+    assert stream.getresponse().status == 200
+    return stream
+
+
+def test_an_agent_that_stays_connected_causes_no_error_text(repo, capfd):
+    async def scenario():
+        desk = outside.Desk(repo.task, Arena([ADD], None, None, None))
+        async with outside.serving(desk, 0) as address:
+            stream = await asyncio.to_thread(open_stream, address)
+        stream.close()
+
+    asyncio.run(scenario())
+    assert capfd.readouterr().err == ""
+
+
 def test_a_taken_port_is_explained(repo):
     async def scenario():
         desk = outside.Desk(repo.task, Arena([ADD], None, None, None))
@@ -156,6 +213,7 @@ def test_outside_results_never_share_a_table_with_isolated_ones(repo):
         repo.task, run_id="outside-run", players=(seat,), harness=seat.harness, has_replay=False, agents=()
     )
     write_json(folder / "rollout.json", record)
+    hand_in(folder)
     assert all(c.passed for _, checks in rollouts.validate() for c in checks)
     after = rollouts.load_catalog()
     assert after.leaderboard() == before.leaderboard()
