@@ -6,7 +6,7 @@ import { BEAT } from "../../timeline.js";
 import { pace, run, screen } from "../game.js";
 
 const at = (beat) => beat * BEAT;
-const IN = 0.95;
+const IN = 1.05;
 const CARD = { width: 336, height: 330, y: 340 };
 const SIDES = [96, 1488];
 const SCREEN = { x: 480, y: 210, width: 960 };

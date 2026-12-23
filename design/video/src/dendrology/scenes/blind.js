@@ -6,7 +6,7 @@ import { BEAT } from "../../timeline.js";
 import { check, pace, run, rush, screen, transcript } from "../game.js";
 
 const at = (beat) => beat * BEAT;
-const IN = 0.95;
+const IN = 1.05;
 const PANEL = { x: 96, y: 256, width: 840, height: 560 };
 const VIEW = { x: 996, y: 268, width: 816 };
 const WARNED = at(3.75);

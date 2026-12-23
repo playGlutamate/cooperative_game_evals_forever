@@ -7,7 +7,7 @@ import { BEAT } from "../../timeline.js";
 import { TASKS, pace, run, screen, transcript } from "../game.js";
 
 const at = (beat) => beat * BEAT;
-const IN = 0.95;
+const IN = 1.05;
 const PATCHED = at(4.25);
 const PLAY = at(6.5);
 const SMAK = at(8);

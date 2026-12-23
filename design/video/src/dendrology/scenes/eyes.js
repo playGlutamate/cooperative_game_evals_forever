@@ -6,7 +6,7 @@ import { BEAT } from "../../timeline.js";
 import { pace, run, rush, screen } from "../game.js";
 
 const at = (beat) => beat * BEAT;
-const IN = 0.95;
+const IN = 1.05;
 const TOP = 268;
 const WIDTH = 816;
 const PIXEL = WIDTH / 240;
