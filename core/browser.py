@@ -85,8 +85,8 @@ class BrowserGame:
     asks: tuple[str, ...]
     folders: tuple[str, ...] = ("environment",)
     data: tuple[str, ...] = ()
-    invitation: str = "Add your own game"
-    add: str = "CONTRIBUTING.md"
+    invitation: str = "Join in"
+    add: str = "docs/first-contributions.md"
 
     @property
     def home(self) -> Path:
@@ -104,7 +104,14 @@ GAMES = (
         "Add your own level",
         "playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md",
     ),
-    BrowserGame("hush", "hush.server", "GameServer", ("api/state",)),
+    BrowserGame(
+        "hush",
+        "hush.server",
+        "GameServer",
+        ("api/state",),
+        invitation="Help build dive links",
+        add="docs/first-contributions.md#a-little-code-a-game",
+    ),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
     BrowserGame("perihelion", "perihelion.server", "GameServer", ("api/state",)),
     BrowserGame(

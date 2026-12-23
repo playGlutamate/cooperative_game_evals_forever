@@ -56,7 +56,9 @@ def test_a_failed_download_leaves_nothing_behind(tmp_path, monkeypatch, arrives)
 def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
     page = (site[0] / game.name / "index.html").read_text("utf-8")
     assert f'href="{browser.REPOSITORY}/blob/main/{game.add}">{game.invitation}</a>' in page
-    assert (REPO / game.add).is_file()
+    file, _, place = game.add.partition("#")
+    headings = re.findall(r"^#+ (.+)$", (REPO / file).read_text("utf-8"), re.MULTILINE)
+    assert not place or place in {re.sub(r"[^\w -]", "", h).lower().replace(" ", "-") for h in headings}
 
 
 def test_the_licenses_are_told(site):
