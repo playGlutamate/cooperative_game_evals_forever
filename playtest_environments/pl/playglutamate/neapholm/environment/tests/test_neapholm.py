@@ -27,7 +27,7 @@ from neapholm.engine import (
     step_to,
 )
 from neapholm.env import Neapholm
-from neapholm.server import GameServer, ahead
+from neapholm.server import GameServer, ahead, next_goal
 from neapholm.text import describe
 from PIL import Image
 
@@ -232,3 +232,22 @@ def test_moves_print_only_the_state(monkeypatch, capsys):
     state = json.loads(shown.out)
     assert state["night"] == 1 and state["timber"] == 5
     assert "field A1" in shown.err
+
+
+def test_the_page_always_has_a_next_goal():
+    def goal(beds=False, nights=((1, ""),) * 9, **changes):
+        island = flat(nights=nights, **({"food": 30, "timber": 5, "stages": 3} | changes))
+        put(island, "D4", built=Built.TOWER)
+        if beds:
+            put(island, "D5", built=Built.HOUSE)
+        return next_goal(island)
+
+    assert goal(stages=1).startswith("light the lamp. 3 stages, each 1 timber and 2 stone (1 of 3)")
+    assert goal(stages=0, food=0).startswith("more food")
+    assert goal(timber=0).startswith("timber for the lamp")
+    assert goal().startswith("a bed for the next settler")
+    assert goal(beds=True).startswith("food for the next settler")
+    assert goal(stages=1, nights=((1, ""), (3, ""))) == (
+        "keep the tide of night 2 away from the lighthouse at D4 and 1 more. A ring of dykes does it."
+    )
+    assert goal(hands=12, food=90) == "keep all 12 fed and dry until night 9."

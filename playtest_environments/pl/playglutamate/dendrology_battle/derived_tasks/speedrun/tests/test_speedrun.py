@@ -56,7 +56,15 @@ def test_a_record_is_as_fast_as_its_name_says(built, game, tmp_path, file):
     replay = json.loads((tmp_path / "replay.json").read_text())
     assert replay["outcome"] == "won"
     assert replay["steps"][-1]["state"] == {"frame": int(name[1])}
+    assert replay["initial_state"]["frame"] > 100, "the picture before the battle appears is blank"
+    assert {step["action"]["name"] for step in replay["steps"]} > {"B"}, "the presses are shown"
     assert len(list((tmp_path / "frames").glob("*.png"))) == len(replay["steps"]) + 1
+
+
+def test_the_buttons_are_named_in_order(game):
+    clock, grader = game
+    assert grader.pressed(clock.read_run("9 B\n1 -\n2 A\n2 DOWN+A\n3 -")) == "B A A+DOWN"
+    assert grader.pressed(clock.read_run("9 -")) == "wait"
 
 
 def test_what_happens_after_the_win_is_ignored(built, game):

@@ -23,6 +23,7 @@ from core import (
     rollouts,
     scaffold,
     seal,
+    site,
     tasks,
     training,
 )
@@ -187,6 +188,7 @@ def main() -> int:
     play.add_commands(commands)
     training.add_commands(commands)
     gallery.add_commands(commands)
+    site.add_commands(commands)
 
     listing.add_commands(commands)
 

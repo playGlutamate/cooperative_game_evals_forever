@@ -1,4 +1,5 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
+import * as clip from "./clip.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
 const STEPS_PER_SECOND = 120;
@@ -9,9 +10,17 @@ const ENDS = {
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
+// Said after a few misses on one level. Most people throw too hard at first.
+const STUCK = 4;
+const HINTS = {
+  1: "Hint: throw gently, with a power under 10, and let the comet fall back. Away from the planet works too.",
+  2: "Hint: a power between 10 and 25 is slow enough to swing round both planets.",
+  3: "Hint: this one needs speed. Try a power between 50 and 70.",
+};
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
 const pen = canvas.getContext("2d");
+const upright = matchMedia("(max-aspect-ratio: 1/1)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
@@ -20,7 +29,15 @@ let flight = null; // { path, rings, end, step }
 let old = []; // Paths of earlier launches on this level.
 let threaded = new Map(); // Ring number to the time it was threaded, for its flash.
 let sparks = [];
+let taken = null; // The last flight as a video, with its name.
 let shake = 0, dragging = false, busy = false, fast = false;
+
+// An upright screen shows the scene turned a quarter, with the game's right at the top.
+function turnScene() {
+  [canvas.width, canvas.height] = upright.matches ? [900, 1600] : [1600, 900];
+}
+upright.addEventListener("change", turnScene);
+turnScene();
 
 const picture = (url) => new Promise((resolve, reject) => {
   const image = new Image();
@@ -39,6 +56,8 @@ async function ask(path, body) {
 }
 
 function open(next) {
+  clip.drop();
+  taken = null;
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -67,6 +86,7 @@ function words() {
   $("progress").textContent = `Level ${state.level} of ${level.count}, launch ${count}`;
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
+  $("clip").hidden = taken === null || flying();
   $("next").hidden = !(state.cleared && !flying() && state.level < level.count);
 }
 
@@ -82,6 +102,9 @@ async function launch() {
     flight = { ...result.flight, step: 0 };
     threaded = new Map();
     $("message").textContent = "";
+    taken = null;
+    const name = `perihelion-${view.level.title.toLowerCase().replaceAll(" ", "-")}-${aim.angle}-${aim.power}`;
+    clip.start((video) => { taken = { video, name }; words(); });
     whoosh(aim.power);
     words();
   } catch (error) {
@@ -125,12 +148,15 @@ function advance(seconds) {
   const [x, y] = flight.path[now];
   if (Math.random() < 0.7) sparks.push({ x, y, vx: Math.random() * 24 - 12, vy: Math.random() * 24 - 12, life: 0.8, colour: "150,215,255" });
   if (now === end) {
+    clip.finish();
     if (flight.end === "crashed") {
       burst(x, y, "255,140,90", 90, 260);
       crash();
       shake = calm ? 0 : 1;
     }
-    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ENDS[flight.end];
+    const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
+    const ending = misses >= STUCK && flight.end !== "cleared" ? HINTS[view.state.level] : ENDS[flight.end];
+    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ending;
     $("message").textContent = last;
     words();
   }
@@ -217,7 +243,8 @@ function frame(time) {
   if (view) {
     if (flying()) advance(seconds);
     const step = flight ? Math.floor(flight.step) : 0;
-    pen.setTransform(1, 0, 0, 1, 0, 0);
+    if (upright.matches) pen.setTransform(0, -1, 1, 0, 0, 1600);
+    else pen.setTransform(1, 0, 0, 1, 0, 0);
     if (shake > 0.01) {
       pen.translate((Math.random() - 0.5) * 26 * shake, (Math.random() - 0.5) * 26 * shake);
       shake *= 0.88;
@@ -255,18 +282,24 @@ function frame(time) {
       s.y += s.vy * seconds;
       glow(s.x, s.y, 7 * s.life + 1, s.colour, s.life);
     }
+    clip.frame(canvas, `Perihelion: ${view.level.title}`, [$("rings").textContent, $("aim").textContent]);
   }
   requestAnimationFrame(frame);
 }
 
+// Short drags change the power slowly, because gentle throws need the finest aim.
+const dragPower = (reach) => Math.round(Math.min(100, 100 * ((reach - 20) / 600) ** 1.6) * 10) / 10;
+
 function point(event) {
   const box = canvas.getBoundingClientRect();
   const [x, y] = view.level.start;
-  const dx = (event.clientX - box.left) * 1600 / box.width - x, dy = y - (event.clientY - box.top) * 900 / box.height;
+  const across = (event.clientX - box.left) / box.width, down = (event.clientY - box.top) / box.height;
+  const [px, py] = upright.matches ? [1600 * (1 - down), 900 * across] : [1600 * across, 900 * down];
+  const dx = px - x, dy = y - py;
   const reach = Math.hypot(dx, dy);
   if (reach < 20) return;
   const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-  aim = { angle: Math.round(angle * 10) / 10 % 360, power: Math.round(Math.min(100, (reach - 20) / 6) * 10) / 10 };
+  aim = { angle: Math.round(angle * 10) / 10 % 360, power: dragPower(reach) };
   words();
 }
 
@@ -289,6 +322,7 @@ async function restart() {
   open(await ask("/api/reset", {}));
 }
 $("next").addEventListener("click", next);
+$("clip").addEventListener("click", () => { if (taken) clip.save(taken.video, taken.name); });
 $("restart").addEventListener("click", restart);
 $("sound").addEventListener("click", () => {
   toggle();
@@ -312,6 +346,7 @@ addEventListener("keydown", (event) => {
     else if (!event.repeat) launch();
   } else if (event.key === "Enter" || event.key === "n") next();
   else if (event.key === "r") restart();
+  else if (event.key === "s") $("clip").click();
   else if (event.key === "m") $("sound").click();
   else return;
   event.preventDefault();

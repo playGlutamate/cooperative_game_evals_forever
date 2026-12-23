@@ -29,6 +29,7 @@ orange.
 | Launch | Let go | Space |
 | Fast forward | Hold during a flight | Hold Space |
 | Next level | Button | Enter |
+| Save the last flight as a video, with sound | Button | S |
 | Restart, sound | Buttons | R, M |
 
 ## Headless
@@ -46,6 +47,11 @@ The local server answers `GET /api/state`, `GET /api/frame.png`, `POST /api/rese
 ```bash
 curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.1:8000/api/step
 ```
+
+## Tasks
+
+- [`by_eye`](../derived_tasks/by_eye): clear all three levels from pictures alone.
+- [`dark_planet`](../derived_tasks/dark_planet): find a planet nobody can see, then use its gravity.
 
 ## Add a level
 
