@@ -22,7 +22,7 @@ from crew.scripted import (
     where,
 )
 from hush import engine
-from hush.engine import DIRECTIONS, GEARS, Gear, Mood, Station
+from hush.engine import DIRECTIONS, GEARS, Gear, Mood, Outcome, Station
 from hush.env import ROOT
 
 # Decoys that save a crew which otherwise only does as Chart says, by round.
@@ -58,6 +58,52 @@ def test_who_only_follows_is_caught_and_who_thinks_gets_out(station):
     assert (lost["outcome"], lost["round"] - 1) == ("sunk", 12)
     won = play(station, SAVED)
     assert (won["outcome"], won["hull"]) == ("won", engine.HULL)
+
+
+# For Sonar and Engine, who cannot stop short of a diver: when to do anything but cruise on.
+PLAN = {3: "silent", 7: "sprint", 13: "sprint", 14: "sprint"}
+
+
+def dive_in_the_kettle(station, plan):
+    """`plan` gets the dive, and gives a course for those who steer or call the way."""
+    dive = Alone(station, "the_kettle")
+    while dive.view()["phase"] == "dive":
+        dive.go(plan(dive))
+    return dive.room.story()[-1]["state"]
+
+
+def wait_for_the_roar(dive):
+    """Fetch a diver only while the vents roar, stop one step short until then, and sprint if it is far."""
+    said = [c["text"] for c in dive.view()["chat"] if "vents roar" in c["text"]][-1]
+    called, _ = dive._chart.route(dive._screen(Station.CHART)), dive.gear("cruise")
+    cell, divers = dive._chart.at, dive._screen(Station.CHART)["divers"]
+    for done, name in enumerate(called[:5]):
+        dx, dy = engine.DIRECTIONS[name]
+        cell = (cell[0] + dx, cell[1] + dy)
+        if list(cell) in divers and "NOW" in said and done >= 3:
+            dive.gear("sprint")
+            return list(called[:5])
+        if list(cell) in divers and "NOW" not in said:
+            return list(called[: min(done, 3)])
+    return list(called[:3])
+
+
+def by_the_plan(dive):
+    what = PLAN.get(dive.view()["round"], "cruise")
+    gear = "cruise" if what == "stay" else what
+    if dive.view()["orders"]["gear"] != gear:
+        dive.gear(gear)
+    if what == "stay":
+        dive.stay(True)
+
+
+@pytest.mark.parametrize("station", list(Station))
+def test_the_kettle_sinks_who_only_follows_and_lets_out_who_waits_for_the_roar(station):
+    lost = dive_in_the_kettle(station, way)
+    assert lost["outcome"] == Outcome.SUNK and lost["rescued"] == 3
+    plan = wait_for_the_roar if station in (Station.HELM, Station.CHART) else by_the_plan
+    won = dive_in_the_kettle(station, plan)
+    assert (won["outcome"], won["hull"]) == (Outcome.WON, engine.HULL)
 
 
 @pytest.mark.parametrize("station", [s for s in Station if s is not Station.SONAR])
@@ -142,7 +188,7 @@ def test_engine_says_when_it_is_too_late():
     def says(steps, **gauges):
         clerk = Engine()
         clerk.hear(Line(Station.CHART, f"Helm: up. {steps} steps to go."))
-        return clerk.advise({"hull": 2, **gauges})
+        return clerk.advise({"hull": 2, "roar": None, **gauges})
 
     assert "make it" not in says(30, air=10, battery=10)
     assert "Sprint" in says(31, air=10, battery=12)
@@ -168,7 +214,7 @@ def test_mates_understand_each_other():
     helm = Helm()
     helm.hear(Line(Station.CHART, "My chart was wrong. Helm: up, right. 9 steps to go."))
     assert helm.course == ("up", "right")
-    gauges = {"air": 9, "battery": 4, "hull": 1}
+    gauges = {"air": 9, "battery": 4, "hull": 1, "roar": None}
     clerk = Engine()
     clerk.hear(Line(Station.CHART, "Helm: up. 10 steps to go."))
     clerk.hear(Line(Station.SONAR, "It is 5 right and 2 down of us, asleep."))

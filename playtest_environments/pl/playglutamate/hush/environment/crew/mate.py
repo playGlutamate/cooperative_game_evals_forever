@@ -217,6 +217,8 @@ def _chart(screen: JsonObject) -> str:
     rows = _picture(screen["chart"], 60)
     marks = {_cell(d): "D" for d in screen["divers"][:9]}
     marks |= {_cell(screen["lair"]): "L", _cell(screen["exit"]): "E"}
+    vents = [_cell(v) for v in (screen.get("vents") or [])[:9]]
+    marks |= dict.fromkeys(vents, "V")
     lines = ["     " + "".join(str(x // 10) for x in range(len(rows[0])))]
     lines.append("     " + "".join(str(x % 10) for x in range(len(rows[0]))))
     lines += [
@@ -225,17 +227,27 @@ def _chart(screen: JsonObject) -> str:
     shot = screen["decoy"]
     planned = "none" if shot is None else _one_of(shot, DIRECTIONS)
     lines.append("# rock, . water, D diver, L the beast's lair, E the way out.")
+    if vents:
+        lines.append(
+            "V is a vent. When the vents roar, the beast hears each of them 16 steps away. Engine knows when."
+        )
     lines.append(f"Decoys left: {_number(screen['decoys'])}. Planned for this round: {planned}.")
     return "\n".join(lines)
 
 
 def _engine(screen: JsonObject) -> str:
+    roar = ""
+    if screen.get("roar") is not None:
+        rounds = _number(screen["roar"])
+        early = " That is off the beat." if screen.get("expected") is not None else ""
+        when = f"in {rounds} rounds" if rounds else "in THIS round"
+        roar = f"\nThe vents roar {when}.{early} Chart knows where."
     heard = ("engine", "ping", "winch", "bump", "decoy")
     sounds = [f"{_one_of(s['source'], heard)} {_number(s['loudness'])}" for s in screen["sounds"][:9]]
     return (
         f"Air: {_number(screen['air'])} rounds, this one included. Battery: {_number(screen['battery'])}. "
         f"Hull: {_number(screen['hull'])}.\nOur sounds last round, with how far they carry: "
-        f"{', '.join(sounds) or 'none'}.\nGear for this round: {_one_of(screen['gear'], tuple(Gear))}."
+        f"{', '.join(sounds) or 'none'}.\nGear for this round: {_one_of(screen['gear'], tuple(Gear))}.{roar}"
     )
 
 
@@ -295,7 +307,8 @@ def _describe(view: JsonObject, since: int) -> tuple[str, int]:
                 f"The dive is over. {ending[_one_of(view['outcome'], ending)]} People may start another."
             )
         case "dive":
-            events = [FELT[_one_of(e, FELT)] for e in view["events"][:9]]
+            known = {**FELT, "roar": "The vents ROARED."}
+            events = [known[_one_of(e, known)] for e in view["events"][:9]]
             aboard, divers = _number(view["rescued"]), _number(view["divers"])
             parts.append(f"Round {_number(view['round'], 1)} of 22. Divers aboard: {aboard} of {divers}.")
             parts += events

@@ -24,6 +24,10 @@ p { margin: 0.4rem 0; }
 #round { flex: 1; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .quiet { color: var(--quiet); }
 
+select { min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid var(--edge); border-radius: 0.5rem; background: #12303f; color: var(--text); font: inherit; }
+#which { margin-bottom: 0.6rem; }
+#which select { width: 100%; }
+
 button, input { min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 0.5rem; color: inherit; font: inherit; }
 button { padding: 0 0.9rem; background: #12303f; cursor: pointer; touch-action: manipulation; }
 input { width: 100%; padding: 0 0.7rem; background: #071722; font-size: 1rem; }

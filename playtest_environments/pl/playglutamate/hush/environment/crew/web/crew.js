@@ -129,6 +129,7 @@ function showStations() {
   if (chart) {
     const where = picked ? `You point at (${picked.join(",")}). Tap it again to mark it.` : "Where are we? Ask Helm, then tap the chart there.";
     say("chart", where);
+    $("#decoys").hidden = chart.vents.length > 0;
     const shots = Object.entries(DIRECTIONS).map(([name, arrow]) => {
       const button = element("button", arrow, { type: "button", "aria-label": `Decoy ${name}`, "aria-pressed": String(chart.decoy === name) });
       button.disabled = !chart.decoys;
@@ -153,6 +154,8 @@ function showEngine(engine) {
   say("engine", engine.sounds.length
     ? `Last round we made: ${loud}. The beast hears it that many steps away. How near is it? Ask Sonar.`
     : "How near is the beast? Ask Sonar. After a silent round, Sonar hears exactly where it is.");
+  const roar = engine.roar === 0 ? "The vents roar THIS round, 16 loud: be noisy now!" : `The vents roar in ${engine.roar} ${engine.roar === 1 ? "round" : "rounds"}${engine.expected === null ? "" : `, not ${engine.expected}`}. Chart knows where.`;
+  if (engine.roar !== null) cards.engine.querySelector(".says").prepend(element("b", `${roar} `));
   $("#gears").replaceChildren(...engine.gears.map(({ name, steps, loudness, battery }) => {
     const button = element("button", name, { type: "button", "aria-pressed": String(name === engine.gear) });
     button.append(element("small", `${steps} ${steps === 1 ? "step" : "steps"}`), element("small", `loud ${loudness}`), element("small", `battery ${battery}`));
@@ -194,6 +197,7 @@ function listen() {
       if (source === "decoy") sound("decoy");
     }
   }
+  if (view.events.includes("roar")) sound("vent");
   if (view.events.includes("bump")) sound("bump", { delay: 0.6 });
   if (view.events.includes("rescue")) sound("winch", { delay: 0.5 });
   if (view.events.includes("wakes")) sound("wakes", { delay: 1.1 });
@@ -396,7 +400,8 @@ $("#say").onsubmit = (event) => {
   if ($("#text").value.trim()) act("say", { text: $("#text").value });
   $("#text").value = "";
 };
-$("#start").onclick = $("#again").onclick = () => act("start");
+$("#start").onclick = () => act("start", { cave: $("#cave").value });
+$("#again").onclick = () => act("start");
 $("#replay").onclick = reveal;
 $("#ping").onclick = () => {
   sound("ping");

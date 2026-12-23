@@ -93,7 +93,7 @@ def test_nobody_is_sent_what_belongs_to_another_station():
     assert set(shown["helm"]["screens"]["helm"]) == {"at", "rock", "gear", "steps", "course", "bump"}
     # The chart must not know of the fallen rock, nor of the submarine.
     chart = shown["chart"]["screens"]["chart"]
-    assert set(chart) == {"chart", "divers", "lair", "exit", "decoys", "decoy"}
+    assert set(chart) == {"chart", "divers", "lair", "exit", "decoys", "decoy", "vents"}
     assert chart["chart"] != HushEnv().state()["grid"]
     with pytest.raises(RoomError, match="not over"):
         room.story()
