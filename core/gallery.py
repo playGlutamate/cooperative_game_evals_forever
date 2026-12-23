@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -30,6 +32,8 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
+from PIL import Image
+
 from core import cards, doctor, films, play, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
@@ -43,6 +47,7 @@ HOST = "127.0.0.1"
 MAX_BODY = 1024
 START_SEC = 30
 TRIES = 3
+THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
@@ -76,6 +81,11 @@ class GameCard:
     @property
     def name(self) -> str:
         return self.home.name
+
+    @property
+    def short(self) -> str:
+        """For a small card: `Some Game, level 1` is just `Some Game`."""
+        return re.sub(r", level \d+$", "", self.title)
 
 
 def games() -> list[GameCard]:
@@ -153,6 +163,19 @@ def poster(game: GameCard) -> bytes:
     return file.read_bytes() if file.is_file() else drawn(game.name, game.title)
 
 
+def thumb(game: GameCard) -> bytes:
+    """The poster at the size of a card on the first screen, so that the page opens fast on a phone."""
+    data = poster(game)
+    if kind_of(data) == "image/svg+xml":
+        return data
+    with Image.open(io.BytesIO(data)) as image:
+        small = image.convert("RGB")
+    small.thumbnail((THUMB_WIDTH, THUMB_WIDTH), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    small.save(out, "JPEG", quality=84, optimize=True, progressive=True)
+    return out.getvalue()
+
+
 def picture(task: Task, attempts: list[PostedRollout]) -> bytes:
     """The task's own picture, or a moment from the middle of a recorded attempt, or a drawing."""
     file = task.path / "picture.jpg"
@@ -177,11 +200,13 @@ def _moment(folder: Path) -> bytes | None:
 # --- the page ---
 
 
-def _button(kind: str, words: str, about: str, href: str = "", **data: str) -> str:
+def _button(kind: str, words: str, about: str, href: str = "", *, here: bool = False, **data: str) -> str:
+    """A link opens a new tab, unless `here`."""
     extra = "".join(f' data-{k}="{escape(v)}"' for k, v in data.items())
     inside = f'{escape(words)}<span class="unseen"> {escape(about)}</span>'
     if href:
-        return f'<a class="button {kind}" href="{escape(href)}" target="_blank" rel="noopener">{inside}</a>'
+        tab = "" if here else ' target="_blank" rel="noopener"'
+        return f'<a class="button {kind}" href="{escape(href)}"{tab}>{inside}</a>'
     return f'<button class="button {kind}" type="button"{extra}>{inside}</button>'
 
 
@@ -233,7 +258,22 @@ def _known(known: Facts | None) -> str:
     return f'<p class="facts">{first}{escape(words[:1].upper() + words[1:])}.</p>'
 
 
-def _task(task: Task, known: Facts | None, attempts: list[PostedRollout]) -> str:
+def _use(task: Task, source: str) -> str:
+    """How to give the task to a model: the commands, or on a published site the place that explains them."""
+    name = task.path.name
+    unseen = f'<span class="unseen">: {escape(name)}</span>'
+    if source:
+        folder = f"{source}/{task.path.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}"
+        return f'<p class="use"><a href="{escape(folder)}">See the task on GitHub{unseen}</a></p>'
+    run = _command(
+        "Have a model attempt it. This uses your own plan, credits or server.",
+        f"{doctor.CLI} run {name} --model <model>",
+    )
+    check = _command("Test the task itself, without a model.", f"{doctor.CLI} check {name}")
+    return f"<details><summary>Give it to a model{unseen}</summary>\n{run}{check}</details>"
+
+
+def _task(task: Task, known: Facts | None, attempts: list[PostedRollout], source: str) -> str:
     name = task.path.name
     return f"""<article class="task" id="{escape(task.id)}">
 <img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
@@ -241,15 +281,7 @@ def _task(task: Task, known: Facts | None, attempts: list[PostedRollout]) -> str
 <p class="name">{escape(name)}</p>
 {_known(known)}
 {_attempts(task, attempts)}
-<details><summary>Give it to a model<span class="unseen">: {escape(name)}</span></summary>
-{
-        _command(
-            "Have a model attempt it. This uses your own plan, credits or server.",
-            f"{doctor.CLI} run {name} --model <model>",
-        )
-    }
-{_command("Test the task itself, without a model.", f"{doctor.CLI} check {name}")}
-</details>
+{_use(task, source)}
 </article>"""
 
 
@@ -264,7 +296,8 @@ def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
 def _play(game: GameCard) -> str:
     """The button that plays a game, or nothing if it cannot be played from this page."""
     if game.web is not None:
-        return _button("play", "Play", game.title, game.web) if game.web else ""
+        # The game's page has a way back, so the browser's Back should work too.
+        return _button("play", "Play", game.title, game.web, here=True) if game.web else ""
     return _button("play", "Play", game.title, game=game.id) if game.in_browser and not game.fix else ""
 
 
@@ -306,15 +339,31 @@ def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
     elif best := _best(attempts):
         button = _button("watch", "Watch a run", f"of {game.title}", f"/attempt/{best.record.run_id}")
     link = f'<a href="#{escape(game.name)}">'
+    more = "How agents did" if attempts else "Challenges"
     return f"""<article class="tile front">
-{link}<img src="/poster/{escape(game.id)}" alt="" width="800" height="500">
-<strong>{escape(game.title)}</strong></a>
-<div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}Tasks and runs<span class="unseen"> of
-{escape(game.title)}</span></a></div><p class="state" role="status"></p>
+{link}<img src="/thumb/{escape(game.id)}" alt="" width="800" height="500">
+<strong>{escape(game.short)}</strong></a>
+<div class="buttons">{button}{link.replace("<a ", '<a class="button more-of" ')}{more}<span class="unseen">
+in {escape(game.title)}</span></a></div><p class="state" role="status"></p>
 </article>"""
 
 
-def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str]) -> str:
+def _more_levels(game: GameCard, source: str) -> str:
+    """The levels that people sent in, for a game that takes them: `community_levels/<xx>/<name>/*.txt`."""
+    levels = list(game.home.glob("community_levels/*/*/*.txt"))
+    if not levels:
+        return ""
+    makers = len({level.parent for level in levels})
+    count = "1 more level" if len(levels) == 1 else f"{len(levels)} more levels"
+    who = f" by {makers} players" if makers > 1 else ""
+    yours = "Yours can be next: see <code>community_levels</code>."
+    if source:
+        folder = f"{source}/{game.home.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}/community_levels"
+        yours = f'<a href="{escape(folder)}">Design the next one</a>.'
+    return f'<p class="note"><b>{count}{who}</b> to play. {yours}</p>'
+
+
+def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str], source: str) -> str:
     count = len(cards)
     heading = "1 task" if count == 1 else f"{count} tasks"
     below = f'<h3>{heading}</h3><div class="tasks">{"".join(cards[:SHOWN])}</div>'
@@ -329,7 +378,7 @@ def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str]) -> st
 <img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
 <h2 id="{escape(game.name)}">{escape(game.title)}</h2>
 <p>{escape(game.about)}</p>
-{_actions(game, attempts)}
+{_more_levels(game, source)}{_actions(game, attempts)}
 </div>
 <div class="below">{below}</div>
 </section>"""
@@ -341,6 +390,8 @@ class Gallery:
     def __init__(self) -> None:
         self.games = {game.id: game for game in games()}
         self.problem = ""
+        self.last_tile = ""  # What follows the games on the first screen
+        self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
         self.first: frozenset[str] | None = None
         try:
@@ -373,12 +424,12 @@ class Gallery:
             known = {task.id: self.known(task) for task in mine}
             # The good first tasks lead, and the rest keeps its order.
             mine.sort(key=lambda task: not ((it := known[task.id]) and it.starter))
-            cards = [_task(task, known[task.id], self.of(task)) for task in mine]
-            sections.append(_game(game, attempts, cards))
+            cards = [_task(task, known[task.id], self.of(task), self.source) for task in mine]
+            sections.append(_game(game, attempts, cards, self.source))
             tiles.append(_tile(game, attempts))
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
-        return template.replace("<!--TILES-->", "".join(tiles)).replace(
+        return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
             "<!--GAMES-->", problem + "".join(sections)
         )
 
@@ -502,6 +553,8 @@ class Handler(BaseHTTPRequestHandler):
         game, task, attempt = shown.games.get(name), shown.tasks.get(name), shown.attempts.get(name)
         if what == "poster" and game:
             self._picture(poster(game))
+        elif what == "thumb" and game:
+            self._picture(thumb(game))
         elif what == "picture" and task:
             self._picture(picture(task, shown.of(task)))
         elif what == "watch" and game and (player := game.player):

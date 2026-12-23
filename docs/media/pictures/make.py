@@ -482,12 +482,19 @@ def carrot_count_sheep_level_1(folder: Path) -> Image.Image:
 
 
 def dendrology_battle(folder: Path) -> Image.Image:
-    """The last choice of the battle that Opus won with the state in view, without the empty lines below."""
+    """The last choice of the battle that Opus won with the state in view, its edges drawn out to fit."""
     runs = GAMES / "dendrology_battle" / "derived_tasks" / "play_with_state" / "rollouts" / "claude-opus-5-6"
     frames = sorted(p for p in runs.glob("*/frames/*.png") if "_" not in p.stem)
     screen = Image.open(frames[-2]).convert("RGB")
-    big = screen.resize((screen.width * 4, screen.height * 4), Image.Resampling.NEAREST)
-    return big.crop((0, 0, big.width, big.width * 5 // 8))
+    width, height = screen.height * 8 // 5, screen.height
+    side = (width - screen.width) // 2
+    wide = Image.new("RGB", (width, height))
+    wide.paste(screen.crop((0, 0, 1, height)).resize((side, height)), (0, 0))
+    wide.paste(
+        screen.crop((screen.width - 1, 0, screen.width, height)).resize((side, height)), (width - side, 0)
+    )
+    wide.paste(screen, (side, 0))
+    return wide.resize((width * 4, height * 4), Image.Resampling.NEAREST)
 
 
 POSTERS = [deeproot, wickerwood, carrot_count_sheep_level_1, dendrology_battle]
