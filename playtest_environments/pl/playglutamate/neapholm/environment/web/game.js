@@ -8,7 +8,7 @@ const FRAME_MS = 62;
 const JOBS = {
   fell: ["Fell the wood", (y) => `+${y.fell} timber`],
   quarry: ["Quarry", () => "+3 stone, 1 lower"],
-  field: ["Field", (y) => `1 timber, ${y.field} food a day`],
+  field: ["Field", (y) => `1 timber, ${y.field} food if tended`],
   house: ["House", (y) => `4 timber, ${y.house} beds`],
   dyke: ["Raise a dyke", (y) => `${y.dyke} higher, never built on`],
   tower: ["Lighthouse stage", () => "1 timber, 2 stone"],
@@ -115,8 +115,10 @@ function draw(time) {
   }
   ctx.globalCompositeOperation = "source-over";
   if (busy) return;
-  const meant = view.next.match(/ at ([A-I]\d)/);
-  if (meant && !chosen && peek === null) mark(meant[1], null, "#ff8a66");
+  // The hint names what is in danger, and then, if it can, the tiles where the water comes in.
+  const [danger, holes] = view.next.split(" comes in at ");
+  const meant = holes ? holes.match(/[A-I]\d/g) : danger.match(/(?<= at )[A-I]\d/g)?.slice(0, 1);
+  if (meant && !chosen && peek === null) for (const name of meant) mark(name, null, "#ff8a66");
   if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
   if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
   if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
@@ -150,6 +152,11 @@ function showMenu() {
   menu.replaceChildren(title);
   const reached = view.covered.findIndex((names, n) => n >= view.state.night && names.includes(chosen));
   if (reached >= 0) menu.append(make("p", `The tide of night ${reached + 1} covers it, as things stand.`, "wet"));
+  const highest = Math.max(...view.state.nights.slice(view.state.night).map(([tide]) => tide));
+  if (!view.jobs[chosen].dyke) {
+    const enough = view.state.tiles[chosen][0] >= highest;
+    menu.append(make("p", enough ? `No tide to come is above ${highest}: high enough.` : `The highest tide to come is ${highest}.`));
+  }
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
   open.forEach(([job, why]) => {
@@ -194,7 +201,8 @@ function showTides() {
 }
 
 let folded = false;
-let letWait = false;
+// Sleep asks once before it costs something that a player may not have seen.
+let sure = false;
 $("later").onclick = () => { folded = true; refresh(); };
 $("master").querySelector("h2").onclick = () => { folded = !folded; refresh(); };
 
@@ -228,6 +236,13 @@ function showMaster() {
   }));
 }
 
+function idleText(idle, fields) {
+  if (!idle) return fields ? "Nobody is idle to tend the fields" : "Everyone is busy";
+  if (!fields) return `${idle} idle`;
+  if (idle <= fields) return idle > 1 ? `${idle} idle, to tend the fields` : "1 idle, to tend a field";
+  return `${idle} idle: ${fields} to tend the field${fields > 1 ? "s" : ""}`;
+}
+
 function refresh() {
   const { state, beds, goal } = view;
   const over = state.status !== "playing";
@@ -246,9 +261,10 @@ function refresh() {
   $("stores").replaceChildren(...stores.flatMap(([label, value, note]) => {
     const dd = make("dd", `${value} `);
     dd.append(make("small", note));
+    if (value === "") dd.className = "words";
     return [make("dt", label), dd];
   }));
-  $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} idle, ${Math.min(state.idle, fields)} tend fields` : "Everyone is busy";
+  $("idle").textContent = over ? "" : idleText(state.idle, fields);
   $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
   $("comb").querySelector("small").textContent = `+${view.yields.comb} timber`;
   showMaster();
@@ -283,14 +299,15 @@ function tell(text, stay = 6000) {
 
 async function give(name, tile, craft) {
   if (busy) return;
-  if (name === "sleep" && view.state.offer.length && !letWait) {
-    letWait = true;
-    folded = false;
+  const waiting = view.state.offer.length ? "A master is waiting for your choice." : "";
+  if (name === "sleep" && (waiting || view.loss) && !sure) {
+    sure = true;
+    if (waiting) folded = false;
     refresh();
-    tell("A master is waiting for your choice. Sleep again to let them wait.");
+    tell(`${[waiting, view.loss].filter(Boolean).join(" ")} Sleep again if that is what you want.`);
     return;
   }
-  letWait = false;
+  sure = false;
   busy = true;
   skip = false;
   refresh();
