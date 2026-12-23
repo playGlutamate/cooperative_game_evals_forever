@@ -23,55 +23,79 @@ PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>TITLE</title>
 <style>
-:root { color-scheme: light dark }
-body { font: 16px system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem }
-img { width: 100%; image-rendering: pixelated; border-radius: 8px }
-pre { white-space: pre-wrap; overflow-wrap: anywhere }
-details { margin-top: 1rem }
-button { font: inherit; padding: .5rem 1rem; margin: .25rem .25rem 0 0 }
+:root { color-scheme: dark; --gold: #ffd23f }
+body { box-sizing: border-box; min-height: 100vh; margin: 0; padding: clamp(16px, 3vh, 32px) 16px;
+  color: #fbf8ef; font: 17px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; text-align: center;
+  background: linear-gradient(transparent, #0b0d12 420px), #0b0d12
+    repeating-conic-gradient(#3a7a3e2e 0 25%, transparent 0 50%) 0 0 / 128px 128px }
+h1 { margin: 0 0 16px; font-size: clamp(30px, 6vw, 48px); line-height: 1; letter-spacing: -.03em }
+img { display: block; margin: auto; border-radius: 10px }
+.won img { box-shadow: 0 0 0 4px var(--gold), 0 0 60px #ffd23f66; transition: box-shadow .4s }
+#status { min-height: 1.5em; margin: 12px 0; font-size: 20px }
+.won #status, .lost #status { font-size: 28px; font-weight: 800 } .won #status { color: var(--gold) }
+button { min-width: 56px; min-height: 48px; margin: 3px; padding: 8px 18px;
+  border: 2px solid #fbf8ef; border-radius: 8px; background: #0b0d12; color: inherit; font: inherit;
+  font-weight: 700; cursor: pointer; touch-action: manipulation }
+button:hover, .won .again, .lost .again { border-color: var(--gold); background: var(--gold); color: #2b2005 }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all }
+details { max-width: 640px; margin: 16px auto 0; color: #b5b8c2; font-size: 15px } summary { cursor: pointer }
+[hidden] { display: none }
 </style></head><body>
 <h1>TITLE</h1>
-<img id="picture" alt="The game"><p id="status" role="status"></p><div id="buttons"></div>
-<pre id="state" hidden></pre>
+<img id="picture" alt="The game"><pre id="state" hidden></pre>
+<p id="status" role="status"></p><div id="buttons"></div>
 <details id="moves" hidden><summary></summary><pre></pre></details>
 <script>
 const keys = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right"};
+const signs = {up: "\u2191", down: "\u2193", left: "\u2190", right: "\u2192"};
+const picture = document.getElementById("picture");
 let actions = [], shown = 0;
 // A game that cannot draw itself yet shows its state in words.
-document.getElementById("picture").onerror = () => {
-  document.getElementById("picture").hidden = true;
-  document.getElementById("state").hidden = false;
+picture.onerror = () => { picture.hidden = true; document.getElementById("state").hidden = false; };
+// Pixel art stays crisp when it grows. A larger picture is smooth already.
+picture.onload = () => {
+  const shape = picture.naturalWidth / picture.naturalHeight;
+  picture.style.width = `min(100%, ${62 * shape}vh, ${640 * shape}px)`;
+  picture.style.imageRendering = picture.naturalWidth > 320 ? "auto" : "pixelated";
 };
 function show(reply) {
-  document.getElementById("picture").src = "/api/frame.png?" + shown++;
+  const count = reply.moves.length, inMoves = `in ${count} ${count === 1 ? "move" : "moves"}`;
+  const words = {won: `You won ${inMoves}!`, lost: `Lost ${inMoves}.`, playing: ""}[reply.status];
+  document.body.className = reply.status;
+  picture.src = "/api/frame.png?" + shown++;
   document.getElementById("state").textContent = JSON.stringify(reply.state);
-  const moves = document.getElementById("moves"), won = reply.status === "won";
-  moves.hidden = !reply.moves.length;
-  moves.open = moves.open || won;
-  moves.querySelector("summary").textContent = won ? "You won with these moves" : "Your moves";
+  document.getElementById("status").textContent = [words, reply.message].filter(Boolean).join(" ");
+  const moves = document.getElementById("moves");
+  moves.hidden = !count;
+  moves.querySelector("summary").textContent = "Your moves, for solution/actions.json";
   moves.querySelector("pre").textContent =
     JSON.stringify([{player: 0, tool: "act", arguments: {actions: reply.moves}}]);
-  document.getElementById("status").textContent = [reply.status, reply.message].filter(Boolean).join(": ");
 }
-async function send(path, body) {
-  const reply = await fetch(path, {method: "POST", body: JSON.stringify(body)});
-  show(await reply.json());
-}
-function button(label, act) {
-  const b = document.createElement("button");
-  b.textContent = label;
-  b.onclick = act;
-  document.getElementById("buttons").append(b);
-}
-fetch("/api/state").then(r => r.json()).then(reply => {
+// One after the other, so that fast fingers cannot change the order of the moves.
+let last = fetch("/api/state").then(r => r.json()).then(reply => {
   actions = reply.actions;
-  for (const name of actions) button(name, () => send("/api/step", {name}));
-  button("new game", () => send("/api/reset", {}));
+  for (const name of actions) button(signs[name] || name, name, () => send("/api/step", {name}));
+  button("New game", "new game", () => send("/api/reset", {})).className = "again";
   show(reply);
 });
+function send(path, body) {
+  last = last.then(() => fetch(path, {method: "POST", body: JSON.stringify(body)}))
+    .then(reply => reply.json()).then(show);
+}
+function button(label, name, act) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.setAttribute("aria-label", name);
+  b.onclick = act;
+  document.getElementById("buttons").append(b);
+  return b;
+}
 addEventListener("keydown", event => {
   const name = keys[event.key];
-  if (actions.includes(name)) { event.preventDefault(); send("/api/step", {name}); }
+  if (!name || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  last = last.then(() => { if (actions.includes(name)) send("/api/step", {name}); });
 });
 </script></body></html>
 """

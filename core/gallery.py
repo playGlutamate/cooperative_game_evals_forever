@@ -2,7 +2,7 @@
 
 Everything on it comes from the repository: `environment.toml`, `task.toml` and the recorded attempts. A game
 may bring a `poster.jpg` beside its `environment/`, and a task a `picture.jpg` beside its README. Without one,
-the picture comes from a recorded attempt or is drawn from the name.
+the picture comes from a recorded attempt, from the game itself, or is drawn from the name.
 """
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from core import cards, doctor, films, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
-from core.probes import UnavailableError
+from core.probes import UnavailableError, load_environment
 from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
 from core.tasks import Task
 from interfaces.serialization import JsonObject
@@ -49,6 +49,7 @@ START_SEC = 30
 TRIES = 3
 # What a stranger should meet first: fun within one tap, then the quickest way to make something.
 LEAD = ("perihelion", "carrot_count_sheep_level_1")
+POSTER = (800, 500)
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
@@ -167,7 +168,30 @@ def kind_of(picture: bytes) -> str:
 
 def poster(game: GameCard) -> bytes:
     file = game.home / "poster.jpg"
-    return file.read_bytes() if file.is_file() else drawn(game.name, game.title)
+    if file.is_file():
+        return file.read_bytes()
+    return _first_moment(game.home / "environment") or drawn(game.name, game.title)
+
+
+@cache
+def _first_moment(environment: Path) -> bytes | None:
+    """A game before the first move, whole, in front of itself out of focus. None if it cannot draw."""
+    try:
+        game = load_environment(environment)
+        game.reset()
+        with Image.open(io.BytesIO(game.render_png())) as image:
+            whole = image.convert("RGB")
+    except Exception:  # noqa: BLE001 - a game that somebody is still writing must not take the page down
+        return None
+    blurred = ImageOps.fit(whole, POSTER).filter(ImageFilter.GaussianBlur(30))
+    out = ImageEnhance.Brightness(blurred).enhance(0.6)
+    # Small pictures are pixel art, and stay crisp when they grow.
+    how = Image.Resampling.LANCZOS if whole.width > 320 else Image.Resampling.NEAREST
+    front = ImageOps.contain(whole, POSTER, how)
+    out.paste(front, ((POSTER[0] - front.width) // 2, (POSTER[1] - front.height) // 2))
+    data = io.BytesIO()
+    out.save(data, "PNG")
+    return data.getvalue()
 
 
 def thumb(game: GameCard) -> bytes:
