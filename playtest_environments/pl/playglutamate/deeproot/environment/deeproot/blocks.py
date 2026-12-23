@@ -59,6 +59,7 @@ BLOCKS: tuple[Block, ...] = (
     Block("heartwood", "h"),
     Block("snow", "n", hardness=2, drop=("dirt", 1)),
     Block("blight", "x", hardness=2, drop=("dirt", 1)),
+    Block("gall", "G", hardness=30, tool="pick", tier=3),
 )
 
 PALETTE: tuple[str, ...] = tuple(b.name for b in BLOCKS)
@@ -96,7 +97,7 @@ TOOLS: dict[str, Tool] = {
 WEAPONS: dict[str, int] = {"iron_sword": 7, "stone_sword": 4, "stone_axe": 3, "wood_axe": 2}
 BARE_HANDS = 1
 ARMOUR: tuple[str, ...] = ("iron_helm", "iron_plate", "iron_boots")
-FOOD: dict[str, int] = {"cooked_meat": 8, "meat": 3, "berry": 2}
+FOOD: dict[str, int] = {"cooked_meat": 8, "meat": 3, "glowcap": 3, "berry": 2}
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,10 +120,10 @@ RECIPES: dict[str, Recipe] = {
     "cooked_meat": Recipe((("meat", 1), ("plank", 1)), station="furnace"),
     "ingot": Recipe((("iron_ore", 1), ("coal", 1)), station="furnace"),
     "iron_pick": Recipe((("ingot", 4), ("plank", 2)), station="workbench"),
-    "iron_sword": Recipe((("ingot", 3), ("plank", 1)), station="workbench"),
-    "iron_helm": Recipe((("ingot", 3),), station="workbench"),
-    "iron_plate": Recipe((("ingot", 5),), station="workbench"),
-    "iron_boots": Recipe((("ingot", 2),), station="workbench"),
+    "iron_sword": Recipe((("ingot", 4), ("plank", 1)), station="workbench"),
+    "iron_helm": Recipe((("ingot", 5),), station="workbench"),
+    "iron_plate": Recipe((("ingot", 7),), station="workbench"),
+    "iron_boots": Recipe((("ingot", 4),), station="workbench"),
 }
 
 MILESTONES: tuple[str, ...] = (

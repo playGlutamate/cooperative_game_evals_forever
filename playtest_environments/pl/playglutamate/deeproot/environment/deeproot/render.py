@@ -53,6 +53,7 @@ COLOURS: dict[str, Colour] = {
     "heartwood": (128, 84, 70),
     "snow": (238, 244, 250),
     "blight": (96, 82, 90),
+    "gall": (190, 214, 70),
 }
 MOBS: dict[str, Colour] = {
     "puffling": (246, 236, 220),
@@ -64,7 +65,7 @@ MOBS: dict[str, Colour] = {
 }
 PLAYER: Colour = (56, 142, 240)
 SMALL = frozenset(ID[n] for n in ("torch", "glowcap", "tall_grass", "flower_red", "flower_blue", "sapling"))
-GLOWING = frozenset(ID[n] for n in ("torch", "glowcap", "ember", "heartroot"))
+GLOWING = frozenset(ID[n] for n in ("torch", "glowcap", "ember", "heartroot", "gall"))
 
 
 def _shade(colour: Colour, by: float) -> Colour:
