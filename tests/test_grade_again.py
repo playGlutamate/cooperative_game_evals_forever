@@ -1,6 +1,8 @@
 """Anyone can grade a posted attempt again. Here the grader is a function, so no Docker is needed."""
 
+import contextlib
 import dataclasses
+import hashlib
 import io
 import json
 import os
@@ -10,9 +12,10 @@ from argparse import Namespace
 import pytest
 
 from core import cli, runner, submissions
+from core.containers import keep_plain_files
 from core.errors import UsageError
 from core.rollouts import check_rollout, load_record, scan_private
-from core.submissions import SUBMISSION, contents, pack, unpack
+from core.submissions import SUBMISSION, contents, is_as_packed, pack, unpack
 from interfaces import PlayerModel, Verdict
 from tests.conftest import play, write_json
 
@@ -189,3 +192,90 @@ def test_validate_names_a_submission_that_cannot_be_read(repo):
     (repo.rollout / SUBMISSION).write_bytes(b"hello")
     [failed] = [c for c in check_rollout(repo.rollout, repo.task) if not c.passed]
     assert "submission.tar cannot be searched" in failed.detail
+
+
+@pytest.fixture
+def packed(repo, tmp_path):
+    """A posted attempt with a small submission."""
+    folder = tmp_path / "handed in"
+    (folder / "game").mkdir(parents=True)
+    (folder / "game" / "moves.txt").write_bytes(b"add\n")
+    assert pack(folder, repo.rollout / SUBMISSION)
+    return repo.rollout / SUBMISSION
+
+
+def problems(repo):
+    return [c.detail for c in check_rollout(repo.rollout, repo.task) if not c.passed]
+
+
+def test_nothing_can_hide_between_the_files_of_a_submission(repo, packed):
+    good = packed.read_bytes()
+    assert problems(repo) == []
+    pax = io.BytesIO()
+    with tarfile.open(fileobj=pax, mode="w", format=tarfile.PAX_FORMAT, pax_headers={"comment": HOME}) as tar:
+        tar.addfile(hostile("moves.txt"))
+    owner = io.BytesIO()
+    with tarfile.open(fileobj=owner, mode="w") as tar:
+        tar.addfile(hostile("moves.txt", uname=HOME))
+    for data in (good + HOME.encode(), good + bytes(512) + HOME.encode(), pax.getvalue(), owner.getvalue()):
+        packed.write_bytes(data)
+        [detail] = problems(repo)
+        assert "is not as `run` made it" in detail
+
+
+def test_the_same_files_give_the_same_bytes_with_every_version_of_python(packed):
+    """If this fails, `validate` would refuse submissions that were packed before."""
+    assert (
+        hashlib.sha256(packed.read_bytes()).hexdigest()
+        == "9910aa6972d552976577a0599f52c1fc65926554085718422aa567e759e85e36"
+    )
+
+
+@pytest.mark.parametrize("names", [("a", "a/b"), ("a/b", "a"), ("x" * 300,), ("a\0b",)])
+def test_an_archive_that_does_not_fit_is_an_ordinary_error(repo, tmp_path, names):
+    with tarfile.open(repo.rollout / SUBMISSION, "w", format=tarfile.PAX_FORMAT) as tar:
+        for name in names:
+            tar.addfile(hostile(name))
+    problems(repo)  # One bad archive must not stop `validate`.
+    with contextlib.suppress(UsageError):
+        unpack(repo.rollout / SUBMISSION, tmp_path / "out")
+
+
+def test_a_leak_in_a_name_that_is_no_text_can_be_printed(repo, tmp_path):
+    folder = tmp_path / "handed in"
+    folder.mkdir()
+    try:
+        (folder / os.fsdecode(b"bad\xff.txt")).write_text(ADDRESS, "utf-8")
+    except OSError:
+        pytest.skip("this system takes only names that are text")
+    assert pack(folder, repo.rollout / SUBMISSION)
+    [detail] = problems(repo)
+    assert "email address" in detail
+    detail.encode("utf-8")
+
+
+def test_a_file_that_nobody_may_read_is_handed_in_all_the_same(tmp_path):
+    folder = tmp_path / "submission"
+    folder.mkdir()
+    (folder / "closed").write_text("mine", "utf-8")
+    (folder / "closed").chmod(0)
+    assert keep_plain_files(folder)
+    assert (folder / "closed").stat().st_mode & 0o600 == 0o600
+    assert pack(folder, tmp_path / SUBMISSION)
+
+
+def test_hard_links_programs_and_empty_files_survive(tmp_path):
+    folder = tmp_path / "submission"
+    folder.mkdir()
+    (folder / "one").write_bytes(b"same")
+    os.link(folder / "one", folder / "two")
+    (folder / "empty").touch()
+    (folder / "run.sh").write_bytes(b"#!/bin/sh\n")
+    (folder / "run.sh").chmod(0o755)
+    assert pack(folder, tmp_path / SUBMISSION)
+    assert is_as_packed(tmp_path / SUBMISSION)
+    unpack(tmp_path / SUBMISSION, tmp_path / "back")
+    assert {p.name: p.read_bytes() for p in (tmp_path / "back").iterdir()} == {
+        "one": b"same", "two": b"same", "empty": b"", "run.sh": b"#!/bin/sh\n",
+    }  # fmt: skip
+    assert (tmp_path / "back" / "run.sh").stat().st_mode == (folder / "run.sh").stat().st_mode

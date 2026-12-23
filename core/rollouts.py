@@ -24,7 +24,7 @@ from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
-from core.submissions import SUBMISSION, contents
+from core.submissions import SUBMISSION, contents, is_as_packed
 from core.tasks import Task
 from interfaces import (
     CLAUDE_HARNESS,
@@ -422,9 +422,13 @@ def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Che
 def check_rollout(folder: Path, task: Task) -> list[Check]:
     try:
         leaks = scan_private(folder)
-    except (UsageError, TarError) as error:
+        if (folder / SUBMISSION).is_file() and not is_as_packed(folder / SUBMISSION):
+            leaks.append(f"{SUBMISSION} is not as `run` made it, so it may hold more than its files")
+    except (UsageError, TarError, OSError, ValueError) as error:
         leaks = [f"{SUBMISSION} cannot be searched: {error}"]
-    checks = [Check("no private data", not leaks, "; ".join(leaks))]
+    # Names of files can hold letters that no terminal prints.
+    found = "; ".join(leaks).encode("utf-8", "backslashreplace").decode()
+    checks = [Check("no private data", not leaks, found)]
     try:
         record = load_record(folder)
     except BAD_DATA as error:
