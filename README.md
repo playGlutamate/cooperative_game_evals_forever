@@ -85,8 +85,8 @@ one small file: [here is how](docs/records.md).
 Or pick another way in, the quickest first:
 
 - **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
-- **Design a level** in a text file, [for the comet](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md) or
-  [for the sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md). A program proves it can be won.
+- **Design a level** in a text file, [for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md) or
+  [for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md). A program proves it can be won.
 - **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
   license of your art.
 

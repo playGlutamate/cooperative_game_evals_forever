@@ -5,7 +5,8 @@
 *Slipknot. One throw, around the blue planet, then a knot around the red one.*
 
 You place planets and rings in a text file. You write no Python, and need no Docker and no account for a model. A program
-then checks that a person can win your level, and says what to change if not.
+then checks that a person can win your level, and says what to change if not. Your level then stands in the game with your
+name on it, for everyone who plays.
 
 Play the one above first. You need [uv](https://docs.astral.sh/uv/) and a copy of the repository. From its root:
 
