@@ -1,0 +1,223 @@
+from __future__ import annotations
+
+import io
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+from neapholm.engine import (
+    HEXES,
+    NAMES,
+    NEIGHBOURS,
+    Built,
+    Ground,
+    Island,
+    Job,
+    Night,
+    OrderError,
+    Tile,
+    flood,
+    make_island,
+    name_of,
+    order,
+    step_to,
+)
+from neapholm.env import Neapholm
+from neapholm.server import GameServer, ahead
+from neapholm.text import describe
+from PIL import Image
+
+from interfaces import Action, Status
+
+MIDDLE = NAMES["E5"]
+
+
+def flat(height=2, nights=((1, ""),), **stores) -> Island:
+    tiles = {at: Tile(height, Ground.GRASS) for at in HEXES}
+    tiles[MIDDLE] = Tile(height, Ground.GRASS, Built.HALL)
+    return Island(tiles, tuple(Night(*n) for n in nights), **stores)
+
+
+def put(island, name, **changes):
+    at = NAMES[name]
+    old = island.tiles[at]
+    values = {"height": old.height, "ground": old.ground, "built": old.built, "salt": old.salt}
+    island.tiles[at] = Tile(**(values | changes))
+
+
+def test_names_cover_the_map_once():
+    assert len(NAMES) == len(HEXES) == 61
+    assert name_of((0, 0)) == "E5" and "A1" in NAMES and "I5" in NAMES and "A6" not in NAMES
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_every_seed_gives_a_fair_island(seed):
+    island = make_island(seed)
+    assert island.tiles == make_island(seed).tiles and island.nights == make_island(seed).nights
+    assert island.tiles[MIDDLE].built is Built.HALL
+    assert len(island.nights) == 24 and max(n.tide for n in island.nights) == 4
+
+
+def test_a_ring_keeps_low_land_dry_until_it_has_a_gap():
+    island = flat(height=1)
+    for at in NEIGHBOURS[MIDDLE]:
+        island.tiles[at] = Tile(3, Ground.GRASS, Built.DYKE)
+    assert MIDDLE not in flood(island.tiles, 3)
+    assert MIDDLE in flood(island.tiles, 4)
+    put(island, "E4", height=2)
+    assert MIDDLE in flood(island.tiles, 3)
+
+
+def test_the_tide_takes_buildings_and_leaves_salt():
+    island = flat(height=2, nights=((3, ""), (1, "")))
+    put(island, "E6", built=Built.FIELD)
+    order(island, Job.SLEEP)
+    assert island.tiles[NAMES["E6"]] == Tile(2, Ground.GRASS, salt=3)
+    assert island.hands == 0 and island.over
+
+
+def test_a_gale_wears_only_dykes_with_water_to_windward():
+    island = flat(height=1, nights=((2, "west"),))
+    for at in NEIGHBOURS[MIDDLE]:
+        island.tiles[at] = Tile(3, Ground.GRASS, Built.DYKE)
+    order(island, Job.SLEEP)
+    worn = {name_of(at) for at in NEIGHBOURS[MIDDLE] if island.tiles[at].height == 2}
+    wanted = {
+        name_of(at) for at in NEIGHBOURS[MIDDLE] if step_to(at, "west") not in {MIDDLE, *NEIGHBOURS[MIDDLE]}
+    }
+    assert worn == wanted and 0 < len(worn) < 6
+
+
+def test_ships_bring_people_only_with_lamp_bed_and_food():
+    def morning(**changes):
+        stores = {"food": 20, "timber": 5, "stages": 6} | changes
+        beds = stores.pop("beds", True)
+        island = flat(**stores)
+        put(island, "D4", built=Built.TOWER)
+        if beds:
+            put(island, "D5", built=Built.HOUSE)
+        order(island, Job.SLEEP)
+        return island.hands, island.ships
+
+    assert morning() == (5, 2)
+    assert morning(beds=False) == (3, 2)
+    assert morning(timber=0) == (3, 0)
+    assert morning(stages=2) == (3, 0)
+    assert morning(food=4) == (4, 2)
+    assert morning(food=2) == (2, 2)
+
+
+def test_dry_shallows_become_land():
+    island = flat(height=3)
+    put(island, "E5", height=0, ground=Ground.SHALLOWS, built=Built.NOTHING)
+    order(island, Job.SLEEP)
+    assert island.tiles[MIDDLE] == Tile(0, Ground.GRASS, salt=2)
+
+
+@pytest.mark.parametrize(
+    ("job", "tile"),
+    [("comb", "E6"), ("sleep", "E6"), ("sleep", "\ud800"), ("comb", 5),
+     ("fell", "E6"), ("quarry", "E6"), ("house", "E6"), ("tower", "E6"), ("dyke", "E5"), ("field", "E5"),
+     ("field", None), ("dance", "E6"), ("field", "Z9"), ("", None)],
+)  # fmt: skip
+def test_impossible_orders_change_nothing(job, tile):
+    game = Neapholm()
+    game.island = flat(timber=0, stone=0)
+    before = game.state_hash()
+    result = game.step(Action(job, args={} if tile is None else {"tile": tile}))
+    assert not result.changed and result.message and game.state_hash() == before
+
+
+def test_one_job_for_each_person():
+    island = flat()
+    for _ in range(3):
+        order(island, Job.COMB)
+    with pytest.raises(OrderError, match="idle"):
+        order(island, Job.COMB)
+
+
+def test_sleeping_through_loses():
+    game = Neapholm()
+    while game.status() is Status.PLAYING:
+        game.step(Action("sleep"))
+    assert game.status() is Status.LOST
+    assert not game.step(Action("sleep")).changed
+    assert "You lost" in describe(game.island)
+
+
+def test_picture():
+    with Image.open(io.BytesIO(Neapholm().render_png())) as image:
+        assert image.size == (1200, 856)
+
+
+@pytest.fixture
+def url():
+    server = GameServer(0, seed=6)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+def ask(url, path, data=None, **headers):
+    body = None if data is None else json.dumps(data).encode()
+    with urllib.request.urlopen(urllib.request.Request(url + path, body, headers)) as reply:
+        return json.load(reply)
+
+
+def test_the_page_can_play_undo_and_restart(url):
+    start = ask(url, "/api/view")
+    assert start["seed"] == 6 and not start["can_undo"]
+    assert not ask(url, "/api/order", {"name": "comb"})["frames"]
+    night = ask(url, "/api/order", {"name": "sleep"})
+    assert night["frames"] and night["view"]["state"]["night"] == 1
+    ask(url, "/api/undo", {})
+    assert ask(url, "/api/undo", {})["state"] == start["state"]
+    assert ask(url, "/api/reset", {"seed": 7})["seed"] == 7
+
+
+@pytest.mark.parametrize(
+    ("path", "data", "headers", "code"),
+    [
+        ("/api/view", None, {"Origin": "http://elsewhere.example"}, 403),
+        ("/api/view", None, {"Host": "elsewhere.example"}, 403),
+        ("/../env.py", None, {}, 404),
+        ("/api/order", [], {}, 400),
+        ("/api/order", {"name": 3}, {}, 400),
+        ("/api/reset", {"seed": -1}, {}, 400),
+        ("/api/reset", {"seed": "1"}, {}, 400),
+    ],
+)
+def test_the_server_refuses(url, path, data, headers, code):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        ask(url, path, data, **headers)
+    assert error.value.code == code
+
+
+def test_the_page_says_what_sleeping_brings_and_why_nobody_comes():
+    def told(beds=True, **changes):
+        island = flat(**({"food": 20, "timber": 5, "stages": 3} | changes))
+        put(island, "D4", built=Built.TOWER)
+        if beds:
+            put(island, "D5", built=Built.HOUSE)
+        before = island.copy()
+        text = ahead(island)
+        assert island == before
+        return text
+
+    assert told() == "1 will come to stay."
+    assert "2 of the 3 stages" in told(stages=2)
+    assert "no timber" in told(timber=0)
+    assert "every bed" in told(beds=False)
+    assert "no food to spare" in told(food=3)
+    assert told(food=2) == "1 left hungry."
+    island = flat(nights=((2, ""),), food=20, timber=5, stages=4)
+    for name in ("A4", "B4", "C4", "D4"):
+        put(island, name, height=1)
+    put(island, "D4", built=Built.TOWER)
+    assert (
+        ahead(island)
+        == "The sea took a stage of the lighthouse. Nobody new: the lighthouse will stand in water."
+    )

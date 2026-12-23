@@ -20,7 +20,15 @@ STEP = re.compile(
     re.DOTALL,
 )
 # These need the whole repository or Docker. The tests below do their work in another way.
-ELSEWHERE = ("uv sync", "uv run python -m core.cli doctor", "uv run python -m core.cli check", "uv run mypy")
+# Nothing here does what `run` does: it would start a model on somebody's account.
+NOTE = ("uv run python -m core.cli run", "uv run python -m core.cli replay")
+ELSEWHERE = (
+    "uv sync",
+    "uv run python -m core.cli doctor",
+    "uv run python -m core.cli check",
+    "uv run mypy",
+    *NOTE,
+)
 
 
 def follow(root):
@@ -64,8 +72,8 @@ def test_every_step_works_and_prints_what_the_page_says(empty):  # noqa: F811
 def test_the_page_names_every_kind_of_step():
     names = ("file", "longer", "commands")
     kinds = [next(name for name in names if step[name]) for step in STEP.finditer(PAGE)]
-    assert (kinds.count("file"), kinds.count("longer"), kinds.count("commands")) == (3, 1, 5)
-    assert PAGE.count("```") == 2 * (3 * 2 + 1 + 5)
+    assert (kinds.count("file"), kinds.count("longer"), kinds.count("commands")) == (3, 1, 7)
+    assert PAGE.count("```") == 2 * (3 * 2 + 1 + 7)
 
 
 @needs_docker

@@ -13,7 +13,7 @@ A test follows this page to the letter, so what it says works, and the numbers a
 Run this in the root of the repository:
 
 ```bash
-uv sync --all-extras
+uv sync
 uv run python -m core.cli play wickerwood --moves "1,1,1"
 ```
 

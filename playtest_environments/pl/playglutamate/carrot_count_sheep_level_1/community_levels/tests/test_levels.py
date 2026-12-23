@@ -54,8 +54,10 @@ def test_a_level_may_need_a_merge():
         (HEAD + "@.s1s2s3P\n", "equal-length"),
         (HEAD + "@." + ".." * 20 + "P.\n", "wide"),
         (HEAD + "@.s1s3P.\n", "cannot make"),
-        (HEAD + "s1s2s3..P.\n........@.\n", "outside the corners"),
-        (HEAD + "@.s3s2s1P.\n", "cannot be won"),
+        (HEAD + "s1s2s3..P.\n........@.\n", "push sheep 1 in column 1, row 1"),
+        (HEAD + "@.s3s2s1P.\n", "in the order 3, 2, 1"),
+        (HEAD + "@.s1s2s3##P.\n", "carrot cannot walk"),
+        (HEAD + "@.......\n..s1s2P.\n........\ns3......\n........\n", "push sheep 3 in column 1, row 4"),
     ],
 )
 def test_problems_are_explained(text, reason, tmp_path, capsys):

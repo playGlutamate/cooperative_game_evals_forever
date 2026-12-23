@@ -30,7 +30,7 @@ played. You can study all of it without running a model.
 
 ## Load the data
 
-From the root of the repository, after `uv sync --all-extras`:
+From the root of the repository, after `uv sync`:
 
 ```python
 from core.rollouts import load_catalog
