@@ -22,7 +22,7 @@ DEFAULT_PORT = 8000
 MAX_BODY = 4096
 # The first throw at each level is ready to go. It threads some rings and narrowly misses another, so the next
 # one is hard to resist. The page has its flight at once, on the site even before Python has loaded.
-FIRST_AIMS = {1: (338.0, 10.0), 2: (55.0, 21.0), 3: (326.0, 53.0)}
+FIRST_AIMS = {1: (338.0, 10.0), 2: (55.0, 21.0), 3: (305.9, 34.2)}
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",

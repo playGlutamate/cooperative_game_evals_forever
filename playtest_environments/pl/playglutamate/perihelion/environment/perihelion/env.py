@@ -10,7 +10,7 @@ from interfaces.serialization import JsonObject
 from perihelion.physics import End, Flight, Level, fly, load_level
 
 ENVIRONMENT_ID = "playglutamate/perihelion"
-ENVIRONMENT_VERSION = "1.0.0"
+ENVIRONMENT_VERSION = "1.1.0"
 ROOT = Path(__file__).resolve().parent.parent
 LEVELS: tuple[Level, ...] = tuple(load_level(p) for p in sorted((ROOT / "levels").glob("*.json")))
 START_ANGLE, START_POWER = 0.0, 50.0

@@ -7,6 +7,7 @@ from PIL import Image
 
 from core import scaffold, site
 from core.errors import UsageError
+from tests.test_gallery import BOARD
 
 
 def links(folder):
@@ -106,6 +107,18 @@ def test_a_visitor_gets_links_where_the_local_page_has_commands(repo, tmp_path, 
     assert where in found and "Give it to a model" not in page
     [play] = set(re.findall(r'<a class="button play"[^>]*>', page))
     assert "target" not in play, "Back should lead to the gallery"
+
+
+def test_a_record_leads_to_how_to_beat_it(repo, tmp_path):
+    site.write(tmp_path / "without")
+    assert 'href="#records"' not in links(tmp_path / "without")[0], "there is no such place on the page"
+    (repo.task.path / "records").mkdir()
+    (repo.task.path / "records" / "0050_ann.txt").write_text("", encoding="utf-8")
+    (repo.task.path / "record.toml").write_text(BOARD, encoding="utf-8")
+    site.write(tmp_path / "site")
+    page, _ = links(tmp_path / "site")
+    assert 'href="#records"' in page and 'id="records"' in page and "core.cli record" not in page
+    assert '/derived_tasks/count_up/README.md#beat-the-record"' in page
 
 
 def test_previews_state_the_true_size_of_their_picture():

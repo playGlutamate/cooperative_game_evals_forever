@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import logging
 import re
 import secrets
 import signal
@@ -19,7 +20,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from core import doctor
 from core.errors import InfraError, UsageError
@@ -51,7 +52,11 @@ FINISH = ToolSpec(
         },
     },
 )
-HOW_TO = "Call read_task first, do what it says with the other tools of this server, then call finish."
+# Several agents have a `bash` of their own. A weak model that picks it works in the wrong place.
+HOW_TO = (
+    "Call read_task first, do what it says with the other tools of this server, then call finish. "
+    "Your own shell and files are not part of the task."
+)
 
 
 def said(text: str, *, is_error: bool = False) -> ToolResult:
@@ -69,6 +74,7 @@ class Desk:
     over: asyncio.Event = field(default_factory=asyncio.Event)
     problem: Exception | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    how_to: str = HOW_TO
 
     def __post_init__(self) -> None:
         taken = {t.name for t in self.arena.tools} & {READ_TASK.name, FINISH.name}
@@ -112,14 +118,30 @@ class Desk:
             return said("The game has stopped working, so the attempt is over.", is_error=True)
 
 
-def mcp_server(desk: Desk) -> Server[object]:
+class Counter(Protocol):
+    """What `serving` needs. A `Desk` is one; a game that seats an agent beside people brings its own."""
+
+    how_to: str
+
+    def tools(self) -> list[ToolSpec]: ...
+
+    async def call(self, tool: str, arguments: JsonObject) -> ToolResult: ...
+
+
+def mcp_server(desk: Counter) -> Server[object]:
     import mcp_types as types
     from mcp.server.lowlevel import Server
+
+    # True for every tool here, also a shell: its container has no network and is thrown away afterwards.
+    # Without these, agents such as Codex ask a person to approve every call, or refuse if nobody can answer.
+    harmless = types.ToolAnnotations(destructive_hint=False, open_world_hint=False)
 
     async def list_tools(ctx: object, params: object) -> types.ListToolsResult:
         return types.ListToolsResult(
             tools=[
-                types.Tool(name=t.name, description=t.description, input_schema=t.input_schema)
+                types.Tool(
+                    name=t.name, description=t.description, input_schema=t.input_schema, annotations=harmless
+                )
                 for t in desk.tools()
             ]
         )
@@ -134,11 +156,11 @@ def mcp_server(desk: Desk) -> Server[object]:
         ]
         return types.CallToolResult(content=content, is_error=result.is_error)
 
-    return Server("game", instructions=HOW_TO, on_list_tools=list_tools, on_call_tool=call)
+    return Server("game", instructions=desk.how_to, on_list_tools=list_tools, on_call_tool=call)
 
 
 @contextlib.asynccontextmanager
-async def serving(desk: Desk, port: int):  # type: ignore[no-untyped-def]  # noqa: ANN201 - yields the address
+async def serving(desk: Counter, port: int):  # type: ignore[no-untyped-def]  # noqa: ANN201 - yields the address
     """Only this machine can connect, and only with the secret in the address."""
     import uvicorn
 
@@ -171,6 +193,8 @@ async def serving(desk: Desk, port: int):  # type: ignore[no-untyped-def]  # noq
     finally:
         # A moment for the answer to `finish` to leave.
         await asyncio.sleep(0.3)
+        # Agents may keep a connection open. Cutting it is no error, so nobody needs to see a traceback.
+        logging.getLogger("uvicorn.error").setLevel(logging.CRITICAL + 1)
         server.should_exit = True
         with contextlib.suppress(SystemExit):
             await running
@@ -181,10 +205,11 @@ def welcome(task: Task, address: str) -> str:
 {task.id} is waiting for your agent at
   {address}
 
-1. Start the agent in an EMPTY folder, not in this repository, which holds the answers.
-2. Connect it to that address as an MCP server called `game`. For example:
+1. Open a second terminal in an EMPTY folder, not in this repository, which holds the answers.
+2. Connect your agent to that address as an MCP server called `game`, then start it. For example:
      codex mcp add game --url {address}
-     gemini mcp add --transport http game {address}
+     gemini mcp add --scope user --trust --transport http game {address}
+   Other agents, and what to do if it does not work: docs/your-agent.md
 3. Tell it: "Use the tools of the MCP server `game`. {HOW_TO}"
 
 The limit is {task.agent_timeout_sec / 60:.0f} minutes from its first call. Ctrl+C here ends the attempt early

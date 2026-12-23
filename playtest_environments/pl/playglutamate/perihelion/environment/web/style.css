@@ -34,7 +34,8 @@ button {
   cursor: pointer;
 }
 button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
-#next { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
+#next, #share { border-color: #ffce6e; background: #ffce6e; color: #1b1330; }
+#daily { border-color: #ffce6e; }
 [hidden] { display: none; }
 
 /* On an upright screen game.js turns the scene a quarter, and the words and buttons go above and below it. */

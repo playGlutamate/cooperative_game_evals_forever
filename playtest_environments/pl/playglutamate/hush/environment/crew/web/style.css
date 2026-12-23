@@ -59,19 +59,20 @@ li { margin: 0.3rem 0; }
 @keyframes fresh { from { color: var(--go); transform: scale(1.08); } }
 #crew { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin-bottom: 0.6rem; }
 #crew div {
-  overflow: hidden;
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
   padding: 0.2rem 0.4rem;
   border: 1px solid var(--edge);
   border-top: 3px solid var(--colour);
   border-radius: 0.35rem;
   font-size: 0.78rem;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
+#crew span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #crew .is-ready { background: var(--colour); color: #06131b; font-weight: 700; }
 #crew .is-away { border-color: var(--bad); color: var(--bad); }
-#crew button { min-height: 1.8rem; padding: 0 0.4rem; font-size: 0.78rem; }
+#crew button { min-height: 2.2rem; padding: 0; color: var(--text); font-size: 0.78rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 
 #stations { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; }
 article {
@@ -113,6 +114,15 @@ article.is-ready canvas, article.is-ready #gauges { opacity: 0.55; }
 #chat { max-height: 9rem; margin: 0 0 0.4rem; padding: 0; overflow-y: auto; list-style: none; }
 #chat li { overflow-wrap: anywhere; }
 #chat b { color: var(--go); }
+.ai {
+  padding: 0 0.3em;
+  border-radius: 0.25em;
+  background: #c9a7ff;
+  color: #1a0b33;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 800;
+}
 #say { display: flex; gap: 0.4rem; }
 /* Always in sight, also when the button that was refused is far down the page. */
 #problem {

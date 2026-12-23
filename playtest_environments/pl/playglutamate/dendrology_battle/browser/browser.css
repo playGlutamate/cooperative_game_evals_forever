@@ -1,0 +1,17 @@
+/* What the page has only in a browser without a server. */
+.again {
+  grid-area: screen;
+  z-index: 1;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 2rem;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--key-edge);
+  touch-action: manipulation;
+}
+.license { margin: 0.5rem 0 0; color: var(--quiet); font-size: 0.8rem; text-align: center; text-wrap: balance; }
+.license a { color: inherit; }
+@media (min-width: 33rem) and (max-height: 30rem) {
+  .license { margin: 0; font-size: 0.7rem; line-height: 1.2; }
+}

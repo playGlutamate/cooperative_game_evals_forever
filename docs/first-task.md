@@ -8,10 +8,7 @@ game `candle_walk`. Put your own GitHub name and game name in their place, every
 
 A test follows this page to the letter, so what it says works.
 
-Have a small Python game already? [Bring it](bring-your-game.md) instead.
-
-This is the quick route: a command writes a game that already works, and you change it. To see how every file works, build one by
-hand afterwards in [put your first game up](first-game.md).
+Have a game already? [Bring it](bring-your-game.md) instead.
 
 ## 1. Set up
 
@@ -117,7 +114,7 @@ left. Your candle lasts for 25 moves, and when it is out you have lost.
 Two files next to the prompt decide what an attempt is worth:
 
 - `solution/actions.json` is a solution, and must win. The one you have takes 11 moves, so it still works. If your rule breaks
-  it, find new moves with `play candle_walk --moves` and write them there.
+  it, win once in the browser: the page then shows your moves the way this file wants them.
 - `shared/win_candle_walk_rules.py` has `progress`, which says how far an attempt came that did not win. Here it is the share
   of stones found. Keep it honest: doing nothing must be worth 0.
 
@@ -174,5 +171,3 @@ Then write down in the two `README.md` files what your game is and what the task
 which license. If you like, add two pictures for `core.cli gallery`: `poster.jpg` in your game's folder, and `picture.jpg` beside
 the task's `README.md`, never inside `task/`. [CONTRIBUTING](../CONTRIBUTING.md) has the rules for a pull request, and
 [authoring tasks](authoring-tasks.md) explains teams, opponents, tasks with a shell, and graders.
-
-To see how every file works, build one by hand: [Put your first game up](first-game.md).

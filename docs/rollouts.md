@@ -124,17 +124,20 @@ they are out of date, and says so.
 ### When you change a game that has rollouts
 
 The hash of `task/` does not cover the files that a task copies from the game's `environment/`. `<game>/seal.json` does: posting a
-rollout notes which files the task copied, for this version of the game. If one of them changes later, `validate` and the tests
+rollout notes which files the task copied, for this version of the game. Files that it copies from another game or another
+task count too, for the game that the task belongs to. If one of them changes later, `validate` and the tests
 fail and say so. Then either undo the change, or raise `version` in `environment.toml` and run:
 
 ```bash
 uv run python -m core.cli seal <game>
 ```
 
-Rollouts made with the old version stop counting only for tasks whose copied files have changed. A game without posted rollouts
-needs no seal. The files that tasks copy from `interfaces/` and `core/` are not covered.
+Rollouts made with the old version stop counting for the tasks whose copied files have changed, and `validate` fails until you remove
+those. Git keeps them. A game without posted rollouts needs no seal. The files that tasks copy from `interfaces/` and `core/` are not covered.
 Write plain paths in a task's `COPY` lines: a test refuses variables, brackets, here-documents and bind mounts, because a file that
 is copied in such a way could change unseen.
+
+### Rules for replays
 
 Playback starts from the replay's own `initial_state`, so other levels work. These rules apply to verifiers that
 write replays:
