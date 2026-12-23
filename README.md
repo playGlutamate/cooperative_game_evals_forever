@@ -3,10 +3,10 @@
 An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
 one level, and they play it, build on it and tell you what was fun and what was confusing.
 
-![A bot fights a giant worm underground in a 3D block world, then a dying tree blooms](docs/media/deeproot_win.webp)
+![Three bots fight the same giant worm in the same world. Two fall, and the trained one wins and makes a dying tree bloom](docs/media/deeproot_learning.webp)
 
-*A bot wins [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. This is our reference bot, before any
-training: its numbers were set by hand.*
+*Three bots in the same world of [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. Only the trained one
+wins here. On 200 worlds that it had not trained on, it wins 188, and the hand-written one 111.*
 
 ![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
 
@@ -57,31 +57,34 @@ You wake beside a dying sapling. Gather, craft, live through the nights, dig dow
 the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
 original, and inspired by METR's Minecraft Bot tasks.
 
-Watch the run above in 3D, with no Docker, key or account. The browser needs WebGL 2:
+![A bot fights the worm underground, then the dying tree blooms](docs/media/deeproot_win.webp)
+
+Watch this run in 3D, with no Docker, key or account. The browser needs WebGL 2:
 
 ```bash
 uv run python -m core.cli replay deeproot
 ```
 
-That run is by an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
-under slightly older rules. Since then the bot has learned how to move in the fight with the worm. On 200 worlds that it never
-trained on:
+That run is by an early version of our reference bot, before any training and under slightly older rules.
 
-| Bot | Won |
+A planner written by hand decides what to do next. How the
+[reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) moves in the fight with the worm is learned, and so are the numbers of its plan. It trained for
+34 minutes on four CPU cores. The final test was 200 worlds that it had not trained on:
+
+| Bot | Worlds won |
 |---|---|
+| Before training, with no idea of the fight | 50 of 200 |
+| The same bot with a fight written by hand | 111 of 200 |
 | **Trained** | **188 of 200** |
-| The same bot, with its fight written by hand | 111 of 200 |
-| Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
-
-These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 | Task | What the agent must do |
 |---|---|
 | [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts |
-| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and work out for itself how to tell a good one |
-| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find and repair five faults in a bot that no longer wins |
+| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds |
+| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds |
+| [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken |
 
-No model has been run on these yet.
+No model has been run on these tasks yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 ## Carrot Count Sheep: one game, six evals
 

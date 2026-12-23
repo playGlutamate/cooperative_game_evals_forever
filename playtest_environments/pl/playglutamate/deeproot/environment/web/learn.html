@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16122b">
+<title>Deeproot: watch it learn</title>
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<header>
+  <canvas id="logo" role="img" aria-label="Deeproot"></canvas>
+  <h1>Watch it learn</h1>
+  <p id="note"></p>
+</header>
+<main>
+  <section id="runs" aria-label="The runs, side by side"></section>
+  <section id="clock">
+    <button id="play" type="button">Play</button>
+    <button id="speed" type="button" aria-label="Speed">1×</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position">
+    <output id="step">Step 0</output>
+  </section>
+  <p id="alike"></p>
+  <section id="numbers"></section>
+</main>
+<script src="src/math.js"></script>
+<script src="src/film.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/actors.js"></script>
+<script src="src/particles.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/director.js"></script>
+<script src="src/player.js"></script>
+<script src="src/learn.js"></script>
+</body>
+</html>

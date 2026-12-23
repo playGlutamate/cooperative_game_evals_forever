@@ -20,6 +20,8 @@ const HINTS = {
 const INTENT = { hit: "hits", guard: "guards", vigour: "grows vigour", damp: "makes you damp", cracked: "cracks your bark", mud: "throws Mud" };
 
 let book, now, chosen = null, busy = false, turned = 0;
+// Set while a recorded walk plays: then nobody can pick, and the buttons show what was picked.
+let watching = null;
 
 async function ask(path, body) {
   const answer = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -30,7 +32,7 @@ async function ask(path, body) {
 function tell(text) { $("say").textContent = text; $("say").classList.add("on"); clearTimeout(tell.timer); tell.timer = setTimeout(() => $("say").classList.remove("on"), 2600); }
 
 async function pick(option) {
-  if (busy || !option) return;
+  if (watching || busy || !option) return;
   busy = true; chosen = null; $("say").classList.remove("on");
   try {
     const before = now, after = await ask("/api/pick", { number: option.number });
@@ -58,7 +60,8 @@ function card(key, { count = 1, option = null, options = null, price = 0, small 
     c.season && el("span", { className: "bloom" }, el("em", { textContent: `Blooms in ${c.season}` }), el("span", { textContent: words(c.bloom) })),
     c.once && el("span", { className: "once", textContent: "Once a fight" }),
     count > 1 && el("span", { className: "count", textContent: `×${count}` }), price > 0 && el("span", { className: "price" }, art(sign("acorn")), String(price)));
-  if (usable) { e.type = "button"; e.addEventListener("click", () => (option ? pick(option) : choose(key))); }
+  if (option) e.dataset.number = option.number;
+  if (usable) { e.type = "button"; e.addEventListener("click", () => (option ? pick(option) : choose(key, e))); }
   return e;
 }
 const chip = (name, value) => value > 0 && el("li", { title: HINTS[name] ?? "", data: { mark: name }, style: `--mark:${MARKS[name]}` }, el("b", { textContent: value }), ` ${name}`);
@@ -75,8 +78,12 @@ const optionsFor = (test) => now.options.filter(test);
 
 // --- the fight ---
 
-function choose(key) {
-  if (busy) return;
+// On a narrow screen the cards of a hand overlap. The first tap lifts one to be read, and the second plays it.
+const narrow = matchMedia("(max-width: 760px)");
+function lift(e) { for (const c of document.querySelectorAll(".hand .card")) c.classList.toggle("lifted", c === e && !c.classList.contains("lifted")); }
+function choose(key, e) {
+  if (watching || busy) return;
+  if (e && narrow.matches && !e.classList.contains("lifted")) { lift(e); chosen = null; mark(); if (optionsFor((o) => o.card === key).length > 1) chosen = key; mark(); return; }
   const ways = optionsFor((o) => o.does === "play" && o.card === key);
   if (ways.length === 1) { pick(ways[0]); return; }
   chosen = chosen === key ? null : key;
@@ -107,16 +114,17 @@ function fightScene() {
     el("div", { className: "walker" }, art(body("walker"), "body"), barkBar(now.bark, now.max_bark, f.guard), el("ul", { className: "chips" }, ...["vigour", "roots", "thorns", "damp", "cracked"].map((m) => chip(m, f[m])))),
     el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("p", {}, el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` }))),
     el("div", { className: "foes" }, ...f.foes.map(foe)));
-  const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
   const hand = f.hand.flatMap(([key, n]) => Array.from({ length: n }, () => key));
-  const row = el("div", { className: "hand" }, ...hand.map((key, i) => {
+  const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
+  const row = el("div", { className: "hand", style: `--n:${hand.length}` }, ...hand.map((key, i) => {
     const c = card(key, { options: optionsFor((o) => o.does === "play" && o.card === key) }), off = i - (hand.length - 1) / 2;
-    c.style.setProperty("--off", off); c.style.setProperty("--n", hand.length);
+    if (!c.matches("button")) c.addEventListener("click", () => narrow.matches && lift(c));
+    c.style.setProperty("--i", i); c.style.setProperty("--off", off); c.style.setProperty("--n", hand.length);
     return c;
   }));
   const over = el("button", { type: "button", className: "main", textContent: "End turn" });
   over.addEventListener("click", () => pick(end));
-  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
+  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${hand.length} in hand` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
 }
 const nextSeason = (s) => book.seasons[(book.seasons.indexOf(s) + 1) % 4];
 
@@ -174,7 +182,7 @@ function mapScene() {
   now.map.forEach((places, f) => places.forEach((p, lane) => {
     const option = f === now.floor ? ahead.get(lane) : null, here = f + 1 === now.floor && lane === now.place;
     const node = el(option ? "button" : "span", { className: `node ${option ? "open" : ""} ${here ? "here" : ""} ${f + 1 < now.floor ? "past" : ""}`, title: `Floor ${f + 1}: ${PLACES[p.kind]}`, style: `left:${X(f)}px;top:${Y(f, lane)}px`, data: { kind: p.kind } }, art(here ? body("walker") : sign(p.kind)));
-    if (option) { node.type = "button"; node.ariaLabel = option.words; node.addEventListener("click", () => pick(option)); }
+    if (option) { node.type = "button"; node.dataset.number = option.number; node.ariaLabel = option.words; node.addEventListener("click", () => pick(option)); }
     board.append(node);
   }));
   const scroll = el("div", { className: "scroll", tabIndex: 0, ariaLabel: "Map" }, board);
@@ -182,11 +190,11 @@ function mapScene() {
   const choices = el("div", { className: "choices" }, ...[...ahead.values()].map((o) => choice(o, now.map[now.floor][o.place].kind)));
   return [el("section", { className: "sheet" }, el("h2", { textContent: now.floor ? `Floor ${now.floor} is behind you. Where to?` : "Twenty floors of willow, and the Feller at the end" }), scroll, choices, bundle())];
 }
-function choice(option, picture) { const b = el("button", { type: "button", className: "choice" }, art(sign(picture)), el("span", { textContent: option.words })); b.addEventListener("click", () => pick(option)); return b; }
+function choice(option, picture) { const b = el("button", { type: "button", className: "choice", data: { number: option.number } }, art(sign(picture)), el("span", { textContent: option.words })); b.addEventListener("click", () => pick(option)); return b; }
 const bundle = () => el("details", {}, el("summary", { textContent: `Your bundle: ${now.bundle.reduce((s, [, n]) => s + n, 0)} cards` }), el("div", { className: "row" }, ...now.bundle.map(([key, count]) => card(key, { count, small: true }))));
 
 function charmCard(key, option, price = 0) {
-  const c = book.charms[key], b = el("button", { type: "button", className: "charm" }, art(sign(key)), el("strong", { textContent: c.name }), el("span", { textContent: c.words }), price > 0 && el("span", { className: "price" }, art(sign("acorn")), String(price)));
+  const c = book.charms[key], b = el("button", { type: "button", className: "charm", data: { number: option.number } }, art(sign(key)), el("strong", { textContent: c.name }), el("span", { textContent: c.words }), price > 0 && el("span", { className: "price" }, art(sign("acorn")), String(price)));
   b.addEventListener("click", () => pick(option));
   return b;
 }
@@ -205,8 +213,8 @@ function offerScene() {
   return [el("section", { className: "sheet" }, el("h2", { textContent: HEADINGS[now.phase] }), note && el("p", { textContent: note }), el("div", { className: "row offer" }, ...shown), el("div", { className: "choices" }, ...plain), bundle())];
 }
 function endScene() {
-  const won = now.phase === "won", b = el("button", { type: "button", className: "main", textContent: "Walk again" });
-  b.addEventListener("click", again);
+  const won = now.phase === "won", b = el("button", { type: "button", className: "main", textContent: watching ? "Watch again" : "Walk again" });
+  b.addEventListener("click", () => (watching ? watching.play(0) : again()));
   return [el("section", { className: `stage end ${won ? "won" : "lost"}` }, art(wood(won ? "spring" : "winter", !won), "wood"), art(body(won ? "walker" : "feller"), "body"),
     el("div", {}, el("h2", { textContent: won ? "The Feller has fallen" : "Your bark is gone" }), el("p", { textContent: won ? "And the wood stands." : `You got to floor ${now.floor} of ${now.floors}.` }), b))];
 }
@@ -229,24 +237,9 @@ function draw() {
 }
 
 function keys(e) {
-  if (e.ctrlKey || e.metaKey || e.altKey || $("book").open) return;
+  if (watching || e.ctrlKey || e.metaKey || e.altKey || $("book").open) return;
   if (e.key === "Escape" && chosen) { chosen = null; mark(); return; }
   if (!now.fight) { if (/^[1-9]$/.test(e.key)) pick(now.options[e.key - 1]); return; }
   if (e.key === "e") pick(optionsFor((o) => o.does === "end")[0]);
   else if (/^[1-9]$/.test(e.key)) { if (chosen) aim(now.fight.foes[e.key - 1]?.place); else { const c = document.querySelectorAll(".hand .card")[e.key - 1]; if (c?.matches("button")) choose(c.dataset.card); else if (c) tell("Not enough sap"); } }
 }
-
-async function begin() {
-  $("patterns").innerHTML = patterns(); $("title").innerHTML = title();
-  try { [book, now] = await Promise.all([ask("/api/book"), ask("/api/view")]); } catch (error) { tell(error.message); return; }
-  $("rules-open").addEventListener("click", () => {
-    const fresh = el("button", { type: "button", textContent: "Start another wood" });
-    fresh.addEventListener("click", () => { $("book").close(); again(); });
-    openBook("How to walk", el("p", { textContent: "In a fight: 1 to 9 pick a card and then a foe, E ends the turn. Elsewhere 1 to 9 pick from the list." }), el("pre", { textContent: book.rules }), fresh);
-  });
-  addEventListener("keydown", keys);
-  addEventListener("resize", () => { if (now.phase === "map" && !busy) draw(); });
-  draw();
-  document.documentElement.dataset.ready = "yes";
-}
-begin();

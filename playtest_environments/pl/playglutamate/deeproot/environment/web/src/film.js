@@ -138,8 +138,9 @@ class Film {
   playerAt(time) {
     const f = Math.min(this.count - 1, Math.floor(time)), g = Math.min(this.count - 1, f + 1), t = time - f;
     const a = this.frames[f].player, b = this.frames[g].player;
+    const fallen = this.json.result?.status === "lost" && f === this.count - 1;
     return {
-      ...(t < 0.5 ? a : b), pos: Film.glide(a.pos, b.pos, t), yaw: Film.turn(a.yaw, b.yaw, smooth(0, 0.7, t)),
+      ...(t < 0.5 ? a : b), ...(fallen ? { act: "dead" } : {}), pos: Film.glide(a.pos, b.pos, t), yaw: Film.turn(a.yaw, b.yaw, smooth(0, 0.7, t)),
       pitch: mix(a.pitch ?? 0, b.pitch ?? 0, t), walked: mix(this.walked[f], this.walked[g], t),
       moving: Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]) > 0.05,
       armoured: f >= this.armourFrame,
