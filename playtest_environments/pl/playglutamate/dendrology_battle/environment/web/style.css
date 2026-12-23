@@ -170,6 +170,15 @@ kbd { opacity: 0.75; font: inherit; font-size: 0.75rem; font-weight: 400; }
   #message { min-height: 3em; }
 }
 
+/* A small phone, or one whose screen is shared with a bar above the game: every button stays in sight. */
+@media (max-width: 33rem) and (max-height: 39rem) {
+  :root { --arrow: 2.5rem; --letter: 3.25rem; }
+  h1 { font-size: 1.1rem; }
+  #message { margin-bottom: 0.3rem; font-size: 0.85rem; }
+  .console { gap: 0.6rem; padding: 0.7rem; }
+  canvas { border-width: 0.4rem; }
+}
+
 /* No keyboard, no key names. */
 @media (hover: none) and (pointer: coarse) {
   .pad kbd, .help.keys { display: none; }
