@@ -46,9 +46,22 @@ def attempt(folder, entries):
         (folder / f"transcript_player_{player}.jsonl").write_text(text, encoding="utf-8")
     task = find_task("two_walkers")
     record = RolloutRecord(
-        "run", task.id, task.version, task.hash(), "0.1.0", "scripted", "default",
-        "2026-01-01T00:00:00+00:00", 1.0, "completed", verdict, (), (), has_replay=False, players=(PlayerModel("one"), PlayerModel("two")),
-    )  # fmt: skip
+        run_id="run",
+        task=task.id,
+        task_version=task.version,
+        task_hash=task.hash(),
+        environment_version="0.1.0",
+        model="scripted",
+        effort="default",
+        started_at="2026-01-01T00:00:00+00:00",
+        duration_sec=1.0,
+        status="completed",
+        verdict=verdict,
+        agents=(),
+        final_messages=(),
+        has_replay=False,
+        players=(PlayerModel("one"), PlayerModel("two")),
+    )
     (folder / "rollout.json").write_text(json.dumps(record.to_json()), encoding="utf-8")
     return session, verdict
 

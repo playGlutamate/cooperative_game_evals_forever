@@ -10,6 +10,25 @@ from core.containers import InfraError
 from core.doctor import Need
 from core.tasks import REPO, UsageError
 
+BUSY_PORT = 45871
+
+
+@pytest.fixture
+def busy():
+    """Something else is using this port."""
+    with play.socket.socket() as taken:
+        taken.setsockopt(play.socket.SOL_SOCKET, play.socket.SO_REUSEADDR, 1)
+        taken.bind((play.HOST, BUSY_PORT))
+        taken.listen()
+        yield
+
+
+@pytest.mark.parametrize("words", [["replay", "--gif"], ["replay", "--html"], ["chart", "--model", "a"]])
+def test_a_file_cannot_go_into_a_folder_that_is_not_there(monkeypatch, capsys, words):
+    with pytest.raises(SystemExit):
+        command(monkeypatch, *words, "nowhere/file")
+    assert "there is no folder nowhere" in capsys.readouterr().err
+
 
 @pytest.fixture
 def machine(monkeypatch):
@@ -123,7 +142,7 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
     [
         (["check", "count_upp"], "Did you mean count_up"),
         (["check", "zzz"], "There is: count_together, count_up."),
-        (["run", "count_up", "--model", "a", "--model", "b"], "1 player"),
+        (["run", "count_up", "--model", "a", "--model", "b"], "for one player"),
         (["replay", "count_uq"], "Did you mean count_up"),
         (["replay", "no/such/folder/here"], "no folder or file"),
         (["replay", "count_together"], "no game has been posted"),
@@ -132,13 +151,14 @@ def test_work_that_needs_docker_stops_before_it_starts(machine, repo, monkeypatc
         (["replay", "counter"], "Its tasks are: count_together, count_up"),
         (["probe", "countre"], "Did you mean counter"),
         (["replay", "missing.json"], "no folder or file"),
+        (["replay", "count_up", "--no-open", "--port", str(BUSY_PORT)], "Try another with --port"),
         (["regrade", "nope"], "not a saved run"),
         (["catalog", "--task", "count_upp"], "Did you mean count_up"),
         (["catalog", "--capability", "multi_agent"], "Did you mean multi_agent_coordination"),
         (["run", "count_up", "--model", "openai:"], "needs the name of a model"),
     ],
 )
-def test_a_wrong_name_is_one_line_with_a_suggestion(repo, monkeypatch, capsys, words, message):
+def test_a_wrong_name_is_one_line_with_a_suggestion(repo, busy, monkeypatch, capsys, words, message):
     assert command(monkeypatch, *words) == 1
     err = capsys.readouterr().err
     assert err.startswith("error: ") and message in err and "Traceback" not in err

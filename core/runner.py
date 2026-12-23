@@ -306,6 +306,11 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
         f"{describe_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
         f"{record.verdict.summary}\n  {folder}"
     ]
+    if record.agents and not all(agent.tool_calls for agent in record.agents):
+        lines.append(
+            "  NOTE: a model used no tool at all, so this may not be a real attempt. "
+            "Its server may not support tool calls: see docs/models.md"
+        )
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)

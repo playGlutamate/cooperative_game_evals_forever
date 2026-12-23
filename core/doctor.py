@@ -153,6 +153,16 @@ def _model_count(reply: JsonObject) -> str:
     return f"answers, {len(models)} model(s)" if isinstance(models, list) else "answers"
 
 
+def _speaks(url: str) -> bool:
+    try:
+        Server(url, "").request("/models", timeout=WAIT_SEC)
+    except urllib.error.HTTPError as error:
+        return error.code in (401, 403)
+    except (OSError, http.client.HTTPException, ValueError):
+        return False
+    return True
+
+
 def _openai() -> Need:
     """Asks the server for its list of models, which is free."""
     name = "OpenAI-compatible server"
@@ -166,6 +176,9 @@ def _openai() -> Need:
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return Need(name, ok=False, detail="refused the key", fix="set OPENAI_API_KEY to a valid key")
+        if error.code == 404 and _speaks(f"{openai_url()}/v1"):
+            fix = f"export OPENAI_BASE_URL={openai_url()}/v1"
+            return Need(name, ok=False, detail="the address lacks /v1 at its end", fix=fix)
         # Not every server lists its models.
         return Need(name, ok=True, detail=f"answers, but has no list of models ({error.code})")
     except (OSError, http.client.HTTPException):

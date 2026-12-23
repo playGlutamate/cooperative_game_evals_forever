@@ -284,7 +284,11 @@ def cmd_replay(args: argparse.Namespace) -> bool:
 
 
 def serve_page(args: argparse.Namespace, html: str) -> bool:
-    with make_server(html, args.port) as server:
+    try:
+        page = make_server(html, args.port)
+    except OSError as error:
+        raise UsageError(f"cannot use port {args.port}: {error.strerror}. Try another with --port") from error
+    with page as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"{url}  (Ctrl+C to stop)", flush=True)
         if not args.no_open:
@@ -296,6 +300,14 @@ def serve_page(args: argparse.Namespace, html: str) -> bool:
     return True
 
 
+def output_file(text: str) -> Path:
+    """For argparse: a file to write, in a folder that is there."""
+    path = Path(text)
+    if not path.parent.is_dir():
+        raise argparse.ArgumentTypeError(f"there is no folder {path.parent}")
+    return path
+
+
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     replay = commands.add_parser("replay", help="watch a recorded game, or export it")
     replay.add_argument(
@@ -303,8 +315,8 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
         help=f"a task, a rollout folder, a replay.json, or a game with films. Default: {FIRST_WATCH}",
     )  # fmt: skip
     replay.add_argument("--model", help="with a task name: any part of the model to watch")
-    replay.add_argument("--html", type=Path, metavar="FILE", help="write one self-contained page")
-    replay.add_argument("--gif", type=Path, metavar="FILE", help="write an animated GIF")
+    replay.add_argument("--html", type=output_file, metavar="FILE", help="write one self-contained page")
+    replay.add_argument("--gif", type=output_file, metavar="FILE", help="write an animated GIF")
     replay.add_argument("--no-open", action="store_true", help="serve the page without opening a browser")
     replay.add_argument("--port", type=int, default=0, help="default: any free port")
     replay.set_defaults(run=cmd_replay)
