@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Two on a Rope, rough test</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161b; color: #d9dce3; font: 16px/1.45 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; margin: auto; touch-action: none; display: block; }
+  #menu { position: fixed; inset: 0; display: grid; place-content: center; gap: 0.9rem; padding: 1.2rem; background: #14161be6; text-align: center; }
+  #menu[hidden] { display: none; }
+  h1 { margin: 0; font-size: 1.7rem; }
+  p { margin: 0 auto; max-width: 27rem; }
+  button { padding: 0.75rem 1.2rem; border: 0; border-radius: 0.6rem; background: #ffb35c; color: #201400; font: 600 1.05rem system-ui; }
+  #menu button { width: min(21rem, 86vw); margin: 0 auto; }
+  button.two { background: #6cc8ff; color: #04202f; }
+  small { color: #9aa0ad; }
+  #pads { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 8px 22px; }
+  #pads[hidden] { display: none; }
+  #pads.alone { grid-template-columns: 1fr 1fr; }
+  #pads.alone button[data-i="1"] { display: none; }
+  #pads button { height: 92px; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; opacity: 0.8; }
+  #pads button[data-i="1"] { background: #6cc8ff; }
+  #pads button[data-what="go"] { background: #2b2f38; color: #ffb35c; border: 3px solid #ffb35c; }
+  #pads button[data-what="go"][data-i="1"] { color: #6cc8ff; border-color: #6cc8ff; }
+  #pads button.down { opacity: 1; filter: brightness(1.35); }
+  #bar { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+  #bar button { pointer-events: auto; background: #2b2f38; color: #d9dce3; padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+</style>
+<canvas id="c"></canvas>
+<div id="bar"><span id="say"></span><button id="back">Menu</button></div>
+<div id="pads" hidden>
+  <button data-i="0" data-what="pull">Pull<br>Kick</button><button data-i="0" data-what="go">Let go</button><button data-i="1" data-what="go">Let go</button><button data-i="1" data-what="pull">Pull<br>Kick</button>
+</div>
+<div id="menu">
+  <h1 id="head">Two on a Rope</h1>
+  <p id="how">Climb to the top lantern together. One holds on, the other swings up to the next hold. Then you swap.</p>
+  <p><b>You hold:</b> pull while the rope glows, then ease off.<br><b>You have the ring:</b> let go, and kick to swing higher.<br><b>The last gap:</b> you both have to fly. Whoever holds lets go when the dots reach the lantern.</p>
+  <button id="one">One player, with a script</button>
+  <button id="two" class="two">Two players, one screen</button>
+  <small id="keys"></small>
+</div>
+<script>
+// Two climbers on one rope. y grows upwards. Only + - * / and sqrt, so Python can do the very same sums.
+// `now` can be changed while we look for the right speed. Speeds follow the square root of the gravity.
+const DT = 1 / 120, LONG = 210, SHORT = 70, HAND = 100, CRUMBLE = 7, REGROW = 3;
+const now = { REACH: 55, WIDE: 1.8, LEAD: 0.2, AIR: 0.03, SPARE: 70 };
+function tune(G, arms = 9) { const q = Math.sqrt(G / 1300); Object.assign(now, { G, REEL: 330 * q, LEAN: 200 * q * q, LEGS: (now.KICK ?? 600) * q, OUT: now.OUT ?? 0.7, ARMS: arms * G, q }); }
+tune(900);
+const level = {
+  // kind: "lantern" is safe and is where you come back to, "crack" crumbles while somebody hangs on it.
+  holds: [
+    [450, 120, "lantern"],
+    [310, 240, "rock"],
+    [460, 350, "rock"],
+    [330, 480, "rock"],
+    [200, 610, "rock"],
+    [330, 740, "lantern"],
+    [470, 860, "crack"],
+    [610, 980, "rock"],
+    [480, 1110, "crack"],
+    [340, 1230, "rock"],
+    [460, 1370, "lantern"],
+    [780, 1385, "lantern"],
+  ].map(([x, y, kind]) => ({ x, y, kind })),
+  top: 11,
+};
+function start(from = 0) {
+  const h = level.holds, side = from;
+  return {
+    time: 0, rope: 150, taut: false, pull: 0, lit: from, falls: 0, won: false,
+    wear: h.map(() => 0), gone: h.map(() => 0),
+    p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from, best: from, left: 0 }, { x: h[side].x, y: h[side].y, vx: 0, vy: 0, on: side, best: side, left: 0 }],
+  };
+}
+// Whose turn it is to fly while both hold on: the lower one. On one lantern they take turns, lantern by lantern.
+function turn(s) {
+  const [a, b] = s.p;
+  if (a.on === null || b.on === null || a.on === level.top && b.on === level.top) return null;
+  if (a.on !== b.on) return a.y < b.y ? 0 : 1;
+  return level.holds.filter((h, k) => h.kind === "lantern" && k < a.on).length % 2 === 0 ? 1 : 0;
+}
+// How much a pull is worth right now, 0 to 1: the page colours the rope with it. Only while the partner passes below.
+const LOW = { down: 0.5, up: 0.8, early: 0.12, from: 0.4 };
+function glow(s) {
+  const i = s.p[0].on !== null ? 0 : 1, me = s.p[i], o = s.p[1 - i];
+  if (me.on === null || o.on !== null || !s.taut || s.rope < SHORT + 8) return 0;
+  const dx = o.x + o.vx * LOW.early - me.x, dy = o.y + o.vy * LOW.early - me.y, d = Math.sqrt(dx * dx + dy * dy);
+  // It begins while they still come down, because eyes and hands need a moment.
+  return dy > -(o.vy < 0 ? LOW.down : LOW.up) * d ? 0 : Math.max(0, Math.min(1, (s.pull / now.G - LOW.from) / 1.6 + 0.3 * (s.pull > LOW.from * now.G)));
+}
+const copy = (s) => ({ ...s, wear: [...s.wear], gone: [...s.gone], p: s.p.map((q) => ({ ...q })) });
+// input: [{ hold: bool, lean: -1..1, reel: -1 out, 0, 1 in }, ...]
+function step(s, input) {
+  if (s.won) return;
+  s.time += DT;
+  const holds = level.holds, [a, b] = s.p;
+  s.p.forEach((q, i) => {
+    if (q.on !== null && !input[i].hold) q.on = null;
+    if (q.on !== null && holds[q.on].kind === "crack" && (s.wear[q.on] += DT) > CRUMBLE) { s.gone[q.on] = REGROW; s.wear[q.on] = 0; q.on = null; }
+  });
+  s.gone.forEach((t, i) => { if (t > 0) s.gone[i] = Math.max(0, t - DT); });
+  s.wear.forEach((t, i) => { if (t > 0 && a.on !== i && b.on !== i) s.wear[i] = Math.max(0, t - DT); });
+  // Whoever holds can pull. Otherwise the rope runs out by itself, and also when a partner whirls too fast for their arms.
+  const pivot = a.on !== null ? a : b, away = pivot === a ? b : a;
+  s.pull = away.on === null && s.taut ? (away.vx * away.vx + away.vy * away.vy) / s.rope : 0;
+  const pulls = pivot.on !== null && input[pivot === a ? 0 : 1].reel > 0 && s.pull <= now.ARMS;
+  const reel = pivot.on === null || away.on !== null ? 0 : pulls ? 1 : -now.OUT;
+  const before = s.rope;
+  s.rope = Math.max(Math.min(SHORT, s.rope), Math.min(LONG, s.rope - reel * now.REEL * DT));
+  s.p.forEach((q, i) => {
+    if (q.on !== null) { q.vx = q.vy = 0; return; }
+    q.vy -= now.G * DT;
+    const air = 1 - now.AIR * DT; q.vx *= air; q.vy *= air; // So that a whirl dies down.
+    // Legs cannot make a fast swing faster. Only the partner's arms can.
+    if (q.vx * q.vx + q.vy * q.vy < now.LEGS * now.LEGS) q.vx += input[i].lean * now.LEAN * DT;
+  });
+  for (const q of s.p) if (q.on === null) { q.x += q.vx * DT; q.y += q.vy * DT; }
+  const dx = b.x - a.x, dy = b.y - a.y, far = Math.sqrt(dx * dx + dy * dy);
+  const wa = a.on === null ? 1 : 0, wb = b.on === null ? 1 : 0;
+  s.taut = far >= s.rope - 14;
+  if (wa + wb === 0) s.rope = Math.max(s.rope, Math.min(LONG, far)); // It cannot be shorter than the gap.
+  else if (far > s.rope) {
+    // Back onto the rope, and no speed left along it, except the speed of the hands that pull.
+    const nx = dx / far, ny = dy / far, over = (far - s.rope) / (wa + wb);
+    a.x += over * nx * wa; a.y += over * ny * wa; b.x -= over * nx * wb; b.y -= over * ny * wb;
+    const out = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, want = (s.rope - before) / DT;
+    if (out > want) { const j = (out - want) / (wa + wb); a.vx += j * nx * wa; a.vy += j * ny * wa; b.vx -= j * nx * wb; b.vy -= j * ny * wb; }
+  }
+  s.p.forEach((q, i) => {
+    if (q.on !== null) return;
+    if (!input[i].hold) { q.open = true; return; }
+    for (let k = 0; k < holds.length; k++) {
+      const h = holds[k];
+      const o = s.p[1 - i];
+      if (o.on !== null && Math.sqrt((o.x - h.x) ** 2 + (o.y - h.y) ** 2) > LONG + 6) continue; // The rope is too short.
+      if (s.gone[k] > 0 || s.p[1 - i].on === k && h.kind !== "lantern") continue;
+      // Not what you have just left, and not back to the partner whom you have just left.
+      // While your partner holds, only what is above them: a lower hold would just stop your swing.
+      if (o.on !== null && o.on !== k && h.y < holds[o.on].y + 5) continue;
+      if (q.not === k && s.time - q.left < 1 || o.on === k && k <= q.best) continue;
+      if ((q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (o.on === k ? HAND * HAND 
+        : (now.REACH * (h.kind === "lantern" && o.on === null ? now.WIDE : 1)) ** 2)) {
+        q.on = k; q.x = h.x; q.y = h.y; q.vx = q.vy = 0; if (h.kind === "lantern") q.best = k;
+        if (h.kind === "lantern" && k > s.lit) s.lit = k;
+        break;
+      }
+    }
+  });
+  s.p.forEach((q) => { if (q.on !== null) { q.not = q.on; q.left = s.time; } });
+  if (s.p.every((q) => q.on === level.top)) s.won = true;
+  const floor = holds[s.lit].y - 520;
+  if (a.on === null && b.on === null && a.y < floor + 120 && b.y < floor + 120) { const f = s.falls + 1, t = s.time, lit = s.lit; Object.assign(s, start(lit)); s.falls = f; s.time = t; }
+}
+
+const H = level.holds;
+// The hold that this pair should take next, seen from the one who holds: the highest in reach that is above.
+function goal(s, holder, soon = false) {
+  const me = H[holder.on]; let best = null;
+  H.forEach((h, k) => {
+    if (s.gone[k] > 0 && !soon || k === holder.on) return;
+    const d = Math.hypot(h.x - me.x, h.y - me.y);
+    if (h.y > me.y + 20 && d < LONG + 4 && (best === null || h.y > H[best].y)) best = k;
+  });
+  return best;
+}
+// Would we land on a new lantern if both let go right now?
+function leap(s, i) {
+  if (Math.abs(s.p[1 - i].vx) + Math.abs(s.p[1 - i].vy) < 500 * now.q) return false;
+  const t = copy(s), lit = s.lit, falls = s.falls, act = [{ hold: true, lean: 0, reel: 0 }, { hold: true, lean: 0, reel: 0 }];
+  act[i].hold = false; step(t, act); act[i].hold = true;
+  for (let n = 0; n < 200; n++) { step(t, act); if (t.lit > lit) return true; if (t.falls > falls || t.p.some((q) => q.on !== null)) return false; }
+  return false;
+}
+// Where the one who flies would go if both let go now: every sixth step, until something catches them.
+function arc(s) {
+  const i = s.p[0].on !== null ? 0 : 1, t = copy(s), path = [], act = [{ hold: true, lean: 0, reel: 0 }, { hold: true, lean: 0, reel: 0 }];
+  // It takes a moment from seeing to letting go.
+  for (let n = 0; n < now.LEAD / DT; n++) step(t, act);
+  act[i].hold = false; step(t, act); act[i].hold = true;
+  for (let n = 0; n < 200; n++) { step(t, act); if (t.falls > s.falls) break; if (n % 6 === 0) path.push([t.p[1 - i].x, t.p[1 - i].y]); if (t.p.some((q) => q.on !== null)) return { path, lands: t.lit > s.lit }; }
+  return { path, lands: false };
+}
+// The last gap: the one who holds has nothing left in reach.
+const gap = (s) => { const h = s.p.find((q) => q.on !== null), f = s.p.find((q) => q.on === null); return Boolean(h && f && h.on !== level.top && goal(s, h, true) === null); };
+function bot(s, i) {
+  const me = s.p[i], other = s.p[1 - i], act = { hold: true, lean: 0, reel: 0 };
+  if (me.on !== null && other.on !== null) {
+    act.hold = turn(s) !== i;
+    return act;
+  }
+  if (me.on !== null) { // Pull while it glows, and let go together when that lands on the lantern.
+    // Enough speed to pass the next hold? Then no more, or they whirl around it. At the gap: enough to fly.
+    const k = goal(s, me), climb = k === null ? 230 : H[k].y - me.y + now.SPARE, energy = (other.vx * other.vx + other.vy * other.vy) / 2 + now.G * (other.y - me.y), enough = energy > now.G * climb;
+    // It pulls a little longer or shorter every few seconds. Always the same pull would lead to always the same circle.
+    const dx = other.x - me.x, dy = other.y - me.y, d = Math.sqrt(dx * dx + dy * dy), low = [0.35, 0.6, 0.45, 0.75, 0.2][Math.floor(s.time / 3) % 5];
+    act.reel = me.on === level.top || s.taut && dy < -low * d && s.pull > 0.6 * now.G && !enough ? 1 : 0;
+    // Fast enough, but on too long a rope? Then bring them onto the circle that passes the hold.
+    if (enough && k !== null && s.rope > Math.sqrt((H[k].x - me.x) ** 2 + (H[k].y - me.y) ** 2) + 25) act.reel = 1;
+    // The last gap. Playing for blue, it brings its partner up and then flies itself: letting go is the best moment of the climb.
+    if (gap(s) && i === 1 && me.on > other.best) { act.reel = 1; return act; }
+    if (gap(s) && leap(s, i)) act.hold = false;
+    return act;
+  }
+  // Flying: lean the way I swing, and take a hold only if it is a step up.
+  act.lean = me.vx > 0 ? 1 : -1;
+  return act;
+}
+
+const $ = (id) => document.getElementById(id), c = $("c"), g = c.getContext("2d"), keys = new Set();
+const COLOUR = ["#ffb35c", "#6cc8ff"], NAME = ["Orange", "Blue"];
+const KEYS = [{ pull: ["KeyW"], go: ["KeyS"] }, { pull: ["ArrowUp"], go: ["ArrowDown"] }];
+const touch = matchMedia("(pointer: coarse)").matches;
+$("keys").textContent = touch
+  ? "Two buttons each: Pull or kick, and Let go."
+  : "Orange: W pulls and kicks, S lets go. Blue: arrow up pulls and kicks, arrow down lets go. Alone, use either pair.";
+const rope = window.rope = { s: start(), auto: [false, true], act: [null, null], paused: true, level, bot, step, look: () => JSON.parse(JSON.stringify(rope.s)),
+  run(seconds, acts) { rope.paused = true; for (let n = Math.round(seconds / DT); n > 0; n--) step(rope.s, [0, 1].map((i) => acts?.[i] ?? (rope.auto[i] ? bot(rope.s, i) : { hold: true, lean: 0, reel: 0 }))); return rope.look(); } };
+const held = [{ pull: 0, go: 0 }, { pull: 0, go: 0 }];
+for (const b of document.querySelectorAll("#pads button")) {
+  const i = Number(b.dataset.i), what = b.dataset.what, set = (on) => { held[i][what] = on; b.classList.toggle("down", Boolean(on)); };
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(1); });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(end, () => set(0));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+function input(i) {
+  if (rope.auto[i]) return bot(rope.s, i);
+  if (rope.act[i]) return rope.act[i];
+  const mine = rope.auto[1 - i] ? [0, 1] : [i], on = (n) => mine.some((k) => held[k][n] || KEYS[k][n].some((key) => keys.has(key)));
+  const pull = on("pull"), q = rope.s.p[i];
+  return { hold: !on("go"), reel: pull ? 1 : 0, lean: pull ? (q.vx > 0 ? 1 : -1) : 0 };
+}
+function play(auto) { rope.s = start(); rope.auto = auto; rope.paused = false; $("menu").hidden = true; $("pads").hidden = !touch; $("pads").classList.toggle("alone", auto[1]); document.activeElement.blur(); }
+$("one").onclick = () => play([false, true]); $("two").onclick = () => play([false, false]);
+$("back").onclick = () => { rope.paused = true; $("head").textContent = "Two on a Rope"; $("menu").hidden = false; };
+addEventListener("keydown", (e) => { keys.add(e.code); if (/Arrow|Space/.test(e.code) && $("menu").hidden) e.preventDefault(); });
+addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
+let past = performance.now(), rest = 0, eye = 300, tall = 900, unit = 1;
+function fit() { const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1); unit = Math.min(w / 900, h / 620); tall = h / unit; c.style.width = 900 * unit + "px"; c.style.height = h + "px"; c.width = 900 * unit * d; c.height = h * d; g.setTransform(unit * d, 0, 0, unit * d, 0, 0); }
+addEventListener("resize", fit); fit();
+let hot = 0, sparks = [];
+function frame(t) {
+  rest = Math.min(0.05, rest + (t - past) / 1000); past = t;
+  while (rest >= DT) { rest -= DT; if (!rope.paused) step(rope.s, [input(0), input(1)]); }
+  const s = rope.s, [a, b] = s.p; eye += ((a.y + b.y) / 2 + (touch ? -20 : 50) - eye) * 0.07;
+  const Y = (y) => tall / 2 - (y - eye);
+  g.fillStyle = "#1d2027"; g.fillRect(0, 0, 900, tall);
+  level.holds.forEach((h, k) => {
+    const shake = s.wear[k] > 0 ? (Math.random() - 0.5) * 2.5 * s.wear[k] : 0;
+    g.globalAlpha = s.gone[k] > 0 ? 0.15 : 1; g.fillStyle = h.kind === "lantern" ? (k <= s.lit ? "#ffe9a0" : "#7d7450") : h.kind === "crack" ? "#a8644a" : "#858b96";
+    g.beginPath(); g.arc(h.x + shake, Y(h.y), h.kind === "lantern" ? 20 : 14, 0, 7); g.fill();
+    if (s.wear[k] > 0) { g.strokeStyle = "#ff7050"; g.lineWidth = 5; g.beginPath(); g.arc(h.x, Y(h.y), 27, -1.57, -1.57 + 6.28 * (1 - s.wear[k] / CRUMBLE)); g.stroke(); }
+    g.globalAlpha = 1;
+  });
+  // The last gap: where the one who flies would go, if both let go a moment from now.
+  if (!s.won && gap(s)) {
+    const { path, lands } = arc(s);
+    path.forEach(([x, y], n) => { g.globalAlpha = (lands ? 1 : 0.55) * (1 - n / (path.length + 6)); g.fillStyle = lands ? "#ffe04d" : "#cfd6e6"; g.beginPath(); g.arc(x, Y(y), lands ? 8 : 5, 0, 7); g.fill(); });
+    g.globalAlpha = 1;
+    if (lands) { const h = level.holds[level.top]; g.strokeStyle = "#ffe04d"; g.lineWidth = 6; g.beginPath(); g.arc(h.x, Y(h.y), 42, 0, 7); g.stroke(); }
+  }
+  // The rope is bright while a pull adds speed: the partner passes below, and fast.
+  hot += (glow(s) - hot) * 0.45;
+  // Side by side when both are on one lantern.
+  const spot = (i) => [s.p[i].x + (a.on !== null && a.on === b.on ? i * 48 - 24 : 0), Y(s.p[i].y)];
+  const far = Math.hypot(a.x - b.x, a.y - b.y), slack = Math.sqrt(Math.max(0, s.rope ** 2 - far ** 2)) * 0.8;
+  const line = () => { g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke(); };
+  if (hot > 0.05) { g.strokeStyle = `rgba(255,214,90,${hot * 0.35})`; g.lineWidth = 10 + 16 * hot; line(); }
+  g.strokeStyle = `rgb(${110 + 145 * hot},${114 + 110 * hot},${124 - 10 * hot})`; g.lineWidth = 4 + 3 * hot; line();
+  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(...spot(i), q.on === null ? 17 : 22, 0, 7); g.fill(); });
+  // Both hold: a ring around the one whose turn it is.
+  const next = s.won ? null : turn(s);
+  if (next !== null) { const [x, y] = spot(next); g.strokeStyle = "#fff"; g.lineWidth = 4; g.globalAlpha = 0.55 + 0.45 * Math.sin(t / 160); g.beginPath(); g.arc(x, y, 33, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  $("say").textContent = `${s.time.toFixed(0)} s, falls ${s.falls}`;
+  if (s.won && !rope.paused) { rope.paused = true; $("head").textContent = `Up in ${s.time.toFixed(0)} seconds, ${s.falls} ${s.falls === 1 ? "fall" : "falls"}!`; $("menu").hidden = false; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>
