@@ -193,3 +193,6 @@ These tasks ask the same of a model, each step harder than the one before. You c
 |---|---|---|
 | Improve a small bot, with a command that tells why it lost | [`halfway_bot`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/halfway_bot): cross half the wood | [`night_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/night_bot): survive one night |
 | Win the whole game, with no help at all | [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) |
+
+In [`teach_a_worm`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm) nobody writes the rules: you train a
+worm with a search until it crawls.

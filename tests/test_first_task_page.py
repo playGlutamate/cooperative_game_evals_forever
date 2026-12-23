@@ -9,7 +9,7 @@ from core import containers, tasks
 from core.runner import check
 from core.tasks import REPO, find_task
 from tests.test_openai_agent import needs_docker
-from tests.test_scaffold import empty  # noqa: F401 - a fixture
+from tests.test_scaffold import empty, every_seed_can_be_won  # noqa: F401 - a fixture
 
 PAGE = (REPO / "docs" / "first-task.md").read_text(encoding="utf-8")
 FENCE = r"```\w*\n(.*?)```"
@@ -67,6 +67,7 @@ def test_every_step_works_and_prints_what_the_page_says(empty):  # noqa: F811
     assert "candle_walk\nok   same actions" in said
     prompt = find_task("win_candle_walk").instruction(0)
     assert "Your candle lasts for 25 moves" in prompt
+    every_seed_can_be_won(empty, find_task("win_candle_walk").environment_dir, "CandleWalk")
 
 
 def test_the_page_names_every_kind_of_step():

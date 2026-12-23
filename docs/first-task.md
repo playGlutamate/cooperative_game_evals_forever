@@ -116,7 +116,7 @@ Two files next to the prompt decide what an attempt is worth:
 - `solution/actions.json` is a solution, and must win. The one you have takes 11 moves, so it still works. If your rule breaks
   it, win once in the browser: the page then shows your moves the way this file wants them.
 - `shared/win_candle_walk_rules.py` has `progress`, which says how far an attempt came that did not win. Here it is the share
-  of stones found. Keep it honest: doing nothing must be worth 0.
+  of stones found. Keep it honest: doing nothing must be worth 0. If your game no longer fits it, the tests say so.
 
 ## 7. Prove that it works
 
