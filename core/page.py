@@ -6,6 +6,7 @@ A game starts with this and can replace it later with a page of its own. Only th
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html
 import importlib
 import inspect
@@ -58,10 +59,16 @@ const keys = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "
 const signs = {up: "\u2191", down: "\u2193", left: "\u2190", right: "\u2192"};
 const picture = document.getElementById("picture");
 let actions = [], shown = 0, waiting = 0;
-// A game that cannot draw itself yet shows its state in words.
-picture.onerror = () => { picture.hidden = true; document.getElementById("state").hidden = false; };
+// Without a picture the page shows the state in words, and why, unless the game just cannot draw itself yet.
+function drawn(isDrawn) { picture.hidden = !isDrawn; document.getElementById("state").hidden = isDrawn; }
+picture.onerror = async () => {
+  drawn(false);
+  const reply = await fetch("/api/frame.png");
+  if (reply.status === 500) document.getElementById("status").textContent = await reply.text();
+};
 // Pixel art stays crisp when it grows. A larger picture is smooth already.
 picture.onload = () => {
+  drawn(true);
   const shape = picture.naturalWidth / picture.naturalHeight;
   picture.style.width = `min(100%, calc(var(--tall) * ${shape}), ${640 * shape}px)`;
   picture.style.imageRendering = picture.naturalWidth > 320 ? "auto" : "pixelated";
@@ -121,6 +128,10 @@ addEventListener("keydown", event => {
 """
 
 
+def _name(error: BaseException) -> str:
+    return f"{type(error).__name__}: {error}"
+
+
 class PageServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
@@ -145,6 +156,10 @@ class PageServer(ThreadingHTTPServer):
         if now == self.seen:
             return
         self.seen, kind = now, type(self.game)
+        if inspect.signature(kind).parameters:
+            # Nobody here knows what this one was made with, such as a level.
+            self.notice = "To see your last change, stop the game in the terminal and start it again."
+            return
         mine = {
             name: module for name, module in sys.modules.items()
             if name != "__main__" and (file := getattr(module, "__file__", None))
@@ -156,10 +171,12 @@ class PageServer(ThreadingHTTPServer):
             importlib.invalidate_caches()
             game: GameEnvironment = getattr(importlib.import_module(kind.__module__), kind.__name__)()
             game.reset()
-        except Exception as error:  # noqa: BLE001 - whatever a game that is still being written may raise
+            with contextlib.suppress(NotImplementedError):
+                game.render_png()
+        except (Exception, SystemExit) as error:  # noqa: BLE001 - a game that is still being written
             traceback.print_exc()
             sys.modules.update(mine)
-            self.notice = f"Your last change does not load yet: {type(error).__name__}: {error}"
+            self.notice = f"Your last change does not work yet: {_name(error)}"
             return
         self.game, self.notice = game, ""
         self.moves.clear()
@@ -190,6 +207,10 @@ class _Handler(BaseHTTPRequestHandler):
                     picture = self.server.game.render_png()
             except NotImplementedError:
                 self._send(404, "text/plain", b"this game has no picture yet")
+                return
+            except (Exception, SystemExit) as error:  # noqa: BLE001 - a game that is still being written
+                traceback.print_exc()
+                self._send(500, "text/plain; charset=utf-8", f"Drawing failed: {_name(error)}".encode())
                 return
             self._send(200, "image/png", picture)
         else:
@@ -225,9 +246,9 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self._send(404, "text/plain", b"not found")
                 return
-        except Exception as error:  # noqa: BLE001 - whatever a game that is still being written may raise
+        except (Exception, SystemExit) as error:  # noqa: BLE001 - a game that is still being written
             traceback.print_exc()
-            message = f"that did not work: {type(error).__name__}: {error}"
+            message = f"that did not work: {_name(error)}"
         self._send_state(message)
 
     def _send_state(self, message: str) -> None:

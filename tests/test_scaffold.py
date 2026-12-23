@@ -131,7 +131,16 @@ def test_a_change_to_the_game_shows_without_a_restart(empty):
         second = save(works.replace("START = (3, 2)", "START = (0, 0)"))
         assert second.state()["player"] == [0, 0] and not server.notice
         assert save("def broken(") is second and "SyntaxError" in server.notice
+        assert save(works.replace("Board(WIDTH", "Boat(WIDTH")) is second and "'Boat'" in server.notice
+        assert save("raise SystemExit('bye')\n") is second and "bye" in server.notice
         assert save(works).state()["player"] == [3, 2] and not server.notice
+        no_picture = save(works.replace("def render_png", "def draws_later"))
+        assert no_picture.state()["player"] == [3, 2] and not server.notice
+        with_level = works.replace("def __init__(self)", "def __init__(self, level=1)")
+        last = save(with_level)
+        assert save(with_level + "\n") is last and "start it again" in server.notice, (
+            "its level would be lost"
+        )
     finally:
         server.server_close()
 
@@ -162,6 +171,11 @@ def test_the_page_plays_the_game_and_refuses_strangers(empty):
         step, game.step = game.step, unfinished
         assert "did not work: IndexError" in json.loads(ask("/api/step", {"name": "right"}))["message"]
         game.step = step
+        draw, game.render_png = game.render_png, lambda: Boat  # noqa: F821 - the commonest mistake of all
+        with pytest.raises(urllib.error.HTTPError, match="500") as failed:
+            ask("/api/frame.png")
+        assert b"name 'Boat' is not defined" in failed.value.read()
+        game.render_png = draw
         assert json.loads(ask("/api/step", {"name": "right"}))["state"]["moves"] == 1
         for path, body, headers in (
             ("/", None, {"Host": "evil.test"}),
