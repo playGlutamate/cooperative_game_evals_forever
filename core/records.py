@@ -199,9 +199,8 @@ def _enter(board: Board, file: Path, author: str) -> None:
 def cmd_record(args: argparse.Namespace) -> bool:
     if args.task is None:
         for board in boards().values():
-            print(
-                f"{board.name}: {board.title.lower()}\n  You make {board.make}.\n  To beat: {board.leader()}.\n"
-            )
+            print(f"{board.name}: {board.title.lower()}")
+            print(f"  You make {board.make}.\n  To beat: {board.leader()}.\n")
         print(f"Start with one: {CLI} <name>\nHow it works, also for your coding agent: docs/records.md")
         return True
     board = find(args.task)
