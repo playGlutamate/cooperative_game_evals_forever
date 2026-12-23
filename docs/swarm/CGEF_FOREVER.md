@@ -31,6 +31,10 @@ newer push. So:
 - Merge main into your branch only for a real conflict or a real dependency. Being behind is fine.
 - Never push only to start CI again. Re-run only the failed jobs, and only after you know why they failed.
 
+CI since #83: a pull request runs only the checks that it can break, and a red `plan` job means a red pull request, even
+though the other jobs then show as skipped. Never merge on skipped jobs without a green `plan`. Main runs everything, but
+only for the newest waiting commit, so a red main may come from any merge since the last green run.
+
 ## Leave these for newcomers
 
 They are drafted as starter issues and are worth more as somebody's first contribution, so please do not build them:
