@@ -7,9 +7,10 @@ import numpy as np
 from scipy import ndimage, signal
 from synth import SR, Audio, highpass, lowpass, samples
 
-TARGET_LUFS = -14.0
-CEILING_DBTP = -1.3
-"""A little under -1 so that other true-peak meters, and lossy encoders, still land below it."""
+TARGET_LUFS = -15.0
+"""Quieter than most trailers on purpose: it keeps the drums breathing."""
+CEILING_DBTP = -2.0
+"""Room for other true-peak meters, and for the overshoot that AAC adds."""
 OVERSAMPLE = 4
 
 
@@ -59,14 +60,16 @@ def shape_width(x: Audio, freq: float = 130) -> Audio:
 
 
 def master(x: Audio) -> Audio:
-    x = shape_width(highpass(x, 28))
-    x = x + 0.22 * highpass(x, 7000, 1) - 0.12 * (lowpass(x, 420, 1) - lowpass(x, 180, 1))
-    x = glue(x / np.sqrt((x**2).mean()) * 0.2, 0.2)
+    x = shape_width(highpass(x, 30))
+    # Less wool in the low middle, a little air on top, nothing above 15 kHz.
+    x = x - 0.18 * (lowpass(x, 480, 1) - lowpass(x, 220, 1)) + 0.45 * highpass(x, 2600, 1)
+    x = lowpass(x, 15_000)
+    x = glue(x / np.sqrt((x**2).mean()) * 0.2, 0.26, 1.7)
     x[-samples(0.12) :] *= np.linspace(1, 0, samples(0.12))[:, None] ** 2
     gain = 10 ** ((TARGET_LUFS - loudness(x)) / 20)
     for _ in range(5):
         # Soft saturation rounds the drums before the limiter has to.
-        out = limit(np.tanh(x * gain * 0.8) / 0.8)
+        out = limit(np.tanh(x * gain * 0.6) / 0.6)
         error = TARGET_LUFS - loudness(out)
         if abs(error) < 0.05:
             break

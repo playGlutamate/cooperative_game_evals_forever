@@ -2,7 +2,7 @@
 
 import numpy as np
 import numpy.typing as npt
-from scipy import signal
+from scipy import ndimage, signal
 
 SR = 48_000
 Audio = npt.NDArray[np.float64]
@@ -45,19 +45,6 @@ def pulse(freq: float, seconds: float, duty: float = 0.25) -> Audio:
     """The square-ish voice of an 8-bit console."""
     phase, step = clock(seconds) * freq, freq / SR
     return 0.5 * (saw(phase, step) - saw(phase + 1 - duty, step))
-
-
-def supersaw(freq: float, seconds: float, *, cents: float = 16, voices: int = 7, seed: int = 0) -> Audio:
-    """Detuned saws fanned across the stereo field."""
-    spread = np.linspace(-1, 1, voices)
-    freqs = freq * 2 ** (spread * cents / 1200)
-    start = rng(seed).random(voices)
-    waves = saw(start[:, None] + freqs[:, None] * clock(seconds), (freqs / SR)[:, None])
-    # Alternate sides so that neighbours in pitch are far apart in space.
-    pan = np.abs(spread) * np.where(np.arange(voices) % 2, 1, -1) * 0.85
-    angle = (pan + 1) * np.pi / 4
-    gains = np.stack([np.cos(angle), np.sin(angle)], axis=1)
-    return waves.T @ gains / np.sqrt(voices)
 
 
 def noise(seconds: float, seed: int, channels: int = 2) -> Audio:
@@ -112,7 +99,15 @@ def sweep(x: Audio, cutoff: Audio, *, resonance: float = 0.0, steps: int = 10) -
     return out
 
 
-def reverb(x: Audio, seconds: float, *, tone: float = 6500, seed: int = 99) -> Audio:
+def tape(x: Audio) -> Audio:
+    """Slow wow and faint flutter: the pitch drifts by about 0.15%, the timing by under half a millisecond."""
+    t = np.arange(len(x)) / SR
+    drift = 0.0004 * np.sin(2 * np.pi * 0.61 * t) + 0.00001 * np.sin(2 * np.pi * 6.3 * t)
+    at = np.arange(len(x)) + drift * SR
+    return np.stack([ndimage.map_coordinates(side, [at], order=3, mode="nearest") for side in x.T], axis=1)
+
+
+def reverb(x: Audio, seconds: float, *, tone: float = 4200, seed: int = 99) -> Audio:
     """Convolve with decaying noise. The low cut keeps the bass dry and mono."""
     tail = noise(seconds, seed) * np.exp(-6.2 * clock(seconds) / seconds)[:, None]
     tail[: samples(0.012)] = 0
@@ -124,7 +119,7 @@ def reverb(x: Audio, seconds: float, *, tone: float = 6500, seed: int = 99) -> A
 def ping_pong(x: Audio, seconds: float, *, feedback: float = 0.42, taps: int = 6) -> Audio:
     """Echoes that swap sides on every repeat."""
     out = np.zeros_like(x)
-    mono = highpass(x.mean(axis=1, keepdims=True), 350)
+    mono = lowpass(highpass(x.mean(axis=1, keepdims=True), 350), 3200)
     for i in range(1, taps + 1):
         shift = samples(seconds * i)
         if shift >= len(x):

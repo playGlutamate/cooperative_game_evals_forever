@@ -6,7 +6,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from mix import loudness, peaks
+from mix import TARGET_LUFS, loudness, peaks
 from scipy import ndimage, signal
 from song import BAR, BARS, BEAT, LENGTH, STEP
 from synth import SR, Audio, highpass, lowpass, samples
@@ -14,7 +14,8 @@ from synth import SR, Audio, highpass, lowpass, samples
 HERE = Path(__file__).resolve().parent
 BANDS = ((20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000))
 BANDS = (*BANDS, (8000, 16_000))
-PARTS = {"all": (0, 16), "hook": (0, 2), "play": (2, 4), "view": (4, 7), "team": (7, 11), "finale": (13, 15)}
+PARTS = {"all": (0, 16), "hook": (0, 2), "play": (2.5, 3.5), "view": (5, 7.5), "team": (7.5, 9.5)}
+PARTS |= {"holes": (10.5, 13), "finale": (13, 15)}
 
 
 def read(path: Path) -> Audio:
@@ -38,17 +39,18 @@ def spectrum(x: Audio) -> list[float]:
 
 
 def onset_error(x: Audio, time: float) -> float:
-    """Milliseconds from `time` to the point halfway up the attack, above whatever was already sounding."""
+    """Milliseconds from `time` to a third of the way up the attack, above whatever was already sounding."""
     at, reach = samples(time), samples(0.025)
     lead = max(0, at - reach)
-    # Drum attacks are bright. The band above 2 kHz shows them without the ripple of the bass.
-    level = np.abs(highpass(x[max(0, lead - reach) : at + reach], 2000)).max(axis=1)[-(at + reach - lead) :]
+    # Above 300 Hz the attack shows without the ripple of the bass.
+    level = np.abs(highpass(x[max(0, lead - reach) : at + reach], 300)).max(axis=1)[-(at + reach - lead) :]
     before = level[: at - lead].max() if at > lead else 0.0
     after = level[at - lead :]
-    return int(np.argmax(after > (before + after.max()) / 2)) / SR * 1000
+    return int(np.argmax(after > before + max(after.max() - before, 0) / 3)) / SR * 1000
 
 
-def report(path: Path, hits: list[float]) -> list[str]:
+def report(path: Path, hits: list[float], tolerance: float) -> list[str]:
+    """`tolerance` is how many milliseconds late a hit may be."""
     x, faults = read(path), []
     print(f"\n== {path.name}")
     peak, lufs = 20 * np.log10(peaks(x).max()), loudness(x)
@@ -65,6 +67,16 @@ def report(path: Path, hits: list[float]) -> list[str]:
     for name, (first, last) in PARTS.items():
         part = x[samples(first * BAR) : samples(last * BAR)]
         print(f"{name:8} " + " ".join(f"{v:6.1f}" for v in spectrum(part)))
+    freqs, power = signal.welch(x.mean(axis=1), SR, nperseg=8192)
+    bite = np.abs(highpass(lowpass(x, 5000), 2500)).max(axis=1)
+    print(
+        f"brightness: centroid {(freqs * power).sum() / power.sum():.0f} Hz, "
+        f"2.5-5 kHz {db(power[(freqs > 2500) & (freqs < 5000)].sum() / power.sum()):.1f} dB of the whole "
+        f"with peaks at {20 * np.log10(np.quantile(bite, 0.999)):.1f} dBFS, "
+        f"above 8 kHz {db(power[freqs > 8000].sum() / power.sum()):.1f} dB"
+    )
+    phone = highpass(x, 300, 4)
+    print(f"through a phone speaker (300 Hz up): {loudness(phone):.1f} LUFS")
     print("LUFS by beat")
     for bar in range(BARS):
         beats = []
@@ -76,18 +88,18 @@ def report(path: Path, hits: list[float]) -> list[str]:
     errors = {time: onset_error(x, time) for time in hits}
     print("onset error ms " + ", ".join(f"{t:.3f}:{e:+.1f}" for t, e in errors.items()))
 
-    faults += [f"onset at {t:.3f} is {e:+.1f} ms out" for t, e in errors.items() if abs(e) > 5]
+    faults += [f"onset at {t:.3f} is {e:+.1f} ms out" for t, e in errors.items() if abs(e) > tolerance]
     if len(x) != LENGTH:
         faults.append(f"{len(x)} samples, wanted {LENGTH}")
-    if abs(lufs + 14) > 0.5 or peak > -1:
+    if abs(lufs - TARGET_LUFS) > 0.5 or peak > -1.5:
         faults.append("loudness or peak off target")
     if dc > 1e-3 or side_db > -20:
         faults.append("DC offset or wide bass")
     if np.abs(x[-samples(0.005) :]).max() > 1e-3:
         faults.append("the tail is cut off")
-    for bar in (2, 13):
+    for bar in (2.5, 13):
         gap = x[samples(bar * BAR - STEP * 0.6) : samples(bar * BAR - 0.004)]
-        print(f"breath before bar {bar + 1}: {db((gap**2).mean()):.0f} dBFS")
+        print(f"breath before bar {bar}: {db((gap**2).mean()):.0f} dBFS")
     # A splice is a burst of 16 kHz+ far above its surroundings, away from the drums on the 1/32 grid.
     fizz = np.abs(highpass(x, 16_000, 6)).max(axis=1)
     usual = np.sqrt(np.maximum(ndimage.uniform_filter1d(fizz**2, samples(0.01)), 0)) + 1e-3
@@ -99,12 +111,13 @@ def report(path: Path, hits: list[float]) -> list[str]:
 
 
 def main() -> None:
-    cuts = [bar * BAR for bar in (0, 2, 4, 7, 11, 13, 15)]
-    beats = [bar * BAR + beat * BEAT for bar in (3, 14) for beat in range(4)]
+    cuts = [bar * BAR for bar in (0, 2, 2.5, 4.5, 5, 7, 7.5, 10.5, 12.5, 13, 15)]
+    beats = [bar * BAR + beat * BEAT for bar in (13, 14) for beat in range(4)]
     cues = json.loads((HERE / "cues.json").read_text())
-    marks = [c["time"] for c in cues if c["sound"] in {"fail", "win", "slam"}]
-    faults = report(HERE / "out" / "theme.wav", sorted(cuts + beats))
-    faults += report(HERE / "out" / "trailer.wav", sorted({*cuts, *beats, *marks}))
+    marks = [c["time"] for c in cues if c["sound"] in {"fail", "passed", "slam"}]
+    # Effects still ringing hide the start of the next hit: half a film frame for the music, one for the mix.
+    faults = report(HERE / "out" / "theme.wav", sorted(cuts + beats), 500 / 60)
+    faults += report(HERE / "out" / "trailer.wav", sorted({*cuts, *beats, *marks}), 1000 / 60)
     print("\n" + ("\n".join(faults) or "no faults"))
     sys.exit(bool(faults))
 

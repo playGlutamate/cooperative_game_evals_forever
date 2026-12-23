@@ -29,7 +29,7 @@ def main() -> None:
     plan = timeline()
     if plan["BPM"] != 128:
         raise ValueError(f"song.py is written for 128 BPM, the timeline says {plan['BPM']}")
-    music = song.render([(str(s["id"]), int(s["bars"])) for s in plan["SCENES"]])
+    music = song.render([(str(s["id"]), float(s["bars"])) for s in plan["SCENES"]])
     cues = json.loads((HERE / "cues.json").read_text())
     effects, bed = sfx.place(cues, len(music))
     save("theme.wav", master(music))
