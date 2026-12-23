@@ -1,6 +1,6 @@
 # Results
 
-One attempt per model per task so far. That shows that the tasks work, not how the models rank. Every attempt, won or
+One attempt per model on every task run so far. That shows that the tasks work, not how the models rank. Every attempt, won or
 lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
 For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
@@ -42,3 +42,9 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
+
+## Perihelion
+
+| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|---|
+| [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |

@@ -37,6 +37,10 @@ description = "Separate agents play against each other, each reading and outgues
 title = "Planning with given rules"
 description = "Reach a goal in a world whose rules are explained, by doing the right things in the right order and in time."
 
+[capabilities.physical_intuition]
+title = "Physical intuition"
+description = "Predict how things move under forces, and correct the prediction from what actually happens."
+
 [capabilities.open_ended_level_design]
 title = "Open-ended level design"
 description = "Design a level that scores as high as possible on an exact measure with no known best answer."
