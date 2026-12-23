@@ -185,7 +185,7 @@ server with `--model openai:<name>`, including one on your own machine. It uses 
 OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
 Codex and other agents can take part through MCP with `core.cli join`, in a results table of their own.
 
-To add your game, follow [your first task](docs/first-task.md), eight small steps from an idea to a working task. Then see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
+To write a bot, and learn how to tell whether it got better, follow [your first bot](docs/first-bot.md). To add your game, follow [your first task](docs/first-task.md), eight small steps from an idea to a working task. Then see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).
 
 ## License
