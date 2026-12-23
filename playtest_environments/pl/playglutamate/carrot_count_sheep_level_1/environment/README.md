@@ -28,6 +28,8 @@ The level has no randomness. The shortest win takes 21 moves.
 | Undo | Z | Undo button | `undo` |
 | Restart | R | Restart button | `restart` |
 
+When you win, the page shows your moves beside those of the posted attempts, and plays them back on the board.
+
 Clicks on any other tile do nothing. `moves` counts every action, including undos and blocked moves. The page's
 Restart starts a fresh game through `/api/reset`, which sets the count to 0. The `restart` action keeps counting.
 
@@ -54,6 +56,7 @@ The server listens on 127.0.0.1 only, runs one shared game and refuses requests 
 | `POST /api/step` with `{"name": "up", "player": 0}` | `{"state": ..., "changed": true}` |
 | `POST /api/reset` | The starting state |
 | `GET /api/frame.png` | The state as a picture |
+| `GET /api/attempts` | The posted `basic_play_test` attempts that the page shows after a win |
 
 ```bash
 curl -d '{"name": "up"}' http://127.0.0.1:8000/api/step
@@ -73,6 +76,7 @@ water, `.` is floor and `P` is the pen. `status` is `playing`, `won` or `lost`. 
 
 - `carrot_count_sheep/engine.py`: the rules. `env.py` adds undo, restart and saved states.
 - `carrot_count_sheep/render.py` and `web/render.js`: the same picture in Python and in a browser canvas.
+- `carrot_count_sheep/attempts.py`: reads the posted attempts for the page.
 - `levels/level_01.txt`: the level.
 
 Code is Apache-2.0. The art is CC BY-NC 4.0, with no commercial use: see [assets/LICENSE.md](assets/LICENSE.md).

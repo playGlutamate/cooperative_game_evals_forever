@@ -5,6 +5,7 @@ import sys
 import threading
 
 import pytest
+from carrot_count_sheep import attempts
 from carrot_count_sheep.__main__ import parse_moves, play
 from carrot_count_sheep.engine import move, parse_level
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
@@ -138,6 +139,21 @@ def test_server_plays_the_game(request_page):
     assert request_page("GET", "/api/state") == (200, result["state"])
     assert request_page("GET", "/api/frame.png")[1].startswith(b"\x89PNG")
     assert request_page("POST", "/api/reset") == (200, start)
+
+
+def test_server_sends_the_posted_attempts(request_page):
+    status, found = request_page("GET", "/api/attempts")
+    assert status == 200
+    assert [a["model"] for a in found if a["won"]]
+    for attempt in found:
+        assert len(attempt["states"]) == attempt["moves"] + 1
+        assert (attempt["states"][-1]["status"] == "won") == attempt["won"]
+    assert found == sorted(found, key=lambda a: (not a["won"], a["moves"]))
+
+
+def test_page_works_without_posted_attempts(request_page, monkeypatch, tmp_path):
+    monkeypatch.setattr(attempts, "ROLLOUTS", tmp_path)
+    assert request_page("GET", "/api/attempts") == (200, [])
 
 
 @pytest.mark.parametrize("path", ["/", "/game.js", "/render.js", "/style.css", "/assets/sheep_idle.png"])

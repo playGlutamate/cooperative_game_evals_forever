@@ -24,11 +24,11 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; align-i
 h1 { margin: 0; font-size: 1.4rem; }
 #moves { font-variant-numeric: tabular-nums; }
 
-#message { min-height: 1.5em; margin: 0.25rem 0 0.75rem; font-weight: 600; }
+#message { min-height: 1.5em; margin: 0.25rem 0 0; font-weight: 600; }
 #message[data-status="won"] { color: var(--won); }
 #message[data-status="lost"] { color: var(--lost); }
 
-.stage { display: flex; justify-content: center; }
+.stage { position: relative; display: flex; justify-content: center; }
 canvas { display: block; image-rendering: pixelated; touch-action: manipulation; }
 
 .buttons { display: flex; justify-content: center; gap: 0.75rem; margin: 1rem 0; }
@@ -47,4 +47,28 @@ button:hover { border-color: currentColor; }
 button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 kbd { color: var(--quiet); font: inherit; }
 
-.help { color: var(--quiet); text-align: center; text-wrap: balance; }
+.help { margin: 0 0 0.75rem; color: var(--quiet); }
+
+#results {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(23rem, 94%);
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--page);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
+}
+h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+#results table { width: 100%; border-collapse: collapse; }
+#results td { padding: 0.15rem 0; }
+#results td:nth-child(2) { padding-right: 0.75rem; text-align: right; font-variant-numeric: tabular-nums; }
+#results td:nth-child(3) { width: 1px; }
+#results tr.you { color: var(--won); font-weight: 600; }
+#results button { min-height: 2rem; padding: 0 0.75rem; }
+#results p { margin: 0.6rem 0 0; font-size: 0.9rem; }
+#results a { color: inherit; }
+
+#note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }

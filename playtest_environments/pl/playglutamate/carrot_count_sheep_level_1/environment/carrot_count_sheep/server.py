@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit
 
+from carrot_count_sheep.attempts import posted_attempts
 from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
 from interfaces.environment import Action
 from interfaces.serialization import JsonObject
@@ -64,6 +65,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 state = self.server.env.view()
             self._send_json(state)
+        elif path == "/api/attempts":
+            self._send_json(posted_attempts())
         elif path == "/api/frame.png":
             with self.server.lock:
                 frame = self.server.env.render_png()
@@ -118,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("expected a JSON object")
         return data
 
-    def _send_json(self, data: JsonObject, status: HTTPStatus = HTTPStatus.OK) -> None:
+    def _send_json(self, data: JsonObject | list[JsonObject], status: HTTPStatus = HTTPStatus.OK) -> None:
         self._send(status, "application/json", json.dumps(data).encode())
 
     def _send_error(self, status: HTTPStatus, message: str) -> None:

@@ -15,15 +15,28 @@
         <span id="moves"></span>
       </header>
       <p id="message" role="status">Loading…</p>
-      <div class="stage"><canvas id="board" role="img" aria-label="Game board"></canvas></div>
+      <p class="help">
+        You are the carrot, the small purple one. Push the sheep onto PUT # HERE in the order 3, 2, 1, then walk
+        onto it yourself. Use the arrow keys or WASD, or click a tile next to you.
+      </p>
+      <div class="stage">
+        <canvas id="board" role="img" aria-label="Game board"></canvas>
+        <section id="results" aria-label="Your win beside the agents" hidden>
+          <h2></h2>
+          <table><tbody></tbody></table>
+          <p>The agents were not told the rules. Their moves include restarts.</p>
+          <p><a href="https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/CONTRIBUTING.md">Add
+            a level of your own</a> and have agents playtest it.</p>
+        </section>
+      </div>
       <div class="buttons">
         <button id="undo" type="button">Undo <kbd>Z</kbd></button>
         <button id="restart" type="button">Restart <kbd>R</kbd></button>
       </div>
-      <p class="help">
-        Move with the arrow keys or WASD, or click a tile next to the carrot. Push the sheep into the pen
-        counting down 3, 2, 1, then walk in.
-      </p>
+      <section id="note" hidden>
+        <h2></h2>
+        <p></p>
+      </section>
     </main>
   </body>
 </html>
