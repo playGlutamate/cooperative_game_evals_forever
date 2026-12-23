@@ -296,12 +296,15 @@ def _pick(pick: picks.Pick, attempt: PostedRollout) -> str:
 </article>"""
 
 
-def _picks(cards: str) -> str:
+def _picks(cards: str, source: str) -> str:
     if not cards:
         return ""
+    every = "Every attempt, won or lost"
+    if source:
+        every = f'<a href="{source}/docs/results.md">{every}</a>'
     return f"""<section class="hall" id="start" aria-labelledby="start-here">
 <h2 id="start-here">Start with these</h2>
-<p>Picked because they are fun to watch. Every attempt, won or lost, is listed under its task.</p>
+<p>Picked because they are fun to watch. {every}, is listed under its task.</p>
 <div class="records">{cards}</div>
 </section>"""
 
@@ -516,7 +519,8 @@ class Gallery:
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
         return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
-            "<!--GAMES-->", problem + _picks(first) + _hall("".join(held), self.source) + "".join(sections)
+            "<!--GAMES-->",
+            problem + _picks(first, self.source) + _hall("".join(held), self.source) + "".join(sections),
         )
 
 

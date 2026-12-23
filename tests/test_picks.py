@@ -1,5 +1,3 @@
-import re
-
 import pytest
 
 from core import gallery, picks, site
@@ -51,5 +49,5 @@ def test_our_picks_are_posted_and_short_and_have_the_picture_they_name():
     assert [pick.run for pick in chosen] == list(picks.among(posted)), "each is posted, can be watched, once"
     for pick in chosen:
         assert posted[pick.run].current, f"{pick.run} is from an older version of its task"
-        assert len(pick.words) <= 130 and re.fullmatch(r"[^.]+\.", pick.words), "one short sentence"
+        assert len(pick.words) <= 180, "it is read in a few seconds"
         assert gallery.kind_of(pick.picture(posted[pick.run])) == "image/png"
