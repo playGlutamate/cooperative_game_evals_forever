@@ -84,7 +84,7 @@ export default {
       const given = t < BLACKOUT;
       ctx.save();
       arrive(ctx, t, given ? GIVEN : BLACKOUT);
-      const words = given ? [["THE AI GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]] : [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]];
+      const words = given ? [["IT ONLY GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]] : [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]];
       caption(ctx, words, 960, 975, 104, { align: "center" });
       ctx.restore();
     }
