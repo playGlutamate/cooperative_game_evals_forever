@@ -95,6 +95,9 @@ def _unset_game(name: str, file: Path, problem: str) -> Need:
     return Need(name, ok=False, detail="needs a one-time setup", fix=script + needs, optional=True)
 
 
+BROKEN = "Its code does not load"
+
+
 def game_needs() -> list[Need]:
     """One for each game, called `game <folder>`: whether it runs here, or the command that makes it run."""
     needs: list[Need] = []
@@ -104,6 +107,9 @@ def game_needs() -> list[Need]:
             load_environment(file.parent)
         except UnavailableError as error:
             needs.append(_unset_game(name, file, str(error)))
+        except (Exception, SystemExit) as error:  # noqa: BLE001 - one unfinished game must not stop the others
+            detail = f"{BROKEN}: {type(error).__name__}: {error}"
+            needs.append(Need(name, ok=False, detail=detail, optional=True))
         else:
             needs.append(Need(name, ok=True))
     return needs

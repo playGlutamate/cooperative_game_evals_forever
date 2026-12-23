@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import random
 
 from interfaces import Action, GameEnvironment, Status, StepResult
@@ -11,7 +10,6 @@ from interfaces.serialization import JsonObject
 WIDTH, HEIGHT, STONES = 7, 5, 3
 START = (3, 2)
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
-TILE = 48
 
 
 class XxClassxX(GameEnvironment):
@@ -63,19 +61,24 @@ class XxClassxX(GameEnvironment):
         return tuple(DIRECTIONS)
 
     def render_png(self) -> bytes:
-        # Imported here, so that containers can play without Pillow.
-        from PIL import Image, ImageDraw, ImageFont
+        # Imported here, because the containers have nothing to draw with. core/brush.py explains it:
+        # box, circle, oval, polygon, text and glow. Glow first, and then draw what shines on top.
+        from core.brush import Board
 
-        picture = Image.new("RGB", (WIDTH * TILE, HEIGHT * TILE), "#2f6b4f")
-        draw = ImageDraw.Draw(picture)
-        font = ImageFont.load_default(TILE // 2)
+        board = Board(WIDTH, HEIGHT, "#16233f")
+        for x, y in ((x, y) for y in range(HEIGHT) for x in range(WIDTH) if (x + y) % 2):
+            board.box(x, y, 1, 1, "#1b2b4d")
         for number, (x, y) in enumerate(self._stones, 1):
-            colour = "#5b7d6d" if number <= self._found else "#e8e2d0"
-            draw.ellipse((x * TILE + 4, y * TILE + 4, x * TILE + 43, y * TILE + 43), fill=colour)
-            middle = (x * TILE + TILE // 2, y * TILE + TILE // 2)
-            draw.text(middle, str(number), "#222222", font, anchor="mm")
+            is_next, is_found = number == self._found + 1, number <= self._found
+            if is_next:
+                board.glow(x, y, 1.3, "#ffc861")
+            board.oval(x, y + 0.12, 0.86, 0.72, "#0a1226")
+            board.oval(x, y, 0.86, 0.72, "#33456f" if is_found else "#ffe3a6" if is_next else "#a9b8d8")
+            board.text(x, y - 0.01, str(number), 0.42, "#5c70a0" if is_found else "#16233f")
         x, y = self._player
-        draw.rectangle((x * TILE + 14, y * TILE + 14, x * TILE + 33, y * TILE + 33), fill="#f47230")
-        out = io.BytesIO()
-        picture.save(out, "PNG")
-        return out.getvalue()
+        board.oval(x, y + 0.34, 0.5, 0.16, "#00000070")
+        board.circle(x, y, 0.3, "#ff7a59")
+        for side in (-0.11, 0.11):
+            board.circle(x + side, y - 0.05, 0.075, "#ffffff")
+            board.circle(x + side, y - 0.04, 0.038, "#16233f")
+        return board.png()

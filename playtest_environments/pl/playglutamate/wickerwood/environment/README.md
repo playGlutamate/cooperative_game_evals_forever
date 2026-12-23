@@ -9,6 +9,8 @@ can be played entirely in text, as agents do, or on a page.
 
 ![A fight in summer: the walker, two foes, the season wheel, and a card that blooms](../../../../../docs/media/wickerwood.png)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python -m core.cli play wickerwood                 # play it in the browser
 uv run python -m core.cli play wickerwood --moves "1,1,1"   # make these picks and print the game
