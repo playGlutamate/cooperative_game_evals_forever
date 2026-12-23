@@ -21,7 +21,9 @@ REPOSITORY = "https://github.com/playGlutamate/cooperative_game_evals_forever"
 LINK = re.compile(r'(href|src)="/([a-z]+)/([^"]+)"')
 MEDIA = Path(__file__).resolve().parent.parent / "docs" / "media"
 NAME = "Cooperative Game Evals Forever"
-WHY = "Games that people and AI agents both play. Beat one yourself, then watch how the models did."
+WHY = "Games for people and AI agents."
+WATCH = f"{WHY} Watch recorded attempts by AI models."
+PLAY = f"{WHY} Play one in your browser, or watch recorded attempts by AI models."
 FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
 TITLE = re.compile(r"<title>.*?</title>")
@@ -56,7 +58,8 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
 
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
-    for part, new in ((OPENING, _opening(licenses=bool(playable))), (TITLE, _head(address))):
+    words = PLAY if playable else WATCH
+    for part, new in ((OPENING, _opening(words, licenses=bool(playable))), (TITLE, _head(words, address))):
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
@@ -78,20 +81,20 @@ def _rank(game: gallery.GameCard, playable: dict[str, str]) -> tuple[bool, bool]
     return game.name not in playable, game.name != FIRST
 
 
-def _opening(*, licenses: bool) -> str:
+def _opening(words: str, *, licenses: bool) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
     more = ' <a href="play/LICENSES.txt">Licenses</a>.' if licenses else ""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
-<p>{WHY} It is open source: <a href="{REPOSITORY}">add your own game</a>.{more}</p>
+<p>{words} It is open source: <a href="{REPOSITORY}">add your own game</a>.{more}</p>
 """
 
 
-def _head(address: str) -> str:
-    tags = f'<title>{NAME}</title>\n<meta name="description" content="{WHY}">\n'
+def _head(words: str, address: str) -> str:
+    tags = f'<title>{NAME}</title>\n<meta name="description" content="{words}">\n'
     tags += '<link rel="icon" href="logo.svg">'
     if not address:
         return tags
-    preview = _preview(NAME, WHY, f"{address.rstrip('/')}/", f"{address.rstrip('/')}/social_card.png")
+    preview = _preview(NAME, words, f"{address.rstrip('/')}/", f"{address.rstrip('/')}/social_card.png")
     return f"{tags}\n{preview}"
 
 

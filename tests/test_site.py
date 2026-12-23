@@ -24,6 +24,7 @@ def test_every_link_of_the_page_is_a_file_beside_it(repo, tmp_path):
         assert (folder / unquote(link)).is_file(), link
     assert count == sum(file.is_file() for file in folder.rglob("*"))
     assert "Counter" in page and "claude-test-1 passed" in page
+    assert site.WATCH in page and "in your browser" not in page, "nothing can be played on this one"
 
 
 def test_a_published_page_has_no_button_that_needs_a_server(repo, tmp_path):
@@ -85,5 +86,6 @@ def test_the_front_page_says_who_we_are_and_leads_with_games_to_play(repo, tmp_p
     head, body = page.split("</head>")
     assert site.NAME in head and site.NAME in body and "Pick a game" not in page
     assert 'property="og:image" content="https://example.org/games/social_card.png"' in head
+    assert page.count(site.PLAY) == 3, "the description, the preview and the page"
     assert {"logo.svg"} <= set(found) and (tmp_path / "site" / "social_card.png").is_file()
     assert body.index("<strong>Counter</strong>") < body.index("<strong>Aardvark</strong>")
