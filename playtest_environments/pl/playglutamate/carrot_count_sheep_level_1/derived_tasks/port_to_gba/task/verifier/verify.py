@@ -123,7 +123,7 @@ def judge(case: Case, played: Played, tiles: list[bytes]) -> str:
 
 
 def save_replay(case: Case, pictures: list[bytes], output: Path, *, right: bool) -> None:
-    """The level it came with, as the submitted cartridge drew it. Only a cartridge that got it right has won."""
+    """The level it came with, as the submitted cartridge drew it. Only a right one has won."""
     steps = tuple(
         ReplayStep(Action(name), state) for name, state in zip(case.presses, case.states[1:], strict=True)
     )
