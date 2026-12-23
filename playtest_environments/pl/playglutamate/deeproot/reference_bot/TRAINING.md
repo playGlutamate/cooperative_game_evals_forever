@@ -40,6 +40,9 @@ which is the default now. The test worlds are the same 200 every time, and no tr
 | 1 | 157 | 157 |
 | 2 | 184 | 137 |
 
+Later another agent, on another machine, trained once with a seed that nobody had used, 7. It won **122** after 30 rounds. Only that one
+test was made, and its rounds are not in the file below.
+
 On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
 training of the fight. So a plan learned from nothing can come close to ours, but does not do so every time.
 

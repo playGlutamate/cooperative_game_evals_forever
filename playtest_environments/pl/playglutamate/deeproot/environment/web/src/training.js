@@ -31,6 +31,14 @@ const columnsOf = (member) => (isFight(member) ? Array.from({ length: member.gam
 const columnOf = (member) => (isFight(member) ? member.wins : Math.round(reachedBy(member)));
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
+// What most worlds see of the nine milestones, and what they do not.
+const ENOUGH = 30; // rounds of the whole game after which a bot won most worlds, in the one training that we timed
+function progress({ last, test }) {
+  const { reached, games, of } = test.reached ? { ...test, of: "new" } : { ...last.check, of: "check" };
+  const names = (often) => NINE.filter((_, i) => reached[i] > games / 2 === often).map((name) => titleOf(name)[0]);
+  return { games, of, can: names(true), not: names(false), rounds: last.round < ENOUGH ? ENOUGH : last.round + 10 };
+}
+
 class Films {
   constructor(get, changed) {
     this.get = get; this.changed = changed; this.films = new Map(); this.playing = true; this.second = 0; this.turn = 0; this.views = [];
@@ -259,7 +267,10 @@ class Page {
       const known = untrained === undefined ? "" : way ? ` On the same worlds, bots with a plan written by hand won ${untrained} with an untrained fight, ${by_hand} with a fight written by hand, and ${shipped} after training.`
         : ` On the same worlds: ${untrained} before training, ${by_hand} with a fight written by hand, ${shipped} for our bot that trained for longer.`;
       const title = way ? `Last test: ${test.mean_milestones.toFixed(1)} of 9 milestones, ${test.wins} of ${test.games} new worlds won` : `Last test: ${test.wins} of ${test.games} new worlds won`;
-      $("test").replaceChildren(make("strong", { textContent: title }), make("p", { textContent: `Over many more worlds it would win ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
+      const { games: many, of, can, not, rounds: more } = way ? progress(this.story) : { not: [] };
+      const lesson = not.length && make("div", { className: "lesson" }, make("p", {}, make("b", { textContent: "It has learned: " }), can.join(", ") || "nothing that lasts"), make("p", {}, make("b", { textContent: "Not yet: " }), not.join(", ")),
+        make("p", { textContent: `Learned means reached in more than half of ${many} ${of} worlds. ${this.given ? "To train one yourself:" : "To train it further, press Ctrl+C in the terminal and run:"}` }), make("code", { textContent: `${this.command ?? "uv run python -m core.cli train deeproot"} --rounds ${more}` }));
+      $("test").replaceChildren(make("strong", { textContent: title }), ...(lesson ? [lesson] : []), make("p", { textContent: `Over many more worlds it would win ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
     }
   }
 
@@ -291,6 +302,7 @@ async function follow(page) {
       if (run && (news.run !== run || news.from !== next)) { location.reload(); return; }
       const at_once = next === 0;
       ({ run, next } = news);
+      page.command = news.command;
       page.take(news.lines, at_once); page.when(news.age, false);
     } catch (error) { if (!(error instanceof TypeError)) throw error; page.when(page.age, true); }
     await new Promise((done) => setTimeout(done, ASK));
