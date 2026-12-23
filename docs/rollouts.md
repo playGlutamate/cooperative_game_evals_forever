@@ -33,6 +33,8 @@ To share one moment as a picture, with the task, the model and the result beside
 uv run python -m core.cli card <rollout folder> card.png --step 12
 ```
 
+![A card: the board after move 12, "Four carrots, eighteen moves", passed, 4 agents](media/card.png)
+
 It is 1200 by 630 pixels, the size of a link preview. Without `--step` it shows the middle of the game. The game's art
 keeps its own license.
 

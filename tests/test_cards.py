@@ -26,14 +26,20 @@ def test_a_card_has_the_size_of_a_link_preview_and_shows_the_chosen_moment(repo,
 
 
 def test_a_move_that_was_not_played_is_refused(repo, tmp_path):
-    with pytest.raises(ValueError, match="from 0 to 5"):
+    with pytest.raises(SystemExit, match="from 0 to 5"):
         run_command(repo.rollout, tmp_path / "card.png", "--step", 6)
     assert not (tmp_path / "card.png").exists()
 
 
 def test_a_replay_without_a_result_has_no_card(repo, tmp_path):
     (repo.rollout / "rollout.json").unlink()
-    with pytest.raises(ValueError, match="no result"):
+    with pytest.raises(SystemExit, match="no result"):
+        run_command(repo.rollout, tmp_path / "card.png")
+
+
+def test_an_attempt_without_a_game_has_no_card(repo, tmp_path):
+    (repo.rollout / "replay.json").unlink()
+    with pytest.raises(SystemExit, match="no game was played"):
         run_command(repo.rollout, tmp_path / "card.png")
 
 

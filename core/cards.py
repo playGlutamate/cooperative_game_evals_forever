@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import io
 import math
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -112,13 +113,15 @@ def draw_card(replay: Replay, record: RolloutRecord, png: bytes) -> bytes:
 
 
 def cmd_card(args: argparse.Namespace) -> bool:
+    if not (args.path / "replay.json").is_file():
+        sys.exit(f"{args.path} has no replay.json: no game was played in it, so there is nothing to show")
     replay, record = open_replay(args.path)
     if record is None:
-        raise ValueError(f"{args.path} has no rollout.json, so there is no result to put on a card")
+        sys.exit(f"{args.path} has no rollout.json, so there is no result to put on a card")
     pictures = list(render_states(replay, saved_frames(args.path)))
     step = len(pictures) // 2 if args.step is None else args.step
     if not 0 <= step < len(pictures):
-        raise ValueError(f"--step must be from 0 to {len(pictures) - 1}, got {step}")
+        sys.exit(f"--step must be from 0 to {len(pictures) - 1}, got {step}")
     args.out.write_bytes(draw_card(replay, record, pictures[step]))
     print(f"wrote {args.out} (move {step} of {len(pictures) - 1}; choose another with --step)")
     return True
