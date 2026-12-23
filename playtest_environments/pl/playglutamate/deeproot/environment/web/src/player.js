@@ -65,7 +65,7 @@ class Player {
     this.rows();
   }
 
-  rows() { this.hearts = [this.place.health, this.place.food].map((row) => Array.from({ length: 10 }, () => row.appendChild(document.createElement("i")))); }
+  rows() { this.hearts = [this.place.health, this.place.food].map((row) => (row.replaceChildren(), Array.from({ length: 10 }, () => row.appendChild(document.createElement("i"))))); }
 
   // Moves the world to film frame `f`. Going forward a little replays the changes, with chips flying.
   applyFrame(f, quiet = false) {
