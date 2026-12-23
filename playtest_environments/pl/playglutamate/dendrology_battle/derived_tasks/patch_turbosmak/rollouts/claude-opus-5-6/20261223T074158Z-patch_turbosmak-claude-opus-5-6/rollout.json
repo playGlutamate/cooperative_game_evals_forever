@@ -1,0 +1,92 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T074158Z-patch_turbosmak-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/patch_turbosmak",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:855812554d63633a7f9ab3c948b26698a61909ad3cafc464a1730639439d2ced",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:41:58+00:00",
+  "duration_sec": 502.0,
+  "status": "completed",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "6 of 6 parts of the change work",
+    "checks": [
+      {
+        "name": "name_in_menu",
+        "passed": true,
+        "detail": "13 battles"
+      },
+      {
+        "name": "name_in_message",
+        "passed": true,
+        "detail": "17 battles"
+      },
+      {
+        "name": "ko_first_turn",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "ko_later",
+        "passed": true,
+        "detail": "5 battles"
+      },
+      {
+        "name": "ko_rooted",
+        "passed": true,
+        "detail": "6 battles"
+      },
+      {
+        "name": "ko_weakened",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "pine_falls_first",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "other_moves_unchanged",
+        "passed": true,
+        "detail": "7 battles"
+      },
+      {
+        "name": "ginkgo_unchanged",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "sound_unchanged",
+        "passed": true,
+        "detail": "13 battles"
+      }
+    ],
+    "metrics": {},
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 32,
+      "tool_calls": 31,
+      "input_tokens": 1638014,
+      "output_tokens": 24320
+    }
+  ],
+  "final_messages": [
+    "`/workspace/patched.gba` is ready: the pine's first move is now called `TURBOSMAK` and knocks the Ginkgo out every time the pine uses it. The file is 512 KiB, the same size as the original.\n\n**What I changed**\n- **Own move entry:** both trees shared one Scrape entry, so the pine now has its own copy in an unused slot, and only the name differs. The Ginkgo's Scrape is untouched. The stats stay the same because the Ginkgo's AI reads them when it chooses its move.\n- **Knock-out:** a small piece of code where the battle works out damage. For this move only, it deals four times the Ginkgo's current Vigor, so digging in, which lets a quarter through, still leaves it at 0. The bar, the wilting and the victory are the game's own.\n\n**What I tested in the emulator**\n\n| Situation | Result |\n|---|---|\n| First turn, later turns, Ginkgo dug in, pine's Might lowered, Ginkgo at 1 or 999 Vigor | Ginkgo knocked out in all 84 battles, 12 per situation |\n| Ginkgo goes first and fells the pine | Move never used, battle lost as before (12 of 12) |\n| Pine never uses the move | Vigor and turn results match the original in 40 battles (445 turns) in both modes, with no turn taking longer |\n\n**Small differences you may notice**\n- **Menu timing:** the longer name takes one extra frame to draw when the move list opens, so the button sound there comes one frame later, within your 3-frame limit. The music itself doesn't shift.\n- **Message layout:** `Eastern white pine used TURBOSMAK!` is too long for one line, so the game wraps it onto two.\n- **Stray pixels:** in the two single-frame differences I looked at closely, 2–3 pixels differed while text was being drawn."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

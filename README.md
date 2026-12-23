@@ -60,6 +60,10 @@ uv run python playtest_environments/pl/playglutamate/dendrology_battle/environme
 An Eastern white pine fights a Ginkgo. The extraction tasks give the agent the ROM and a disassembler, but no emulator.
 Only the built ROM is here, not its source.
 
+![A patched Game Boy Advance battle won with TURBOSMAK](docs/media/turbosmak.gif)
+
+*Claude Opus 5.6 changed the ROM without its source: Scrape is now TURBOSMAK, and it ends the battle in one hit.*
+
 | Task | What the agent must do |
 |---|---|
 | [`play_with_state`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state) | Win by reading the game state, without being told the rules |
@@ -77,7 +81,7 @@ Only the built ROM is here, not its source.
 |---|---|---|
 | `play_with_state` | Won in 14 turns | Lost in 10 turns |
 | `play_from_images` | Won in 13 turns | Lost in 9 turns |
-| `patch_turbosmak` | Running | Running |
+| `patch_turbosmak` | Passed, 10 of 10 checks, 8 min | Running |
 | `patch_turbosmak_no_emulator` | Running | Running |
 | `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
 | `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
