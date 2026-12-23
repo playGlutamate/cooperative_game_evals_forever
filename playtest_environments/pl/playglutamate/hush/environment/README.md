@@ -29,6 +29,8 @@ ready. With fewer than four people, some take two stations. After the dive, ever
 
 - Only people with the link can join. `--local` keeps the game on this machine, for several browser windows.
 - The connection is not encrypted, so use a network that you trust.
+- So far this was tried in browsers on one Linux machine, not yet with real phones, Windows or macOS. If it fails for you, please
+  [say so](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml).
 - If someone drops out, their station can be taken over after about 20 seconds. Reloading the page keeps your place.
 
 ## Stations
