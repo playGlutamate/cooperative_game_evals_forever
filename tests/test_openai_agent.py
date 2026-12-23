@@ -1,10 +1,14 @@
 """The OpenAI-compatible harness against a local stub server. No real model or service is involved."""
 
 import asyncio
+import dataclasses
 import json
 import os
+import re
 import subprocess
 import time
+import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -13,9 +17,11 @@ from core.errors import InfraError
 from core.harness import AgentRun
 from core.models import seat
 from core.probes import PROBE_IMAGE
-from core.runner import BASH, Arena, model_contestant, record_rollout, workspace_tool
+from core.replay import find_rollout
+from core.rollouts import load_record
+from core.runner import BASH, Arena, finish_rollout, model_contestant, record_rollout, workspace_tool
 from core.tasks import find_task
-from interfaces import ImageContent, TextContent, ToolResult, ToolSpec
+from interfaces import AgentUsage, ImageContent, TextContent, ToolResult, ToolSpec
 from tests.stub_model_server import StubServer, says
 
 KEY = "stub-key-that-must-never-be-written-down"
@@ -175,6 +181,41 @@ def test_a_server_problem_is_never_scored_and_never_shows_the_key(serve, reply, 
         attempt()
     assert KEY not in str(caught.value)
     assert len(server.requests) == requests
+
+
+@pytest.mark.parametrize(
+    ("replies", "hint"),
+    [
+        ([(400, {"error": {"message": "library/x does not support tools"}})], "supports tool calls"),
+        ([(400, {"error": '"auto" tool choice requires --enable-auto-tool-choice'})], "switched on"),
+        ([(404, {"error": "?"}), (200, {"data": [{"id": "stub:8b"}, {"id": "b"}]})], "Did you mean stub:8b"),
+        ([(404, b"404 page not found")], "usually ends in /v1"),
+    ],
+)
+def test_common_refusals_say_what_to_do(serve, replies, hint):
+    serve(*replies)
+    with pytest.raises(InfraError, match=re.escape(hint)):
+        attempt()
+
+
+def test_a_model_that_only_writes_is_pointed_out():
+    task = find_task("basic_play_test")
+    record = load_record(find_rollout("basic_play_test"))
+    assert "NOTE" not in finish_rollout(task, record, Path("x"), post=False)
+    silent = dataclasses.replace(record, agents=(AgentUsage(1, 0, 10, 10),))
+    assert "used no tool at all" in finish_rollout(task, silent, Path("x"), post=False)
+
+
+def test_the_doctor_notices_a_missing_v1(monkeypatch):
+    def request(self, path, body=None, timeout=0):
+        if not self.url.endswith("/v1"):
+            raise urllib.error.HTTPError(self.url, 404, "", {}, None)
+        return {"data": []}
+
+    monkeypatch.setattr(openai_agent.Server, "request", request)
+    monkeypatch.setenv("OPENAI_BASE_URL", " http://localhost:11434 ")
+    need = doctor._openai()
+    assert (need.ok, need.fix) == (False, "export OPENAI_BASE_URL=http://localhost:11434/v1")
 
 
 def test_a_full_context_ends_the_attempt_but_keeps_it(serve):

@@ -6,6 +6,8 @@ repository root, the folder that holds this file. Do the steps in order and comp
 Two commands are silent for a long time, and that is normal: `check` for some minutes the first time, and `run` for as long as
 the attempt lasts. Give them a long time limit, or run them in the background. Do not stop them because nothing is printed.
 
+If you see `No module named 'core'`, you are in the wrong folder: go to the one that holds this file.
+
 ## 1. Set up
 
 ```bash

@@ -13,8 +13,7 @@ import webbrowser
 from pathlib import Path
 
 from core import tasks
-from core.errors import UsageError
-from core.tasks import suggest
+from core.errors import UsageError, suggest
 
 FIRST_GAME = "carrot_count_sheep_level_1"
 HOST = "127.0.0.1"
