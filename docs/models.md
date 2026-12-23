@@ -7,7 +7,8 @@ uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # Claude
 uv run python -m core.cli run basic_play_test --model openai:<name>     # any OpenAI-compatible server
 ```
 
-Every run needs Docker, and uses your own plan, credits or server.
+Every run needs Docker, and uses your own plan, credits or server. Models have tried `basic_play_test` before. To be the first at a
+task, look for "no model has posted an attempt" in `uv run python -m core.cli list`: `first_night` is a good one.
 
 | You write | Harness in the record | What runs the model |
 |---|---|---|
@@ -80,10 +81,8 @@ writes. Only `basic_play_test` has been run by models so far. That the others su
 
 ## What is the same for every model
 
-This section is about our own two harnesses.
-
-The prompt, the tools, the limits, the containers and the grader. The model only ever gets the task's tools. Keys stay on
-your machine: they never enter a container, a transcript or a record.
+In our own two harnesses, these are the same: the prompt, the tools, the limits, the containers and the grader. The model only
+ever gets the task's tools. Keys stay on your machine: they never enter a container, a transcript or a record.
 
 A malformed tool call goes back to the model as an error it can correct. If the conversation outgrows the model's
 context, the attempt ends there and is graded as it stands. If the server fails, nothing is recorded.
