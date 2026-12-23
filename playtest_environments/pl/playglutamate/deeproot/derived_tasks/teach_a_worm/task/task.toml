@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/teach_a_worm"
+version = "1.0.0"
+title = "Train a worm that cannot crawl yet"
+kind = "workspace"
+capabilities = ["training_a_policy"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 7200
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/numbers.json"]
+image_tool = true
+
+[verifier]
+timeout_sec = 300
