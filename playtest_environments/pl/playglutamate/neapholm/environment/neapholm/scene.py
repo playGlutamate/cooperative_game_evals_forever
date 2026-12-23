@@ -178,6 +178,11 @@ def _things(scene: Scene, island: Island, tile: Tile, at: Hex, luck: random.Rand
     match tile.built:
         case Built.FIELD:
             _field(scene, at, tile.height)
+        case Built.BIG_HOUSE:
+            _house(scene, (x - 17, y), 1.05, shade(TILE_ROOF, 0.92), 2)
+            _house(scene, (x + 16, y + 6), 1.05, TILE_ROOF, 2)
+            if island.house_beds > HOUSE_BEDS:
+                _house(scene, (x - 8, y + 16), 0.7, shade(TILE_ROOF, 1.1))
         case Built.HOUSE:
             _house(scene, (x - 13, y + 1), 1.0, TILE_ROOF)
             _house(scene, (x + 17, y + 9), 0.8, shade(TILE_ROOF, 0.88))
@@ -243,10 +248,10 @@ def _boulder(scene: Scene, foot: Point, size: float) -> None:
     scene.shape(shade(STONE, 0.74), [back, right, low])
 
 
-def _house(scene: Scene, foot: Point, scale: float, roof: Colour) -> None:
+def _house(scene: Scene, foot: Point, scale: float, roof: Colour, floors: int = 1) -> None:
     """A gabled box seen from the south: the gable on the left, the long wall on the right."""
     x, y = foot
-    w, d, h, p = 11 * scale, 17 * scale, 12 * scale, 12 * scale
+    w, d, h, p = 11 * scale, 17 * scale, (3 + 9 * floors) * scale, 12 * scale
     front, left = (x - 3 * scale, y + 7 * scale), (x - 3 * scale - w, y + scale)
     right = (front[0] + d, front[1] - 7 * scale)
 
@@ -276,17 +281,18 @@ def _house(scene: Scene, foot: Point, scale: float, roof: Colour) -> None:
             (door[0] - dw, door[1] - dh - 1.4),
         ],
     )
-    for share in (0.3, 0.7):
-        wx, wy = front[0] + d * share, front[1] - 7 * scale * share - h * 0.42
-        size = 1.9 * scale
-        window = [
-            (wx - size, wy - size + 1),
-            (wx + size, wy - size - 1),
-            (wx + size, wy + size - 1),
-            (wx - size, wy + size + 1),
-        ]
-        scene.shape(mix((104, 134, 148), LAMP, min(1.0, scene.dusk * 1.6)), window, lit=1.0)
-        scene.glow((wx, wy), 26 * scale, (255, 176, 84), 0.42)
+    for floor in range(floors):
+        for share in (0.3, 0.7):
+            wx, wy = front[0] + d * share, front[1] - 7 * scale * share - (5 + 9 * floor) * scale
+            size = 1.9 * scale
+            window = [
+                (wx - size, wy - size + 1),
+                (wx + size, wy - size - 1),
+                (wx + size, wy + size - 1),
+                (wx - size, wy + size + 1),
+            ]
+            scene.shape(mix((104, 134, 148), LAMP, min(1.0, scene.dusk * 1.6)), window, lit=1.0)
+            scene.glow((wx, wy), 26 * scale, (255, 176, 84), 0.42)
 
 
 def _flag(scene: Scene, foot: Point) -> None:
