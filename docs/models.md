@@ -88,7 +88,8 @@ only what you typed. Turns and tokens are unknown, so they are left out.
 ## Which task first?
 
 `uv run python -m core.cli run starter --model <model>` runs four tasks for small models, one after the other. All give credit
-for each part that is solved. The list is in `benchmarks/starter.toml`.
+for each part that is solved. The list is in `benchmarks/starter.toml`. `core.cli list` shows every task with what it needs and
+who has tried it.
 
 | Task | The prompt | What a solution shows the model in all | Note |
 |---|---|---|---|
