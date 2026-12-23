@@ -21,22 +21,51 @@ from core import tasks
 from core.errors import UsageError, suggest
 
 SEAL = "seal.json"
-COPY = re.compile(r"^\s*(?:COPY|ADD)\s+(.*)$", re.IGNORECASE)
 type Seals = dict[str, dict[str, str]]  # version, then task, then digest
 IGNORED = {"__pycache__", ".DS_Store", "rollouts"}  # as in .dockerignore
 
 
+def _instructions(text: str) -> list[str]:
+    """One line for each instruction. Docker drops comment lines, also inside a continued one."""
+    kept = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+    return re.sub(r"\\[ \t]*\n", " ", "\n".join(kept)).splitlines()
+
+
 def _sources(dockerfile: Path) -> list[str]:
-    """What it copies out of the repository, as paths from the root."""
+    """What it copies out of the repository, as paths from the root.
+
+    Refuses every form that it does not read, since a file that it overlooked could change unseen.
+    """
     found: list[str] = []
-    for line in re.sub(r"\\\r?\n", " ", dockerfile.read_text(encoding="utf-8")).splitlines():
-        if (match := COPY.match(line)) is None:
-            continue
-        rest = match[1].strip()
-        words = json.loads(rest) if rest.startswith("[") else rest.split()
-        if any(word.startswith("--from") for word in words):
-            continue
-        found += [word for word in words if not word.startswith("--")][:-1]
+    for line in _instructions(dockerfile.read_text(encoding="utf-8")):
+        name, _, rest = line.strip().partition(" ")
+        name = name.upper()
+        unread = ""
+        if name == "ONBUILD":
+            unread = "ONBUILD"
+        elif name in ("COPY", "ADD", "RUN") and "<<" in rest:
+            unread = "a here-document"
+        elif name == "RUN" and re.search(r"--mount=\S*type=bind", rest):
+            unread = "a bind mount"
+        elif name in ("COPY", "ADD"):
+            words = rest.split()
+            flags = [word for word in words if word.startswith("--")]
+            sources = [word for word in words if not word.startswith("--")][:-1]
+            if any(flag.startswith("--from") for flag in flags):
+                continue
+            if words and "[" in rest:
+                unread = "the form with brackets"
+            elif any("$" in source for source in sources):
+                unread = "a variable in a source"
+            elif any(source.strip("./") == "" for source in sources):
+                unread = "the whole repository as a source"
+            found += [source for source in sources if "://" not in source]
+        if unread:
+            raise UsageError(
+                f"{dockerfile.parent.parent.parent.name}: core/seal.py cannot tell which files its "
+                f"{dockerfile.parent.name}/Dockerfile copies, because of {unread}. "
+                "Write plain paths: COPY <from> <to>"
+            )
     return found
 
 

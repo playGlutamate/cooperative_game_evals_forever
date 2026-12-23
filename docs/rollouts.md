@@ -89,6 +89,8 @@ uv run python -m core.cli seal <game>
 
 Rollouts made with the old version stop counting only for tasks whose copied files have changed. A game without posted rollouts
 needs no seal. The files that tasks copy from `interfaces/` and `core/` are not covered.
+Write plain paths in a task's `COPY` lines: a test refuses variables, brackets, here-documents and bind mounts, because a file that
+is copied in such a way could change unseen.
 
 Playback starts from the replay's own `initial_state`, so other levels work. These rules apply to verifiers that
 write replays:
