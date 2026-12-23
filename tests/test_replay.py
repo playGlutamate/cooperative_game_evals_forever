@@ -42,6 +42,14 @@ def test_html_draws_frames_when_there_is_no_renderer(repo):
     assert len(data["artwork"]["frames"]) == 4
 
 
+def test_the_page_says_what_people_call_the_game_and_the_task(repo):
+    replay, record = viewer.open_replay(repo.rollout)
+    assert page_data(viewer.build_html(replay, record))["names"] == {"game": "Counter", "task": "Count"}
+    assert page_data(viewer.build_html(replay))["names"] == {"game": "Counter", "task": None}
+    moved = dataclasses.replace(record, task="someone/counter/gone")
+    assert page_data(viewer.build_html(replay, moved))["names"]["task"] == "someone/counter/gone"
+
+
 def test_html_uses_the_environment_renderer_and_its_sprites(repo):
     web, assets = repo.environment / "web", repo.environment / "assets"
     web.mkdir()
