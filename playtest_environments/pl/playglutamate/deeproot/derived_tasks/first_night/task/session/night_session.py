@@ -20,6 +20,7 @@ type Spot = tuple[int, int, int]
 
 DUSK = 360
 LONGEST_WAIT = 100
+NEAR = "at most 4 blocks to the side, and at most 3 above or 2 below your feet"
 LONGEST_WALK = 40
 HOSTILE = ("husk", "rootling")
 SOLID = {b.letter: b.solid for b in BLOCKS}
@@ -260,6 +261,7 @@ class NightSession(GameSession):
 
     def _step(self, name: str, args: JsonObject) -> bool:
         """One step of the engine. Returns whether to go on: not after a wound, and not after the end."""
+        before = len(self.game.latched)
         self.game.step(name, args)
         self._log.append([name, args])
         hurt = False
@@ -268,15 +270,16 @@ class NightSession(GameSession):
                 case "hurt":
                     hurt = True
                     self._happened.append(f"You lost {event['amount']} health: {event['by']}.")
-                case "milestone" if event["name"] in GOALS:
-                    self._happened.append(f"GOAL REACHED: {event['name']}.")
                 case "dusk":
                     self._happened.append("Night falls. Husks rise in the dark.")
+        self._happened += [f"GOAL REACHED: {goal}." for goal in self.game.latched[before:] if goal in GOALS]
         return not hurt and not self.over
 
     def _once(self, name: str, args: JsonObject, done: str) -> str:
         self._step(name, args)
-        return f"That did not work: {self.game.message}." if self.game.message else done
+        why = self.game.message.replace("within 4 blocks", NEAR)
+        why = why.replace("nothing to fix it to", "there is no solid block on any side of that place")
+        return f"That did not work: {why}." if why else done
 
     def _walk(self, args: JsonObject) -> str:
         close = {m["id"] for m in View(self.game).hostile()}
@@ -357,14 +360,14 @@ class NightSession(GameSession):
         return f"[step {now}, {when} | {body} | you have {have}]"
 
     def _ending(self) -> str:
-        reached = [g for g in GOALS if g in self.game.milestones]
+        reached = [g for g in GOALS if g in self.game.latched]
         end = "You died" if self.game.status != "playing" else "The sun rises and you are alive"
         count = f"{len(reached)} of {len(GOALS)} goals"
         return f"{end}. The task is over, with {count}: {', '.join(reached) or 'none'}."
 
     def _describe(self) -> str:
         view = View(self.game)
-        goals = ", ".join(f"{g} {'done' if g in self.game.milestones else 'open'}" for g in GOALS)
+        goals = ", ".join(f"{g} {'done' if g in self.game.latched else 'open'}" for g in GOALS)
         lines = [self._ending() if self.over else self._status(), f"Goals: {goals}", "", "Nearest blocks:"]
         for name, letters in WANTED.items():
             if (found := view.nearest(letters)) is not None:

@@ -18,7 +18,8 @@ You cannot play the game here. You have a shell with Python, so you may think it
 | `foes` | Their names, their bark, and their `plan`: what they do on turn 1, turn 2 and so on, then from the start again |
 | `cards` | All your cards in the order in which you draw them. The first five are your hand on turn 1 |
 
-You never run out of cards to draw. No one starts with guard or anything else.
+A card that says `once` leaves the fight when it is played. That makes no difference here, because you never run out of cards to
+draw. No one starts with guard or anything else.
 
 ## A turn
 
@@ -88,7 +89,7 @@ wins. A play is one of these:
 }
 ```
 
-A line stops when the fight is won. A line with a play that is not possible earns nothing.
+A line stops when the fight is won, and whatever comes after that is ignored. A line with a play that is not possible earns nothing.
 
 ## Grading
 

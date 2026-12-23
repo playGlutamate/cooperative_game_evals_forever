@@ -24,8 +24,7 @@ You take turns, keeper 1 first, for at most 12 rounds. In your turn you can do *
 Then call `say(message)`, which ends your turn. All others hear it, up to 400 characters. It may be empty. You do not have to stand
 in a field before, and you can dig in a field where somebody else has dowsed.
 
-The rods are old, and each keeper has a different one. The last time that all four were tried together was years ago, in field 1.
-They agreed.
+The rods are old, and each keeper has a different one. Nobody has compared them for years.
 
 ## Your tools
 

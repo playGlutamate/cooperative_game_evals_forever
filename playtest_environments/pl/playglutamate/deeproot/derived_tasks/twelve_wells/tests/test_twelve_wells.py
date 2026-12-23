@@ -103,7 +103,7 @@ def test_the_two_obvious_ways_to_share_out_the_fields_do_not_pass(graded, fields
     assert not verdict.checks[1].passed  # clay
 
 
-def test_what_the_prompt_says_about_field_1_is_true():
+def test_comparing_all_rods_in_field_1_shows_nothing():
     village = Village()
     said = set()
     for _ in range(KEEPERS):
