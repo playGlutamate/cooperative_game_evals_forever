@@ -17,11 +17,10 @@ import random
 import subprocess
 import sys
 import tempfile
-import wave
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[2]
@@ -348,48 +347,6 @@ def predict_the_board(folder: Path) -> Image.Image:
     return sheet
 
 
-def rom_task(name: str) -> Path:
-    return GAMES / "dendrology_battle" / "derived_tasks" / name / "task" / "verifier"
-
-
-def extract_first_frame(folder: Path) -> Image.Image:
-    """The first picture of the ROM, which the task asks for."""
-    screen = Image.open(rom_task("extract_first_frame") / "first_frame.png").convert("RGB")
-    return screen.resize((960, 640), Image.Resampling.NEAREST).crop((0, 20, 960, 620))
-
-
-def extract_sprites(folder: Path) -> Image.Image:
-    """The four sprites that the task asks for."""
-    sheet = Image.new("RGB", (960, 600), (44, 74, 66))
-    for n, file in enumerate(sorted((rom_task("extract_sprites") / "sprites").glob("*.png"))):
-        sprite = Image.open(file).convert("RGBA")
-        scale = 280 // max(sprite.size)
-        sprite = sprite.resize((sprite.width * scale, sprite.height * scale), Image.Resampling.NEAREST)
-        left, top = 240 + n % 2 * 480 - sprite.width // 2, 150 + n // 2 * 300 - sprite.height // 2
-        sheet.paste(sprite, (left, top), sprite)
-    return sheet
-
-
-def extract_audio(folder: Path) -> Image.Image:
-    """The second of sound that the task asks for, as its wave."""
-    with wave.open(str(rom_task("extract_audio") / "reference.wav")) as sound:
-        width, channels = sound.getsampwidth(), sound.getnchannels()
-        data = sound.readframes(sound.getnframes())
-    step = width * channels
-    samples = [
-        int.from_bytes(data[n : n + width], "little", signed=width > 1) for n in range(0, len(data), step)
-    ]
-    middle = 0 if width > 1 else 128
-    most = max(abs(sample - middle) for sample in samples) or 1
-    sheet = Image.new("RGB", (960, 600), (18, 40, 42))
-    pen = ImageDraw.Draw(sheet)
-    for x in range(0, 960, 6):
-        part = samples[len(samples) * x // 960 : max(1, len(samples) * (x + 6) // 960)]
-        high = max(abs(sample - middle) for sample in part) * 270 // most
-        pen.rectangle((x, 300 - high - 2, x + 3, 300 + high + 2), fill=(255, 200, 87))
-    return sheet
-
-
 def wood_page(game: Any) -> str:
     film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
             "picks": [], "result": game.phase if game.phase in ("won", "lost") else "playing"}  # fmt: skip
@@ -450,7 +407,6 @@ def two_walkers(folder: Path) -> Image.Image:
 
 TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
-         extract_first_frame, extract_sprites, extract_audio,
          through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
 
 
