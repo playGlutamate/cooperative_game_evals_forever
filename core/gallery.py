@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import Image
 
-from core import cards, doctor, films, play, records, replay, tasks
+from core import cards, doctor, films, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
 from core.probes import UnavailableError
@@ -284,6 +284,31 @@ def _use(task: Task, source: str) -> str:
     return f"<details><summary>Give it to a model{unseen}</summary>\n{run}{check}</details>"
 
 
+def _pick(pick: picks.Pick, attempt: PostedRollout) -> str:
+    run = escape(pick.run)
+    return f"""<article class="pick">
+<a href="/attempt/{run}" target="_blank" rel="noopener">
+<img src="/moment/{run}" alt="" width="480" height="300" loading="lazy">
+<h3>{escape(pick.title)}</h3></a>
+<p>{escape(pick.words)}</p>
+<p class="result">{escape(replay.attempt_note(attempt.record))}</p>
+{_button("watch", "Watch", pick.title, f"/attempt/{pick.run}")}
+</article>"""
+
+
+def _picks(cards: str, source: str) -> str:
+    if not cards:
+        return ""
+    every = "Every attempt, won or lost"
+    if source:
+        every = f'<a href="{source}/docs/results.md">{every}</a>'
+    return f"""<section class="hall" id="start" aria-labelledby="start-here">
+<h2 id="start-here">Start with these</h2>
+<p>Picked because they are worth watching. {every}, is listed under its task.</p>
+<div class="records picks">{cards}</div>
+</section>"""
+
+
 def _record(task: Task, source: str) -> str:
     """The record to beat, and the way to beat it: a link on the site, the command on this machine."""
     file = task.path / "record.toml"
@@ -346,11 +371,11 @@ def _task(task: Task, known: Facts | None, attempts: list[PostedRollout], source
 
 
 def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
-    """The recorded attempt to show for a game without a film: one that passed."""
+    """The recorded attempt to show for a game without a film: the first pick, or else one that passed."""
+    order = [pick.run for pick in picks.load()]
     good = [a for a in attempts if a.record.has_replay and a.record.verdict.passed]
-    return max(
-        good, key=lambda a: (a.record.task.endswith(f"/{replay.FIRST_WATCH}"), a.record.run_id), default=None
-    )
+    picked = sorted((a for a in good if a.record.run_id in order), key=lambda a: order.index(a.record.run_id))
+    return next(iter(picked), None) or max(good, key=lambda a: a.record.run_id, default=None)
 
 
 def _play(game: GameCard) -> str:
@@ -453,6 +478,7 @@ class Gallery:
         self.last_tile = ""  # What follows the games on the first screen
         self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
+        self.picks: dict[str, picks.Pick] = {}
         self.first: frozenset[str] | None = None
         try:
             self.catalog = catalog = load_catalog()
@@ -463,6 +489,7 @@ class Gallery:
             return
         self.tasks = {task.id: task for task in catalog.tasks}
         self.attempts = {attempt.record.run_id: attempt for attempt in catalog.rollouts}
+        self.picks = picks.among(self.attempts)
 
     def of(self, task: Task) -> list[PostedRollout]:
         return [a for a in self.attempts.values() if a.record.task == task.id]
@@ -488,10 +515,12 @@ class Gallery:
             sections.append(_game(game, attempts, cards, self.source))
             tiles.append(_tile(game, attempts))
             held += [_record(task, self.source) for task in mine]
+        first = "".join(_pick(pick, self.attempts[run]) for run, pick in self.picks.items())
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
         return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
-            "<!--GAMES-->", problem + _hall("".join(held), self.source) + "".join(sections)
+            "<!--GAMES-->",
+            problem + _picks(first, self.source) + _hall("".join(held), self.source) + "".join(sections),
         )
 
 
@@ -626,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "moment" and attempt and (pick := shown.picks.get(name)):
+            self._picture(pick.picture(attempt))
         elif what == "card" and attempt and attempt.record.has_replay:
             self._card(attempt)
         else:

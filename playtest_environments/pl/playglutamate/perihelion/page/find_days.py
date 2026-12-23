@@ -57,6 +57,11 @@ def room(level: Level, angle: float, power: float) -> int:
 
 def threads(level: Level, angle: np.ndarray, power: np.ndarray) -> np.ndarray:
     """How many rings each launch threads before it hits something or is lost."""
+    return rings_threaded(level, angle, power).sum(axis=0)
+
+
+def rings_threaded(level: Level, angle: np.ndarray, power: np.ndarray) -> np.ndarray:
+    """A row for each ring and a column for each launch: whether it threads that ring."""
     speed = 100 + 3 * power
     state = np.stack(
         [
@@ -104,7 +109,7 @@ def threads(level: Level, angle: np.ndarray, power: np.ndarray) -> np.ndarray:
             state, who, ax, ay = state[:, keep], who[keep], ax[keep], ay[keep]
         if not who.size:
             break
-    return done.sum(axis=0)
+    return done
 
 
 def first_aim(level: Level, threaded: np.ndarray) -> tuple[float, float] | None:

@@ -42,6 +42,16 @@ root, some holes end in a cave, and a husk strikes through two blocks of earth.
 The solution was finished on seeds 5000 to 5199, and corrected once more after a look at five failed worlds from the 1,000 above.
 So its row is slightly kind to it. It played the hidden worlds only after that.
 
+## Sit in the agent's place
+
+```bash
+uv run python -m core.cli check night_bot
+docker run --rm -it --network none cge/playglutamate/deeproot/night_bot:workspace bash
+```
+
+The first command builds the containers and tests the task. The second opens the agent's workspace, which is gone when you leave.
+`python try.py` starts there.
+
 ## How it is graded safely
 
 As [Build the bot](../build_the_bot#how-it-is-graded-safely) is: the game runs in the verifier, and the bot in its own process
@@ -49,7 +59,6 @@ for each world, as a throwaway user in a second root filesystem without the game
 fixed and this repository is public, so an agent with a network could prepare for them. The workspace has none.
 
 ```bash
-uv run python -m core.cli check night_bot
 uv run python -m core.cli run night_bot --model claude-haiku-5-5
 ```
 

@@ -70,8 +70,10 @@ only reads, so open it before the training, in the middle or after it: `python3 
   the newest bot takes over at the step where the films are. Click a point of the curve for the film of that round.
 - **Worlds won** is the measure: the bot after each round, on worlds that training never plays. The last test, on other worlds, stands
   below it.
+- **The plan**, if the trainer writes one: what the newest bot wants, in its order. Wishes that changed places glide there. The curve then
+  shows the milestones reached, as such a bot wins late.
 - **The small keepers** are the versions of the bot that this round tries. Each runs in as soon as it is measured, to where it got:
-  fights won, or milestones reached on average. These are results in training. When all are there, the best get a golden leaf.
+  fights won, or milestones reached on average. Some are measured twice, and then move on. These are results in training. When all are there, the best get a golden leaf.
 
 The page draws at most 30 pictures a second. Without a graphics card, where drawing would take the processor from the training, it
 draws only as often as fits into a fifth of one core until the training has ended. With reduced motion, nothing moves until Play films.

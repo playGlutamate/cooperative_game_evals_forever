@@ -50,7 +50,7 @@ def static_files() -> dict[str, Path]:
     """Every file the server may send. Requests are looked up here, never joined onto a path."""
     files = {f"/{path.name}": path for path in (HERE / "web").iterdir() if path.suffix in CONTENT_TYPES}
     # The cave and the sounds are those of the game for one.
-    files |= {f"/{name}": HERE.parent / "web" / name for name in ("render.js", "sound.js")}
+    files |= {f"/{name}": HERE.parent / "web" / name for name in ("render.js", "screens.js", "sound.js")}
     files["/"] = files["/index.html"]
     return files
 
@@ -198,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "/api/sit": lambda: room.sit(token, station),
             "/api/give": lambda: room.give(token, station, data.get("to")),
-            "/api/start": lambda: room.start(token),
+            "/api/start": lambda: room.start(token, data.get("cave")),
             "/api/say": lambda: room.say(token, data.get("text")),
             "/api/ping": lambda: room.ping(token),
             "/api/plan": lambda: room.plan(token, station, data.get("value")),

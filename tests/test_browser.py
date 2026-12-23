@@ -1,5 +1,6 @@
 """The games that run in a browser tab alone. Python stands in for Pyodide: it runs the very same pack."""
 
+import dataclasses
 import json
 import re
 import subprocess
@@ -13,6 +14,7 @@ from core.browser import GAMES, BrowserGame
 from core.errors import UsageError
 from core.tasks import REPO
 
+NO_PYTHON = dict.fromkeys(browser.COUNTED, b"")
 PLAY = """
 import json, sys
 sys.path.insert(0, ".")
@@ -27,6 +29,7 @@ MOVES = {
     "neapholm": ("/api/order", {"name": "sleep"}),
     "perihelion": ("/api/step", {"name": "launch", "args": {"angle": 0, "power": 50}}),
     "wickerwood": ("/api/pick", {"number": 1}),
+    "deeproot": ("/api/step", {"name": "wait"}),
 }
 
 
@@ -38,6 +41,7 @@ def site(tmp_path_factory):
         python = dict.fromkeys(browser.RUNTIME, b"python")
         python["pyodide-lock.json"] = b'{"info": {"python": "3.14.2"}}'
         changes.setattr(browser, "_pyodide", lambda: python)
+        changes.setattr(browser, "BUILT", ())
         return folder, browser.write(folder)
 
 
@@ -59,6 +63,11 @@ def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
     file, _, place = game.add.partition("#")
     headings = re.findall(r"^#+ (.+)$", (REPO / file).read_text("utf-8"), re.MULTILINE)
     assert not place or place in {re.sub(r"[^\w -]", "", h).lower().replace(" ", "-") for h in headings}
+
+
+def test_a_page_with_a_strict_policy_may_load_our_scripts(site):
+    page = (site[0] / "deeproot" / "game.html").read_text("utf-8")
+    assert "script-src 'self' 'unsafe-inline'; worker-src 'self'" in page and "connect-src 'self'" in page
 
 
 def test_a_pack_holds_only_what_the_game_reads(site):
@@ -92,6 +101,30 @@ def test_a_stray_file_or_a_link_is_never_packed(tmp_path, monkeypatch):
         browser._files(game)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the script needs a Unix shell")
+def test_a_built_game_gets_the_same_bar(tmp_path, monkeypatch):
+    game = browser.BUILT[0]
+    script = tmp_path / "build.sh"
+    script.write_text('mkdir "$1" && echo "the game" >"$1/index.html"', encoding="utf-8")
+    browser._build(dataclasses.replace(game, script=str(script)), tmp_path / "page")
+    assert (tmp_path / "page" / "game.html").read_text("utf-8") == "the game\n"
+    assert "All games" in (tmp_path / "page" / "index.html").read_text("utf-8")
+    script.write_text("echo no compiler here >&2; exit 3", encoding="utf-8")
+    with pytest.raises(UsageError, match="no compiler here"):
+        browser._build(dataclasses.replace(game, script=str(script)), tmp_path / "other")
+    monkeypatch.setattr(
+        browser, "_pyodide", lambda: {"pyodide-lock.json": b'{"info": {"python": "3"}}'} | NO_PYTHON
+    )
+    monkeypatch.setattr(browser, "GAMES", ())
+    monkeypatch.setattr(browser, "BUILT", (dataclasses.replace(game, script=str(script), tool="sh"),))
+    with pytest.raises(UsageError, match="no compiler here"):
+        browser.write(tmp_path / "site")
+    assert not (tmp_path / "site").exists()
+    monkeypatch.setattr(browser, "BUILT", (game,))
+    monkeypatch.setattr(browser.shutil, "which", lambda tool: None)
+    assert browser.missing() == {game.name: game.install}
+
+
 def test_the_licenses_are_told(site):
     text = (site[0] / "LICENSES.txt").read_text(encoding="utf-8")
     assert f"Pyodide {browser.VERSION}" in text and "Mozilla Public License 2.0" in text
@@ -103,6 +136,13 @@ def test_every_game_gets_a_page(site):
     assert written == {game.name: f"{game.name}/index.html" for game in GAMES}
     for page in written.values():
         assert (folder / page).is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such rights")
+def test_a_web_server_may_read_everything(site):
+    for path in (site[0], *site[0].rglob("*")):
+        wanted = 0o055 if path.is_dir() else 0o044
+        assert path.stat().st_mode & wanted == wanted, path
 
 
 @pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)

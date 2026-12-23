@@ -139,6 +139,9 @@ def _file(shown: Gallery, what: str, name: str, address: str) -> tuple[str, Call
         else:
             data = gallery.picture(shown.tasks[name], shown.of(shown.tasks[name]))
         return f"{what}s/{flat}{SUFFIXES[gallery.kind_of(data)]}", lambda: data
+    if what == "moment":
+        moment = shown.picks[name].picture(shown.attempts[name])
+        return f"moments/{flat}{SUFFIXES[gallery.kind_of(moment)]}", lambda: moment
     if what == "card":
         return f"cards/{flat}.png", lambda: cards.default_card(shown.attempts[name].path)
     if what == "attempt":
@@ -168,6 +171,12 @@ def _attempt(shown: Gallery, name: str, address: str) -> str:
 
 
 def cmd_site(args: argparse.Namespace) -> bool:
+    left_out = {} if args.no_games else browser.missing()
+    for name, needs in left_out.items():
+        note = f"{name} can only be watched on this site: to play it there, install {needs}"
+        if args.every_game:
+            raise UsageError(note)
+        print(note)
     count = write(args.folder, args.url or "", games=not args.no_games)
     size = sum(file.stat().st_size for file in args.folder.rglob("*") if file.is_file())
     print(f"wrote {count} files, {size / 1e6:.0f} MB: open {args.folder / 'index.html'}")
@@ -188,5 +197,6 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     site = commands.add_parser("site", help="write the gallery as plain files, to publish or open from disk")
     site.add_argument("folder", type=Path, help="a new folder")
     site.add_argument("--url", type=_address, help="where it will be, for previews of links")
+    site.add_argument("--every-game", action="store_true", help="stop if a game cannot be made playable")
     site.add_argument("--no-games", action="store_true", help="only to watch; needs no network")
     site.set_defaults(run=cmd_site)
