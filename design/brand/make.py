@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 REPO = Path(__file__).resolve().parents[2]
 MEDIA = REPO / "docs/media"
@@ -112,9 +112,49 @@ def runners() -> list[Sprite]:
         return Sprite(name, art, 1.2, faces_left=faces_left)
 
     return [
-        flock(3), player(0), tree("white_pine"), player(1), flock(2),
-        tree("ginkgo", faces_left=True), player(2), flock(1), player(3),
+        flock(3), player(0), tree("white_pine"), player(1), Sprite("comet", _comet(), 1.15), flock(2),
+        tree("ginkgo", faces_left=True), player(2), flock(1),
+        Sprite("lighthouse", _lighthouse(), 1.35), player(3),
     ]  # fmt: skip
+
+
+def _comet() -> Image.Image:
+    """Perihelion's comet: its white and blue head, with the trail behind it."""
+    glow = Image.new("RGBA", (512, 512))
+    pen = ImageDraw.Draw(glow)
+    for i in range(60):
+        x, radius = 40 + i * 5, 4 + i * 1.1
+        pen.ellipse((x - radius, 330 - radius, x + radius, 330 + radius), fill=(90, 190, 230, 60 + 3 * i))
+    pen.ellipse((230, 220, 450, 440), fill=(70, 110, 200, 170))
+    glow = glow.filter(ImageFilter.GaussianBlur(14))
+    pen = ImageDraw.Draw(glow)
+    for radius, colour in ((78, (70, 110, 200)), (60, (170, 215, 255)), (42, (255, 255, 255))):
+        pen.ellipse((340 - radius, 330 - radius, 340 + radius, 330 + radius), fill=colour)
+    return glow.resize((128, 128), Image.Resampling.LANCZOS)
+
+
+def _lighthouse() -> Image.Image:
+    """Neapholm's lighthouse with its lamp lit: white and red bands, a red cap, a stone foot."""
+    white, red, stone, dark = (250, 246, 236), (208, 70, 58), (135, 135, 140), (30, 34, 44)
+    picture = Image.new("RGBA", (512, 512))
+    ImageDraw.Draw(picture).ellipse((156, 20, 356, 220), fill=(255, 222, 130, 120))
+    picture = picture.filter(ImageFilter.GaussianBlur(22))
+    pen = ImageDraw.Draw(picture)
+    pen.ellipse((150, 400, 362, 476), fill=stone, outline=dark, width=8)
+    half = [72 - 5 * i for i in range(6)]
+    for i, (low, high) in enumerate(pairwise(half)):
+        base, top = 440 - i * 52, 388 - i * 52
+        band = [(256 - low, base), (256 - high, top), (256 + high, top), (256 + low, base)]
+        colour = red if i % 2 else white
+        pen.polygon(band, fill=colour)
+        shaded = (*(int(c * 0.76) for c in colour), 255)
+        pen.polygon([(256 + low // 4, base), (256 + high // 4, top), *band[2:]], fill=shaded)
+    pen.line([(256 - 72, 440), (256 - 47, 180)], fill=dark, width=8)
+    pen.line([(256 + 72, 440), (256 + 47, 180)], fill=dark, width=8)
+    pen.rectangle((194, 168, 318, 186), fill=stone, outline=dark, width=6)
+    pen.rectangle((220, 108, 292, 170), fill=(255, 222, 130), outline=dark, width=8)
+    pen.polygon([(204, 110), (256, 54), (308, 110)], fill=red, outline=dark, width=8)
+    return picture.resize((128, 128), Image.Resampling.LANCZOS)
 
 
 def _poses(sheet: Image.Image, cell: int) -> Image.Image:
@@ -132,7 +172,7 @@ def _tinted(image: Image.Image, tint: tuple[int, int, int] | None) -> Image.Imag
 
 def _data_url(image: Image.Image) -> str:
     out = io.BytesIO()
-    image.quantize(32, method=Image.Quantize.FASTOCTREE).save(out, "PNG", optimize=True)
+    image.quantize(64, method=Image.Quantize.FASTOCTREE).save(out, "PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
