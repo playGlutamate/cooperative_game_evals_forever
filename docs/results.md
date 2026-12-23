@@ -16,6 +16,7 @@ For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
 | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
 | [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level) | Design a level whose shortest win is as long as possible. 300 moves pass | Not run yet | Not run yet |
 | [`predict_the_board`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself | Not run yet | Not run yet |
+| [`port_to_gba`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/port_to_gba) | Turn the Python game into a Game Boy Advance cartridge that plays the same, on levels it has not seen | Not run yet | Not run yet |
 
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 

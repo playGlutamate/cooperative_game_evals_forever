@@ -12,6 +12,7 @@ from pathlib import Path
 from socketserver import TCPServer
 
 from core import (
+    cards,
     chart,
     doctor,
     gallery,
@@ -215,6 +216,7 @@ def main() -> int:
     charting.set_defaults(run=cmd_chart)
 
     replay.add_commands(commands)
+    cards.add_commands(commands)
     rollouts.add_commands(commands)
 
     args = parser.parse_args()
