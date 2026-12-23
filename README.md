@@ -78,12 +78,13 @@ trained on:
 
 These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
-| Task | What the agent must do |
-|---|---|
-| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts |
-| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds |
-| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds |
-| [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken |
+| Task | What the agent must do | |
+|---|---|---|
+| [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="docs/media/tasks/first_night.jpg" width="240" alt="A keeper sits in a closed hole at night while two husks search above"> |
+| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 10 of 20 hidden worlds | <img src="docs/media/tasks/build_the_bot.jpg" width="240" alt="Six different floating islands"> |
+| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 16 of 20 hidden worlds | <img src="docs/media/tasks/fix_the_bot.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
+| [`where_was_this`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="docs/media/tasks/where_was_this.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
+| [`what_went_wrong`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="docs/media/tasks/what_went_wrong.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
 
 No model has been run on these tasks yet.
 
@@ -152,11 +153,11 @@ season, and cards bloom in theirs. Over 200 woods a random player and a greedy o
 ([how we measured](playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
 run on its tasks yet.
 
-| Task | What the agent must do |
-|---|---|
-| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts |
-| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line |
-| [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it |
+| Task | What the agent must do | |
+|---|---|---|
+| [`through_the_wood`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts | <img src="docs/media/tasks/through_the_wood.jpg" width="240" alt="A map of twenty floors with many paths"> |
+| [`best_line`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line | <img src="docs/media/tasks/best_line.jpg" width="240" alt="A walker faces the Hollow Stag with five cards in hand"> |
+| [`two_walkers`](playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it | <img src="docs/media/tasks/two_walkers.jpg" width="240" alt="Two players side by side, each with their own hand and a short message"> |
 
 ## Reading these results
 
