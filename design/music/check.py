@@ -111,7 +111,7 @@ def report(path: Path, hits: list[float], tolerance: float) -> list[str]:
 
 
 def main() -> None:
-    cuts = [bar * BAR for bar in (0, 2, 2.5, 4.5, 5, 7, 7.5, 10.5, 12.5, 13, 15)]
+    cuts = [bar * BAR for bar in (0, 2, 2.125, 2.5, 4.5, 5, 7, 7.5, 10.5, 12.5, 13, 15)]
     beats = [bar * BAR + beat * BEAT for bar in (13, 14) for beat in range(4)]
     cues = json.loads((HERE / "cues.json").read_text())
     marks = [c["time"] for c in cues if c["sound"] in {"fail", "passed", "slam"}]
