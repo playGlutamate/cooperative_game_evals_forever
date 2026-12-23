@@ -11,6 +11,9 @@ The verifier runs `judge.cpp`, which searches every reachable position, so the s
 it. It then plays the win on the real game and saves it as `replay.json`. The agent has the same judge. The metrics give
 `moves` and the winning `solution`. The reference solution came from a plain hill climb.
 
+The records are public, so a model that has seen this repository could hand one in. Compare a submitted level with
+`records/` before you trust a pass.
+
 ## Beat the record
 
 People and programs are both welcome. The best levels so far are in [`records/`](records), named by their number of
