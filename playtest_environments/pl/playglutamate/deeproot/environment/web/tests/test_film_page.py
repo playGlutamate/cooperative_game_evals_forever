@@ -160,3 +160,12 @@ def test_every_name_in_the_game_has_a_look_of_its_own():
 def test_other_files_are_refused():
     with pytest.raises(ValueError, match="not a Deeproot film"):
         load("film_page").build_page(b'{"schema": "cge-replay/1"}')
+
+
+def test_the_learning_page_has_all_that_the_director_asks_of_a_clock():
+    """`learn.js` stands in for the timeline. What it lacks only shows once a browser opens the page."""
+    code = {name: (WEB / "src" / f"{name}.js").read_text() for name in ("director", "player", "learn")}
+    asked = set(re.findall(r"\btimeline\.(\w+)", code["director"] + code["player"]))
+    [given] = re.findall(r"this\.timeline = \{(.+)\};", code["learn"])
+    assert "frame" in asked
+    assert asked <= set(re.findall(r"(\w+):", given))

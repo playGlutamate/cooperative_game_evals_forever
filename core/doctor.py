@@ -81,7 +81,8 @@ def _unset_game(name: str, file: Path, problem: str) -> Need:
     return Need(name, ok=False, detail="needs a one-time setup", fix=script + needs, optional=True)
 
 
-def _games() -> list[Need]:
+def game_needs() -> list[Need]:
+    """One for each game, called `game <folder>`: whether it runs here, or the command that makes it run."""
     needs: list[Need] = []
     for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
         name = f"game {file.parent.parent.name}"
@@ -145,7 +146,7 @@ def _login() -> Need:
 
 def _play_needs() -> list[Need]:
     base = [_python(), _package("pillow", "PIL")]
-    return [*base, *_games()] if all(n.ok for n in base) else base
+    return [*base, *game_needs()] if all(n.ok for n in base) else base
 
 
 def _model_count(reply: JsonObject) -> str:

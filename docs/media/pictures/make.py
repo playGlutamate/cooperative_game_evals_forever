@@ -1,6 +1,8 @@
-"""Draw one small picture for each task of Deeproot and Wickerwood, with the games' own pages.
+"""Draw a small picture for each task of Deeproot and Wickerwood, and a poster for each game.
 
-uv run python docs/media/tasks/make.py [task ...]    # needs Node with Playwright
+uv run python docs/media/pictures/make.py [name ...]    # needs Node with Playwright
+
+They go to `<task>/picture.jpg` and `<game>/poster.jpg`, where `core.cli gallery` finds them.
 
 Everything shown is real: the task's own data, its reference solution, or a run of the bot that it is about.
 """
@@ -36,8 +38,10 @@ def calls(task: Path) -> list[Json]:
     return solution
 
 
-def save(picture: Image.Image, task: str) -> None:
-    picture.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS).save(HERE / f"{task}.jpg", quality=80)
+def save(picture: Image.Image, name: str) -> None:
+    [task] = GAMES.glob(f"*/derived_tasks/{name}")
+    small = picture.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
+    small.save(task / "picture.jpg", quality=80)
 
 
 def grid(files: list[Path], across: int) -> Image.Image:
@@ -195,15 +199,65 @@ TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wron
          best_line, two_walkers]  # fmt: skip
 
 
+def deeproot(folder: Path) -> Image.Image:
+    """The end of the first film: the tree blooms."""
+    film = json.loads((ROOT / "environment" / "films" / "first_win.json").read_text("utf-8"))
+    script = "deeproot.seek(deeproot.timeline.length - 4); deeproot.draw(1)"
+    return Image.open(shoot(film_page(film), folder / "tree.png", "still&sharp&motion&bare", script))
+
+
+def wickerwood(folder: Path) -> Image.Image:
+    """The last fight of the first film."""
+    page = module(WOOD / "environment" / "web", "walk_page")
+    film = page.read_walk((WOOD / "environment" / "films" / "first_walk.json.gz").read_bytes())
+    at = next(n for n, view in enumerate(film["views"]) if view["fight"] and view["floor"] == 20)
+    html = page.build_page(json.dumps(film).encode())
+    return Image.open(shoot(html, folder / "fight.png", f"at={at}", "", (1160, 725)))
+
+
+def carrot_count_sheep_level_1(folder: Path) -> Image.Image:
+    """The level, drawn by the game, on its own background."""
+    from core.probes import load_environment
+
+    game = load_environment(GAMES / "carrot_count_sheep_level_1" / "environment")
+    game.reset()
+    (folder / "level.png").write_bytes(game.render_png())
+    level = Image.open(folder / "level.png").convert("RGB")
+    scale = max(1, 600 // level.height)
+    level = level.resize((level.width * scale, level.height * scale), Image.Resampling.NEAREST)
+    sheet = Image.new("RGB", (level.height * 8 // 5, level.height), level.getpixel((2, level.height // 2)))
+    sheet.paste(level, ((sheet.width - level.width) // 2, 0))
+    return sheet
+
+
+def dendrology_battle(folder: Path) -> Image.Image:
+    """The battle in the middle of the match that Opus won with the state in view."""
+    runs = GAMES / "dendrology_battle" / "derived_tasks" / "play_with_state" / "rollouts" / "claude-opus-5-6"
+    frames = sorted(p for p in runs.glob("*/frames/*.png") if "_" not in p.stem)
+    screen = Image.open(frames[len(frames) // 2]).convert("RGB")
+    big = screen.resize((screen.width * 4, screen.height * 4), Image.Resampling.NEAREST)
+    high = big.width * 5 // 8
+    return big.crop((0, big.height - high, big.width, big.height))
+
+
+POSTERS = [deeproot, wickerwood, carrot_count_sheep_level_1, dendrology_battle]
+
+
 def main() -> None:
     shared = ROOT / "derived_tasks" / "first_night" / "task" / "shared"
     sys.path[:0] = [str(p) for p in (REPOSITORY, ROOT / "environment", WOOD / "environment", shared)]
-    wanted = sys.argv[1:] or [task.__name__ for task in TASKS]
+    wanted = sys.argv[1:] or [task.__name__ for task in (*TASKS, *POSTERS)]
     for task in TASKS:
         if task.__name__ in wanted:
             with tempfile.TemporaryDirectory() as folder:
                 save(task(Path(folder)), task.__name__)
             print(task.__name__)
+    for game in POSTERS:
+        if game.__name__ in wanted:
+            with tempfile.TemporaryDirectory() as folder:
+                poster = game(Path(folder)).convert("RGB").resize((1000, 625), Image.Resampling.LANCZOS)
+            poster.save(GAMES / game.__name__ / "poster.jpg", quality=84, optimize=True)
+            print(game.__name__)
 
 
 if __name__ == "__main__":
