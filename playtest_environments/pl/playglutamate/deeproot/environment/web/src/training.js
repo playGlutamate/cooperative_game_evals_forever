@@ -251,8 +251,11 @@ class Page {
     $("test").hidden = !test;
     if (test) {
       const { untrained, by_hand, shipped } = test.others, [a, b] = [test.low, test.high].map((v) => Math.round(v * 100));
-      const known = untrained === undefined ? "" : ` On the same worlds: ${untrained} before training, ${by_hand} with a fight written by hand, ${shipped} for our bot that trained for longer.`;
-      $("test").replaceChildren(make("strong", { textContent: `Last test: ${test.wins} of ${test.games} new worlds won` }), make("p", { textContent: `Over many more worlds: ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
+      // The three known bots all have a plan written by hand. Beside a bot that learns its plan, that has to be said.
+      const known = untrained === undefined ? "" : way ? ` On the same worlds, bots with a plan written by hand won ${untrained} with an untrained fight, ${by_hand} with a fight written by hand, and ${shipped} after training.`
+        : ` On the same worlds: ${untrained} before training, ${by_hand} with a fight written by hand, ${shipped} for our bot that trained for longer.`;
+      const title = way ? `Last test: ${test.mean_milestones.toFixed(1)} of 9 milestones, ${test.wins} of ${test.games} new worlds won` : `Last test: ${test.wins} of ${test.games} new worlds won`;
+      $("test").replaceChildren(make("strong", { textContent: title }), make("p", { textContent: `Over many more worlds it would win ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
     }
   }
 

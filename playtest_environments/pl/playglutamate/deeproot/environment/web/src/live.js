@@ -99,7 +99,7 @@ class Live extends Player {
     this.craft = make("section", { id: "craft", hidden: true });
     const card = (id, title, rows) => make("div", { id }, make("h2", { textContent: title }), make("dl", {}, ...rows.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])));
     this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("keys", "Time stands still until you act", matchMedia("(pointer: coarse)").matches ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
-      this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner)));
+      make("div", { className: "actions" }, this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner))));
     this.pairing.id = "pairing";
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
     document.body.append(this.goal, this.say, this.craft, this.help, this.end);
