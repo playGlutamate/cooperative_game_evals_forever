@@ -3,6 +3,8 @@
 import difflib
 from collections.abc import Sequence
 
+FEW = 12  # names that still fit into a message
+
 
 class InfraError(RuntimeError):
     """The harness failed, not the agent. Such runs are never scored."""
@@ -18,4 +20,8 @@ def suggest(name: str, shown: Sequence[str], known: Sequence[str] = ()) -> str:
     near = [k for k in everything if name and name in k][:5] or difflib.get_close_matches(
         name, everything, n=3
     )
-    return f"Did you mean {' or '.join(near)}?" if near else f"There is: {', '.join(shown)}."
+    if near:
+        return f"Did you mean {' or '.join(near)}?"
+    if len(shown) > FEW:
+        return f"There are {len(shown)}: `uv run python -m core.cli list` shows them."
+    return f"There is: {', '.join(shown)}."

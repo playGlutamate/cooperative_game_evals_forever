@@ -4,6 +4,7 @@ import base64
 import gzip
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,7 +59,7 @@ SMALL = {"width": 80, "height": 50}
 
 
 @pytest.fixture
-def score(verify, monkeypatch):
+def score(verify, monkeypatch, tmp_path):
     """Runs `make(world)` as the painter. `started` counts the processes there would have been."""
 
     def run(make, world=None, cameras=None):
@@ -82,6 +83,7 @@ def score(verify, monkeypatch):
                 return base64.b64encode(self.draw(json.loads(question)))
 
         monkeypatch.setattr(verify, "Program", Program)
+        monkeypatch.setattr(verify, "VERDICT", tmp_path)
         whole, places = WORLDS[2]
         shares, problems = verify.draw_world(world or whole, cameras or [p | SMALL for p in places])
         return shares, problems, len(started)
@@ -225,3 +227,31 @@ def test_the_agent_gets_neither_the_rule_in_code_nor_the_hidden_worlds():
     assert copied == [base + "blocks.json", base + "examples/", base + "painter/"]
     shown = {json.dumps(world) for world, _ in WORLDS[:2]}
     assert not shown & {json.dumps(world) for world, _ in WORLDS[2:]}
+
+
+def test_what_was_drawn_is_kept_as_it_was(verify, score, tmp_path):
+    world, places = WORLDS[2]
+    truth = Painter(world)
+    noise = np.random.default_rng(1).integers(0, 255, (400, 640, 3), np.uint8)
+    answers = [truth.draw(places[0] | SMALL).tobytes(), b"too short"]
+    score(lambda _: lambda camera: answers.pop(0), cameras=[p | SMALL for p in places[:2]])
+    kept = sorted((tmp_path / "shown").iterdir())
+    assert [file.name for file in kept] == ["picture_01.png"]
+    with Image.open(kept[0]) as image:
+        assert np.array_equal(np.asarray(image), truth.draw(places[0] | SMALL))
+    # A picture that hardly packs is kept at half its size.
+    verify.keep(verify.base64.b64encode(noise.tobytes()), noise.shape, 7)
+    with Image.open(tmp_path / "shown" / "picture_07.png") as image:
+        assert np.array_equal(np.asarray(image), noise[::2, ::2])
+
+
+def test_a_painter_that_closes_its_pipes_and_runs_on_only_loses(verify):
+    """The process that ends too late used to stop the grader itself."""
+
+    class Undead:
+        def wait(self, seconds):
+            raise subprocess.TimeoutExpired("painter", seconds)
+
+    program = object.__new__(verify.Program)
+    program._process = Undead()
+    assert "went on running" in program._last_words()

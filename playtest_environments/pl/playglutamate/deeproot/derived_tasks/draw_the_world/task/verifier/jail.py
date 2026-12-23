@@ -24,7 +24,7 @@ MEMORY = 640 * 1024 * 1024
 MAX_FILES = 100
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ANSWER = 1024 * 1024
-ERRORS_KEPT = 64 * 1024
+MOST_PRINTED = 64 * 1024 * 1024  # an honest painter may print a lot while it works
 ENVIRONMENT = {
     "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0",
     # NumPy must not try to start threads, because the painter may not have any.
@@ -70,7 +70,7 @@ def _enter() -> None:
     os.chdir("/painter")
     for limit, value in (
         (resource.RLIMIT_AS, MEMORY),
-        (resource.RLIMIT_FSIZE, ERRORS_KEPT),
+        (resource.RLIMIT_FSIZE, MOST_PRINTED),
         (resource.RLIMIT_NPROC, 1),
         (resource.RLIMIT_CORE, 0),
     ):
@@ -134,7 +134,10 @@ class Program:
         return line
 
     def _last_words(self) -> str:
-        self._process.wait(5)
+        try:
+            self._process.wait(5)
+        except subprocess.TimeoutExpired:
+            return "it closed its pipes and went on running"
         self._errors.seek(max(0, self._errors.seek(0, os.SEEK_END) - 300))
         lines = self._errors.read().decode(errors="replace").strip().splitlines()
         return f"it stopped: {lines[-1][:200] if lines else self._process.returncode}"
