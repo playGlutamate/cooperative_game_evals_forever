@@ -34,6 +34,12 @@ async function beginLive() {
 const packed = $("film");
 if ($("live")) beginLive();
 else if ($("pairs")) begin(chosenPair).then(offerPairs);
+else if (attempt) begin(async () => {
+  const film = await unpackFilm(packed.textContent);
+  film.json.by = attempt.who;
+  film.json.ending = [attempt.task.replaceAll("_", " "), attempt.passed ? "Passed" : "Not passed", attempt.summary];
+  return film;
+}).then(() => window.deeproot && besideTheFilm(window.deeproot));
 else if (packed) begin(() => unpackFilm(packed.textContent));
 else {
   $("empty").hidden = false; $("opening").hidden = true;

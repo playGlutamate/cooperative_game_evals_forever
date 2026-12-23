@@ -7,6 +7,7 @@ Pick the way in that suits you:
 | Play, and say what confused you | [Playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code |
 | Design a level in a text file | [Community levels](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), no code |
 | Do something small | [First contributions](docs/first-contributions.md) |
+| Write a bot that plays a game | [Your first bot](docs/first-bot.md) |
 | Report a problem | [Bug report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) |
 | Test an idea before you build it | [Propose a game or a task](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml) |
 | Add your game | The next section |
@@ -29,7 +30,7 @@ up](docs/first-game.md) builds one from an empty folder, with every file on the 
    `environment.toml`, and `core.cli doctor` tells people to run it.
 3. Change the task to fit. For more tasks, run `new <your github name>/<your game>/<task>`. See [authoring
    tasks](docs/authoring-tasks.md).
-4. Run the checks, then open a pull request.
+4. Run the checks, then open a pull request. Never done that? [Here is how](docs/first-contributions.md#how-to-send-a-change).
 
 ```bash
 uv sync --all-extras
