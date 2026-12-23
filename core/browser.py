@@ -114,7 +114,7 @@ GAMES = (
         add="docs/first-contributions.md#a-little-code-a-game",
     ),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
-    BrowserGame("perihelion", "perihelion.server", "GameServer", ("api/state",)),
+    BrowserGame("perihelion", "perihelion_page", "PageServer", ("api/state",), ("page", "environment")),
     BrowserGame(
         "wickerwood", "server", "WoodServer", ("api/view", "api/book"), ("environment/web", "environment")
     ),
