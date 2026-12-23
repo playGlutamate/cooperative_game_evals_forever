@@ -38,8 +38,6 @@ jobs:
       - run: uv run python -m core.cli play wickerwood --moves "1,1,1"
       - run: uv run python -m core.cli replay --gif four_carrots.local.gif
       - run: uv run python -m core.cli replay deeproot --html deeproot.local.html
-      # Fails if the line ends of any task were changed, because its attempts would not match it any more.
-      - run: uv run python -m core.cli validate
       - run: uv run pytest -n auto tests
       - run: uv run pytest -n auto playtest_environments/pl/playglutamate/wickerwood playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment
   tasks:

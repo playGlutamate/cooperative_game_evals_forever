@@ -10,6 +10,7 @@ import pytest
 from core import cli, doctor, play, replay
 from core.containers import InfraError
 from core.doctor import Need
+from core.rollouts import load_catalog
 from core.tasks import REPO, UsageError
 
 BUSY_PORT = 45871
@@ -256,3 +257,11 @@ def test_doctor_warns_of_a_long_folder_on_windows_only():
 
 def test_git_keeps_the_line_ends_that_task_hashes_are_made_of():
     assert (REPO / ".gitattributes").read_text("utf-8") == "* text=auto eol=lf\n"
+
+
+def test_posted_attempts_match_their_tasks_on_this_machine():
+    """They do not if Git has changed the line ends of the tasks, as it does on Windows without our settings."""
+    catalog = load_catalog()
+    versions = {t.id: t.version for t in catalog.tasks}
+    same = [r for r in catalog.rollouts if r.record.task_version == versions[r.record.task]]
+    assert same and all(r.current for r in same)
