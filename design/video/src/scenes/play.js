@@ -162,7 +162,7 @@ export default {
         lost(ctx, t - LOSS);
       }
       if (n && n < WIN) caption(ctx, [["CLICK ", COLOR.paper], [String(n), COLOR.hot]], 96, 975, 96);
-      stamp(ctx, t - WON, { x: 500, y: 390, passed: true, note: "ONLY TOOK 41 CLICKS", scale: 1.15 });
+      stamp(ctx, t - WON, { x: 500, y: 390, passed: true, note: "41 CLICKS", scale: 1.15 });
       if (t >= WON) playtestNote(ctx);
     }
     chapter(ctx, t, 1, "PLAY IT");
