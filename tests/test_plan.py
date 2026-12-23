@@ -125,3 +125,16 @@ def test_the_workflow_asks_for_what_the_plan_says():
     used = set(re.findall(r"needs\.plan\.outputs\.(\w+)", WORKFLOW))
     offered = set(re.findall(r"steps\.plan\.outputs\.(\w+)", WORKFLOW))
     assert used == offered == set(Plan.__dataclass_fields__)
+
+
+def test_a_linked_game_is_fetched_where_it_is_checked():
+    """Without its files, the plan would find no task in it, and the other two jobs nothing to test."""
+    jobs = dict(re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\s*\n|  #.*\n)+)", WORKFLOW, re.MULTILINE))
+    for name in ("plan", "quick", "tasks"):
+        assert "submodules: true" in jobs[name], name
+
+
+def test_the_site_checks_no_task():
+    for file in ("core/site.py", "core/site_page/shim.js", "core/browser.py", ".github/workflows/site.yml"):
+        plan = make_plan([file])
+        assert not (plan.tasks or plan.slow or plan.browser), file

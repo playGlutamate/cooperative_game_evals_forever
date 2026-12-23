@@ -98,6 +98,14 @@ class World {
     }
   }
 
+  // Another world of the same game, in the place of this one: the same size and the same blocks to choose from.
+  become(film) {
+    this.film = film;
+    this.cutAway(null);
+    this.#hangUnderside();
+    this.load(film.start);
+  }
+
   load(blocks) {
     const { X, Y, Z } = this;
     for (let y = 0; y < Y; y++) for (let z = 0; z < Z; z++) {

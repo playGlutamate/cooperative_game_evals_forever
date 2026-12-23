@@ -51,6 +51,7 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 | Request | Answer |
 |---|---|
 | `GET /api/state` | The whole film so far, the rules the page needs, and the news |
+| `GET /api/film` | The page of the film so far, the same as `/film` |
 | `POST /api/step` with `{"name": "move", "args": {"dir": "east"}}` | The new frame, and the news |
 | `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
 | `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
@@ -96,8 +97,8 @@ refused. The page works out from the films until which step the bots do exactly 
 
 ## Watch an attempt
 
-`core.cli replay <folder of a rollout>` shows an attempt at `first_night`, `down_to_the_roots`, `build_the_bot`, `fix_the_bot` or
-`two_bots_one_world` in this player. Beside the film stand the result and each call with its answer, or how every game of the bot
+`core.cli replay <folder of a rollout>` shows an attempt at `first_night`, `down_to_the_roots`, `build_the_bot`, `fix_the_bot`,
+`night_bot` or `two_bots_one_world` in this player. Beside the film stand the result and each call with its answer, or how every game of the bot
 went. A click on a call goes to its first step; `N` and `P` go to the next and the previous call.
 
 `attempt_page.py` makes these pages for the tasks' `watch/page.py`. It plays the recorded actions again and makes every call of the
