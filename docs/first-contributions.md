@@ -2,7 +2,10 @@
 
 Small jobs with a clear end. You do not need permission: pick one and open a pull request. If it will take more than an
 evening, open an issue first so that nobody else does the same. If a job is done, delete it from this page in the same
-pull request.
+pull request. New to that? [How to send a change](#how-to-send-a-change) is at the end.
+
+For every job here, plain `uv sync` is enough. `uv sync --all-extras` downloads about three times as much, for running models
+and for `mypy`. You can leave `mypy` to our automatic checks.
 
 ## No code
 
@@ -70,3 +73,33 @@ out, and they are the best part.
 
 One level is enough, and it lives in your own folder. [Put your first game up](first-game.md) shows every step. To test
 the idea first, [propose it](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml).
+
+## How to send a change
+
+You cannot push to this repository, so you work in a copy of your own and ask us to take the change. For a single text file,
+such as a level, [the browser is enough](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md#share-it). For anything else:
+
+1. [Fork the repository](https://github.com/playGlutamate/cooperative_game_evals_forever/fork), which makes your copy on GitHub.
+2. Get the copy, and start a branch:
+
+   ```bash
+   git clone https://github.com/<your github name>/cooperative_game_evals_forever
+   cd cooperative_game_evals_forever
+   git switch -c my-change
+   ```
+
+   Did you clone ours already? Keep it, and point it at your fork instead:
+   `git remote set-url origin https://github.com/<your github name>/cooperative_game_evals_forever`
+
+3. Make the change, and run the [checks](../CONTRIBUTING.md#add-your-game) you can.
+4. Send it:
+
+   ```bash
+   git add -A
+   git commit -m "Say what changed"
+   git push -u origin my-change
+   ```
+
+   Git prints a link. Open it and press **Create pull request**. Look through the list of files there: only yours should be in it.
+
+It does not have to be finished or perfect. Say what you are unsure about, and somebody will help.
