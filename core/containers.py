@@ -12,6 +12,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
+from core.errors import InfraError
 from core.tasks import REPO, Task
 from interfaces import ToolCall, ToolResult, ToolSpec
 from interfaces.serialization import JsonObject, canonical_json
@@ -29,10 +30,6 @@ test -f "$1" || test -d "$1" || exit 1
 test -z "$(find "$1/" -mindepth "$2" -print -quit 2>/dev/null)" || exit 1
 test "$(du -sb "$1" | cut -f1)" -le "$3"
 """
-
-
-class InfraError(RuntimeError):
-    """The harness failed, not the agent. Such runs are never scored."""
 
 
 def docker(*args: str, timeout: float = 120) -> subprocess.CompletedProcess[bytes]:
