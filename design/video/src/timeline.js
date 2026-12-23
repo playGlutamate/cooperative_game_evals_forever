@@ -6,27 +6,36 @@ export const BPM = 128;
 export const BEAT = 60 / BPM;
 export const BAR = 4 * BEAT;
 
-const bars = [
+/** The timing of a film from its scenes, `[id, bars]` in order. */
+export function plan(bars) {
+  let at = 0;
+  const SCENES = bars.map(([id, count]) => {
+    const scene = { id, start: at * BAR, duration: count * BAR, bars: count };
+    at += count;
+    return scene;
+  });
+  const DURATION = at * BAR;
+  // Moments the sound must hit, in seconds from the start of the film. Scenes add theirs here.
+  const CUES = SCENES.map(({ id, start }) => ({ time: start, name: `cut:${id}` }));
+  return { BPM, BEAT, BAR, FPS, DURATION, SCENES, CUES };
+}
+
+/** Prints a plan as JSON when its module, given by `import.meta.url`, is what Node was asked to run. */
+export function print(url, film) {
+  if (typeof process === "undefined" || !process.argv?.[1]) return;
+  if (decodeURI(url).endsWith(process.argv[1].replaceAll("\\", "/"))) console.log(JSON.stringify(film, null, 2));
+}
+
+/** The Carrot Count Sheep trailer. */
+export const CARROT = plan([
   ["hook", 2.5],
   ["play", 2.5],
   ["multiview", 2.5],
   ["multiplayer", 3],
   ["holes", 2.5],
   ["finale", 3],
-];
-
-let at = 0;
-export const SCENES = bars.map(([id, count]) => {
-  const scene = { id, start: at * BAR, duration: count * BAR, bars: count };
-  at += count;
-  return scene;
-});
-export const DURATION = at * BAR;
+]);
+export const { SCENES, DURATION, CUES } = CARROT;
 export const FRAMES = Math.round(DURATION * FPS);
 
-// Moments the sound must hit, in seconds from the start of the film. Scenes add theirs here.
-export const CUES = SCENES.map(({ id, start }) => ({ time: start, name: `cut:${id}` }));
-
-if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("timeline.js")) {
-  console.log(JSON.stringify({ BPM, BEAT, BAR, FPS, DURATION, SCENES, CUES }, null, 2));
-}
+print(import.meta.url, CARROT);

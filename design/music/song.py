@@ -60,11 +60,12 @@ def swung(step: float) -> float:
 class Tracks:
     """One stereo buffer per instrument, plus the kick times that drive the sidechain."""
 
+    length: int = LENGTH
     buses: dict[str, Audio] = field(default_factory=dict)
     kicks: list[float] = field(default_factory=list)
 
     def put(self, name: str, sound: Audio, bar: float, step: float = 0, gain: float = 1.0) -> None:
-        bus = self.buses.setdefault(name, np.zeros((LENGTH, 2)))
+        bus = self.buses.setdefault(name, np.zeros((self.length, 2)))
         add(bus, sound, bar * BAR + swung(step) * STEP, gain)
 
     def kick(self, bar: float, steps: list[float], gain: float = 1.0) -> None:
@@ -73,10 +74,14 @@ class Tracks:
             self.kicks.append(bar * BAR + swung(step) * STEP)
 
 
-def comp(tr: Tracks, bar: float, chord: str, hits: list[tuple[float, float]], gain: float = 1.0) -> None:
-    """Electric piano. Each hit is (step, length); the notes are rolled by a few milliseconds, like a hand."""
+def comp(
+    tr: Tracks, bar: float, chord: str | tuple[int, ...], hits: list[tuple[float, float]], gain: float = 1.0
+) -> None:
+    """Electric piano. `chord` is a name from CHORDS or the notes themselves. Each hit is (step, length); the
+    notes are rolled by a few milliseconds, like a hand."""
+    notes = CHORDS[chord] if isinstance(chord, str) else chord
     for n, (step, length) in enumerate(hits):
-        for i, pitch in enumerate(CHORDS[chord]):
+        for i, pitch in enumerate(notes):
             sound = keys(pitch, length * STEP - 0.004 * i, touch=0.75 if n == 0 else 0.5)
             silent = np.zeros((samples(0.004 * i), 2))
             tr.put("keys", np.concatenate([silent, sound]), bar, step, gain * (0.5 if n == 0 else 0.38))
@@ -336,28 +341,46 @@ SILENCES = (
 big drop, when the player loses, after "Sorry team", and while the sheep hangs over the hole."""
 
 
-def sidechain(kicks: list[float], release: float = 0.2) -> Audio:
+@dataclass(frozen=True)
+class Score:
+    """What makes one film's music: its scenes in order, and the moves that `render` makes over them."""
+
+    scenes: dict[str, tuple[Callable[[Tracks, float], None], float]]
+    ride_db: dict[float, float]
+    muffle: tuple[tuple[float, float, float, float], ...]
+    silences: tuple[tuple[float, float], ...]
+
+    @property
+    def length(self) -> int:
+        return samples(sum(bars for _, bars in self.scenes.values()) * BAR)
+
+
+CARROT = Score(SCENES, RIDE_DB, MUFFLE, SILENCES)
+
+
+def sidechain(kicks: list[float], length: int, release: float = 0.2) -> Audio:
     """1 where the kick hits, easing to 0. Multiply by a depth to duck."""
-    curve = np.zeros(LENGTH)
+    curve = np.zeros(length)
     shape = np.clip(1 - clock(release) / release, 0, 1) ** 1.6
     for time in kicks:
         at = samples(time)
-        end = min(LENGTH, at + len(shape))
+        end = min(length, at + len(shape))
         curve[at:end] = np.maximum(curve[at:end], shape[: end - at])
     return np.asarray(ndimage.uniform_filter1d(curve, samples(0.004)))
 
 
-def render(scenes: list[tuple[str, float]]) -> Audio:
+def render(scenes: list[tuple[str, float]], score: Score = CARROT) -> Audio:
     """`scenes` is (id, bars) in film order."""
-    if scenes != [(name, bars) for name, (_, bars) in SCENES.items()]:
-        raise ValueError(f"The timeline changed to {scenes}. Rearrange SCENES in song.py to match.")
-    tracks, start = Tracks(), 0.0
-    for compose, bars in SCENES.values():
+    if scenes != [(name, bars) for name, (_, bars) in score.scenes.items()]:
+        raise ValueError(f"The timeline changed to {scenes}. Rearrange the scenes of its song to match.")
+    length = score.length
+    tracks, start = Tracks(length), 0.0
+    for compose, bars in score.scenes.values():
         compose(tracks, start)
         start += bars
 
-    pump = sidechain(tracks.kicks)[:, None]
-    drums, band, room, echo = (np.zeros((LENGTH, 2)) for _ in range(4))
+    pump = sidechain(tracks.kicks, length)[:, None]
+    drums, band, room, echo = (np.zeros((length, 2)) for _ in range(4))
     for name, audio in tracks.buses.items():
         audio = audio * LEVELS[name] * (1 - DUCK.get(name, 0) * pump)
         if name in DRUMS:
@@ -374,19 +397,19 @@ def render(scenes: list[tuple[str, float]]) -> Audio:
         np.tanh(0.9 * (band + (reverb(room, 1.4) + 0.7 * ping_pong(echo, 3 * STEP)) * (1 - 0.3 * pump))) / 0.9
     )
     mix = drums + band
-    cutoff = np.full(LENGTH, np.log(18_000))
-    for begin, end, low, high in MUFFLE:
+    cutoff = np.full(length, np.log(18_000))
+    for begin, end, low, high in score.muffle:
         part = slice(samples(begin * BAR), samples(end * BAR))
         cutoff[part] = np.linspace(np.log(low), np.log(high), part.stop - part.start)
     mix = sweep(mix, np.exp(ndimage.uniform_filter1d(cutoff, samples(0.01))), steps=12)
 
-    gain = np.ones(LENGTH)
-    for bar, level in RIDE_DB.items():
+    gain = np.ones(length)
+    for bar, level in score.ride_db.items():
         gain[samples(bar * BAR) :] = 10 ** (level / 20)
     gain = ndimage.uniform_filter1d(gain, samples(0.01))
     ramp = samples(0.012)
-    for off, on in SILENCES:
+    for off, on in score.silences:
         at = samples(off)
         gain[at - ramp : at] *= np.linspace(1, 0, ramp)
         gain[at : samples(on)] = 0
-    return mix * gain[:, None] + VINYL * vinyl(LENGTH / SR)
+    return mix * gain[:, None] + VINYL * vinyl(length / SR)

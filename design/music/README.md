@@ -16,6 +16,7 @@ It needs Node to read the timeline. Both files are 48 kHz, 24-bit stereo at -15 
 |---|---|
 | `song.py` | The tune, the chords, one function per scene, and the mix levels |
 | `cues.json` | When each sound effect plays |
+| `films.py` | Which timeline, song and cues make a film, and where `check.py` expects its hits. `--film` picks one |
 | `sfx.py` | The sound effects |
 | `voices.py`, `drums.py` | The instruments: keys, mallet, bass, pad, chimes, vinyl; the kit |
 | `synth.py` | Oscillators, filters, tape, reverb |

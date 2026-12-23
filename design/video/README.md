@@ -10,6 +10,8 @@ node render.mjs --sheet 2                    # contact sheet, 2 frames a second
 node render.mjs --logo                       # out/logo.png, the logo on a transparent background
 ```
 
+`--film <name>` picks one of the films in `src/films.js`. The Carrot Count Sheep trailer is the default.
+
 Six browsers draw the frames side by side (`--workers` changes that) and one encoder joins them in order, so the
 full film takes well under a minute. `--raw` leaves out the finishing pass described below. Audio is added once, over
 the whole film.
