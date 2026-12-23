@@ -23,8 +23,7 @@ class Film {
     if (!json.frames?.length) throw new Error("This film has no frames");
     this.json = json;
     this.frames = json.frames;
-    // The film counts yaw clockwise from north (-z). Here every body is modelled looking along +z.
-    for (const { player, mobs = [] } of this.frames) for (const body of [player, ...mobs]) body.yaw = (540 - (body.yaw ?? 0)) % 360;
+    this.frames.forEach((frame) => Film.#turnBodies(frame));
     this.count = json.frames.length;
     this.size = json.size;
     this.palette = json.palette;
@@ -42,37 +41,45 @@ class Film {
 
   // Everything that needs the whole film once: snapshots for seeking, inventories, events and distance walked.
   #walkThrough() {
-    const blocks = this.start.slice();
-    this.snapshots = [];
-    this.inventories = new Array(this.count);
-    this.events = [];
-    this.walked = new Float32Array(this.count);
-    let inventory = {}, walked = 0;
-    this.frames.forEach((frame, f) => {
-      for (const [x, y, z, id] of frame.set ?? []) blocks[this.index(x, y, z)] = id;
-      if (f % SNAPSHOT_EVERY === 0) this.snapshots.push(blocks.slice());
-      inventory = frame.inventory ?? inventory;
-      this.inventories[f] = inventory;
-      for (const event of frame.events ?? []) {
-        event.name ??= event.mob ?? event.item ?? event.phase ?? event.by ?? "";
-        this.events.push({ ...event, frame: f });
-      }
-      if (f) {
-        const a = this.frames[f - 1].player.pos, b = frame.player.pos;
-        const far = Math.hypot(b[0] - a[0], b[2] - a[2]);
-        if (far < 4) walked += far;
-      }
-      this.walked[f] = walked;
-    });
-    this.milestones = this.events.filter((e) => e.kind === "milestone");
-    // The tree starts to grow some frames before the milestone, which marks its last blossom.
-    const bloom = this.events.find((e) => e.kind === "grow") ?? this.milestones.find((m) => m.name === "bloom");
-    this.bloomFrame = bloom ? bloom.frame : Infinity;
-    // The fight lasts from the worm's waking to its end, or to the end of the film.
-    this.fight = [this.events.find((e) => e.kind === "boss")?.frame ?? Infinity, this.milestones.find((m) => m.name === "boss_down")?.frame ?? Infinity];
-    const armour = this.milestones.find((m) => m.name === "armour");
-    this.armourFrame = armour ? armour.frame : Infinity;
-    this.heart = this.#findSapling(blocks);
+    Object.assign(this, { snapshots: [], inventories: [], events: [], milestones: [], walked: [], bloomFrame: Infinity, armourFrame: Infinity, fight: [Infinity, Infinity] });
+    this.latest = this.start.slice();
+    this.frames.forEach((_, f) => this.#take(f));
+    this.heart = this.#findSapling();
+  }
+
+  #take(f) {
+    const frame = this.frames[f], before = this.frames[f - 1];
+    for (const [x, y, z, id] of frame.set ?? []) this.latest[this.index(x, y, z)] = id;
+    if (f % SNAPSHOT_EVERY === 0) this.snapshots.push(this.latest.slice());
+    this.inventories.push(frame.inventory ?? this.inventories[f - 1] ?? {});
+    const far = before ? Math.hypot(frame.player.pos[0] - before.player.pos[0], frame.player.pos[2] - before.player.pos[2]) : 0;
+    this.walked.push((this.walked[f - 1] ?? 0) + (far < 4 ? far : 0));
+    for (const event of frame.events ?? []) {
+      event.name ??= event.mob ?? event.item ?? event.phase ?? event.by ?? "";
+      const { kind, name } = event, known = { ...event, frame: f };
+      this.events.push(known);
+      // The tree starts to grow some frames before the milestone, which marks its last blossom.
+      if (kind === "grow") this.bloomFrame = Math.min(this.bloomFrame, f);
+      // The fight lasts from the worm's waking to its end, or to the end of the film.
+      if (kind === "boss") this.fight[0] = Math.min(this.fight[0], f);
+      if (kind !== "milestone") continue;
+      this.milestones.push(known);
+      if (name === "bloom") this.bloomFrame = Math.min(this.bloomFrame, f);
+      if (name === "armour") this.armourFrame = f;
+      if (name === "boss_down") this.fight[1] = f;
+    }
+  }
+
+  // The film counts yaw clockwise from north (-z). Here every body is modelled looking along +z.
+  static #turnBodies({ player, mobs = [] }) { for (const body of [player, ...mobs]) body.yaw = (540 - (body.yaw ?? 0)) % 360; }
+
+  // Live games add their frames one by one. `mining` is what the game knows about the block being worked on.
+  push(frame, mining) {
+    Film.#turnBodies(frame);
+    this.frames.push(frame);
+    const f = this.count++;
+    this.mining.push(mining ? { cell: mining.cell, start: f - mining.done * 10, end: f - mining.done * 10 + 10 } : null);
+    this.#take(f);
   }
 
   // Where the tree stands: the sapling of the start world, or else the first place the player stood.

@@ -8,6 +8,7 @@ import gzip
 import html
 import json
 import re
+import sys
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
@@ -17,15 +18,8 @@ POLICY = (
 )
 
 
-def build_page(film: bytes, note: str = "") -> str:
-    """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
-
-    `note` is shown under the title: say who played.
-    """
-    raw = gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film
-    schema = json.loads(raw).get("schema")
-    if schema != "deeproot-film/1":
-        raise ValueError(f"not a Deeproot film: schema {schema!r}")
+def _assemble(data: str, policy: str) -> str:
+    """`index.html` with its styles and scripts inside, and `data` before the first script."""
 
     def style(match: re.Match[str]) -> str:
         return f"<style>\n{(WEB / match[1]).read_text(encoding='utf-8')}</style>"
@@ -33,14 +27,33 @@ def build_page(film: bytes, note: str = "") -> str:
     def script(match: re.Match[str]) -> str:
         return f"<script>\n{(WEB / match[1]).read_text(encoding='utf-8')}</script>"
 
-    # Base64 has no "<", so nothing in the film can close its tag. mtime=0 keeps the page reproducible.
-    packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
     page = (WEB / "index.html").read_text(encoding="utf-8")
-    page = page.replace("<head>", f"<head>\n{POLICY}", 1)
+    page = page.replace("<head>", f"<head>\n{policy}", 1)
     page = re.sub(r'<link rel="stylesheet" href="([\w./]+)">', style, page)
-    data = f'<script type="text/plain" id="film" data-note="{html.escape(note)}">{packed}</script>'
     page = page.replace("<script src=", f"{data}\n<script src=", 1)
     return re.sub(r'<script src="([\w./]+)"></script>', script, page)
+
+
+def build_page(film: bytes, note: str = "") -> str:
+    """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
+
+    `note` is shown under the title: say who played. Without it the film's own `by` is shown. A film
+    that has neither says so on the page.
+    """
+    raw = gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film
+    schema = json.loads(raw).get("schema")
+    if schema != "deeproot-film/1":
+        raise ValueError(f"not a Deeproot film: schema {schema!r}")
+    # Base64 has no "<", so nothing in the film can close its tag. mtime=0 keeps the page reproducible.
+    packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
+    data = f'<script type="text/plain" id="film" data-note="{html.escape(note)}">{packed}</script>'
+    return _assemble(data, POLICY)
+
+
+def build_live_page() -> str:
+    """The same page without a film. It asks the server it came from (`live.py`) for a game."""
+    policy = POLICY.replace("default-src 'none'", "default-src 'none'; connect-src 'self'")
+    return _assemble('<script type="text/plain" id="live"></script>', policy)
 
 
 def main() -> None:
@@ -49,7 +62,11 @@ def main() -> None:
     parser.add_argument("page", type=Path, help="the HTML file to write")
     parser.add_argument("--note", default="", help="one line under the title, such as who played")
     args = parser.parse_args()
-    args.page.write_text(build_page(args.film.read_bytes(), args.note), encoding="utf-8")
+    film = args.film.read_bytes()
+    args.page.write_text(build_page(film, args.note), encoding="utf-8")
+    raw = json.loads(gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film)
+    if not (args.note or raw.get("by") or raw.get("synthetic")):
+        print("warning: the page says that nobody knows who played. Name them with --note.", file=sys.stderr)
     print(f"wrote {args.page} ({args.page.stat().st_size / 1e6:.1f} MB)")
 
 
