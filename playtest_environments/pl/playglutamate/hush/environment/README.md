@@ -13,6 +13,26 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. **Watch a cr
 everything visible. **Take the submarine yourself** gives you all four stations and hides what a crew cannot know. When
 the dive is over, the page can show it again with the beast.
 
+## Play with friends
+
+Two to four people, each on their own phone or in their own browser window:
+
+```bash
+uv run python playtest_environments/pl/playglutamate/hush/environment/play.py --crew
+```
+
+![Four phones in one dive: Sonar, Chart, Engine and Helm each show something else](../../../../../docs/media/hush_crew.webp)
+
+Open the link that it prints, and let the others scan the picture. They must be in the same network, such as your Wi-Fi.
+Everybody sees only their own station, so talk. All plan at the same time, and the round runs when all four stations are
+ready. With fewer than four people, some take two stations. After the dive, every phone shows what was really down there.
+
+- Only people with the link can join. `--local` keeps the game on this machine, for several browser windows.
+- The connection is not encrypted, so use a network that you trust.
+- So far this was tried in browsers on one Linux machine, not yet with real phones, Windows or macOS. If it fails for you, please
+  [say so](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml).
+- If someone drops out, their station can be taken over after about 20 seconds. Reloading the page keeps your place.
+
 ## Stations
 
 Each round they act in this order. Then the submarine moves, the sounds spread, and the beast answers.
@@ -72,7 +92,7 @@ This prints the final state as JSON. The orders are `ping` and `listen`, then `h
 `decoy_left`, `decoy_right`, then `silent`, `cruise` or `sprint`, then `steer`. From Python, use `HushEnv` in
 `hush/env.py`. An order that is out of turn or impossible changes nothing and says why.
 
-The server listens on 127.0.0.1 only. `GET /api/state`, `POST /api/step` with `{"name": ..., "args": {...}}`,
+Without `--crew`, the server listens on 127.0.0.1 only. `GET /api/state`, `POST /api/step` with `{"name": ..., "args": {...}}`,
 `POST /api/reset`, `GET /api/demo` and `GET /api/frame.png` are all it has.
 
 ## Files
@@ -80,6 +100,7 @@ The server listens on 127.0.0.1 only. `GET /api/state`, `POST /api/step` with `{
 - `hush/engine.py`: the rules. `hush/screens.py`: what each station sees. `hush/env.py`: orders and saved states.
 - `web/render.js` draws the cave, with no picture files. `hush/render.py` is a simpler still picture for GIFs.
 - `web/sound.js` makes every sound in the browser. There are no sound files.
+- `crew/`: the game for several people. `room.py` decides who may know what, and `server.py` who may come aboard.
 - `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
 
 Code, art and sound are Apache-2.0. All of the art and sound is made by the code in this folder.
