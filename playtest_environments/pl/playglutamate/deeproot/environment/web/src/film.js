@@ -25,7 +25,7 @@ class Film {
     this.json = json;
     this.who = who;
     const two = json.frames[0].players?.length > 1;
-    this.frames = two ? json.frames.map((f) => ({ ...f, player: { ...f.players[who] }, inventory: f.players[who].inventory, mobs: f.mobs?.map((m) => ({ ...m })) })) : json.frames;
+    this.frames = two ? json.frames.map((f) => Film.#seenBy(f, who)) : json.frames;
     this.frames.forEach((frame) => Film.#turnBodies(frame));
     this.count = json.frames.length;
     this.size = json.size;
@@ -40,6 +40,9 @@ class Film {
     this.#findMining();
     this.partner = two ? partner ?? new Film(json, 1, this) : null;
   }
+
+  // One frame as the film about one of two keepers has it.
+  static #seenBy(f, who) { return { ...f, player: { ...f.players[who] }, inventory: f.players[who].inventory, mobs: f.mobs?.map((m) => ({ ...m })) }; }
 
   index(x, y, z) { return (y * this.size[2] + z) * this.size[0] + x; }
 
@@ -87,6 +90,10 @@ class Film {
 
   // Live games add their frames one by one. `mining` is what the game knows about the block being worked on.
   push(frame, mining) {
+    if (this.partner) {
+      if (this.who === 0) this.partner.push(frame, null);
+      frame = Film.#seenBy(frame, this.who);
+    }
     Film.#turnBodies(frame);
     this.frames.push(frame);
     const f = this.count++;
