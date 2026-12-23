@@ -5,9 +5,17 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a pull request replaces the run of the older one. Runs on main all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+env:
+  # These tests take longer than all the others together, so they have a job of their own.
+  SLOW_TESTS: playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak/tests/test_grader.py
 jobs:
   quick:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -16,15 +24,25 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -n auto
+      - run: uv run pytest -n auto --deselect "$SLOW_TESTS"
       - run: uv run python -m core.cli probe --no-docker
       - run: uv run python -m core.cli validate
+  slow-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-extras
+      - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
+      - run: uv run pytest -n auto "$SLOW_TESTS"
   tasks:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
       - run: uv run python -m core.cli probe
-      - run: uv run python -m core.cli check all
+      - run: uv run python -m core.cli check all --parallel 3
