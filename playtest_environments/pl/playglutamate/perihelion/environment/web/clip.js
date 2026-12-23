@@ -48,6 +48,8 @@ export function frame(game, title, lines) {
   pen.fillStyle = "#a2acd4";
   pen.font = `400 19px ${WORDS}`;
   pen.fillText(lines[1], film.width - 32, film.height - 30);
+  pen.textAlign = "left";
+  pen.fillText("github.com/playGlutamate/cooperative_game_evals_forever", 32, film.height - 30);
 }
 
 export function finish() {
