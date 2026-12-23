@@ -19,6 +19,8 @@ from hush.engine import (
     DECOY_RANGE,
     DIRECTIONS,
     GEARS,
+    PING_LOUDNESS,
+    PING_RADIUS,
     WINCH_LOUDNESS,
     Cell,
     Gear,
@@ -28,6 +30,8 @@ from hush.engine import (
 from interfaces.serialization import JsonObject
 
 LONGEST_COURSE = max(spec.steps for spec in GEARS.values())
+CELLS_NAMED = 3
+LONGEST_LINE = 200  # a room cuts what is longer
 QUIET_PLEASE = 4  # rounds without a clear sound, after which Sonar asks for one
 MOODS = {
     "asleep": "asleep",
@@ -104,8 +108,20 @@ class Sonar(Mate):
 
     def __init__(self) -> None:
         self._unclear = 0
+        self._offer: bool | None = None  # of a ping, once, after the first rock that the chart did not know
+
+    def hear(self, line: Line) -> None:
+        if line.station is Station.CHART and "COLLAPSED" in line.text and self._offer is None:
+            self._offer = True
 
     def report(self, screen: JsonObject) -> str:
+        offer = ""
+        if self._offer:
+            self._offer = False
+            offer = f" A ping shows me the real rock, {PING_RADIUS} cells around. It is {PING_LOUDNESS} loud."
+        return self._heard(screen) + offer
+
+    def _heard(self, screen: JsonObject) -> str:
         if screen["hears"] == "clear":
             self._unclear = 0
             return f"{where(screen['beast'])}, {MOODS[screen['mood']]}."
@@ -118,6 +134,7 @@ class Sonar(Mate):
         return f"The beast is somewhere {screen['bearing']}.{wish}"
 
     def echo(self, screen: JsonObject) -> str:
+        self._offer = False
         return f"Echo! {where(screen['beast'])}, {MOODS[screen['mood']]}. Chart, this is the real rock."
 
 
@@ -158,30 +175,40 @@ class Chart(Mate):
         """The next steps of the shortest way on the chart, as far as others have corrected it."""
         if self.at is None:
             return "Helm, where are we?"
-        news = sorted(self.collapsed(screen) - self._told)
-        self._told |= set(news)
-        said = []
-        if news:
-            cells = together(f"({x},{y})" for x, y in news)
-            said.append(f"My chart shows water at {cells}. That has COLLAPSED.")
+        route = self.route(screen)
+        first = [self._winch(screen, route or ()), self._correction(screen)]
+        less = []  # left out if there is too much to say at once
         if self._first:
             self._first = False
             x, y = screen["exit"]
-            said.append(f"I have {len(screen['divers'])} divers, and the way out at ({x},{y}).")
+            less.append(f"I have {len(screen['divers'])} divers, and the way out at ({x},{y}).")
         if self._beast:
             home = ", its lair" if list(self._beast) == screen["lair"] else ""
-            said.append(f"On my chart the beast is at ({self._beast[0]},{self._beast[1]}){home}.")
-        route = self.route(screen)
-        if route is None:
-            return " ".join([*said, "I see no way through."])
-        said.append(f"Helm: {', '.join(route[:LONGEST_COURSE])}. {len(route)} steps to go.")
+            less.append(f"The beast is at ({self._beast[0]},{self._beast[1]}){home}.")
+        way = "I see no way through."
+        if route is not None:
+            way = f"Helm: {', '.join(route[:LONGEST_COURSE])}. {len(route)} steps to go."
+        while len(line := " ".join(filter(None, [*first, *less, way]))) > LONGEST_LINE and less:
+            less.pop(0)
+        return line
+
+    def _winch(self, screen: JsonObject, route: Sequence[str]) -> str:
         cell = self.at
         for number, direction in enumerate(route[:LONGEST_COURSE], 1):
+            assert cell is not None
             cell = step(cell, direction)
             if list(cell) in screen["divers"]:
-                said.append(f"A diver in {number}: the winch is {WINCH_LOUDNESS} loud!")
-                break
-        return " ".join(said)
+                return f"A diver in {number}: the winch is {WINCH_LOUDNESS} loud!"
+        return ""
+
+    def _correction(self, screen: JsonObject) -> str:
+        news = sorted(self.collapsed(screen) - self._told)
+        self._told |= set(news)
+        if not news:
+            return ""
+        more = ["more"] if len(news) > CELLS_NAMED else []
+        cells = together([*(f"({x},{y})" for x, y in news[:CELLS_NAMED]), *more])
+        return f"My chart is wrong: {cells} {'has' if len(news) == 1 else 'have'} COLLAPSED."
 
     def collapsed(self, screen: JsonObject) -> set[Cell]:
         """Water on the chart that is rock, as far as anybody has said."""
@@ -243,6 +270,17 @@ class Chart(Mate):
         return f"Decoy {direction}: it will ring at ({x},{y}), {DECOY_LOUDNESS} loud, for two rounds."
 
 
+def farthest(air: int, battery: int) -> int:
+    """The most steps that the air and the battery can buy."""
+    silent, cruise, sprint = GEARS[Gear.SILENT], GEARS[Gear.CRUISE], GEARS[Gear.SPRINT]
+    best = 0
+    for sprints in range(min(air, battery // sprint.battery) + 1):
+        cruises = min(air - sprints, (battery - sprints * sprint.battery) // cruise.battery)
+        rest = air - sprints - cruises
+        best = max(best, sprints * sprint.steps + cruises * cruise.steps + rest * silent.steps)
+    return best
+
+
 class Engine(Mate):
     station = Station.ENGINE
 
@@ -265,10 +303,20 @@ class Engine(Mate):
         if self._steps:
             rounds = -(-self._steps // GEARS[Gear.CRUISE].steps)
             said.append(f"Cruising there takes {rounds}.")
+            said.append(self._doubt(screen, rounds))
         if self._beast is not None:
             away = abs(self._beast[0]) + abs(self._beast[1])
-            said.append(f"The beast is {away} away, and {Gear.CRUISE} carries {GEARS[Gear.CRUISE].loudness}.")
-        return " ".join(said)
+            loud = f"The beast is {away} away, and {Gear.CRUISE} carries {GEARS[Gear.CRUISE].loudness}."
+            said.append(loud if away else "The beast is right on top of us!")
+        return " ".join(filter(None, said))
+
+    def _doubt(self, screen: JsonObject, rounds: int) -> str:
+        """Said only when it is certain. The real way is never shorter than the one on the chart."""
+        if self._steps > farthest(screen["air"], screen["battery"]):
+            return "We can't make it any more, whatever we do."
+        if rounds > min(screen["air"], screen["battery"]):
+            return "We won't make it like this. Sprint!"
+        return ""
 
 
 class Helm(Mate):

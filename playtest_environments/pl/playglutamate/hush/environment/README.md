@@ -15,6 +15,8 @@ is over, the page can show it again with the beast.
 
 ## Alone, with three mates
 
+![At the helm after a bite: Sonar, Chart and Engine each say what they see](../../../../../docs/media/hush_alone.webp)
+
 **Join a crew** gives you one station. Three scripted mates have the others, with no model and no network. Each one sees
 its own screen, calls out what is on it, and does what you ask: a ping, a decoy, another gear. They find the way and
 warn you, but they do not decide what to do about the beast. If you only follow them, it gets you in round 12.

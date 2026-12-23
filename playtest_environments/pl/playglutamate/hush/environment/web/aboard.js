@@ -297,7 +297,7 @@ function turn(part) {
 
 async function end() {
   turn("after");
-  $("#verdict").textContent = `${ENDINGS[view.outcome]} This is what was really down there.`;
+  $("#verdict").textContent = `${ENDINGS[view.outcome]} ${view.ending}`;
   await replay();
 }
 

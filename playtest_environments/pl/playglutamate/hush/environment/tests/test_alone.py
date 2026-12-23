@@ -8,8 +8,19 @@ from dataclasses import replace
 import pytest
 from crew.alone import Alone
 from crew.page import PageServer
-from crew.room import RoomError
-from crew.scripted import Chart, Engine, Helm, Line, Sonar, said_course, said_offset, where
+from crew.room import MESSAGE_LIMIT, RoomError
+from crew.scripted import (
+    LONGEST_LINE,
+    Chart,
+    Engine,
+    Helm,
+    Line,
+    Sonar,
+    farthest,
+    said_course,
+    said_offset,
+    where,
+)
 from hush import engine
 from hush.engine import DIRECTIONS, GEARS, Gear, Mood, Station
 from hush.env import ROOT
@@ -92,6 +103,61 @@ def test_a_ping_corrects_the_chart_aloud():
     assert "(6,10) and (7,10)" in said[-1] and "(5,10)" in said[-5]
     with pytest.raises(RoomError, match="once a round"):
         dive.ping()
+
+
+def test_no_line_is_cut_short():
+    """The room keeps 200 characters of a line. In the worst case everything happens at once."""
+    dive = Alone("sonar")
+    screen = dive._screen(Station.CHART)
+    chart = Chart()
+    chart.hear(Line(Station.HELM, "At (4,10). Rock down."))
+    rock = (".....####",) * 9
+    chart.hear(Line(Station.SONAR, "It is 20 right and 11 up of us, asleep.", rock))
+    screen |= {"divers": [[1, 10], [22, 11], [9, 11]]}
+    said = chart.advise(screen)
+    assert (
+        "and more have COLLAPSED" in said
+        and said.startswith("A diver in 3")
+        and len(said) <= LONGEST_LINE <= MESSAGE_LIMIT
+    )
+    for station in Station:
+        dive = Alone(station)
+        while dive.view()["phase"] == "dive":
+            if dive.view()["round"] % 3 == 0:
+                dive.ping()
+            dive.go(way(dive))
+        lines = [line["text"] for part in dive.room.story() for line in part["said"]]
+        assert max(map(len, lines)) <= LONGEST_LINE
+
+
+def test_sonar_offers_a_ping_once_after_the_first_fallen_rock():
+    mate, quiet = Sonar(), {"hears": "deaf"}
+    assert "ping" not in mate.report(quiet)
+    mate.hear(Line(Station.CHART, "My chart is wrong: (5,10) has COLLAPSED."))
+    assert "ping" in mate.report(quiet) and "ping" not in mate.report(quiet)
+
+
+def test_engine_says_when_it_is_too_late():
+    def says(steps, **gauges):
+        clerk = Engine()
+        clerk.hear(Line(Station.CHART, f"Helm: up. {steps} steps to go."))
+        return clerk.advise({"hull": 2, **gauges})
+
+    assert "make it" not in says(30, air=10, battery=10)
+    assert "Sprint" in says(31, air=10, battery=12)
+    assert "can't" in says(33, air=10, battery=12)
+    assert farthest(10, 12) == 32 and farthest(3, 0) == 3 and farthest(2, 6) == 10
+
+
+def test_the_end_says_how_close_it_was():
+    dive = Alone("helm")
+    dive.room._dive = replace(dive.room._dive, sub=(23, 10), divers=(), rescued=3, air=1)
+    dive.go()
+    assert dive.view()["ending"] == "All 3 divers aboard, 6 steps from the way out."
+    dive = Alone("helm")
+    dive.room._dive = replace(dive.room._dive, air=1)
+    dive.go()
+    assert dive.view()["ending"].startswith("0 of 3 divers")
 
 
 def test_mates_understand_each_other():

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from hush.engine import DIRECTIONS, GEARS, Gear, Station
-from hush.env import STATIONS
+from hush.engine import DIRECTIONS, GEARS, HULL, Gear, Station, distances
+from hush.env import STATIONS, dive_from_json
 
 from crew.room import Room, RoomError
 from crew.scripted import Chart, Engine, Helm, Line, Mate, Sonar
@@ -97,7 +97,21 @@ class Alone:
             seen["orders"] = self._orders()
             if self.mine is Station.CHART:
                 seen["notes"] = self._chart.notes(self._screen(Station.CHART))
+        else:
+            seen["ending"] = self._ending()
         return seen
+
+    def _ending(self) -> str:
+        """How close it was, which is what makes somebody dive again."""
+        states = [part["state"] for part in self.room.story()]
+        last, rounds, aboard = states[-1], len(states) - 1, len(states[-1]["all_divers"])
+        if last["status"] == "won":
+            return f"Out in {rounds} rounds, with {last['hull']} of {HULL} hull plates."
+        if last["divers"]:
+            return f"{last['rescued']} of {aboard} divers aboard after {rounds} rounds."
+        level, _ = dive_from_json(last)
+        steps = distances(level, level.exit)[tuple(last["sub"])]
+        return f"All {aboard} divers aboard, {steps} step{'' if steps == 1 else 's'} from the way out."
 
     def _orders(self) -> JsonObject:
         """What the mates have been asked to do, so that the page can show it on their buttons."""
