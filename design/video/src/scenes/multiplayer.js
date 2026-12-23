@@ -139,6 +139,10 @@ export default {
     stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2/3 SHEEP" });
     say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 880, width: WIDTH });
 
+    // The boards wait until the title has passed over them on its way to the corner.
+    ctx.fillStyle = alpha(COLOR.ink, 1 - ramp(t, 0.7, 0.8));
+    ctx.fillRect(0, 0, 1920, 1080);
+
     const caption = ramp(t, 0.68, 0.84) * (1 - ramp(t, CAPTION_OUT - 0.1, CAPTION_OUT));
     if (caption > 0) {
       ctx.save();
