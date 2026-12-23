@@ -20,6 +20,8 @@ const { values: args } = parseArgs({
     out: { type: "string" },
     fps: { type: "string", default: String(FPS) },
     crf: { type: "string", default: "16" },
+    workers: { type: "string", default: "6" },
+    raw: { type: "boolean", default: false },
     serve: { type: "boolean", default: false },
   },
 });
@@ -45,22 +47,48 @@ const name = args.still ? `still_${args.still}.png` : args.sheet ? `${slot.id}_s
 const out = resolve(args.out ?? join(HERE, "out", name));
 mkdirSync(dirname(out), { recursive: true });
 
-const browser = await chromium.launch({
-  channel: process.env.TRAILER_BROWSER ?? "chrome",
-  headless: true,
-  args: ["--use-angle=" + (process.platform === "darwin" ? "metal" : "swiftshader"), "--ignore-gpu-blocklist"],
-});
-try {
+const browsers = [];
+/** A browser of its own per worker, because pages of one browser queue for the same GPU process. */
+async function openPage() {
+  const browser = await chromium.launch({
+    channel: process.env.TRAILER_BROWSER ?? "chrome",
+    headless: true,
+    args: ["--use-angle=" + (process.platform === "darwin" ? "metal" : "swiftshader"), "--ignore-gpu-blocklist"],
+  });
+  browsers.push(browser);
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error("page:", error.message));
   page.on("console", (message) => message.type() === "error" && console.error("page:", message.text()));
-  await page.goto(url);
+  await page.goto(url + (args.raw ? "?raw" : ""));
   await page.evaluate(() => window.ready);
-  const grab = async (time, type) =>
-    Buffer.from((await page.evaluate(([t, k]) => window.frameAt(t, k), [time, type])).split(",")[1], "base64");
+  return page;
+}
+const grab = async (page, time, type) =>
+  Buffer.from((await page.evaluate(([t, k]) => window.frameAt(t, k), [time, type])).split(",")[1], "base64");
 
+/**
+ * Yields frames in order while several browsers draw them. Each browser takes every nth frame, and one encoder
+ * gets the whole film, so there are no joins to hide.
+ */
+async function* frames(count, timeOf) {
+  const workers = Math.max(1, Math.min(Number(args.workers), Math.ceil(count / 12)));
+  const pages = await Promise.all(Array.from({ length: workers }, openPage));
+  const pending = pages.map((page, i) => grab(page, timeOf(i), "image/jpeg"));
+  for (const promise of pending) promise.catch(() => {});
+  for (let i = 0; i < count; i++) {
+    const frame = await pending[i % workers];
+    const next = i + workers;
+    if (next < count) {
+      pending[i % workers] = grab(pages[i % workers], timeOf(next), "image/jpeg");
+      pending[i % workers].catch(() => {});
+    }
+    yield frame;
+  }
+}
+
+try {
   if (args.still) {
-    writeFileSync(out, await grab(Number(args.still), "image/png"));
+    writeFileSync(out, await grab(await openPage(), Number(args.still), "image/png"));
   } else {
     const fps = Number(args.sheet ?? args.fps);
     const count = Math.round(slot.duration * fps);
@@ -74,8 +102,7 @@ try {
         ...(sound.length ? ["-c:a", "aac", "-b:a", "320k"] : []), "-movflags", "+faststart"];
     const ffmpeg = spawn("ffmpeg", [...input, ...encode, out], { stdio: ["pipe", "inherit", "inherit"] });
     const done = once(ffmpeg, "close");
-    for (let i = 0; i < count; i++) {
-      const frame = await grab(slot.start + i / fps, "image/jpeg");
+    for await (const frame of frames(count, (i) => slot.start + i / fps)) {
       if (!ffmpeg.stdin.write(frame)) await once(ffmpeg.stdin, "drain");
     }
     ffmpeg.stdin.end();
@@ -84,6 +111,6 @@ try {
   }
   console.log(out);
 } finally {
-  await browser.close();
+  await Promise.all(browsers.map((browser) => browser.close()));
   server.close();
 }
