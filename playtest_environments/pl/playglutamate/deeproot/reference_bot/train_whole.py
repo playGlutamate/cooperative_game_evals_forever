@@ -234,7 +234,7 @@ class WholeTrainer(Trainer):
         "when to eat, to hide and to rest, and how to move in the fight with the worm. "
         "How to do a single thing, such as finding a way or felling a tree, is written by hand."
     )
-    course, shown = "whole", "best plan"
+    course, shown, enough = "whole", "best plan", ROUNDS
 
     def first_look(self) -> None:
         t = self.t

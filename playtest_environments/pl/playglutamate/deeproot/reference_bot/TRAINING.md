@@ -134,7 +134,7 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `check` | The bot after the round, on worlds that training never uses: `seeds` (first and last), `games`, `wins`, `mean_milestones`, and `reached`, the number of worlds for each milestone |
 | `film` | The bot after the round in world 4242, which was chosen before anybody had seen it played: `file`, `of`, `seed`, `won`, `milestones`, `steps`. `of` says which bot it is, always the same as in `check`: the `centre` of the search in the training of the fight, and the `best plan` of the round in that of the whole game |
 
-**`stop`**, the last line after Ctrl+C. It has no other fields.
+**`stop`**, the last line after Ctrl+C. Its only other field is `further`, the whole command that goes on.
 
 **`test`**, at the end:
 
@@ -142,6 +142,8 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 |---|---|
 | `round` | The round whose numbers were tested. It is always the last one, never the best-looking one |
 | `seeds`, `games`, `wins`, `mean_milestones` | On worlds that neither training nor the checks use |
+| `reached` | The number of worlds for each milestone |
+| `further` | The whole command that trains further in this folder |
 | `low`, `high` | Where the share of wins would lie over many more worlds, right 95 times in 100. Two decimals |
 | `others` | Wins of three other bots on the same worlds: `untrained`, `by_hand`, `shipped`. Empty if they were not measured on these |
 | `times_tested` | Above 1, somebody has trained on after seeing a test. Whoever picks the best of several tests flatters the bot |
