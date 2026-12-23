@@ -1,7 +1,7 @@
 """The keeper: the best player of Neapholm that we have. Your island has to beat this one.
 
-It picks a patch of land to wall off, most often around the hall, and works by the tide table. Which patch, and
-how fast to grow, is a `Style`. `search` plays many games with other styles on one island and keeps the best.
+It picks a patch of land to wall off, most often around the hall, and works by the tide table. Which patch,
+and how fast to grow, is a `Style`. `search` plays many games with other styles and keeps the best.
 It grew out of `baselines/keeper.py` and is frozen, so that a score stays what it was.
 """
 

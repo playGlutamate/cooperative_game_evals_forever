@@ -30,10 +30,10 @@ time. The keeper is a good player and not a perfect one: it was written for ordi
 
 It grew out of [`baselines/keeper.py`](../../baselines/keeper.py), which had two blind spots that made the design too easy: it only
 settled around the hall, and it only built houses inside its ring. One sort was enough to beat it: put the
-water next to the hall. This one also settles around other hills. How many islands each
-of them loses, with 8 searches of 101 games:
+water next to the hall. This one also settles around other hills. How many islands it
+loses without and with that, in 8 searches of 101 games:
 
-| The tiles of ordinary islands, moved so that around the hall lies | Baseline | This one |
+| The tiles of ordinary islands, moved so that around the hall lies | Only at the hall | This keeper |
 |---|---|---|
 | nothing moved (200 islands) | 11% | 9% |
 | anything | 16% | 20% |
