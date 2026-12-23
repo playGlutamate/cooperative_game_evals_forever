@@ -62,15 +62,7 @@ one-hit TURBOSMAK above is Claude Opus 5.6's work.
 <br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
 Above is a scripted crew: no model has tried it yet.
 </td>
-<td width="50%" valign="top">
-<img src="docs/media/neapholm.webp" width="100%" alt="A small hexagon island grows fields, houses, a lighthouse and a ring of dykes while the sea rises around it">
-<br><b><a href="playtest_environments/pl/playglutamate/neapholm/environment/README.md">Neapholm</a></b> · <a href="docs/results.md#neapholm">1 eval</a>
-<br>Keep an island above a rising sea for 24 nights. The tide table is known from the start, so all of it is planning. No
-model has tried it yet: a search program plays the picture.
-</td>
-</tr>
-<tr>
-<td colspan="2" align="center">
+<td width="50%" align="center">
 <b><a href="docs/first-game.md">Your game here</a></b>
 <br>One level is enough.
 </td>
