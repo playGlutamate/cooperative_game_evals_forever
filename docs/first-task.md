@@ -1,7 +1,7 @@
 # Your first task
 
-From "I have a small game idea" to a task that passes `check`. It takes eight small steps. Do them in order, and compare what
-you see with what is written here. You need [uv](https://docs.astral.sh/uv/), and Docker for step 7.
+From "I have a small game idea" to a task that passes `check`. It takes nine small steps. Do them in order, and compare what
+you see with what is written here. You need [uv](https://docs.astral.sh/uv/), and Docker for steps 7 and 8.
 
 The example is a walk by candle light: step on three stones before the candle burns out. The person is called `ada` and the
 game `candle_walk`. Put your own GitHub name and game name in their place, everywhere.
@@ -126,7 +126,32 @@ uv run python -m core.cli check win_candle_walk
 
 You should see two lines that start with `ok`: the reference solution passes, and an empty attempt fails.
 
-## 8. Before you share it
+## 8. Get your note
+
+This is what you came for: somebody who has never seen your game plays it and tells you what it was like. It is optional,
+and a pull request does not need it.
+
+**It runs a model on your own account and uses your plan or credits.** You need Docker and a logged-in
+[Claude Code](https://code.claude.com).
+
+```bash
+uv run python -m core.cli run win_candle_walk --model claude-haiku-5-5
+```
+
+When the agent is done, this prints whether it won and, on the last line, a folder in `runs/`. Open that folder:
+
+```bash
+uv run python -m core.cli replay <the folder it printed>
+```
+
+You can watch every move, and the note is on the same page. [What agents said](playtest-notes.md) has notes about other
+games. Read yours like one from any playtester: where the agent was confused matters more than whether it won, and it can
+be wrong about your game.
+
+Nothing is published unless you do it. To share an attempt, add `--post` to the `run` command and read
+[Rollouts](rollouts.md) first.
+
+## 9. Before you share it
 
 ```bash
 uv run ruff format .
@@ -142,3 +167,5 @@ Then write down in the two `README.md` files what your game is and what the task
 which license. If you like, add two pictures for `core.cli gallery`: `poster.jpg` in your game's folder, and `picture.jpg` beside
 the task's `README.md`, never inside `task/`. [CONTRIBUTING](../CONTRIBUTING.md) has the rules for a pull request, and
 [authoring tasks](authoring-tasks.md) explains teams, opponents, tasks with a shell, and graders.
+
+To see how every file works, build one by hand: [Put your first game up](first-game.md).

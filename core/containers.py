@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import stat
 import subprocess
+import threading
+import time
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Self
+from typing import IO, Self
 
 from core.errors import InfraError
 from core.tasks import REPO, Task
@@ -23,6 +27,9 @@ OUTPUT_LIMIT = 16_000
 SESSION_TIMEOUT = 60.0
 TIMED_OUT = 124
 MAX_DEPTH = 64
+CHUNK = 64 * 1024
+# Kept from each end of what a command prints. Far more than OUTPUT_LIMIT, so the cut is always in the middle.
+KEPT_OUTPUT = 128 * 1024
 MAX_COPY_BYTES = 256 * 1024 * 1024
 # Checked before copying: a sparse file that takes no room in the container would fill the disk outside it.
 CAN_BE_COPIED = """
@@ -142,13 +149,14 @@ class Workspace:
         text = (done.stdout + done.stderr).decode(errors="replace")
         if len(text) > OUTPUT_LIMIT:
             half = OUTPUT_LIMIT // 2
-            text = f"{text[:half]}\n[{len(text) - OUTPUT_LIMIT} characters cut]\n{text[-half:]}"
+            cut = len(text) + done.dropped - OUTPUT_LIMIT
+            text = f"{text[:half]}\n[{cut} characters cut]\n{text[-half:]}"
         return done.returncode, text
 
     def read(self, path: str, max_bytes: int) -> bytes:
         """At most `max_bytes` of an ordinary file. Pipes and devices may never end, so they do not count."""
         script = 'test -f "$1" && exec timeout 20 head -c "$2" -- "$1"'
-        done = self._exec(["sh", "-c", script, "read", path, str(max_bytes)], 30)
+        done = self._exec(["sh", "-c", script, "read", path, str(max_bytes)], 30, keep=max_bytes)
         if done is None or done.returncode != 0:
             raise FileNotFoundError(path)
         return done.stdout
@@ -165,22 +173,26 @@ class Workspace:
         try:
             docker("cp", f"{self._name}:{source}", str(target))
         except InfraError:
-            self._require_answer()
-            subprocess.run(["rm", "-rf", str(target)], check=True)
+            require_docker()
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target)
+            else:
+                target.unlink(missing_ok=True)
             return False
         return keep_plain_files(target)
 
-    def _exec(self, command: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes] | None:
-        """None if it did not end in time. That is up to the agent, unless the container is gone or stuck."""
+    def _exec(self, command: Sequence[str], timeout: float, keep: int = KEPT_OUTPUT) -> Output | None:
+        """None if it did not end in time. That is up to the agent, unless Docker is in trouble."""
         try:
-            return docker_exec(self._name, command, timeout)
+            return docker_exec(self._name, command, timeout, keep)
         except InfraError:
-            self._require_answer()
+            require_docker()
             return None
 
-    def _require_answer(self) -> None:
-        if docker_exec(self._name, ["true"], 30).returncode != 0:
-            raise InfraError("the workspace container no longer answers")
+
+def require_docker() -> None:
+    """Raises if Docker itself is in trouble. A container that hangs or is gone is the agent's doing."""
+    docker("version", "--format", "{{.Server.Version}}", timeout=30)
 
 
 def keep_plain_files(path: Path) -> bool:
@@ -201,11 +213,65 @@ def keep_plain_files(path: Path) -> bool:
     return path.exists()
 
 
-def docker_exec(name: str, command: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes]:
+@dataclass(frozen=True, slots=True)
+class Output:
+    """What a command printed. If that was very much, `dropped` bytes from the middle are missing."""
+
+    returncode: int
+    stdout: bytes = b""
+    stderr: bytes = b""
+    dropped: int = 0
+
+
+class Drain(threading.Thread):
+    """Reads a pipe to its end but keeps only its first and last `keep` bytes, so nothing fills the memory."""
+
+    def __init__(self, pipe: IO[bytes], keep: int) -> None:
+        super().__init__(daemon=True)
+        self._pipe, self._keep = pipe, keep
+        self._head, self._tail = bytearray(), bytearray()
+        self.dropped = 0
+        self.start()
+
+    def run(self) -> None:
+        with self._pipe:
+            while chunk := self._pipe.read1(CHUNK):  # type: ignore[attr-defined]  # Popen's pipes are buffered
+                room = self._keep - len(self._head)
+                self._head += chunk[:room]
+                self._tail += chunk[room:]
+                if (extra := len(self._tail) - self._keep) > 0:
+                    del self._tail[:extra]
+                    self.dropped += extra
+
+    def result(self, timeout: float) -> bytes:
+        """Raises TimeoutError if something still holds the pipe open."""
+        self.join(max(0.0, timeout))
+        if self.is_alive():
+            raise TimeoutError("the output did not end")
+        return bytes(self._head + self._tail)
+
+
+def docker_exec(name: str, command: Sequence[str], timeout: float, keep: int = KEPT_OUTPUT) -> Output:
+    return run_bounded(["docker", "exec", name, *command], timeout, keep)
+
+
+def run_bounded(command: Sequence[str], timeout: float, keep: int) -> Output:
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert process.stdout is not None and process.stderr is not None
+    out, err = Drain(process.stdout, keep), Drain(process.stderr, keep)
+    deadline = time.monotonic() + timeout
     try:
-        return subprocess.run(["docker", "exec", name, *command], capture_output=True, timeout=timeout)
-    except subprocess.TimeoutExpired as error:
+        code = process.wait(timeout)
+        # The last output may still be on its way when the program ends, so there is always a moment for it.
+        stdout = out.result(max(1.0, deadline - time.monotonic()))
+        stderr = err.result(max(1.0, deadline - time.monotonic()))
+    except (subprocess.TimeoutExpired, TimeoutError) as error:
         raise InfraError(f"docker exec did not return: {error}") from error
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    return Output(code, stdout, stderr, out.dropped + err.dropped)
 
 
 def verify(image: str, submission: Path, output: Path, timeout: float) -> None:

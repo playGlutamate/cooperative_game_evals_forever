@@ -10,4 +10,5 @@ sys.path[:0] = [str(ENVIRONMENT), str(REPOSITORY)]
 from hush.__main__ import main  # noqa: E402
 
 if __name__ == "__main__":
-    main()
+    # `core.cli play` calls a list of inputs `--moves` in every game. Here they are orders.
+    main(["--orders" if argument == "--moves" else argument for argument in sys.argv[1:]])

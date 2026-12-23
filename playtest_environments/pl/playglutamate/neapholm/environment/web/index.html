@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neapholm</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="island" tabindex="0" aria-label="The island. Arrow keys choose a tile, number keys choose a job."></canvas>
+<header>
+  <h1>Neapholm</h1>
+  <p id="goal"></p>
+  <dl id="stores"></dl>
+</header>
+<nav>
+  <button id="undo" title="Z">Undo</button>
+  <button id="new">New island</button>
+  <button id="help" title="H">How to play</button>
+</nav>
+<div id="menu" hidden></div>
+<p id="news" role="status"></p>
+<footer>
+  <div id="tides" aria-label="Tide table"></div>
+  <div id="acts">
+    <p id="plan"><b id="idle"></b><span id="ahead"></span></p>
+    <button id="comb" title="C">Comb the beach<small>+1 timber</small></button>
+    <button id="sleep" title="Space">Sleep<small id="tonight"></small></button>
+  </div>
+</footer>
+<dialog id="rules" class="brief">
+  <h2 tabindex="-1" autofocus>Keep the island. Light the ships home.</h2>
+  <p>The sea rises for 24 nights, and the tide table is exact. Have <b id="want"></b> people when the last
+  morning comes. Click a tile to put somebody to work.</p>
+  <ul>
+    <li><b>Click a tile</b> to put somebody to work. Each person does one job a day.</li>
+    <li><b>Fields</b> feed two. <b>Houses</b> sleep two. People who are hungry or have no bed leave.</li>
+    <li><b>The lighthouse</b> is the only way to get more people: every three stages bring one ship each night, and one settler from each ship if there is a
+    bed and food. The lamp burns one timber a night.</li>
+    <li><b>Dykes:</b> the tide covers any land lower than itself that it can reach. A ring of dykes keeps out the sea,
+    even around land that lies lower.</li>
+    <li><b>Gales</b> wear down dykes on the side the wind comes from.</li>
+    <li><b>Point at a night</b> in the tide table to see what it would cover as things stand.</li>
+  </ul>
+  <form method="dialog"><button>Start</button><button type="button" id="more">How to play</button></form>
+</dialog>
+<dialog id="end">
+  <h2></h2>
+  <p></p>
+  <form method="dialog"><button value="again">Same island again</button><button value="new">New island</button><button value="">Look around</button></form>
+</dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>

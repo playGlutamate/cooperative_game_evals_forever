@@ -7,7 +7,16 @@ attempt and nobody can fake. It is eleven files, most of them short, and all of 
 
 *Ice Fox, the game on this page, won in the fewest moves possible.*
 
-You need [uv](https://docs.astral.sh/uv/), and Docker for step 7. No model is run, so nothing here costs money.
+In a hurry? [Your first task](first-task.md) starts from a generated game. This page builds one by hand, to show how every
+file works.
+
+You need [uv](https://docs.astral.sh/uv/), and Docker from step 7. Nothing here costs money, except step 8, which is optional
+and runs a model on your own account.
+
+Games here are written in Python. If yours is made in Unity, Godot or anything else, rebuild one small level, which is
+often enough to learn what is fun. Or drive the real program from Python, as
+[Dendrology Battle](../playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md) does with its Game Boy
+Advance ROM.
 
 **Type it or skip ahead.** The page calls you `ada`. This writes all eleven files under your own GitHub name, so you can
 read along and change things:
@@ -629,7 +638,18 @@ ok   find_the_den: empty attempt fails not home, 0 of 3 fireflies at best
 
 Two `ok` lines, and it is a real task: it can be won, and doing nothing does not win it.
 
-## 8. Make it yours
+## 8. Get your note
+
+This is what you came for: an agent that has never seen your game plays it and tells you what it was like. It is optional,
+**runs on your own account and uses your plan or credits**:
+
+```bash
+uv run python -m core.cli run ada/ice_fox/find_the_den --model claude-haiku-5-5
+```
+
+[Your first task](first-task.md#8-get-your-note) says what you need for it, and how to watch the attempt and read the note.
+
+## 9. Make it yours
 
 Change one thing at a time and run `check` after each. Some ideas, from small to large:
 
@@ -639,7 +659,7 @@ Change one thing at a time and run `check` after each. Some ideas, from small to
   and it becomes a test of eyesight.
 - **Bring your own game.** Keep the shape of these files and replace the fox.
 
-## 9. Open the pull request
+## 10. Open the pull request
 
 Ice Fox itself is taken, so send in a game of your own, and delete the fox's folder if you only came to learn. Before you
 open the pull request:
