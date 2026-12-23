@@ -51,7 +51,7 @@ def test_no_level_is_where_nobody_sees_it():
 
 
 @pytest.mark.parametrize(
-    "place", ["mine.txt", "someone/mine.txt", "so/someone/Mine.TXT", "so/someone/a/b.txt"]
+    "place", ["mine.txt", "someone/mine.txt", "so/someone/Mine.TXT", "so/someone/mine", "so/someone/a/b.txt"]
 )
 def test_a_level_in_the_wrong_place_is_not_passed_over(folder, place, capsys):
     file = folder.parent.parent / place
@@ -59,7 +59,7 @@ def test_a_level_in_the_wrong_place_is_not_passed_over(folder, place, capsys):
     file.write_text(EASY, encoding="utf-8")
     assert tool.main(["check"]) == 1
     said = capsys.readouterr().out
-    assert f"FAIL {place}: nobody would see it here" in said and "Move it to so/someone/" in said
+    assert f"FAIL {place}: nobody would see it in this place" in said and "Move it to so/someone/" in said
 
 
 def test_a_very_easy_level_gets_a_hint(folder, monkeypatch, capsys):
@@ -187,10 +187,12 @@ def ask():
 def test_the_page_shows_and_plays_levels(folder, ask):
     put(folder, EASY)
     put(folder, "title=Oops\n", "oops.txt")
-    good, bad = ask("/api/levels")[1]["levels"]
+    put(folder.parent.parent, EASY, "lost.txt")
+    good, bad, lost = ask("/api/levels")[1]["levels"]
     assert (good["id"], good["by"], good["proven"]) == ("so/someone/mine", "someone", True)
     assert "win" not in json.dumps(good), "the page must not know the answer"
     assert bad["file"] == "oops.txt" and "by=" in bad["error"]
+    assert lost["file"] == "lost.txt" and "Move it to so/someone/lost.txt" in lost["error"]
     status, flight = ask("/api/levels", {"id": good["id"], "angle": 0, "power": 50})
     assert status == 200 and flight["end"] == "cleared"
 

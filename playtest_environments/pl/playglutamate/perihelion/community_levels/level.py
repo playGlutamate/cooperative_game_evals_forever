@@ -140,18 +140,6 @@ def report(file: Path, *, spoil: bool = False) -> None:
         )
 
 
-def report_stray(file: Path) -> None:
-    """A level in the wrong place would be merged, and then nobody would see it."""
-    where = "<first two letters>/<your github name>/<level>.txt, with small letters"
-    try:
-        home = shared_levels.home(shared_levels.open_level(file).by).relative_to(HERE).as_posix()
-        name = re.sub(r"[^a-z0-9]+", "_", file.stem.lower()).strip("_") or "level"
-        where = f"{home}/{name}.txt"
-    except LevelError:
-        pass
-    print(f"FAIL {file.relative_to(HERE).as_posix()}: nobody would see it here. Move it to {where}")
-
-
 def lay(level: Level, aim: Aim) -> Course | None:
     """Rings along one flight, as many as fit, if a person can repeat it."""
     empty = replace(level, rings=(NEVER,))
@@ -256,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     ok = True
     if args.command == "check" and not args.file:
         for stray in shared_levels.strays():
-            report_stray(stray)
+            print(f"FAIL {stray.relative_to(HERE).as_posix()}: {shared_levels.belongs(stray)}")
             ok = False
     for file in files:
         try:

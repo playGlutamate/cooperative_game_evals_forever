@@ -181,7 +181,9 @@ def home(by: str) -> Path:
 
 def shelf() -> dict[str, Path]:
     """Every level, by the name that the page asks for it with, such as `pl/playglutamate/snowball`."""
-    return {f.relative_to(HERE).with_suffix("").as_posix(): f for f in sorted(HERE.glob("*/*/*.txt"))}
+    # Windows also finds .TXT, which the site, built on Linux, would not.
+    files = [file for file in sorted(HERE.glob("*/*/*.txt")) if file.suffix == ".txt"]
+    return {file.relative_to(HERE).with_suffix("").as_posix(): file for file in files}
 
 
 def strays() -> list[Path]:
@@ -195,6 +197,16 @@ def strays() -> list[Path]:
         and not file.name.startswith(".")
         and file.relative_to(HERE).parts[0] not in OWN
     ]
+
+
+def belongs(stray: Path) -> str:
+    where = "<first two letters>/<your github name>/<level>.txt, with small letters"
+    try:
+        name = re.sub(r"[^a-z0-9]+", "_", stray.stem.lower()).strip("_") or "level"
+        where = f"{home(open_level(stray).by).relative_to(HERE).as_posix()}/{name}.txt"
+    except (LevelError, OSError):
+        pass
+    return f"nobody would see it in this place. Move it to {where}"
 
 
 def find(name: object) -> Shared:

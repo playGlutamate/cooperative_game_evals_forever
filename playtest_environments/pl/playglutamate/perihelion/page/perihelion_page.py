@@ -109,6 +109,8 @@ def shelf_json() -> JsonObject:
         shown.append(
             {"id": name, "by": shared.by, "proven": shared.proven, "level": level_json(shared.level)}
         )
+    for stray in shared_levels.strays():
+        shown.append({"id": stray.name, "file": stray.name, "error": shared_levels.belongs(stray)})
     return {"levels": shown}
 
 
