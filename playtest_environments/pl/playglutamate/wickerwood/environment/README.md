@@ -37,6 +37,13 @@ The tests swap the hidden cards and the luck to come in hundreds of positions, a
 keys: 1 to 9 pick a card and then a foe, E ends the turn. All pictures are drawn by code in `web/art.js`, without
 libraries or image files, and are Apache-2.0 like the rest.
 
+A recorded walk plays on the same page. `replay` opens the first one, and `web/walk_page.py` makes one HTML file of any
+`wickerwood-walk/1` film:
+
+```bash
+uv run python -m core.cli replay wickerwood
+```
+
 The page gets `view()` from `web/view.py`, which names every field it lets through. The seed and the order of the cards
 never leave the server; the seed is printed in the terminal. A test swaps the hidden cards in hundreds of positions, and
 the view must stay the same to the byte.
@@ -56,4 +63,4 @@ game.step(Action("pick", args={"number": 1}))
 ```
 
 Its tasks are in [`derived_tasks/`](../derived_tasks). How well simple players do is in [`baselines/`](../baselines). Recorded
-runs are still shown as text. Code is Apache-2.0.
+runs open on the page, with `core.cli replay`. Code is Apache-2.0.

@@ -32,6 +32,8 @@ FILES = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/art.js": ("art.js", "text/javascript; charset=utf-8"),
     "/page.js": ("page.js", "text/javascript; charset=utf-8"),
+    "/walk.js": ("walk.js", "text/javascript; charset=utf-8"),
+    "/start.js": ("start.js", "text/javascript; charset=utf-8"),
 }
 POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'"
 
