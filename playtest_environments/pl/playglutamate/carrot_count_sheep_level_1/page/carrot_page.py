@@ -6,8 +6,11 @@ would change what an agent meets, and posted results would no longer match. This
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
+from functools import cache
+from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +21,17 @@ from interfaces.rollout import Replay
 from interfaces.serialization import JsonObject
 
 PAGE = Path(__file__).resolve().parent
+
+# Loaded by path: `level` is too common a name to put on the import path.
+_spec = importlib.util.spec_from_file_location(
+    "carrot_workshop", PAGE.parent / "community_levels" / "level.py"
+)
+workshop = sys.modules[_spec.name] = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(workshop)
+
+LEVEL_1_ID = "level_1"
+# A board that takes longer than about a second to solve is shown without its shortest win.
+MAX_POSITIONS = 50_000
 SHORTEST_WIN = 21
 ROLLOUTS = PAGE.parent / "derived_tasks" / "basic_play_test" / "rollouts"
 
@@ -63,15 +77,72 @@ def credits(level: Path) -> JsonObject:
     return dict(found)
 
 
+def shelf() -> dict[str, Path]:
+    """Level 1 and every community level, by the name that the page asks for them with."""
+    files = {
+        file.relative_to(workshop.HERE).with_suffix("").as_posix(): file
+        for file in workshop.community_levels()
+    }
+    return {LEVEL_1_ID: LEVEL_1, **files}
+
+
+def shelf_json(playing: Path) -> list[JsonObject]:
+    """What the page needs to show each level. A draft that is no level yet says what is wrong."""
+    shown = []
+    for name, file in shelf().items():
+        try:
+            if file != LEVEL_1:
+                workshop.open_level(file)
+            state = CarrotCountSheepEnv(file).view()
+        except (ValueError, OSError) as error:
+            shown.append({"id": name, "file": file.name, "error": str(error)})
+            continue
+        words = credits(file) if file != LEVEL_1 else {"title": "Level 1", "by": "playGlutamate"}
+        shown.append({"id": name, **words, "state": state, "playing": file == playing.resolve()})
+    return shown
+
+
+@cache
+def shortest_win(text: str) -> int | None:
+    """None if the level cannot be won, or would take too long to solve."""
+    try:
+        return len(workshop.solve(workshop.parse_level(text), MAX_POSITIONS).path)
+    except ValueError:
+        return None
+
+
 class PageHandler(Handler):
     server: PageServer
 
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
-        if path not in ("/api/level", "/api/attempts"):
+        answers = {
+            "/api/level": lambda: credits(self.server.level),
+            "/api/attempts": self.server.attempts,
+            "/api/levels": lambda: {"levels": shelf_json(self.server.level)},
+        }
+        if path not in answers:
             super().do_GET()
         elif self._is_local():
-            self._send_json(credits(self.server.level) if path == "/api/level" else self.server.attempts())
+            self._send_json(answers[path]())
+
+    def do_POST(self) -> None:
+        if urlsplit(self.path).path != "/api/level":
+            super().do_POST()
+            return
+        self.close_connection = True
+        if not self._is_local():
+            return
+        try:
+            # Looked up, never joined onto a path.
+            file = shelf().get(str(self._read_json().get("id")))
+            if file is None:
+                raise ValueError("there is no such level")
+            self.server.open(file)
+        except (ValueError, OSError) as error:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+            return
+        self._send_json(credits(file))
 
 
 class PageServer(GameServer):
@@ -85,9 +156,16 @@ class PageServer(GameServer):
         self.files |= {f"/{p.name}": p for p in (PAGE / "web").iterdir() if p.suffix in CONTENT_TYPES}
         self.files["/"] = self.files["/index.html"]
 
+    def open(self, level: Path) -> None:
+        env = CarrotCountSheepEnv(level)
+        with self.lock:
+            self.env, self.level = env, level
+
     def attempts(self) -> JsonObject:
-        """Nobody has attempted any other level."""
-        return comparison() if self.level == LEVEL_1 else {"shortest": None, "models": []}
+        """Models have attempted level 1 only."""
+        if self.level == LEVEL_1:
+            return comparison()
+        return {"shortest": shortest_win(self.level.read_text(encoding="utf-8")), "models": []}
 
 
 def serve(port: int = DEFAULT_PORT) -> None:

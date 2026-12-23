@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import random
+from collections.abc import Sequence
 from functools import lru_cache
 from itertools import pairwise
 from math import hypot, sqrt
@@ -39,11 +40,13 @@ LOOKS: dict[str, tuple[Colour, Colour, Colour]] = {
     "rose": ((128, 40, 116), (255, 150, 186), (255, 90, 170)),
     "gold": ((176, 92, 34), (255, 222, 142), (255, 180, 80)),
     "moss": ((34, 96, 84), (166, 226, 150), (110, 230, 160)),
+    "dark": ((8, 8, 16), (34, 34, 58), (150, 120, 255)),
     "frost": ((74, 92, 168), (226, 240, 255), (150, 180, 255)),
 }
 NEBULA: dict[str, tuple[Colour, Colour]] = {
     "1_first_light": ((92, 30, 62), (22, 40, 104)),
     "2_figure_eight": ((26, 70, 122), (92, 28, 104)),
+    "dark_planet": ((44, 30, 96), (14, 60, 92)),
     "3_clockwork": ((108, 56, 32), (18, 74, 96)),
 }
 
@@ -188,16 +191,18 @@ def draw_words(picture: Image.Image, state: JsonObject, level: Level, threaded: 
     pen.text((WIDTH - 42, HEIGHT - 32), aim, fill=QUIET, font=small, anchor="rs")
 
 
-def render(state: JsonObject, step: int | None = None) -> Image.Image:
-    """The game after the last launch, or `step` steps into it. Earlier launches stay as faint trails."""
-    index = int(state["level"]) - 1
-    level = LEVELS[index]
-    here = [launch for launch in state["launches"] if launch["level"] == state["level"]]
-    flights: list[Flight] = [flight(index, a["angle"], a["power"]) for a in here]
+def threaded_by(last: Flight | None, now: int) -> set[int]:
+    return {number for number, when in last.rings if when <= now} if last else set()
+
+
+def scene(
+    level: Level, flights: Sequence[Flight], now: int | None = None, aim: tuple[float, float] = (0.0, 0.0)
+) -> Image.Image:
+    """A level without words: the last flight up to step `now`, and up to four before it as faint trails."""
     last = flights[-1] if flights else None
     end = 0 if last is None else len(last.path) - 1
-    now = end if step is None else min(step, end)
-    threaded = {number for number, when in last.rings if when <= now} if last else set()
+    now = end if now is None else min(now, end)
+    threaded = threaded_by(last, now)
 
     picture = sky(level.name).copy()
     faint = Image.new("RGB", SIZE)
@@ -226,13 +231,24 @@ def render(state: JsonObject, step: int | None = None) -> Image.Image:
     light = Image.new("RGB", SIZE)
     pen = ImageDraw.Draw(light)
     if last is None:
-        draw_aim(pen, level, state["angle"], state["power"])
+        draw_aim(pen, level, *aim)
     draw_comet(pen, *(last.path[now] if last else level.start))
     if last:
         x, y = level.start
         pen.ellipse((x - 7, y - 7, x + 7, y + 7), outline=QUIET, width=2)
-    picture = light_up(picture, light, ((30, 2.6), (8, 1.2)))
-    draw_words(picture, state, level, len(threaded))
+    return light_up(picture, light, ((30, 2.6), (8, 1.2)))
+
+
+def render(state: JsonObject, step: int | None = None) -> Image.Image:
+    """The game after the last launch, or `step` steps into it. Earlier launches stay as faint trails."""
+    index = int(state["level"]) - 1
+    level = LEVELS[index]
+    here = [launch for launch in state["launches"] if launch["level"] == state["level"]]
+    flights = [flight(index, a["angle"], a["power"]) for a in here]
+    picture = scene(level, flights, step, (state["angle"], state["power"]))
+    last = flights[-1] if flights else None
+    end = len(last.path) if last else 0
+    draw_words(picture, state, level, len(threaded_by(last, end if step is None else step)))
     return picture
 
 

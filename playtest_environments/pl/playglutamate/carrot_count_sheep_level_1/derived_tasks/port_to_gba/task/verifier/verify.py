@@ -124,8 +124,10 @@ def judge(case: Case, played: Played, tiles: list[bytes]) -> str:
 
 def save_replay(case: Case, pictures: list[bytes], output: Path, *, right: bool) -> None:
     """The level it came with, as the submitted cartridge drew it. Only a right one has won."""
+    words = ["The grader plays the first level on the agent's cartridge."] + [""] * (len(case.presses) - 1)
     steps = tuple(
-        ReplayStep(Action(name), state) for name, state in zip(case.presses, case.states[1:], strict=True)
+        ReplayStep(Action(name), state, message)
+        for name, state, message in zip(case.presses, case.states[1:], words, strict=True)
     )
     # The states are the Python game's. When the pictures show something else, they are not this replay's.
     outcome, meta = (Status(case.states[-1]["status"]), {}) if right else (Status.LOST, {"resimulate": False})
