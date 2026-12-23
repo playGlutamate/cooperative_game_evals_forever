@@ -9,11 +9,11 @@ from __future__ import annotations
 import json
 import os
 import random
-import resource
 import select
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -23,6 +23,9 @@ from typing import IO, Self
 import quiet
 
 from interfaces.serialization import JsonObject, JsonValue
+
+if sys.platform != "win32":  # The grader runs on Linux. Its tests that start no bot run anywhere.
+    import resource
 
 JAIL = Path("/jail")
 BOT = JAIL / "bot"

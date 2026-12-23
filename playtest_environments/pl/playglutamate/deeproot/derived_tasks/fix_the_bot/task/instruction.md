@@ -4,14 +4,15 @@ A bot that used to win a survival game no longer wins at all. Find out why, and 
 training and are fine. The code was changed in several places since, and every change made it worse. Some of the
 damage only shows late in a game, or only in some worlds, and one fault can hide another.
 
-`/workspace/deeproot` is the game's source, which is correct, and `/workspace/GAME.md` explains the rules.
+`/workspace/deeproot` is the game's source, which is correct, and `/workspace/GAME.md` explains the rules. The bot plays alone:
+skip the part about two players.
 `PYTHONPATH` is set, so `from deeproot.engine import Game` works. You have Python 3.12 with its standard library only,
 one CPU, 768 MB of memory and no network. There is no test, no log and no older version of the bot.
 
 ## How it is graded
 
-Only the folder `/workspace/bot` is collected, up to 200 files and 20 MB. Your bot plays 20 worlds from seeds that
-we do not tell you. **You pass if it reaches `bloom`, the last milestone, in at least 16 of them.** Partial credit is
+Only the folder `/workspace/bot` is collected, up to 200 files and 20 MB. Your bot plays 40 worlds from seeds that
+we do not tell you. **You pass if it reaches `bloom`, the last milestone, in at least 32 of them.** Partial credit is
 the share of the worlds that it wins.
 
 Every game starts a new process that imports `Bot` from `bot.py`, calls `Bot()`, and then `act(observation)` once for
