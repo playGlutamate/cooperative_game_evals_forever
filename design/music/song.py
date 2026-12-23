@@ -3,8 +3,8 @@
 Late-night two-step: electric piano, a round bass that keeps moving, dusty swung drums, and a muted mallet for
 the hook, which leans, returns and drops a sixth (Ab G Ab, down to C).
 
-Four scenes last two and a half bars, and the odd half bar is never filler. In the first it is the question. In the
-tests it is TAG, the hook turned upside down so that it climbs home to Ab: the sound of PASSED.
+Four scenes last two and a half bars, and the odd half bar is never filler. In the first it is the question. In
+the tests it is TAG, the hook turned upside down so that it climbs home to Ab: the sound of PASSED.
 """
 
 from collections.abc import Callable
@@ -145,16 +145,16 @@ def hook(tr: Tracks, bar: float) -> None:
         tr.put("wood", wood(620), bar + 2, beat * 4, 0.5)
 
 
-LOSES, THINKS, RAMPS = 16, 20, 28
+LOSES, THINKS, RAMPS = 14, 18, 28
 """Sixteenths into `play` at which the player loses, thinks again, and starts the winning run."""
 
 
 def play(tr: Tracks, bar: float) -> None:
     tr.put("low", thump(), bar, 0, 0.7)
-    groove(tr, bar, busy=True)
+    groove(tr, bar, steps=LOSES, busy=True)
     for i, chord in enumerate(LOOP[:2]):
         comp(tr, bar + i / 2, chord, [(0, 3), (3, 2), (6, 2)])
-    walk(tr, bar, BASSLINE[:7])
+    walk(tr, bar, BASSLINE[:6])
     tune(tr, bar, THEME[:7], sparkle=1)
 
     think = RAMPS - THINKS
@@ -221,7 +221,6 @@ def multiplayer(tr: Tracks, bar: float) -> None:
     walk(tr, bar, [(0, 29, 2), (3, 29, 1), (6, 32, 2), (8, 29, 2), (11, 41, 1), (13, 39, 1), (14, 36, 2)])
     walk(tr, bar + 1, [(0, 34, 2), (3, 34, 1), (6, 37, 2), (8, 34, 2), (11, 46, 1), (13, 41, 1), (14, 37, 2)])
     fill(tr, bar + 1, [13, 14, 15], 0.4)
-    tag(tr, bar + 2.5)
 
 
 def holes(tr: Tracks, bar: float) -> None:
@@ -235,11 +234,14 @@ def holes(tr: Tracks, bar: float) -> None:
         if step % 8 == 4:
             tr.put("wood", wood(520), bar, step, 0.6)
 
+    # The groove comes back as the hole opens, stops dead for the joke, and tumbles into the stamp.
     up = bar + 1
-    groove(tr, up, busy=True, power=0.9)
-    comp(tr, up, "Bbm9", [(0, 3), (3, 2), (6, 2)])
-    comp(tr, up + 0.5, "Eb9", [(0, 3), (3, 2), (6, 2)])
-    walk(tr, up, [(0, 34, 3), (3, 46, 1), (6, 37, 2), (8, 39, 3), (11, 43, 1), (14, 31, 2)])
+    groove(tr, up, steps=6, busy=True, power=0.95)
+    comp(tr, up, "Bbm9", [(0, 3), (3, 2)])
+    walk(tr, up, [(0, 34, 3), (3, 46, 1), (4, 37, 1)])
+    fill(tr, up, [14, 15], 0.6)
+    tr.put("bass", bass(39, STEP), up, 14, 0.5)
+    tr.put("bass", bass(31, STEP), up, 15, 0.5)
     tag(tr, bar + 2)
     fill(tr, bar + 2, [5, 6], 0.5)
 
@@ -287,8 +289,8 @@ SCENES: dict[str, tuple[Callable[[Tracks, float], None], float]] = {
     "finale": (finale, 3),
 }
 
-LEVELS = {"kick": 0.8, "snare": 0.62, "hats": 0.5, "low": 0.45, "wood": 0.45, "bass": 0.42}
-LEVELS |= {"keys": 0.5, "pad": 0.5, "mallet": 0.62, "arp": 0.5, "bell": 0.4, "chip": 0.4}
+LEVELS = {"kick": 0.8, "snare": 0.85, "hats": 1.15, "low": 0.45, "wood": 0.45, "bass": 0.4}
+LEVELS |= {"keys": 0.46, "pad": 0.4, "mallet": 0.62, "arp": 0.5, "bell": 0.4, "chip": 0.4}
 DUCK = {"low": 0.2, "bass": 0.45, "keys": 0.4, "pad": 0.5, "arp": 0.25, "bell": 0.2, "mallet": 0.12}
 ROOM = {
     "snare": 0.14,
@@ -303,12 +305,19 @@ ROOM = {
 ECHO = {"mallet": 0.3, "arp": 0.4, "bell": 0.4, "chip": 0.5, "wood": 0.2}
 DRUMS = {"kick", "snare", "hats"}
 VINYL = 0.05
-RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 4.5: 0.5, 5: 0, 7.5: 0, 10.5: -0.5, 13: 1.5, 15: 1}
+RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 4.5: 0.5, 5: 0, 7.5: 1.5, 10.5: 0, 13: 0.8, 15: 0.5}
 """Fader moves, from the bar given. The lifts at bars 2.5 and 13 come from the arrangement first."""
 MUFFLE = ((0, 1.5, 2600, 9000), (3.75, 4.5, 1500, 6000), (10.5, 11.5, 2600, 7000))
 """(from bar, to bar, from Hz, to Hz): the whole band heard through a door that opens."""
-SILENCES = ((2.5 - 1 / 16, 2.5), (2.5 + LOSES / 16, 2.5 + THINKS / 16), (13 - 1 / 16, 13))
-"""Bars between which the band is off, tails included. Only the vinyl keeps turning."""
+SILENCES = (
+    (2.5 * BAR - STEP, 2.5 * BAR),
+    (2.5 * BAR + LOSES * STEP, 2.5 * BAR + THINKS * STEP),
+    (18.73, 10.5 * BAR),
+    (22.16, 11.5 * BAR + 13.5 * STEP),
+    (13 * BAR - STEP, 13 * BAR),
+)
+"""Seconds between which the band is off, tails included, and only the vinyl keeps turning: before each big drop,
+when the player loses, after "Sorry team", and while the sheep hangs over the hole."""
 
 
 def sidechain(kicks: list[float], release: float = 0.2) -> Audio:
@@ -361,7 +370,7 @@ def render(scenes: list[tuple[str, float]]) -> Audio:
     gain = ndimage.uniform_filter1d(gain, samples(0.01))
     ramp = samples(0.012)
     for off, on in SILENCES:
-        at = samples(off * BAR)
+        at = samples(off)
         gain[at - ramp : at] *= np.linspace(1, 0, ramp)
-        gain[at : samples(on * BAR)] = 0
+        gain[at : samples(on)] = 0
     return mix * gain[:, None] + VINYL * vinyl(LENGTH / SR)

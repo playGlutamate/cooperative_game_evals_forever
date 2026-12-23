@@ -39,14 +39,14 @@ def spectrum(x: Audio) -> list[float]:
 
 
 def onset_error(x: Audio, time: float) -> float:
-    """Milliseconds from `time` to the point halfway up the attack, above whatever was already sounding."""
+    """Milliseconds from `time` to the point a third of the way up the attack, above whatever was already sounding."""
     at, reach = samples(time), samples(0.025)
     lead = max(0, at - reach)
     # Above 300 Hz the attack shows without the ripple of the bass.
     level = np.abs(highpass(x[max(0, lead - reach) : at + reach], 300)).max(axis=1)[-(at + reach - lead) :]
     before = level[: at - lead].max() if at > lead else 0.0
     after = level[at - lead :]
-    return int(np.argmax(after > (before + after.max()) / 2)) / SR * 1000
+    return int(np.argmax(after > before + max(after.max() - before, 0) / 3)) / SR * 1000
 
 
 def report(path: Path, hits: list[float]) -> list[str]:
@@ -110,7 +110,7 @@ def report(path: Path, hits: list[float]) -> list[str]:
 
 
 def main() -> None:
-    cuts = [bar * BAR for bar in (0, 2, 2.5, 4.5, 5, 7, 7.5, 10, 10.5, 12.5, 13, 15)]
+    cuts = [bar * BAR for bar in (0, 2, 2.5, 4.5, 5, 7, 7.5, 10.5, 12.5, 13, 15)]
     beats = [bar * BAR + beat * BEAT for bar in (13, 14) for beat in range(4)]
     cues = json.loads((HERE / "cues.json").read_text())
     marks = [c["time"] for c in cues if c["sound"] in {"fail", "passed", "slam"}]
