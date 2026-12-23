@@ -1,5 +1,6 @@
 // One person at one station, with three scripted mates at the others. The server decides who knows what: it sends
 // this player's screen and what the crew said, and the cave itself only when the dive is over.
+import { showEnding } from "./ending.js";
 import { drawState } from "./render.js";
 import { chartScale, drawChart, drawHelm, drawSonar } from "./screens.js";
 import { play as sound } from "./sound.js";
@@ -9,10 +10,10 @@ const ARROWS = { left: "◀", up: "▲", down: "▼", right: "▶" };
 const KEYS = { ArrowLeft: "left", ArrowUp: "up", ArrowDown: "down", ArrowRight: "right" };
 const DELTAS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const GEARS = { silent: [1, 2, 0], cruise: [3, 6, 1], sprint: [5, 10, 3] }; // steps, loudness, battery
-const ENDINGS = { won: "Everybody is out!", sunk: "The beast sank you.", no_air: "The air is gone." };
 const DARK_MS = 1500; // the round itself, which nobody sees
 const LINE_MS = 380;
 const REPLAY_MS = 2400;
+const HOLD_MS = 3000;
 
 const $ = (selector) => document.querySelector(`#aboard ${selector}`);
 const stillness = matchMedia("(prefers-reduced-motion: reduce)");
@@ -201,7 +202,7 @@ function show() {
   const held = document.activeElement?.matches("#bridge button:focus-visible") ? document.activeElement.dataset.key : null;
   $("#post").dataset.station = post;
   $("#post h2").textContent = `You: ${NAMES[post]}`;
-  $("#status").textContent = `Round ${view.round} of 22 · Divers ${view.rescued} of ${view.divers}`;
+  $("#status").textContent = `${view.cave.title} · Round ${view.round} of 22 · Divers ${view.rescued} of ${view.divers}`;
   $("#mates").replaceChildren(...Object.keys(NAMES).filter((s) => s !== post).map(mate));
   $("#post canvas").hidden = post === "engine";
   $("#gauges").hidden = post !== "engine";
@@ -304,14 +305,20 @@ function turn(part) {
 
 async function end() {
   turn("after");
-  $("#verdict").textContent = `${ENDINGS[view.outcome]} ${view.ending}`;
-  await replay();
+  showEnding($(".ending"), view, (station) => (station === post ? "You" : "scripted mate"));
+  await replay({ hold: true });
 }
 
 /** The whole truth, with what Sonar heard and what the player asked for. */
-async function replay() {
+async function replay({ hold = false } = {}) {
   const mine = ++playing;
   const { story } = await send("story");
+  if (hold) {
+    // The last moment first, for a while.
+    $("#said").replaceChildren();
+    frame = { state: story.at(-1).state, start: 0, length: 1 };
+    await wait(HOLD_MS);
+  }
   for (const [i, { state, said }] of story.entries()) {
     if (mine !== playing) return;
     const told = said.filter(({ name, text }) => name === "Sonar" || (name === "Engine" && text.includes("roar NOW")) || (name === NAMES[post] && text.endsWith("!")));
@@ -401,7 +408,7 @@ export function board(back) {
   }));
   $("#run").onclick = go;
   $("#once-more").onclick = () => start(post);
-  $("#replay").onclick = replay;
+  $("#replay").onclick = () => replay();
   $("#other").onclick = () => { playing += 1; turn("pick"); };
   $("#post canvas").onclick = tap;
   addEventListener("keydown", press);

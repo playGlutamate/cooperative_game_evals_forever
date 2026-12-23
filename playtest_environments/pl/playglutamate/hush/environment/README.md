@@ -146,6 +146,7 @@ Without `--crew`, the server listens on 127.0.0.1 only. `GET /api/state`, `POST 
 - `web/sound.js` makes every sound in the browser. There are no sound files.
 - `crew/`: the game for several people. `room.py` decides who may know what, and `server.py` who may come aboard.
   `mate.py` seats an agent. `scripted.py` holds the three mates of a dive alone, `alone.py` runs it and `page.py` serves it.
+- `crew/ending.py`: how a dive ended, and what gave the crew away, read from its log.
 - `crew/cave.py` and `crew/caves/`: the caves for a crew, and the rule about vents.
 - `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
 
