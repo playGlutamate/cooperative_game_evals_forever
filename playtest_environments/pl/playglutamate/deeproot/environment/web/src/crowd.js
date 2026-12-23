@@ -56,18 +56,20 @@ class Crowd {
   // A new round: whoever is here leaves. `kind` is "fight" or "whole game", `labels` names the columns.
   begin(kind, labels) {
     this.leaving = this.calm ? [] : this.members.map((m) => ({ ...m, age: 0 }));
-    this.members = [];
+    this.members = []; this.best = new Set(); this.cheer = 0;
     if (kind !== this.kind || labels.length !== this.columns.length) this.leaving = [];
     this.kind = kind; this.columns = labels; this.back = null;
   }
 
-  // They run in one after another, the best get a golden leaf when all are there. The order means nothing.
-  enter(columns, best, at_once = false) {
-    const wait = Math.min(0.16, 7 / columns.length);
-    this.members = columns.map((column, id) => ({ id, column, age: this.calm || at_once ? RUN : -id * wait }));
-    this.best = new Set(best); this.cheer = this.calm || at_once ? 0 : 1.2;
+  // Members that come at the same moment run in one after another. That order means nothing.
+  add(id, column, at_once = false) {
+    const latest = Math.min(0, ...this.members.slice(-1).map((m) => m.age - 0.12));
+    this.members.push({ id, column, age: this.calm || at_once ? RUN : latest });
     this.#place();
   }
+
+  // The best of the round get a golden leaf, once all are there.
+  keep(best, at_once = false) { this.best = new Set(best); this.cheer = this.calm || at_once ? 0 : 1.2; }
 
   get arrived() { return this.members.every((m) => m.age >= RUN); }
   get busy() { return !this.arrived || this.leaving.length > 0 || this.cheer > 0; }
@@ -114,7 +116,7 @@ class Crowd {
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.back, 0, 0); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.imageSmoothingEnabled = false;
     for (const m of this.leaving) { g.globalAlpha = 1 - m.age / 0.5; this.#keeper(g, "faint", m.x, m.y + m.age * 30, 0); }
     g.globalAlpha = 1;
-    const all = this.arrived;
+    const all = this.arrived && this.best.size > 0;
     for (const m of [...this.members].filter((m) => m.age > 0).sort((a, b) => b.line - a.line || a.x - b.x)) {
       const kept = all && this.best.has(m.id), t = m.age / RUN, x = mix(-20, m.x, 1 - (1 - t) ** 2);
       const under = clamp(Math.floor(x / this.each), 0, this.columns.length - 1), ground = t < 1 ? mix(this.#ground(under), m.y, t ** 3) : m.y;

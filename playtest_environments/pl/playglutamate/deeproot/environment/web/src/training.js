@@ -8,21 +8,32 @@ const several = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : 
 
 // What the lines say, put in order. `reference_bot/TRAINING.md` describes them.
 class Story {
-  constructor() { this.start = null; this.rounds = []; this.test = null; }
+  constructor() { this.start = null; this.rounds = []; this.members = []; this.test = null; this.stopped = false; }
   take(line) {
     if (line.kind === "start") Object.assign(this, new Story(), { start: line });
-    if (line.kind === "round") { this.rounds = [...this.rounds.filter((r) => r.round < line.round), line]; this.test = null; }
+    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members.push(line); }
+    if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;
+    this.stopped = line.kind === "stop";
   }
   get last() { return this.rounds.at(-1); }
+  // The round that is being played, or the last one if none is.
+  get now() { return this.members[0]?.round > (this.last?.round ?? -1) ? this.members[0].round : this.last?.round; }
 }
 
-const isFight = (round) => round.stage === "fight";
+// The first trainer told of all members at once, inside the line of their round.
+function inPieces(line, keep) {
+  if (line.kind === "start") return [{ rounds: line.fight_rounds, ...line }];
+  if (line.kind !== "round" || !line.members) return [line];
+  const { round, stage, members, seeds } = line, best = members.map((_, i) => i).sort((a, b) => members[b].score - members[a].score);
+  return [...members.map((m, i) => ({ kind: "member", round, stage, member: i, games: seeds.length, wins: m.wins, reached: [m.milestones * seeds.length] })), { ...line, kept: best.slice(0, keep) }];
+}
+
+const isFight = (member) => member.stage === "fight";
 // In which column a member stands, and what the columns mean.
-const columnsOf = (round) => (isFight(round) ? Array.from({ length: round.seeds.length + 1 }, (_, n) => several(n, "win")) : ["None", ...NINE.map((name) => titleOf(name)[0])]);
-const columnOf = (round, member) => (isFight(round) ? member.wins : Math.round(member.milestones));
-// The members on which the trainer builds the next round: those with the best scores.
-const bestOf = (round, keep) => round.members.map((m, i) => [m.score, i]).sort((a, b) => b[0] - a[0]).slice(0, keep).map(([, i]) => i);
+const reachedBy = (member) => Object.values(member.reached).reduce((a, b) => a + b, 0) / member.games;
+const columnsOf = (member) => (isFight(member) ? Array.from({ length: member.games + 1 }, (_, n) => several(n, "win")) : ["None", ...NINE.map((name) => titleOf(name)[0])]);
+const columnOf = (member) => (isFight(member) ? member.wins : Math.round(reachedBy(member)));
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 class Films {
@@ -138,47 +149,52 @@ class Page {
   take(lines, at_once = false) {
     if (!lines.length) return;
     const { story, crowd } = this;
-    for (const line of lines) story.take(line);
-    const { last } = story;
-    if (last && last.members.length && lines.includes(last)) {
-      crowd.begin(last.stage, columnsOf(last));
-      crowd.enter(last.members.map((m) => columnOf(last, m)), bestOf(last, story.start.settings.keep), at_once);
-      $("crowd").ariaLabel = `How many versions stand where: ${columnsOf(last).map((label, i) => [label, last.members.filter((m) => columnOf(last, m) === i).length]).filter(([, n]) => n).map(([label, n]) => `${label}: ${n}`).join(", ")}`;
+    const { keep } = (lines.find((l) => l.kind === "start") ?? story.start).settings;
+    for (const line of lines.flatMap((l) => inPieces(l, keep))) {
+      story.take(line);
+      if (line.kind === "member") {
+        if (crowd.round !== line.round) { crowd.begin(line.stage, columnsOf(line)); crowd.round = line.round; }
+        crowd.add(line.member, columnOf(line), at_once);
+      }
+      if (line.kind === "round" && line.kept?.length) crowd.keep(line.kept, at_once);
     }
     if (story.rounds.length) this.films.offer(story.rounds);
     this.words(); this.curve(); crowd.draw();
   }
 
-  get over() { return Boolean(this.story.test || this.given || this.gone); }
+  get over() { return Boolean(this.story.test || this.story.stopped || this.given || this.gone); }
 
   words() {
-    const { start, rounds, last, test } = this.story;
+    const { start, last, test, members, before, now, stopped } = this.story;
     if (!start) return;
-    $("title").textContent = test ? `Trained for ${several(last.round, "round")}` : !last ? "Playing before any training" : last.round ? `${several(last.round, "round")} done` : "The first round";
+    const done = last?.round >= start.rounds, next = Math.min(start.rounds, Math.max(now ?? 0, (last?.round ?? 0) + 1));
+    $("title").textContent = test ? `Trained for ${several(last.round, "round")}` : !last ? "Playing before any training" : done ? "The last test, on new worlds" : stopped ? `Stopped after round ${last.round} of ${start.rounds}` : `Round ${next} of ${start.rounds}`;
     document.title = `${$("title").textContent}: Deeproot`;
     this.when();
-    $("learns").textContent = `The bot's plan is written by hand. ${last && last.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}${last ? ` Both films show world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
-    $("climb").hidden = !last?.members.length;
-    if (!last?.members.length) return;
-    const { members, seeds } = last, before = rounds.at(-2), fight = isFight(last), games = members.length * seeds.length, won = members.reduce((n, m) => n + m.wins, 0);
-    const each = (r) => (isFight(r) ? `${average(r.members.map((m) => m.wins)).toFixed(1)} of ${r.seeds.length}` : `${average(r.members.map((m) => m.milestones)).toFixed(1)} of 9 milestones`);
-    $("crowd-title").textContent = `Round ${last.round}: ${members.length} versions of the bot ${fight ? `each fought the worm ${several(seeds.length, "time")}` : `each played ${several(seeds.length, "whole game")}`}`;
-    $("crowd-note").textContent = `In training they won ${won.toLocaleString("en")} of ${several(games, fight ? "fight" : "game")}, on average ${each(last)}${before?.members.length && isFight(before) === fight ? `, after ${each(before)} in the round before` : ""}. ${test ? `The ${start.settings.keep} with a golden leaf shaped the bot` : `The next round builds on the ${start.settings.keep} with a golden leaf`}.`;
+    $("learns").textContent = `The bot's plan is written by hand. ${last?.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}${last ? ` Both films show world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
+    $("climb").hidden = !members.length;
+    if (!members.length) return;
+    const [one] = members, fight = isFight(one), sum = (of) => members.reduce((n, m) => n + m[of], 0), closed = last?.round === one.round;
+    const each = (list) => (fight ? `${average(list.map((m) => m.wins)).toFixed(1)} of ${one.games}` : `${average(list.map(reachedBy)).toFixed(1)} of 9 milestones`);
+    const known = before?.length && before[0].stage === one.stage && before[0].games === one.games ? `, after ${each(before)} in the round before` : "";
+    $("crowd-title").textContent = `Round ${one.round}: ${start.settings.crowd} versions of the bot ${fight ? `each fight the worm ${several(one.games, "time")}` : `each play ${several(one.games, "whole game")}`}`;
+    $("crowd-note").textContent = closed ? `In training they won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")}, on average ${each(members)}${known}. ${last.round >= start.rounds ? `The ${last.kept.length} with a golden leaf shaped the bot` : `The next round builds on the ${last.kept.length} with a golden leaf`}.` : `So far ${members.length} of them have played, and won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")} in training.`;
+    $("crowd").ariaLabel = `How many versions stand where: ${columnsOf(one).map((label, i) => [label, members.filter((m) => columnOf(m) === i).length]).filter(([, n]) => n).map(([label, n]) => `${label}: ${n}`).join(", ")}`;
   }
 
   // The line at the top right: is anything still happening?
   when(age = this.age ?? 0, gone = this.gone) {
     Object.assign(this, { age, gone });
     $("slow").hidden = !this.films.soft || this.over;
-    const { start, last, test } = this.story, state = $("state"), minutes = Math.floor((test ?? last)?.seconds / 60), spent = last ? `${minutes ? `${minutes} min ` : ""}${Math.round((test ?? last).seconds % 60)} s of training` : "";
-    const says = test ? "Finished" : this.given ? "Recorded" : gone ? "The trainer has stopped. This is the last it told" : age > QUIET ? `No news for ${several(Math.round(age / 60), "minute")}` : start ? "Training now" : "";
+    const { start, last, test, stopped } = this.story, state = $("state"), minutes = Math.floor((test ?? last)?.seconds / 60), spent = last ? `${minutes ? `${minutes} min ` : ""}${Math.round((test ?? last).seconds % 60)} s of training` : "";
+    const says = test ? "Finished" : stopped ? "The same command goes on from here" : this.given ? "Recorded" : gone ? "The trainer has stopped. This is the last it told" : age > QUIET ? `No news for ${several(Math.round(age / 60), "minute")}` : start ? "Training now" : "";
     state.textContent = [says, spent].filter(Boolean).join(", "); state.classList.toggle("live", says === "Training now");
   }
 
   curve() {
     const { rounds, start, test, last } = this.story, box = $("chart");
     if (!rounds.length || !box.clientWidth) return;
-    const { games, seeds: [from, to] } = rounds[0].check, most = Math.max(start.fight_rounds, last.round), wide = box.clientWidth, high = box.clientHeight, left = 26, right = 16, top = 24, bottom = 22;
+    const { games, seeds: [from, to] } = rounds[0].check, most = Math.max(start.rounds, last.round), wide = box.clientWidth, high = box.clientHeight, left = 26, right = 16, top = 24, bottom = 22;
     $("curve-note").textContent = `After each round the bot plays the same ${games} worlds, ${from} to ${to}. Training never does. With so few worlds, a few wins more or less are chance.`;
     $("curve-note").hidden = Boolean(test);
     const x = (n) => left + (n / most) * (wide - left - right), y = (w) => high - bottom - (w / games) * (high - top - bottom);
