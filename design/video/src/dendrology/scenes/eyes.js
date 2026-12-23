@@ -10,8 +10,8 @@ const IN = 1.05;
 const TOP = 268;
 const WIDTH = 816;
 const PIXEL = WIDTH / 240;
-const CHOOSE = at(4.25);
-const TURN = at(5);
+const CHOOSE = at(5);
+const TURN = at(5.5);
 const HIT = at(7);
 const RUSH = at(8);
 const LOST = at(9);
@@ -52,7 +52,7 @@ export default {
       for (const side of this.sides) this.side(all, t, side);
     });
     say(ctx, t - IN, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 30, align: "right", color: COLOR.quiet, stagger: 0.03 });
-    say(ctx, t - IN - 0.15, ["Same turn, *same warning*: a big hit is next"], { y: 930, size: 64, stagger: 0.04, leave: CHOOSE - IN - 0.25 });
+    say(ctx, t - IN - 0.15, ["Same turn, *same warning*"], { y: 930, size: 64, stagger: 0.04, leave: CHOOSE - IN - 0.4 });
     for (const { x, choice, end, passed, turns } of this.sides) {
       say(ctx, t - CHOOSE, [choice], { x: x - 4, y: 930, size: 60, align: "left", leave: RUSH - CHOOSE });
       stamp(ctx, t - end, { x: x + WIDTH / 2, y: 920, passed, note: `${passed ? "Won" : "Lost"} in ${turns} turns` });

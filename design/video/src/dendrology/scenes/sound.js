@@ -39,7 +39,7 @@ export default {
         fade(layer, ramp(t, ...SWAP), (inner) => this.play(inner, t));
       });
     });
-    say(ctx, t - OPEN, ["Both models *wrote their own emulator*"], { x: 96, y: 280, size: 76, align: "left", stagger: 0.04, leave: SWAP[0] - 0.17 - OPEN });
+    say(ctx, t - OPEN, ["None supplied, so both models *wrote one*"], { x: 96, y: 280, size: 76, align: "left", stagger: 0.04, leave: SWAP[0] - 0.17 - OPEN });
     say(ctx, t - SWAP[0], ["The game's real first second of sound"], { x: 96, y: 280, size: 76, align: "left", stagger: 0.04 });
     if (t >= SWAP[0]) {
       const shown = Math.round(this.samples.length * clamp(t - SECOND)).toLocaleString("en-US");

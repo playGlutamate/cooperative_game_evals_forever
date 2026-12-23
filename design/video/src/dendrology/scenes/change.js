@@ -16,7 +16,7 @@ const VIEW = { x: 852, y: 256, width: 960 };
 const TASK = "patch_turbosmak/rollouts/claude-opus-5-6";
 const ID = "20261223T074158Z-patch_turbosmak-claude-opus-5-6";
 // Whole lines of Opus 5.6's patch, from its transcript: the new name, and the damage worked out from the foe's Vigor.
-const PATCH = ["d[NAME:NAME+10]=b'TURBOSMAK\\0'", "ldrh r0, [r0, #2]", "lsls r0, r0, #2"];
+const PATCH = ["d[NAME:NAME+10]=b'TURBOSMAK\\0'", "...", "ldrh r0, [r0, #2]", "lsls r0, r0, #2"];
 // What the grader checked, in plain words, with the names of its checks.
 const CHECKS = [
   ["The new name shows", ["name_in_menu", "name_in_message"]],
@@ -34,7 +34,7 @@ export default {
     const calls = await transcript(TASK, ID);
     const command = calls.map((call) => call.arguments?.command ?? "").find((text) => text.includes("cat > build.py")) ?? "";
     const wrote = command.split("\n").map((line) => line.replace(/^(1:)?\s+/, "").split("; struct")[0]);
-    for (const line of PATCH) if (!wrote.includes(line)) throw new Error(`not in the recorded patch: ${line}`);
+    for (const line of PATCH) if (line !== "..." && !wrote.includes(line)) throw new Error(`not in the recorded patch: ${line}`);
     const shown = CHECKS.flatMap(([, names]) => names);
     for (const rollout of [`${TASK}/${ID}`, `${TASK}/${ID}`.replaceAll("opus-5-6", "haiku-5-5")]) {
       const { verdict } = await (await fetch(`${TASKS}/${rollout}/rollout.json`)).json();
@@ -48,10 +48,10 @@ export default {
     const menu = () => original.at(1, -1);
     await original.need(0.1, menu);
     this.before = original.picture(menu, 0);
-    const names = ["0001", "0006", ...Array.from({ length: 31 }, (_, i) => `0007_${String(i).padStart(2, "0")}`)];
+    const names = ["0006", ...Array.from({ length: 31 }, (_, i) => `0007_${String(i).padStart(2, "0")}`)];
     this.film = await Promise.all(names.map((name) => image(`${TASKS}/${TASK}/${ID}/frames/${name}.png`)));
     this.reel = pace([
-      [PLAY - 0.001, 0], [PLAY, 1], [PLAY + 0.3, 1], [PLAY + 0.301, 12], [SMAK, 16], [SMAK + 0.35, 20], [PASSED - 0.2, 26], [PASSED + 0.3, 32],
+      [PLAY + 0.3, 0], [PLAY + 0.301, 11], [SMAK, 15], [SMAK + 0.35, 19], [PASSED - 0.2, 25], [PASSED + 0.3, 31],
     ]);
   },
 
@@ -90,13 +90,13 @@ export default {
     say(ctx, t - IN - 0.1, ["No source code,", "so it edits", "the ROM itself"], { x: 96, y: 310, size: 72, align: "left", stagger: 0.05 });
     if (t < PATCHED) return;
     fade(ctx, ramp(t, PATCHED, PATCHED + 0.2), (all) => {
-      card(all, 96, 560, 700, 270, () => {
+      card(all, 96, 560, 700, 320, () => {
         all.fillStyle = COLOR.quiet;
         all.font = `600 28px "${FONT.body}"`;
         all.fillText("From Opus 5.6's patch", 132, 612);
         all.font = `700 33px "${FONT.mono}"`;
         all.fillStyle = COLOR.ink;
-        let left = Math.floor(PATCH.join("").length * ramp(t, PATCHED + 0.05, PATCHED + 0.6));
+        let left = Math.floor(PATCH.join("").length * ramp(t, PATCHED + 0.05, PATCHED + 0.35));
         PATCH.forEach((line, row) => {
           all.fillText(line.slice(0, Math.max(0, left)), 132, 676 + row * 54);
           left -= line.length;

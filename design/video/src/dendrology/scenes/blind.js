@@ -10,8 +10,9 @@ const IN = 1.05;
 const PANEL = { x: 96, y: 256, width: 840, height: 560 };
 const VIEW = { x: 996, y: 268, width: 816 };
 const WARNED = at(3.75);
-const THINK = at(4.75);
-const ROOT = at(6.5);
+const THINK = at(5.75);
+const ROOT = at(7);
+const LANDED = at(8.5) + 0.2;
 const HIT = at(8.5);
 const WON = at(10);
 const QUOTE = "This is what ROOT was for...";
@@ -51,7 +52,7 @@ export default {
     backdrop(ctx, t);
     const over = t >= WON - 1e-6;
     // While the blow is still falling, the agent's data is the state it chose in.
-    const steps = this.opus.taken(this.reel(t)) - (t >= ROOT + 0.12 && t < HIT ? 1 : 0);
+    const steps = this.opus.taken(this.reel(t)) - (t >= ROOT + 0.12 && t < LANDED ? 1 : 0);
     const view = this.opus.views[over ? this.opus.views.length - 1 : steps];
     fade(ctx, ramp(t, IN, IN + 0.25), (all) => {
       this.data(all, t, view);
@@ -61,9 +62,9 @@ export default {
       say(all, 9, ["What Opus 5.6 gets"], { x: PANEL.x + 8, y: 230, size: 32, align: "left", color: COLOR.quiet });
       say(all, 9, ["The screen, which it never sees"], { x: VIEW.x - 4, y: 230, size: 32, align: "left", color: COLOR.quiet });
     });
-    say(ctx, t - IN - 0.2, ["No rules and no picture, *just data*"], { x: 96, y: 930, size: 64, align: "left", leave: THINK - IN - 0.4 });
-    if (t < WON)
-      quote(ctx, t - THINK, { x: 96, y: 846, width: 840, label: "Opus 5.6, before the big hit", text: QUOTE, size: 46 });
+    say(ctx, t - IN - 0.2, ["No rules, *no picture*"], { x: 96, y: 930, size: 64, align: "left", stagger: 0.04, leave: THINK - IN - 0.4 });
+    fade(ctx, 1 - ramp(t, HIT, HIT + 0.2), (all) =>
+      quote(all, t - THINK, { x: 96, y: 846, width: 840, label: "Opus 5.6 picks ROOT, the block", text: QUOTE, size: 46 }));
     stamp(ctx, t - WON, { x: 960, y: 930, passed: true, note: "Won in 14 turns" });
     chapter(ctx, t, 1, "Blind playtesting from data alone");
   },
@@ -73,7 +74,7 @@ export default {
     card(ctx, x, y, width, height, () => {
       ctx.font = `700 40px "${FONT.mono}"`;
       const cell = ctx.measureText("0").width;
-      const alarm = out(ramp(t, WARNED, WARNED + 0.25)) * (1 - ramp(t, HIT, HIT + 0.15));
+      const alarm = out(ramp(t, WARNED, WARNED + 0.25)) * (1 - ramp(t, HIT, LANDED));
       lines(view).forEach((parts, row) => {
         let left = x + 40;
         const line = y + 74 + row * 57;
