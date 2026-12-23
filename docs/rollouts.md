@@ -91,6 +91,9 @@ It prints only what is wrong, then one line with the count. `--all` shows every 
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
   This is a pattern search, so read a transcript yourself before you post it.
 
+Then `uv run python -m core.cli results` adds the attempt to the tables in [docs/results.md](results.md). A test fails while
+they are out of date, and says so.
+
 ### When you change a game that has rollouts
 
 The hash of `task/` does not cover the files that a task copies from the game's `environment/`. `<game>/seal.json` does: posting a

@@ -20,6 +20,7 @@ from core import (
     outside,
     play,
     replay,
+    results,
     rollouts,
     scaffold,
     seal,
@@ -245,6 +246,7 @@ def main() -> int:
     cards.add_commands(commands)
     rollouts.add_commands(commands)
     seal.add_commands(commands)
+    results.add_commands(commands)
 
     args = parser.parse_args()
     if "run" not in args:
