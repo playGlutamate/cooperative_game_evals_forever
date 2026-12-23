@@ -16,6 +16,7 @@ const context = $("#screen").getContext("2d");
 const picture = context.createImageData(240, 160);
 
 let view = null;
+let guarded = false; // Whether the player has used ROOT, and needs no more telling.
 let audio = null;
 let soundEnds = 0;
 
@@ -53,7 +54,12 @@ function playSound(bytes) {
 function describe() {
   if (view.status !== "playing") return RESULTS[view.status];
   if (view.you_are === "ginkgo") return view.your_choice_is_needed ? "Choose for the Ginkgo." : "Chosen.";
-  return "You are the Eastern white pine.";
+  if (view.pine.root_ready === false) guarded = true;
+  const hitComes = ["HIT", "BIG HIT"].includes(view.ginkgo.announces?.kind);
+  // The screen names ROOT only once the cursor is on it, so players who never look there never guard.
+  if (guarded || !hitComes || view.menu?.name !== "commands") return "You are the Eastern white pine.";
+  if (view.menu.cursor === "ROOT") return "ROOT is your guard. See the number above the Ginkgo? Press A.";
+  return "Press ◀ for ROOT, your guard, and watch the number above the Ginkgo drop.";
 }
 
 let sending = Promise.resolve(); // One after another: a release must never overtake its press.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from itertools import groupby, pairwise
 from pathlib import Path
 
 from clock import FRAME_RATE, BadRunError, Result, play, read_file, read_run
@@ -14,8 +15,15 @@ from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict
 
 ENVIRONMENT_ID, ENVIRONMENT_VERSION = "playglutamate/dendrology_battle", "1.0.0"
 PASS_FRAMES, FULL_MARKS_FRAMES = 1300, 1000
+BOOT = 100  # frames before the battle appears
 PICTURE_EVERY = 20  # frames, a third of a second
 LONG_RUN, LONG_RUN_PICTURE_EVERY = 2400, 200  # a slow run would leave a thousand pictures
+
+
+def pressed(held: list[Key]) -> str:
+    """What was held, in order, such as `B A DOWN A B`. The time between presses is left out."""
+    names = [(key.name or "").replace("|", "+") for key, _ in groupby(held) if key]
+    return " ".join(names) or "wait"
 
 
 def film(rom: bytes, held: list[Key], output: Path) -> Result:
@@ -23,6 +31,7 @@ def film(rom: bytes, held: list[Key], output: Path) -> Result:
     frames = output / "frames"
     frames.mkdir(exist_ok=True)
     shots: list[int] = []
+    latest: list[Emulator] = []
 
     def shoot(frame: int, console: Emulator) -> None:
         out = io.BytesIO()
@@ -31,21 +40,22 @@ def film(rom: bytes, held: list[Key], output: Path) -> Result:
         shots.append(frame)
 
     def after_frame(frame: int, console: Emulator) -> None:
-        if frame % (PICTURE_EVERY if frame <= LONG_RUN else LONG_RUN_PICTURE_EVERY) == 1:
+        latest[:] = [console]
+        every = PICTURE_EVERY if frame <= LONG_RUN else LONG_RUN_PICTURE_EVERY
+        if frame > BOOT and (frame - BOOT) % every == 1:
             shoot(frame, console)
-        latest.append(console)
-        del latest[:-1]
 
-    latest: list[Emulator] = []
     result = play(rom, held, after_frame)
-    if shots[-1] != result.frames:
+    if not shots or shots[-1] != result.frames:
         shoot(result.frames, latest[0])
-    won = result.outcome == "won"
     steps = tuple(
-        ReplayStep(Action("hold", args={"buttons": held[frame - 1].name or "-"}), {"frame": frame})
-        for frame in shots[1:]
+        ReplayStep(
+            Action(pressed(held[before:frame]), args={"clock": f"{frame / FRAME_RATE:.1f} s"}),
+            {"frame": frame},
+        )
+        for before, frame in pairwise(shots)
     )
-    outcome = Status.WON if won else Status.LOST
+    outcome = Status.WON if result.outcome == "won" else Status.LOST
     replay = Replay(
         ENVIRONMENT_ID, ENVIRONMENT_VERSION, {"frame": shots[0]}, steps, outcome, {"resimulate": False}
     )
