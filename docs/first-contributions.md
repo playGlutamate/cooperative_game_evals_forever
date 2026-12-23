@@ -1,6 +1,8 @@
 # First contributions
 
-Small jobs with a clear end. You do not need permission: pick one and open a pull request. If it will take more than an
+Designing a level, beating a record, writing a bot or adding a game? Those are in [CONTRIBUTING](../CONTRIBUTING.md).
+
+Here are small jobs with a clear end. You do not need permission: pick one and open a pull request. If it will take more than an
 evening, open an issue first so that nobody else does the same. If a job is done, delete it from this page in the same
 pull request. New to that? [How to send a change](#how-to-send-a-change) is at the end.
 
@@ -17,32 +19,28 @@ moment you got confused is the most useful part.
 without a bite. Our scripted crew needs 17 rounds. 16 is possible, and nobody can do better. Put your number of rounds in a
 playtest report, with a picture of the end.
 
-**Design a level.** Draw it in a text file, and a program proves that it can be won.
-[Here is how](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), with a puzzle to beat first.
-
-**Beat a record.** Draw a better heart with gravity, design a crueller sheep level, or win a battle in fewer frames. Search
-programs hold all three. By hand, with a program of your own or with your coding agent, [here is how](records.md).
-
 **Set it up on Windows or macOS.** Our automatic checks there cover only the first steps, and nobody has
 followed the README by hand. Follow the README on your machine, then
 [report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) the first thing that
 fails, or fix the sentence that misled you.
 
-## A little code: a bot
-
-**Write one that plays.** [Your first bot](first-bot.md) goes in seven small steps from a bot that does nothing to one that beats
-our `greedy` player at a card game. No Docker, key or account.
-
 ## A little code: a game
 
-This needs a browser and some JavaScript. Stay inside the `web/` folder: the game's other files are built into a task, and
+These need a browser and some JavaScript. Stay inside the `web/` folder: the games' other files are built into tasks, and
 changing them would make old results worthless.
 
 **Share a dive.** You escape from HUSH by a hair, close the page, and nobody will ever see it.
 - Where: `go()` and `reveal()` in `playtest_environments/pl/playglutamate/hush/environment/web/game.js`. The game has no chance in
   it, so the same orders always give the same dive.
-- Done when: a button at the end of a dive copies a link that holds its orders, opening that link in a running game plays the dive
-  with the beast shown, and a broken link says so instead of stopping the page.
+- Done when: a button at the end of a dive copies a short code that holds its orders, pasting a code on the first screen plays that
+  dive with the beast shown, and a broken code says so and the page still works.
+
+**Keep a picture of your flight.** A cleared level of Perihelion looks like a poster. You can save it as a video, but not as a picture.
+- Where: `playtest_environments/pl/playglutamate/perihelion/environment/web/`. In `clip.js`, `frame()` already draws the title,
+  the rings and the aim on a canvas of its own. It draws only while a video is being recorded, so move the drawing into a function
+  that both can use. `toBlob()` turns a canvas into a file.
+- Done when: a "Save picture" button stands beside "Save clip" after a cleared level, the PNG shows the full trail, the level's
+  title and the number of launches, and it also works in a browser that cannot record video.
 
 ## A little code: the replays
 
@@ -66,11 +64,6 @@ out, and they are the best part.
 - Where: `build_gif()` and `_captioned()` in `core/replay.py`. Each step has a `message`.
 - Done when: a new option adds each message below the picture, long ones wrap, every frame has the same size, and
   `tests/test_replay.py` covers it.
-
-## Your own game
-
-One level is enough, and it lives in your own folder. [Your first task](first-task.md) shows every step. To test
-the idea first, [propose it](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml).
 
 ## How to send a change
 

@@ -29,7 +29,7 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: Keep an island above a rising sea for 24 nights, with the tide table known from
   the start. A search program plays the picture.
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
-  like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
+  like our Game Boy Advance ROM. Made it in Unity or Godot? [Rebuilding one small level](docs/bring-your-game.md) is often the easiest start.
 
 Most of these games are still waiting for their first model. **[Be the first](docs/models.md).**
 
