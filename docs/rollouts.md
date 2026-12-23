@@ -27,6 +27,17 @@ attempt was graded. Space plays; the left and right arrow keys step.
 | `--no-open` | Serves the page without opening a browser |
 | `--port 8000` | Uses a fixed port |
 
+To share one moment as a picture, with the task, the model and the result beside it:
+
+```bash
+uv run python -m core.cli card <rollout folder> card.png --step 12
+```
+
+![A card: the board after move 12, "Four carrots, eighteen moves", passed, 4 agents](media/card.png)
+
+It is 1200 by 630 pixels, the size of a link preview. Without `--step` it shows the middle of the game. It credits
+the art with the `author` and `art_license` in the game's `environment.toml`. The art keeps that license.
+
 Replays store states, so the viewer holds no game rules. It draws them with the environment's
 `web/render.js`, a module without imports that exports two functions:
 
@@ -49,6 +60,8 @@ Every posted rollout must:
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
 - have a replay that gives the same states when its actions are played again;
+- claim no more than that replay shows. An attempt that passed has the outcome `won`. In a match `won` means that
+  player 1 won and `lost` that player 1 did not, while a match that a player gave up may still be `playing`;
 - hold no home folder paths, email addresses, API keys or tokens. The report names the file and line, not the text.
   This is a pattern search, so read a transcript yourself before you post it.
 

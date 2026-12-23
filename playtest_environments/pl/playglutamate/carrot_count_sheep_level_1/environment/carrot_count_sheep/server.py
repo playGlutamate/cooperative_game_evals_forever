@@ -35,6 +35,16 @@ def static_files() -> dict[str, Path]:
     return files
 
 
+def credits(level: Path) -> JsonObject:
+    """The title and author that a level file names in its `; title=` and `; by=` lines."""
+    found = {"title": "", "by": ""}
+    for line in level.read_text(encoding="utf-8").splitlines():
+        key, _, value = line.lstrip("; ").partition("=")
+        if line.startswith(";") and key.strip() in found:
+            found[key.strip()] = value.strip()
+    return dict(found)
+
+
 def parse_action(data: JsonObject) -> Action:
     name, player = data.get("name"), data.get("player", 0)
     if not isinstance(name, str) or type(player) is not int:
@@ -65,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 state = self.server.env.view()
             self._send_json(state)
+        elif path == "/api/level":
+            self._send_json(credits(self.server.env.level))
         elif path == "/api/attempts":
             is_level_1 = self.server.env.level == LEVEL_1  # Nobody has attempted any other level.
             self._send_json(comparison() if is_level_1 else {"shortest": None, "models": []})

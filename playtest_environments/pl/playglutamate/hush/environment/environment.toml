@@ -1,0 +1,22 @@
+schema = "cge-environment/1"
+id = "playglutamate/hush"
+version = "1.0.0"
+title = "HUSH"
+description = "Four stations, one submarine, and a beast that hunts by sound. Get three divers out of the dark."
+author = "playGlutamate"
+entrypoint = "hush.env:HushEnv"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"
+art_license = "Apache-2.0"
+
+# Orders with their arguments, so that the probe goes deeper than a submarine that never moves.
+[[probe]]
+name = "a crew at random"
+options = {}
+actions = [
+  { name = "ping" }, { name = "listen" }, { name = "hold" }, { name = "decoy_right" }, { name = "decoy_down" },
+  { name = "silent" }, { name = "cruise" }, { name = "sprint" },
+  { name = "steer", args = { course = ["down"] } }, { name = "steer", args = { course = ["right"] } },
+  { name = "steer", args = { course = ["down", "right", "down"] } },
+  { name = "steer", args = { course = ["left", "down"] } },
+]

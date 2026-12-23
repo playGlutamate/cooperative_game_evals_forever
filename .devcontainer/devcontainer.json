@@ -1,0 +1,20 @@
+// Opens the repository ready to play and to test tasks, in GitHub Codespaces or in VS Code with Docker.
+{
+  "name": "cooperative_game_evals_forever",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  // Tasks are checked in containers of their own. Newer kernels have no legacy iptables, so choose when it starts.
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": { "iptablesSwitchAtRuntime": true }
+  },
+  "postCreateCommand": ".devcontainer/setup.sh",
+  // The first game starts by itself. Ctrl+C in its terminal stops it.
+  "postAttachCommand": "uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    // The game only answers to its own address, so the port has to stay the same.
+    "8000": { "label": "Game", "onAutoForward": "openBrowser", "requireLocalPort": true }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python", "charliermarsh.ruff"] }
+  }
+}
