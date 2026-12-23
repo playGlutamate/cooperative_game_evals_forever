@@ -1,7 +1,7 @@
 # Documentation
 
 **New here?** [Put your first game up](first-game.md). You build a small game, play it, and turn it into a task for an agent,
-in nine steps with pictures.
+step by step, with pictures.
 
 | You want to | Read |
 |---|---|
