@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>Two on a rope, prototype</title>
+<style>body{margin:0;background:#111;color:#ccc;font:15px/1.4 system-ui;display:grid;place-items:center;height:100vh;overflow:hidden}canvas{height:100vh;max-width:100vw;background:#1b1d22}#t{position:fixed;left:12px;top:10px;white-space:pre-line}</style>
+<canvas id="c" width="900" height="900"></canvas><div id="t"></div>
+<script type="module">
+import { start, step, level, DT, LONG, CRUMBLE } from "./sim.js"; import { bot } from "./bot.js";
+const c = document.getElementById("c"), g = c.getContext("2d"), text = document.getElementById("t"), keys = new Set();
+const COLOUR = ["#ffb35c", "#6cc8ff"], KEYS = [{ l: "KeyA", r: "KeyD", in: "KeyW", out: "KeyS", go: "Space" }, { l: "ArrowLeft", r: "ArrowRight", in: "ArrowUp", out: "ArrowDown", go: "Enter" }];
+// auto: which ends a script plays. `act` set by hand wins over keys. window.rope is for playing by program.
+const rope = window.rope = { s: start(), auto: [false, true], act: [null, null], paused: false, level,
+  run(seconds, acts) { rope.paused = true; for (let n = Math.round(seconds / DT); n > 0; n--) step(rope.s, [0, 1].map((i) => acts?.[i] ?? (rope.auto[i] ? bot(rope.s, i) : idle()))); return look(); } };
+const idle = () => ({ hold: true, lean: 0, reel: 0 });
+const look = () => ({ time: +rope.s.time.toFixed(2), rope: Math.round(rope.s.rope), falls: rope.s.falls, lit: rope.s.lit, won: rope.s.won, p: rope.s.p.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y), vx: Math.round(q.vx), vy: Math.round(q.vy), on: q.on })) });
+rope.look = look;
+function input(i) {
+  if (rope.auto[i]) return bot(rope.s, i);
+  if (rope.act[i]) return rope.act[i];
+  const k = KEYS[i], on = (n) => keys.has(k[n]) ? 1 : 0;
+  return { hold: !on("go"), lean: on("r") - on("l"), reel: on("in") - on("out") };
+}
+addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "Digit1") rope.auto[0] = !rope.auto[0]; if (e.code === "Digit2") rope.auto[1] = !rope.auto[1]; if (e.code === "KeyR") rope.s = start(); if (/Arrow|Space|Enter/.test(e.code)) e.preventDefault(); });
+addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
+let past = performance.now(), rest = 0, eye = 400;
+function frame(now) {
+  rest = Math.min(0.05, rest + (now - past) / 1000); past = now;
+  while (rest >= DT) { rest -= DT; if (!rope.paused) step(rope.s, [input(0), input(1)]); }
+  const s = rope.s, [a, b] = s.p; eye += ((a.y + b.y) / 2 + 60 - eye) * 0.06;
+  const Y = (y) => 450 - (y - eye);
+  g.fillStyle = "#1b1d22"; g.fillRect(0, 0, 900, 900);
+  level.holds.forEach((h, k) => {
+    const shake = h.kind === "crack" && s.wear[k] > 0 ? (Math.random() - 0.5) * 8 * s.wear[k] : 0;
+    g.globalAlpha = s.gone[k] > 0 ? 0.15 : 1; g.fillStyle = h.kind === "lantern" ? (k <= s.lit ? "#ffe9a0" : "#776f50") : h.kind === "crack" ? "#a0705c" : "#80848c";
+    g.beginPath(); g.arc(h.x + shake, Y(h.y), h.kind === "lantern" ? 17 : 12, 0, 7); g.fill();
+    if (s.wear[k] > 0) { g.strokeStyle = "#ff7050"; g.lineWidth = 4; g.beginPath(); g.arc(h.x, Y(h.y), 22, -1.57, -1.57 + 6.28 * (1 - s.wear[k] / CRUMBLE)); g.stroke(); }
+    g.globalAlpha = 1;
+  });
+  const far = Math.hypot(a.x - b.x, a.y - b.y), slack = Math.sqrt(Math.max(0, s.rope ** 2 - far ** 2)) * 0.8;
+  g.strokeStyle = "#ddd"; g.lineWidth = 4; g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke();
+  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(q.x, Y(q.y), q.on === null ? 15 : 19, 0, 7); g.fill(); });
+  text.textContent = `${s.won ? "YOU MADE IT!  " : ""}${s.time.toFixed(0)} s, falls ${s.falls}
+Orange${rope.auto[0] ? " (script)" : ""}: Space lets go, A D swing, W pull rope, S pay out
+Blue${rope.auto[1] ? " (script)" : ""}: Enter lets go, arrows the same
+Pull as your partner passes below you, pay out where they turn. You catch what you touch by yourself. 1 and 2: script on or off. R: again`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
