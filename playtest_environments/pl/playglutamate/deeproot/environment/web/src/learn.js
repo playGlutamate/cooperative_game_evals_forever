@@ -7,25 +7,6 @@ const BOTS = {
   hand: { name: "Hand-written", what: "The same program, with a fight written by hand instead." },
   trained: { name: "Trained", what: "The same program, with the numbers that training found for the fight and the plan." },
 };
-const NINE = Object.keys(TITLES);
-const make = (tag, props = {}, ...kids) => {
-  const { data, ...rest } = props, e = Object.assign(document.createElement(tag), rest);
-  Object.assign(e.dataset, data); e.append(...kids.filter(Boolean));
-  return e;
-};
-
-// One film among several. It has a picture and nothing else; the page around it shows the rest.
-class Runner extends Player {
-  direct() {
-    const { clock, film } = this;
-    this.timeline = { length: clock.length, at: clock.at, frame: (s) => Math.min(film.count - 1, clock.frame(s)), second: (f) => clock.second(f), rate: (s) => clock.rate(s), shared: [], together: () => false };
-    this.director = new Director(film, this.world, this.timeline, this.calm);
-  }
-  labels() {}
-  input() {}
-  hud() {}
-}
-
 class Race {
   constructor(films, test) {
     this.test = test;
@@ -159,8 +140,6 @@ class Race {
 
 // --- the numbers ---
 
-const NS = "http://www.w3.org/2000/svg";
-const shape = (tag, attributes, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...kids); return e; };
 const waiting = (text) => make("div", { className: "waiting" }, make("strong", { textContent: "Not measured yet" }), make("span", { textContent: text }));
 
 function curveChart({ rows, hand, seeds, shipped }) {

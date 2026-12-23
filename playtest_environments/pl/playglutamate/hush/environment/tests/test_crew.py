@@ -85,7 +85,7 @@ def test_nobody_is_sent_what_belongs_to_another_station():
     shown = {station: room.view(key) for station, key in at.items()}
     common = {
         "version", "phase", "you", "people", "seats", "mine", "chat", "round", "ready", "felt", "events",
-        "screens", "rescued", "divers",
+        "screens", "rescued", "divers", "lost_to",
     }  # fmt: skip
     for station, view in shown.items():
         assert set(view) == common and set(view["screens"]) == {station}
@@ -188,6 +188,27 @@ def test_someone_can_take_over_from_a_person_who_is_away():
     assert room.view(at["helm"])["screens"] == {}
     with pytest.raises(RoomError, match="is at that station"):
         room.sit(at["helm"], "helm")
+
+
+def test_a_person_who_comes_back_can_be_given_a_station():
+    clock = Clock()
+    room, at = crew(4, clock)
+    clock.now = AWAY_AFTER + 1
+    room.touch(at["sonar"])
+    room.sit(at["sonar"], "helm")
+    with pytest.raises(RoomError, match="not here"):
+        room.give(at["sonar"], "helm", 4)
+    room.touch(at["helm"])
+    assert room.view(at["helm"])["lost_to"] == 1
+    with pytest.raises(RoomError, match="not your station"):
+        room.give(at["helm"], "helm", 4)
+    room.ready(at["sonar"], "helm", is_ready=True)
+    room.give(at["sonar"], "helm", 4)
+    view = room.view(at["helm"])
+    assert view["mine"] == ["helm"] and view["lost_to"] is None and "helm" not in view["ready"]
+    for nobody in (1, 99, None, "4"):
+        with pytest.raises(RoomError):
+            room.give(at["sonar"], "sonar", nobody)
 
 
 def test_a_dive_needs_all_four_stations():

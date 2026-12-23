@@ -1,0 +1,23 @@
+schema = "cge-record/1"
+title = "The cruellest level"
+goal = "The most moves that a puzzle's shortest win can take."
+make = "a sheep puzzle of at most 8 by 8 tiles"
+programs = ["hill-climb"]  # entries by programs of ours, not by people
+unit = "moves"
+better = "more"
+mark = 300.0
+digits = "04.0f"
+suffix = ".txt"
+measure = "measure_level.py"
+key = "moves"
+look = "play.py"
+start = """
+; countdown=2
+................
+..##........##..
+..s1..##........
+......##..s2....
+..P...####......
+..........##....
+@...............
+"""

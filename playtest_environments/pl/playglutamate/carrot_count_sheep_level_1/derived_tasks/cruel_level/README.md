@@ -11,21 +11,17 @@ The verifier runs `judge.cpp`, which searches every reachable position, so the s
 it. It then plays the win on the real game and saves it as `replay.json`. The agent has the same judge. The metrics give
 `moves` and the winning `solution`. The reference solution came from a plain hill climb.
 
-The records are public, so a model that has seen this repository could hand one in. Compare a submitted level with
-`records/` before you trust a pass.
-
 ## Beat the record
 
-People and programs are both welcome. The best levels so far are in [`records/`](records), named by their number of
-moves.
+People and programs are both welcome, and so is your coding agent. From the repository's root:
 
 ```bash
-cd playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level
-g++ -std=c++20 -O2 -o judge task/workspace/judge.cpp
-./judge my_level.txt                     # the shortest win
-uv run python play.py my_level.txt       # play it in the browser
+uv run python -m core.cli record cruel_level    # shows the board and writes a first try
 ```
 
-To enter, add one file, `records/<moves>_<your GitHub name>.txt`, and open a pull request. The moves take four digits,
-such as `0300`. The tests check the number. The format and limits are in the [instruction](task/instruction.md). Say in
-the pull request how you made the level.
+It says what to do next, up to the link that sends your file. [Beat a record](../../../../../../docs/records.md) has the four steps on one page, and a
+prompt for your agent. To play a level, yours or the best: `uv run
+python <this folder>/play.py <level.txt>`.
+
+The [entries](records) are public, so a model that has seen this repository could hand one in. Compare a submitted
+file with them before you trust a pass.

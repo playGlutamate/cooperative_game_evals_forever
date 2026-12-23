@@ -1,6 +1,6 @@
 schema = "cge-environment/1"
 id = "playglutamate/perihelion"
-version = "1.0.0"
+version = "1.1.0"
 title = "Perihelion"
 description = "Throw one comet and let gravity carry it through every ring."
 author = "playGlutamate"
@@ -15,7 +15,7 @@ options = {}
 actions = [
   {name = "launch", args = {angle = -33.5, power = 6}},
   {name = "launch", args = {angle = 58.5, power = 19}},
-  {name = "launch", args = {angle = -28, power = 64.5}},
+  {name = "launch", args = {angle = -52.1, power = 36.2}},
   {name = "up"},
   {name = "next"},
 ]

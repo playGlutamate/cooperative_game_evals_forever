@@ -124,19 +124,57 @@ class Session:
         return build_page(json.dumps(self.recorder.film()).encode(), who).encode()
 
 
-class LiveServer(ThreadingHTTPServer):
+class LocalServer(ThreadingHTTPServer):
+    """Listens on this machine only."""
+
     daemon_threads = True
 
-    def __init__(self, port: int, session: Session) -> None:
-        super().__init__((HOST, port), Handler)
-        self.session = session
-        self.lock = Lock()
+    def __init__(self, port: int, handler: type[BaseHTTPRequestHandler]) -> None:
+        super().__init__((HOST, port), handler)
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
 
 
-class Handler(BaseHTTPRequestHandler):
-    server: LiveServer
+class LocalHandler(BaseHTTPRequestHandler):
+    server: LocalServer
     timeout = 10
+
+    def _is_local(self) -> bool:
+        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
+        origin = self.headers.get("Origin")
+        local = self.headers.get("Host") in self.server.hosts
+        if local and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
+            return True
+        self._send_error(HTTPStatus.FORBIDDEN, "only this machine's own page may use this server")
+        return False
+
+    def _send_json(self, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+        self._send(status, "application/json", json.dumps(data, separators=(",", ":")).encode())
+
+    def _send_error(self, status: HTTPStatus, message: str) -> None:
+        self._send_json({"error": message}, status)
+
+    def _send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Stay quiet: a line per step is noise."""
+
+
+class LiveServer(LocalServer):
+    def __init__(self, port: int, session: Session) -> None:
+        super().__init__(port, Handler)
+        self.session = session
+        self.lock = Lock()
+
+
+class Handler(LocalHandler):
+    server: LiveServer
 
     def do_GET(self) -> None:
         if not self._is_local():
@@ -200,15 +238,6 @@ class Handler(BaseHTTPRequestHandler):
             return {"frames": session.play_bot(steps), "news": session.news()}
         return None
 
-    def _is_local(self) -> bool:
-        """Refuse other sites' pages, including ones whose domain was pointed at this machine."""
-        origin = self.headers.get("Origin")
-        local = self.headers.get("Host") in self.server.hosts
-        if local and (origin is None or origin in {f"http://{host}" for host in self.server.hosts}):
-            return True
-        self._send_error(HTTPStatus.FORBIDDEN, "only this machine's own page may use this server")
-        return False
-
     def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", 0))
         if not 0 < length <= MAX_BODY:
@@ -217,24 +246,6 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
         return data
-
-    def _send_json(self, data: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
-        self._send(status, "application/json", json.dumps(data, separators=(",", ":")).encode())
-
-    def _send_error(self, status: HTTPStatus, message: str) -> None:
-        self._send_json({"error": message}, status)
-
-    def _send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, format: str, *args: object) -> None:
-        """Stay quiet: a line per step is noise."""
 
 
 def make_server(port: int, seed: int | None = None, bot: Path | None = None) -> LiveServer:

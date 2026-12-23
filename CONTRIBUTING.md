@@ -6,6 +6,7 @@ Pick the way in that suits you:
 |---|---|
 | Play, and say what confused you | [Playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code |
 | Design a level in a text file | [Community levels](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), no code |
+| Beat a record | [Three boards](docs/records.md), by hand, with a program or with your coding agent |
 | Do something small | [First contributions](docs/first-contributions.md) |
 | Write a bot that plays a game | [Your first bot](docs/first-bot.md) |
 | Report a problem | [Bug report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) |
@@ -18,19 +19,10 @@ Be kind: we have a [code of conduct](CODE_OF_CONDUCT.md). Everyone who helps can
 
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
-New here? [Your first task](docs/first-task.md) starts from a generated game that already works. [Put your first game
-up](docs/first-game.md) builds one from an empty folder, with every file on the page. In short:
+[Your first task](docs/first-task.md) leads you from a generated game that already works to a task for an agent. Have a small
+Python game already? [Bring it](docs/bring-your-game.md). [Authoring tasks](docs/authoring-tasks.md) is the reference.
 
-1. Run `uv run python -m core.cli new <your github name>/<your game>`. You get a small game that already works in the
-   browser, and a task on it that already passes `check`. It prints where they are.
-2. Turn the game into yours. Its class extends `interfaces.GameEnvironment`: keep it deterministic and able to run
-   without a display. A game made this way has a simple page of its own (`core/page.py`). For another page, change
-   `play.py`, which takes `--port` and, if you can, `--moves`; `core.cli play <environment>` finds it once `controls`
-   in `environment.toml` names `keyboard`, `mouse` or `terminal`. If the game must be built first, name the script as `setup` in
-   `environment.toml`, and `core.cli doctor` tells people to run it.
-3. Change the task to fit. For more tasks, run `new <your github name>/<your game>/<task>`. See [authoring
-   tasks](docs/authoring-tasks.md).
-4. Run the checks, then open a pull request. Never done that? [Here is how](docs/first-contributions.md#how-to-send-a-change).
+Then run the checks and open a pull request. Never done that? [Here is how](docs/first-contributions.md#how-to-send-a-change).
 
 ```bash
 uv sync --all-extras
