@@ -61,7 +61,7 @@ def test_who_only_follows_is_caught_and_who_thinks_gets_out(station):
 
 
 # For Sonar and Engine, who cannot stop short of a diver: when to do anything but cruise on.
-PLAN = {2: "silent", 3: "stay", 13: "sprint", 14: "sprint", 15: "sprint"}
+PLAN = {3: "silent", 7: "sprint", 13: "sprint", 14: "sprint"}
 
 
 def dive_in_the_kettle(station, plan):
@@ -73,16 +73,19 @@ def dive_in_the_kettle(station, plan):
 
 
 def wait_for_the_roar(dive):
-    """Fetch a diver only while the vents roar, and stop one step short until then."""
-    course = way(dive)
+    """Fetch a diver only while the vents roar, stop one step short until then, and sprint if it is far."""
     said = [c["text"] for c in dive.view()["chat"] if "vents roar" in c["text"]][-1]
+    called, _ = dive._chart.route(dive._screen(Station.CHART)), dive.gear("cruise")
     cell, divers = dive._chart.at, dive._screen(Station.CHART)["divers"]
-    for done, name in enumerate(course):
+    for done, name in enumerate(called[:5]):
         dx, dy = engine.DIRECTIONS[name]
         cell = (cell[0] + dx, cell[1] + dy)
+        if list(cell) in divers and "NOW" in said and done >= 3:
+            dive.gear("sprint")
+            return list(called[:5])
         if list(cell) in divers and "NOW" not in said:
-            return course[:done]
-    return course
+            return list(called[: min(done, 3)])
+    return list(called[:3])
 
 
 def by_the_plan(dive):

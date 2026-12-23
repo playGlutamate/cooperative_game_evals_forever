@@ -260,8 +260,11 @@ function hint() {
   }
   if (post === "chart") return `The way you call to Helm: ${plan}.`;
   if (post === "sonar") return own().pinged ? "Echo: the real rock around us, and the beast." : capital(own().text.replace("Hydrophone, ", ""));
+  const { roar, expected } = own();
+  const vents = roar === null ? "" : roar === 0 ? "The vents roar NOW! "
+    : `The vents roar in ${roar} ${roar === 1 ? "round" : "rounds"}${expected === null ? "" : `, not ${expected}`}. `;
   const [far, loud, cost] = GEARS[view.orders.gear];
-  return capital(`${view.orders.gear}: up to ${far} ${far === 1 ? "step" : "steps"}, heard ${loud} away, battery ${cost}.`);
+  return vents + capital(`${view.orders.gear}: up to ${far} ${far === 1 ? "step" : "steps"}, heard ${loud} away, battery ${cost}.`);
 }
 
 function gauges() {

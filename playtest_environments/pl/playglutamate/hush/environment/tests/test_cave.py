@@ -16,10 +16,14 @@ def at_the_helm(**changes):
     return replace(KETTLE.begin(), **{"station": Station.HELM, "gear": Gear.CRUISE, **changes})
 
 
-def test_the_vents_roar_every_fifth_round():
+def test_the_gauge_learns_of_an_early_roar_one_round_before():
     dive = KETTLE.begin()
     left = [KETTLE.next_roar(replace(dive, air=engine.AIR - passed)) for passed in range(7)]
     assert left == [4, 3, 2, 1, 0, 4, 3]
+    late = [replace(dive, air=engine.AIR - passed) for passed in range(10, 14)]
+    assert [KETTLE.next_roar(d) for d in late] == [4, 3, 1, 0]
+    assert [KETTLE.expected(d) for d in late] == [None, None, 2, None]
+    assert KETTLE.next_roar(replace(dive, air=1)) is None
     assert CAVES["the_cave"].next_roar(dive) is None
 
 
@@ -56,6 +60,13 @@ def test_where_and_when_are_known_to_two_different_stations():
     assert screens["chart"]["vents"] == [list(v) for v in KETTLE.vents] and "roar" not in screens["chart"]
     assert screens["engine"]["roar"] == 4 and "vents" not in screens["engine"]
     assert not {"roar", "vents"} & (set(screens["sonar"]) | set(screens["helm"]))
+
+
+def test_engine_calls_out_when_the_beat_changes():
+    dive = Alone("helm", "the_kettle")
+    dive.room._dive = replace(dive.room._dive, air=engine.AIR - 12)
+    dive._brief()
+    assert "The vents roar in 1 round, not 2." in dive.view()["chat"][-1]["text"]
 
 
 def test_chart_says_where_the_vents_are_once_engine_says_that_they_are_due():

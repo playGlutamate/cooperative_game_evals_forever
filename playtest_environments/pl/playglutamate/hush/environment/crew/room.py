@@ -388,6 +388,7 @@ class Room:
                         if s.source != "vent"
                     ],
                     "roar": self._cave.next_roar(dive),
+                    "expected": self._cave.expected(dive),
                 }
             case Station.HELM:
                 x, y = dive.sub

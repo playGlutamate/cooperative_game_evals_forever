@@ -1,5 +1,5 @@
 ; The Kettle. # rock, . water, R rock that fell after the chart was drawn, S submarine, D diver, L lair, E way out,
-; V a vent. The vents roar every fifth round, as loud as a decoy. There are no decoys.
+; V a vent. The vents roar as loud as a decoy, in the rounds that crew/cave.py names. No decoys.
 ############################
 #....##................##.##
 ####..#######.#####.##.##.##

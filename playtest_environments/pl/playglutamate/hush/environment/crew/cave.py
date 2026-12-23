@@ -35,17 +35,32 @@ class Cave:
     about: str
     level: Level
     vents: tuple[Cell, ...] = ()
-    every: int = 0  # rounds from one roar to the next
+    roars: tuple[int, ...] = ()  # the rounds in which the vents roar
+    due: tuple[int, ...] = ()  # when they were expected to, until the round before
     decoys: int = DECOYS
 
     def begin(self) -> Dive:
         return replace(begin(self.level), decoys=self.decoys)
 
+    def roars_now(self, dive: Dive) -> bool:
+        return _round(dive) in self.roars
+
     def next_roar(self, dive: Dive) -> int | None:
-        """In how many rounds the vents roar. 0 is the round that is being planned."""
-        if not self.vents:
-            return None
-        return -(AIR - dive.air + 1) % self.every
+        """In how many rounds the vents roar, as the gauge has it. 0 is the round that is being planned.
+
+        A roar may come off the beat. The gauge knows that only in the round before.
+        """
+        now = _round(dive)
+        for roar, due in zip(self.roars, self.due, strict=True):
+            if roar >= now:
+                return roar - now if roar - now <= 1 else due - now
+        return None
+
+    def expected(self, dive: Dive) -> int | None:
+        """What the gauge would show if the next roar kept to the beat. Only when it jumps."""
+        now = _round(dive)
+        off = (due for roar, due in zip(self.roars, self.due, strict=True) if roar - now == 1 and roar != due)
+        return next((due - now for due in off), None)
 
     def steer(self, dive: Dive, course: tuple[str, ...]) -> Dive:
         """The helm's order, and with it the whole round.
@@ -54,7 +69,7 @@ class Cave:
         which are equally loud. The others are written down afterwards, for whoever draws the round.
         """
         args = {"course": list(course)}
-        if not self.vents or self.next_roar(dive):
+        if not self.roars_now(dive):
             return order(self.level, dive, "steer", args)
         ringing = [("vent", cell) for cell in self.vents]
         if dive.decoy:
@@ -66,6 +81,10 @@ class Cave:
         return replace(after, sounds=others + roar, decoy=dive.decoy if after.decoy_left else None)
 
 
+def _round(dive: Dive) -> int:
+    return AIR - dive.air + 1
+
+
 def parse_cave(text: str) -> tuple[Level, tuple[Cell, ...]]:
     """A level as `hush.engine` reads it, in which V is a vent in open water."""
     rows = [line for line in text.splitlines() if line and not line.startswith(";")]
@@ -75,8 +94,10 @@ def parse_cave(text: str) -> tuple[Level, tuple[Cell, ...]]:
 
 def _kettle() -> Cave:
     level, vents = parse_cave((HERE / "the_kettle.txt").read_text(encoding="utf-8"))
-    about = "No decoys. Instead, vents that roar every fifth round, and the beast goes to look."
-    return Cave("the_kettle", "The Kettle", about, level, vents, every=5, decoys=0)
+    about = "No decoys. Instead, vents that roar about every fifth round, and the beast goes to look."
+    return Cave(
+        "the_kettle", "The Kettle", about, level, vents, roars=(5, 10, 14, 19), due=(5, 10, 15, 19), decoys=0
+    )
 
 
 THE_LAIR = Cave(

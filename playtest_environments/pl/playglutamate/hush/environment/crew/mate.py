@@ -239,7 +239,9 @@ def _engine(screen: JsonObject) -> str:
     roar = ""
     if screen.get("roar") is not None:
         rounds = _number(screen["roar"])
-        roar = f"\nThe vents roar {f'in {rounds} rounds' if rounds else 'in THIS round'}. Chart knows where."
+        early = " That is off the beat." if screen.get("expected") is not None else ""
+        when = f"in {rounds} rounds" if rounds else "in THIS round"
+        roar = f"\nThe vents roar {when}.{early} Chart knows where."
     heard = ("engine", "ping", "winch", "bump", "decoy")
     sounds = [f"{_one_of(s['source'], heard)} {_number(s['loudness'])}" for s in screen["sounds"][:9]]
     return (

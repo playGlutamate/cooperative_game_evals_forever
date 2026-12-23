@@ -28,8 +28,8 @@ down there.
 ## Two caves
 
 - **The Cave**: three decoys, and a beast asleep in the middle.
-- **The Kettle**: no decoys. Every fifth round two vents roar, as loud as a decoy, and the beast goes to the nearer one.
-  Chart sees where they are, and Engine when they roar. A crew that times its noise gets out without a bite.
+- **The Kettle**: no decoys. About every fifth round two vents roar, as loud as a decoy, and the beast goes to the nearer one.
+  Chart sees where they are, and Engine when they roar. A crew that times its noise, and listens when the beat changes, gets out without a bite.
 
 ![The vents roar, the beast looks into the left one, and the submarine slips by below](../../../../../docs/media/hush_kettle.webp)
 

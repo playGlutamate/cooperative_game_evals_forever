@@ -154,7 +154,7 @@ function showEngine(engine) {
   say("engine", engine.sounds.length
     ? `Last round we made: ${loud}. The beast hears it that many steps away. How near is it? Ask Sonar.`
     : "How near is the beast? Ask Sonar. After a silent round, Sonar hears exactly where it is.");
-  const roar = engine.roar === 0 ? "The vents roar THIS round, 16 loud: be noisy now!" : `The vents roar in ${engine.roar} ${engine.roar === 1 ? "round" : "rounds"}. Chart knows where.`;
+  const roar = engine.roar === 0 ? "The vents roar THIS round, 16 loud: be noisy now!" : `The vents roar in ${engine.roar} ${engine.roar === 1 ? "round" : "rounds"}${engine.expected === null ? "" : `, not ${engine.expected}`}. Chart knows where.`;
   if (engine.roar !== null) cards.engine.querySelector(".says").prepend(element("b", `${roar} `));
   $("#gears").replaceChildren(...engine.gears.map(({ name, steps, loudness, battery }) => {
     const button = element("button", name, { type: "button", "aria-pressed": String(name === engine.gear) });

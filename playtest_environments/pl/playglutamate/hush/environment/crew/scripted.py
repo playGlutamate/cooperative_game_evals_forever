@@ -31,6 +31,7 @@ from interfaces.serialization import JsonObject
 
 LONGEST_COURSE = max(spec.steps for spec in GEARS.values())
 CELLS_NAMED = 3
+BEAT = 5  # rounds from one roar of the vents to the next, if nothing happens
 LONGEST_LINE = 200  # a room cuts what is longer
 QUIET_PLEASE = 4  # rounds without a clear sound, after which Sonar asks for one
 MOODS = {
@@ -189,7 +190,8 @@ class Chart(Mate):
         # Engine speaks last in a round, so what it said is one round old by now.
         if screen["vents"] and (self._roar is None or self._roar == 1):
             cells = together(f"({x},{y})" for x, y in screen["vents"])
-            first.append(f"The vents are at {cells}.")
+            rule = " The beast goes to the one nearer to it." if self._roar is None else ""
+            first.append(f"The vents are at {cells}.{rule}")
         if self._beast:
             home = ", its lair" if list(self._beast) == screen["lair"] else ""
             less.append(f"The beast is at ({self._beast[0]},{self._beast[1]}){home}.")
@@ -327,7 +329,11 @@ class Engine(Mate):
             return ""
         if not screen["roar"]:
             return f"The vents roar NOW, {DECOY_LOUDNESS} loud. Be noisy this round!"
-        return f"The vents roar in {screen['roar']} round{'' if screen['roar'] == 1 else 's'}."
+        rounds = f"{screen['roar']} round{'' if screen['roar'] == 1 else 's'}"
+        if screen["expected"] is not None:
+            return f"The pressure jumped! The vents roar in {rounds}, not {screen['expected']}."
+        beat = ", mostly every fifth" if screen["roar"] == BEAT - 1 else ""
+        return f"The vents roar in {rounds}{beat}."
 
     def _doubt(self, screen: JsonObject, rounds: int) -> str:
         """Said only when it is certain. The real way is never shorter than the one on the chart."""
