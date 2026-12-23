@@ -113,8 +113,9 @@ def next_goal(island: Island) -> str:
         how_many = "One more stage" if missing == 1 else f"{missing} more stages, each"
         each = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
         return f"light the old lighthouse. {how_many} for {each}, and ships come."
-    if island.timber == 0:
-        return "timber for the lamp. It burns 1 a night."
+    if island.timber <= 1:
+        left = "and this is the last" if island.timber else "and there is none"
+        return f"timber for the lamp. It burns 1 a night, {left}. No light, no ships."
     if island.hands >= GOAL:
         return (
             warning if at_risk else f"keep all {island.hands} fed and dry until night {len(island.nights)}."

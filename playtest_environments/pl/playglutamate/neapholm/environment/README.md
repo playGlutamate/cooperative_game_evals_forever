@@ -23,8 +23,8 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed i
   timber, and settlers need beds and food.
 - **Dyker or farmer?** Three times a master comes ashore and teaches the island one of two crafts for good. You know
   from the first day who will come. The third brings back what you refused, so the question is what comes first, and
-  what you do without. When our search program plays for the best, no craft is clearly the right first one: starting
-  with the wrong one costs it about 1 of 20 people.
+  what you do without. For our search program, five of the six
+  possible pairs are about even, and dyker beats forester (`measure.py --crafts`, 10 islands for each pair).
 
 The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/text.py`. The numbers are at the top of
 `neapholm/engine.py`.

@@ -10,10 +10,12 @@ import argparse
 import random
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from itertools import combinations
 from statistics import mean, median
 
 from keeper import HEXES, Job, learn, make_island, order, play, random_style, refuse, score, vary
-from neapholm.engine import GOAL
+from neapholm.engine import GOAL, Craft
 
 
 def at_random(seed: int, luck: int) -> int:
@@ -42,6 +44,8 @@ def keeper(seed: int, luck: int) -> int:
 
 PLANNED = range(1000, 1048)
 SEARCHES = (0.0, 0.5, 2.0, 7.0)
+LESSONS = range(1000, 1010)
+LESSON_SECONDS = 2.5
 
 
 def planner(seed: int) -> list[int]:
@@ -69,13 +73,47 @@ def compare_planners() -> None:
         print(f"keeper, {seconds:g} s of search: {mean(people):.1f}, from {min(people)} to {max(people)}")
 
 
+def first_lesson(pair: tuple[Craft, Craft], seed: int) -> tuple[int, int]:
+    """The people kept on an island whose first master teaches this pair, for either choice."""
+    start = make_island(seed)
+    others = [craft for craft in Craft if craft not in pair]
+    random.Random(seed).shuffle(others)
+    start.masters = (*pair, *others)
+    kept = []
+    for choice in pair:
+        rng, began = random.Random(1), time.monotonic()
+        best, style = None, random_style(start, rng)
+        while best is None or time.monotonic() - began < LESSON_SECONDS:
+            trial = random_style(start, rng) if rng.random() < 0.5 else vary(style, rng)
+            trial = replace(trial, crafts=(choice, *(c for c in trial.crafts if c is not choice)))
+            found = play(start, trial)
+            if best is None or score(found) > score(best):
+                best, style = found, trial
+        kept.append(best.island.hands)
+    return kept[0], kept[1]
+
+
+def compare_crafts() -> None:
+    pairs = list(combinations(Craft, 2))
+    with ProcessPoolExecutor() as pool:
+        for pair, games in [(p, [pool.submit(first_lesson, p, s) for s in LESSONS]) for p in pairs]:
+            kept = [game.result() for game in games]
+            one, other = (mean(k[i] for k in kept) for i in (0, 1))
+            wins = sum(a > b for a, b in kept), sum(a < b for a, b in kept)
+            print(f"{pair[0]} {one:.1f}, {pair[1]} {other:.1f}; better on {wins[0]} and {wins[1]} islands")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--seed", type=int, default=6)
+    parser.add_argument("--crafts", action="store_true", help="compare what to learn first")
     parser.add_argument("--planners", action="store_true", help="compare planners on 48 islands")
     args = parser.parse_args()
+    if args.crafts:
+        compare_crafts()
+        return
     if args.planners:
         compare_planners()
         return

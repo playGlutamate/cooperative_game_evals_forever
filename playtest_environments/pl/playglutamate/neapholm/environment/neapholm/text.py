@@ -9,10 +9,13 @@ LETTERS = {Ground.GRASS: "g", Ground.WOOD: "w", Ground.ROCK: "r", Ground.SHALLOW
 BUILT_LETTERS = {Built.HALL: "H", Built.HOUSE: "h", Built.FIELD: "f", Built.DYKE: "d", Built.TOWER: "T"}
 
 CRAFTS = {
-    Craft.DYKER: f"a day's work raises a dyke by {e.CRAFT_DYKE}",
-    Craft.FARMER: f"every field gives {e.CRAFT_FOOD} food",
-    Craft.CARPENTER: f"every house has {e.CRAFT_BEDS} beds, also those that stand already",
-    Craft.FORESTER: f"a wood gives {e.CRAFT_TIMBER} timber, and the beach {e.CRAFT_COMB}",
+    Craft.DYKER: f"a day's work raises a dyke by {e.CRAFT_DYKE} instead of 1",
+    Craft.FARMER: f"every field gives {e.CRAFT_FOOD} food instead of {e.FIELD_FOOD}",
+    Craft.CARPENTER: f"every house has {e.CRAFT_BEDS} beds instead of {e.HOUSE_BEDS}, old ones too",
+    Craft.FORESTER: (
+        f"a wood gives {e.CRAFT_TIMBER} timber instead of {e.FELL_TIMBER}, "
+        f"and the beach {e.CRAFT_COMB} instead of {e.COMB_TIMBER}"
+    ),
 }
 _CRAFT_LINES = "\n".join(f"  {craft:<11}{what}" for craft, what in CRAFTS.items())
 
@@ -43,8 +46,8 @@ THE MASTERS. Three times a master comes ashore, who can teach the whole island o
 {_CRAFT_LINES}
   learn CRAFT  choose. It takes nobody's time, and the master waits as long as you like
 They come with the first ship from night {_MASTER_NIGHTS} on, but never while another is waiting.
-The third brings back the two crafts that you refused. So in the end you know three of the four, and what you
-decide is the order, and which one to do without.
+The third brings back the two crafts that you refused. So you can know three of the four in the end, and
+what you decide is the order, and which one to do without.
 
 BY NIGHT, in this order:
   1. The tide comes in from the edge of the map. It covers a tile if the tile is lower than the tide AND the

@@ -251,7 +251,7 @@ def test_the_page_always_has_a_next_goal():
     offer = (Craft.DYKER, Craft.FARMER)
     assert goal(offer=offer, met=1).endswith("The other craft comes back later.")
     assert goal(offer=offer, met=3).endswith("You will do without the other one.")
-    assert goal(timber=0).startswith("timber for the lamp")
+    assert "there is none" in goal(timber=0) and "the last" in goal(timber=1)
     assert goal().startswith("a bed for the next settler")
     assert goal(beds=True).startswith("food for the next settler")
     assert goal(stages=1, nights=((1, ""), (3, ""))) == (
