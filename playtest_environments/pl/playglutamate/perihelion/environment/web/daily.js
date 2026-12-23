@@ -64,11 +64,15 @@ export async function share(text) {
       if (error.name === "AbortError") return "";
     }
   }
+  return (await copy(text)) ? "Copied. Paste it into a chat." : "";
+}
+
+export async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
-    return "Copied. Paste it into a chat.";
+    return true;
   } catch {
-    prompt("Copy your result:", text);
-    return "";
+    prompt("Copy this:", text);
+    return false;
   }
 }
