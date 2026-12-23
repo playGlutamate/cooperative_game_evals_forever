@@ -8,7 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import replay, rollouts
+from core import chart, replay, rollouts
 from core.containers import InfraError
 from core.probes import probe_environment, probe_sandbox
 from core.runner import check, record_rollout, regrade
@@ -99,6 +99,12 @@ def cmd_regrade(args: argparse.Namespace) -> bool:
     return True
 
 
+def cmd_chart(args: argparse.Namespace) -> bool:
+    args.output.write_text(chart.draw(rollouts.load_catalog(), args.model), encoding="utf-8")
+    print(f"wrote {args.output}")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m core.cli")
     commands = parser.add_subparsers(required=True)
@@ -138,6 +144,11 @@ def main() -> int:
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
     regrading.add_argument("run_folder", type=Path, help="a folder in runs/")
     regrading.set_defaults(run=cmd_regrade)
+
+    charting = commands.add_parser("chart", help="draw the posted results as an SVG")
+    charting.add_argument("output", type=Path)
+    charting.add_argument("--model", action="append", required=True, help="once per model, at most three")
+    charting.set_defaults(run=cmd_chart)
 
     replay.add_commands(commands)
     rollouts.add_commands(commands)
