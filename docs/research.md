@@ -16,11 +16,13 @@ played. You can study all of it without running a model.
 
 ## How far you can trust a result
 
-- **Games: check them yourself.** `uv run python -m core.cli validate --all` plays the recorded moves again on the game and
-  compares every state. That covers 14 of the first 26 attempts. Dendrology Battle needs its emulator built first.
-- **Tasks with a shell: not yet.** In the other 12 the agent handed in files, such as a picture or a patched ROM. You can read
-  the log and the verdict, but the files themselves are not posted, so you cannot grade them again. Where such an attempt
-  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed.
+- **Recorded moves: you can replay them.** `uv run python -m core.cli validate --all` plays the recorded moves again and
+  compares every recorded state. That covers 14 of the first 26 attempts. It does not prove where the game started, that the
+  task's limits were kept, or who played. Dendrology Battle needs its emulator built first.
+- **Files that an agent handed in: not yet.** The other 12 attempts were graded on files, such as a picture or a patched ROM.
+  You can read the log and the verdict, but the files are not posted, so you cannot grade them again. Where such an attempt
+  has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed. `multi_view` is in
+  between: its winning moves can be replayed, but the map it handed in, 92% or 100% right, cannot be checked.
 - **The grader does not listen to the agent.** It runs in a container of its own and works from the moves or files alone.
   [Architecture](architecture.md#isolation) has the details, and `probe` tests the limits on your machine.
 - **Some of the setup is not recorded:** the version of the package that ran the agent, and the commit of this repository.
