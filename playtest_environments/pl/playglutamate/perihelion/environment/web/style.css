@@ -83,7 +83,8 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
   body { font-size: clamp(14px, 3.8vw, 24px); }
   #stage {
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+    /* The aim has a fixed width, so that nothing moves while its numbers change. */
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) 10.5em;
     gap: 0.5em 1em;
     width: 100%;
     height: 100dvh;
@@ -92,8 +93,8 @@ button:hover, button:focus-visible { border-color: #ffce6e; outline: none; }
   }
   #game { grid-area: 2 / 1 / 3 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; margin: auto; }
   header, aside, #message, nav { position: static; }
-  header { grid-area: 1 / 1; min-width: 0; white-space: nowrap; }
-  header * { overflow: hidden; text-overflow: ellipsis; }
+  header { grid-area: 1 / 1; min-width: 0; }
+  header * { overflow-wrap: anywhere; }
   h1, #rings { font-size: 1.4em; }
   /* Always room for two lines: the picture must not change its size while somebody aims. */
   #message { grid-area: 3 / 1 / 4 / 3; height: 2.8em; overflow: hidden; text-align: center; }

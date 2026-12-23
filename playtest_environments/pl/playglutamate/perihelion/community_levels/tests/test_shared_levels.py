@@ -99,6 +99,7 @@ def test_check_keeps_the_win_to_itself_unless_asked(folder, capsys):
         (EASY + "moon rose x=800 y=200 size=20 distance=90 period=0\n", "4 seconds or more"),
         (EASY.replace("x=560", "x=200"), "starts inside the tide planet"),
         (EASY.replace("win angle=0 power=50\n", ""), "win it yourself"),
+        (EASY + "first angle=0 power=50\n", "its `first` throw wins already"),
         (EASY.replace("angle=0", "angle=180"), "Did something move since? Win it again"),
         (
             EASY.replace("x=350 y=450 size=80", "x=560 y=450 size=30"),
@@ -193,6 +194,9 @@ def test_the_page_shows_and_plays_levels(folder, ask):
     assert "win" not in json.dumps(good), "the page must not know the answer"
     assert bad["file"] == "oops.txt" and "by=" in bad["error"]
     assert lost["file"] == "lost.txt" and "Move it to so/someone/lost.txt" in lost["error"]
+    assert good["first"] == {"angle": 0, "power": 50}
+    put(folder, EASY + "first angle=180 power=90\n")
+    assert ask("/api/levels")[1]["levels"][0]["first"] == {"angle": 180, "power": 90}
     status, flight = ask("/api/levels", {"id": good["id"], "angle": 0, "power": 50})
     assert status == 200 and flight["end"] == "cleared"
 

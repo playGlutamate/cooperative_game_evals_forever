@@ -2,18 +2,18 @@
 
 ![A comet loops around a red planet and threads four rings](slipknot.jpg)
 
-*Slipknot. One throw, around the blue planet, then a knot around the red one.*
+*Slipknot, won. One throw threads all four rings.*
 
 You place planets and rings in a text file. You write no Python, and need no Docker and no account for a model. A program
 then checks that a person can win your level, and says what to change if not. Your level then stands in the game with your
 name on it, for everyone who plays.
 
-Play the one above first. You need [uv](https://docs.astral.sh/uv/) and a copy of the repository. From its root:
+Play one first. You need [uv](https://docs.astral.sh/uv/) and a copy of the repository. From its root:
 
 ```bash
 uv sync
 cd playtest_environments/pl/playglutamate/perihelion/community_levels
-uv run python level.py play pl/playglutamate/slipknot.txt
+uv run python level.py play pl/playglutamate/music_box.txt
 ```
 
 ## Make yours
@@ -50,6 +50,7 @@ The picture is 1600 wide and 900 high. `x` counts from the left and `y` from the
 | `moon <look> x= y= distance= size= period=` | A moon that circles the point `x`, `y`, one round in `period` seconds. A minus sign turns it clockwise. `phase=90` starts it at the top |
 | `ring x= y=` | A ring to thread, 48 in size. `size=60` makes it easier |
 | `win angle= power=` | Your winning throw |
+| `first angle= power=` | Where the aim starts. Best is a throw that threads one ring and misses the rest. `rings` prints one too |
 | `; anything` | A note, which the game ignores |
 
 A larger planet pulls harder. `weight=2` on a planet or moon doubles its pull, and `weight=0.5` halves it. A level has up to 6

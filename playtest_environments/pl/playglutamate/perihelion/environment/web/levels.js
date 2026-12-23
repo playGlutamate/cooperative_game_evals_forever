@@ -58,11 +58,11 @@ function map(level) {
   return canvas;
 }
 
-function card({ id, by, level, file, error }, playing, choose) {
+function card({ id, by, proven, level, file, error }, playing, choose) {
   if (error) return make("div", { className: "draft" }, make("strong", { textContent: file }), make("span", { textContent: `Not a level yet: ${error}` }));
-  const won = record(id);
+  const won = record(id), note = won ? `Won in ${launchesText(won)}` : proven ? "" : "Nobody has won it yet";
   const button = make("button", { type: "button" }, map(level), make("strong", { textContent: level.title }),
-    make("span", { textContent: `by ${by}` }), ...(won ? [make("em", { textContent: `Won in ${launchesText(won)}` })] : []));
+    make("span", { textContent: `by ${by}` }), ...(note ? [make("em", { textContent: note })] : []));
   if (id === playing) button.setAttribute("aria-current", "true");
   button.addEventListener("click", () => choose(id));
   return button;

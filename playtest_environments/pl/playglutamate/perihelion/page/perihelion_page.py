@@ -106,8 +106,15 @@ def shelf_json() -> JsonObject:
         except (ValueError, OSError) as error:
             shown.append({"id": name, "file": file.name, "error": str(error)})
             continue
+        angle, power = shared.first or (0.0, 50.0)
         shown.append(
-            {"id": name, "by": shared.by, "proven": shared.proven, "level": level_json(shared.level)}
+            {
+                "id": name,
+                "by": shared.by,
+                "proven": shared.proven,
+                "level": level_json(shared.level),
+                "first": {"angle": angle, "power": power},
+            }
         )
     for stray in shared_levels.strays():
         shown.append({"id": stray.name, "file": stray.name, "error": shared_levels.belongs(stray)})

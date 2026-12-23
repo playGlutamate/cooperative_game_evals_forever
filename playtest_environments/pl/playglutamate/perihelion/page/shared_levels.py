@@ -34,6 +34,7 @@ LINES = {
     "planet": PLANET,
     "moon": MOON,
     "ring": {"x": ACROSS, "y": DOWN, "size": (30.0, 80.0)},
+    "first": AIM,
     "win": AIM,
 }
 USUAL = {"planet": {"weight": 1.0}, "moon": {"weight": 1.0, "phase": 0.0}, "ring": {"size": RING_RADIUS}}
@@ -45,11 +46,15 @@ class LevelError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class Shared:
-    """`win` is a throw that the author says wins. `ring_lines` has the line in the file of each ring."""
+    """`win` is a throw that the author says wins, and `first` is where the aim starts.
+
+    `ring_lines` has the line in the file of each ring.
+    """
 
     by: str
     level: Level
     win: tuple[float, float] | None
+    first: tuple[float, float] | None
     ring_lines: tuple[int, ...]
 
     @property
@@ -119,7 +124,7 @@ def read_level(text: str, *, need_rings: bool = True) -> Shared:
             elif kind == "ring":
                 n = _numbers(kind, words)
                 rings.append((number, Ring(n["x"], n["y"], n["size"])))
-            elif kind in ("start", "win"):
+            elif kind in ("start", "first", "win"):
                 if kind in points:
                     raise LevelError(f"there is already a `{kind}` line")
                 n = _numbers(kind, words)
@@ -153,7 +158,10 @@ def read_level(text: str, *, need_rings: bool = True) -> Shared:
         if (ring.x - x) ** 2 + (ring.y - y) ** 2 < (ring.radius + COMET) ** 2:
             raise LevelError(f"line {number}: this ring touches the waiting comet, so every throw threads it")
     level = Level("shared", about["title"], (x, y), tuple(bodies), tuple(ring for _, ring in rings))
-    return Shared(about["by"], level, points.get("win"), tuple(line for line, _ in rings))
+    first = points.get("first")
+    if first and rings and _clears(level, first):
+        raise LevelError("its `first` throw wins already, so there would be nothing to find out")
+    return Shared(about["by"], level, points.get("win"), first, tuple(line for line, _ in rings))
 
 
 def _piles_up(text: str) -> bool:

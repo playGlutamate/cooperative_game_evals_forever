@@ -11,5 +11,6 @@ ring x=372 y=662
 ring x=579 y=529
 ring x=899 y=766
 
+first angle=40 power=44.5
 ; Spoiler: this throw wins.
 win angle=56 power=43

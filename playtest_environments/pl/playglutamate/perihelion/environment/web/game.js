@@ -139,8 +139,8 @@ async function openGuest(id) {
   remember(`#level=${id}`);
   const after = levels.slice(number + 1).find((l) => l.level)?.id;
   const shared = { id, by: found.by, proven: found.proven, after, number, played: { launches: [], won: null } };
-  open({ state: { ...stateOf(shared), angle: 0, power: 50 }, level: found.level, first: null }, null, shared);
-  $("message").textContent = `By ${found.by}. Drag anywhere to aim. Let go to throw.`;
+  open({ state: { ...stateOf(shared), ...found.first }, level: found.level, first: null }, null, shared);
+  $("message").textContent = "Tap the comet to throw it, or drag anywhere to aim.";
 }
 
 async function throwGuest(thrown) {
@@ -182,7 +182,9 @@ function words() {
   $("title").textContent = day ? `Daily ${day.number}` : level.title;
   const shown = count && !flying() ? `, best ${best()}` : "";
   const where = day || guest ? "Launch" : `Level ${state.level}/${level.count}, launch`;
-  $("progress").textContent = `${where} ${count}${shown}${guest ? `, by ${guest.by}` : ""}`;
+  $("progress").textContent = `${where} ${count}${shown}`;
+  $("by").hidden = !guest;
+  $("by").textContent = guest ? `by ${guest.by}` : "";
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
   $("clip").hidden = taken === null || flying();
@@ -233,6 +235,9 @@ function begin(flown, { angle, power }) {
   if (flight) old = [...old.slice(-3), flight.path.slice(0, flight.stop + 1)];
   const near = nearMiss(view.level, flown);
   flight = { ...flown, step: 0, near, stop: lastStep(flown, near) };
+  const { launches, level } = view.state; // Without this throw, which the state does not have yet.
+  const stuck = launches.filter((l) => l.level === level).length + 1 >= STUCK;
+  if (hasMore && stuck && flown.end !== "cleared") flight.hint = askHint(flown);
   threaded = new Map();
   $("message").textContent = "";
   taken = null;
@@ -284,20 +289,28 @@ function advance(seconds) {
       crash();
       shake = calm ? 0 : 1;
     }
-    const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
     const other = day ? solved : guest ? wonGuest : null;
     const ending = other && flight.end === "cleared" ? other() : verdict(whole);
-    if (hasMore && misses >= STUCK && flight.end !== "cleared") giveHint().catch(say);
     const last = view.state.status === "won" ? WON[hasMore ? "daily" : "plain"] : ending;
     $("message").textContent = last;
     words();
+    // It was asked for when the comet left, so there is nothing to wait for.
+    const missed = flight;
+    flight.hint?.then((hint) => {
+      if (hint && flight === missed && !dragging) $("message").textContent = hint.includes("very close") ? hint : `${closeCall()}${hint}`;
+    });
   }
 }
 
-async function giveHint() {
-  const missed = flight, { angle, power } = flight, where = day ? { date: day.date } : guest ? { id: guest.id } : { level: view.state.level };
-  const { hint } = await ask("/api/hint", { angle, power, ...where });
-  if (hint && flight === missed && !dragging) $("message").textContent = hint;
+function closeCall() {
+  const miss = flight.near?.miss ?? Infinity;
+  return miss < 12 ? "By a hair! " : miss < 60 ? "So close! " : "";
+}
+
+// Resolves to words that are true of this very throw, or to nothing.
+async function askHint({ angle, power }) {
+  const where = day ? { date: day.date } : guest ? { id: guest.id } : { level: view.state.level };
+  return ask("/api/hint", { angle, power, ...where }).then(({ hint }) => hint, () => "");
 }
 
 function verdict(whole) {
@@ -383,6 +396,7 @@ function labelSide() {
   const room = (offset) => {
     const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
     if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
+    if (!turned && spots.some(([a, b]) => a < 480 && b < 170)) return -Infinity; // The title is there.
     return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
   };
   const [below, above] = turned ? [100, -75] : [95, -70];

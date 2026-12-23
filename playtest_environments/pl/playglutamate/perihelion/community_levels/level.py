@@ -17,7 +17,7 @@ sys.path[:0] = [str(p) for p in (PAGE, ENVIRONMENT, REPOSITORY) if str(p) not in
 
 import shared_levels  # noqa: E402
 from daily import NEVER, rings_along  # noqa: E402
-from find_days import ANGLES, POWERS, ROOM, rings_threaded, room, worth_seeing  # noqa: E402
+from find_days import ANGLES, POWERS, ROOM, first_aim, rings_threaded, room, sweep, worth_seeing  # noqa: E402
 from perihelion.physics import STEPS_PER_SECOND, End, Level, Ring, fly  # noqa: E402
 from perihelion.server import DEFAULT_PORT, HOST  # noqa: E402
 from shared_levels import LevelError, Shared  # noqa: E402
@@ -196,12 +196,15 @@ def print_rings(file: Path, throw: Aim | None) -> None:
                 "or give one more weight"
             )
     print(
-        "Put one of these in your file, in place of its rings and its `win` line. Then move them as you like."
+        "Put one of these in your file, in place of its rings, `first` and `win`. Then move them as you like."
     )
     for number, course in enumerate(found, 1):
         print(f"\n; {number}")
         for ring in course.rings:
             print(f"ring x={ring.x:g} y={ring.y:g} size={ring.radius:g}")
+        made = replace(level, rings=course.rings)
+        if first := first_aim(made, sweep(made)):
+            print(f"first angle={first[0]:g} power={first[1]:g}")
         print(f"win angle={course.win[0]:g} power={course.win[1]:g}")
 
 
