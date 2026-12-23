@@ -203,6 +203,7 @@ function refresh() {
     return [make("dt", label), dd];
   }));
   $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} still idle` : "Everyone is busy";
+  $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
   $("comb").disabled = busy || over || !state.idle;
   $("sleep").disabled = busy || over;
   $("undo").disabled = busy || !view.can_undo;
@@ -243,7 +244,7 @@ async function give(name, tile) {
     if (name === "sleep") chosen = null;
     busy = false;
     accept(reply.view);
-    if (reply.message) tell(reply.message);
+    if (name === "sleep" || reply.message) tell(reply.message);
     if (reply.changed && view.state.status !== "playing") finish();
   } catch (error) {
     tell(String(error.message ?? error));

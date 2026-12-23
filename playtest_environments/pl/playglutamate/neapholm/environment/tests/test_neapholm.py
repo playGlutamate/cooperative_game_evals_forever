@@ -25,7 +25,7 @@ from neapholm.engine import (
     step_to,
 )
 from neapholm.env import Neapholm
-from neapholm.server import GameServer
+from neapholm.server import GameServer, ahead
 from neapholm.text import describe
 from PIL import Image
 
@@ -194,3 +194,30 @@ def test_the_server_refuses(url, path, data, headers, code):
     with pytest.raises(urllib.error.HTTPError) as error:
         ask(url, path, data, **headers)
     assert error.value.code == code
+
+
+def test_the_page_says_what_sleeping_brings_and_why_nobody_comes():
+    def told(beds=True, **changes):
+        island = flat(**({"food": 20, "timber": 5, "stages": 3} | changes))
+        put(island, "D4", built=Built.TOWER)
+        if beds:
+            put(island, "D5", built=Built.HOUSE)
+        before = island.copy()
+        text = ahead(island)
+        assert island == before
+        return text
+
+    assert told() == "1 will come to stay."
+    assert "2 of the 3 stages" in told(stages=2)
+    assert "no timber" in told(timber=0)
+    assert "every bed" in told(beds=False)
+    assert "no food to spare" in told(food=3)
+    assert told(food=2) == "1 left hungry."
+    island = flat(nights=((2, ""),), food=20, timber=5, stages=4)
+    for name in ("A4", "B4", "C4", "D4"):
+        put(island, name, height=1)
+    put(island, "D4", built=Built.TOWER)
+    assert (
+        ahead(island)
+        == "The sea took a stage of the lighthouse. Nobody new: the lighthouse will stand in water."
+    )

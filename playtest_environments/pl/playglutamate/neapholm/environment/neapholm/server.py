@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from interfaces import Action
 from interfaces.serialization import JsonObject
 
-from .engine import GOAL, HEXES, STAGES_PER_SHIP, Ground, Island, Job, flood, name_of, refuse
+from .engine import GOAL, HEXES, STAGES_PER_SHIP, Ground, Island, Job, flood, name_of, order, refuse
 from .env import Neapholm
 from .picture import night_sea
 from .scene import DAY_SEA, paint
@@ -37,6 +37,31 @@ def picture_of(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: i
     return dict(paint(island, sea, dusk, ships, REACH).to_json())
 
 
+def ahead(island: Island) -> str:
+    """What the coming night does if everybody goes to sleep now, and what keeps new people away."""
+    if island.over:
+        return ""
+    after = island.copy()
+    order(after, Job.SLEEP)
+    lost = [line for line in after.news if line.startswith("The sea took")]
+    if after.hands < island.hands:
+        return " ".join([*lost, *(line for line in after.news if " left " in line)])
+    if after.hands > island.hands:
+        return " ".join([*lost, f"{after.hands - island.hands} will come to stay."])
+    tower = island.tower()
+    if island.stages < STAGES_PER_SHIP:
+        reason = f"the lighthouse has {island.stages} of the {STAGES_PER_SHIP} stages a lamp needs"
+    elif tower in after.flooded:
+        reason = "the lighthouse will stand in water"
+    elif island.timber == 0:
+        reason = "the lamp has no timber to burn"
+    elif after.beds <= island.hands:
+        reason = "every bed is taken"
+    else:
+        reason = "there is no food to spare"
+    return " ".join([*lost, f"Nobody new: {reason}."])
+
+
 def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
     """Everything the page shows. Nothing in this game is hidden."""
     island = game.island
@@ -56,6 +81,7 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "can_undo": can_undo,
         "jobs": jobs,
         "covered": covered,
+        "ahead": ahead(island),
         "scene": picture_of(island),
     }
 
