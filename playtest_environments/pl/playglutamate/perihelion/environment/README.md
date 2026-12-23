@@ -52,6 +52,7 @@ curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.
 
 - [`by_eye`](../derived_tasks/by_eye): clear all three levels from pictures alone.
 - [`dark_planet`](../derived_tasks/dark_planet): find a planet nobody can see, then use its gravity.
+- [`draw_a_heart`](../derived_tasks/draw_a_heart): design a solar system whose gravity draws a heart. Beat the record.
 
 ## Add a level
 
