@@ -38,6 +38,11 @@ Home and End on the replay page; a link to one step of a replay; agents' message
 Sheep; a picture of a Perihelion flight; sharing a HUSH dive by link; drawing a Carrot level in the browser.
 Nobody opens the issues before the owner agrees.
 
+## Results page (since #87)
+
+Nobody types rows in docs/results.md. After adding a task or posting an attempt, run
+`uv run python -m core.cli results`. On a merge conflict in a table, keep either side and run it again.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
