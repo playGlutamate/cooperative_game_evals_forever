@@ -21,7 +21,8 @@ h1 { font-size: 1.9em; font-weight: 500; line-height: 1.1; }
 header p, #aim { color: #a2acd4; font-variant-numeric: tabular-nums; }
 aside { right: 2.5%; bottom: 3.5%; text-align: right; white-space: nowrap; }
 #rings { font-size: 1.9em; line-height: 1.1; }
-#message { left: 2.5%; bottom: 11.5%; color: #ffce6e; }
+/* Above the buttons, which stay as large as a finger on a low screen. */
+#message { left: 2.5%; bottom: max(11.5%, 3.5% + 2.2em + 8px); color: #ffce6e; }
 nav { left: 2.5%; bottom: 3.5%; display: flex; gap: 0.5em; }
 button {
   pointer-events: auto;

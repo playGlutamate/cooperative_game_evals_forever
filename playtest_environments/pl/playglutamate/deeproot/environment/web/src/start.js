@@ -26,7 +26,10 @@ async function beginLive() {
     player.run();
     document.documentElement.dataset.ready = "yes";
   } catch (error) {
-    $("empty").hidden = false; $("file").hidden = true; $("problem").textContent = error.message;
+    const glass = document.createElement("canvas").getContext("webgl2");
+    $("empty").replaceChildren(Object.assign(document.createElement("h1"), { textContent: glass ? "The game did not start" : "This game needs WebGL 2" }),
+      Object.assign(document.createElement("p"), { role: "alert", textContent: glass ? error.message : "Deeproot draws its world in 3D with it, and this browser does not offer it or has it turned off. Another browser may have it." }));
+    $("empty").hidden = false;
     console.error(error);
   }
 }

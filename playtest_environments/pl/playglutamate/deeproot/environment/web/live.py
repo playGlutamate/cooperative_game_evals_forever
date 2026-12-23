@@ -186,7 +186,7 @@ class Handler(LocalHandler):
         with self.server.lock:
             if path == "/api/state":
                 body, kind = json.dumps(session.everything()).encode(), "application/json"
-            elif path == "/film":
+            elif path in ("/film", "/api/film"):
                 body, kind = session.film_page(), "text/html; charset=utf-8"
             elif path == "/film.json":
                 body, kind = json.dumps(session.recorder.film()).encode(), "application/json"

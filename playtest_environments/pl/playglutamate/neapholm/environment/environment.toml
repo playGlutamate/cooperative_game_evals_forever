@@ -1,6 +1,6 @@
 schema = "cge-environment/1"
 id = "playglutamate/neapholm"
-version = "1.1.0"
+version = "1.2.0"
 title = "Neapholm"
 description = "Keep a small island above a rising sea for 24 nights, and light the ships home."
 author = "playGlutamate"
