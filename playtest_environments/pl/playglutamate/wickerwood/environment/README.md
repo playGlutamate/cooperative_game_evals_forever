@@ -11,7 +11,7 @@ can be played entirely in text, as agents do, or on a page.
 
 ```bash
 uv run python -m core.cli play wickerwood                 # play it in the browser
-uv run python -m core.cli play wickerwood --moves 1,1,1   # make these picks and print the game
+uv run python -m core.cli play wickerwood --moves "1,1,1"   # make these picks and print the game
 uv run python playtest_environments/pl/playglutamate/wickerwood/environment/play.py --seed 7   # in the terminal
 ```
 

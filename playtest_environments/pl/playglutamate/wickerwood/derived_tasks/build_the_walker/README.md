@@ -45,9 +45,9 @@ It plays each turn out in six imagined futures, and otherwise goes by numbers: w
 
 - `training/comparison.json` has the wins of the table above.
 
-`training/record.py` recorded the bot before and after training in one wood, seed 4242, which was fixed before anybody saw it
-played. Both lose there: the untrained one on floor 17, and the trained one on floor 20, with the Feller at 79 of 165 bark. A
-better bot does not win every wood.
+`training/record.py` recorded the bot before and after training in two woods, seeds 4242 and 4243. Each was fixed before anybody
+saw it played, and no third one was tried. In 4242 both lose: the untrained one on floor 17, and the trained one on floor 20, with
+the Feller at 79 of 165 bark. In 4243 both win. So these two walks do not show which bot is better. The 200 woods do.
 
 ```bash
 uv run python playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/training/evaluate.py

@@ -136,11 +136,12 @@ def alive(port):
     return True
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send these signals")
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
 def test_play_starts_a_real_game_that_ends_with_the_gallery(stop):
     """With the repository's own first game, because `play` starts a new Python."""
     command = [sys.executable, "-m", "core.cli", "gallery", "--no-open"]
-    with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, text=True) as process:
+    with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, encoding="utf-8") as process:
         try:
             port = int(re.search(r":(\d+)/", process.stdout.readline())[1])
             connection = http.client.HTTPConnection("127.0.0.1", port, timeout=40)

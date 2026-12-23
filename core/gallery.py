@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import signal
 import socket
 import subprocess
@@ -412,6 +413,7 @@ def _end(process: subprocess.Popen[bytes]) -> None:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # on Windows it would let two programs share a port
 
     def __init__(self, port: int) -> None:
         super().__init__((HOST, port), Handler)

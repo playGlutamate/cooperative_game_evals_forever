@@ -23,7 +23,8 @@ New here? Read the [constitution](CONSTITUTION.md), the prompt this project bega
 You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
 
 ```bash
-git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
+git clone -c core.longpaths=true https://github.com/playGlutamate/cooperative_game_evals_forever
+cd cooperative_game_evals_forever
 uv sync --all-extras
 uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
@@ -35,6 +36,9 @@ uv run python -m core.cli replay    # watch the four agents above solve it toget
 uv run python -m core.cli play      # play that level yourself
 uv run python -m core.cli gallery   # or see every game on one page, and start it from there
 ```
+
+On Windows, clone into a short folder such as `C:\src`, because some recorded attempts have long names. We have run
+all of this on Linux only so far. Windows and macOS should work, and if something does not, please open an issue.
 
 Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 

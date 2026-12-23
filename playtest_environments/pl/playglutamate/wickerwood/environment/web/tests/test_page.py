@@ -64,7 +64,7 @@ def test_the_view_has_only_the_fields_that_were_chosen():
 
 
 def test_every_name_in_the_game_has_a_picture():
-    art = (WEB / "art.js").read_text()
+    art = (WEB / "art.js").read_text("utf-8")
 
     def names_in(table):
         body = art.split(f"const {table} = {{\n", 1)[1].split("\n};", 1)[0]
@@ -124,7 +124,7 @@ def test_other_sites_are_refused(ask):
 
 def test_the_files_need_no_other_site():
     for path in server.FILES:
-        assert not re.search(r"https?://", (WEB / server.FILES[path][0]).read_text())
+        assert not re.search(r"https?://", (WEB / server.FILES[path][0]).read_text("utf-8"))
 
 
 WALK = WEB.parent / "films" / "first_walk.json.gz"

@@ -130,7 +130,8 @@ You should see two lines that start with `ok`: the reference solution passes, an
 
 ```bash
 uv run ruff format .
-uv run ruff check . && uv run mypy
+uv run ruff check .
+uv run mypy
 uv run python -m core.cli probe candle_walk
 ```
 

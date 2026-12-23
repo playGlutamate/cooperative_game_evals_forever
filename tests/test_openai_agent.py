@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.error
 from pathlib import Path
@@ -278,7 +279,11 @@ def docker_works():
         return False
 
 
-needs_docker = pytest.mark.skipif(not docker_works() and not os.environ.get("CI"), reason="needs Docker")
+# On Linux, CI must have Docker. Its machines for Windows and macOS have none that runs our containers.
+IN_CI = bool(os.environ.get("CI"))
+needs_docker = pytest.mark.skipif(
+    sys.platform != "linux" if IN_CI else not docker_works(), reason="needs Docker"
+)
 
 
 @needs_docker
