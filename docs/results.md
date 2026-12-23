@@ -126,3 +126,4 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`four_stations`](../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations) | Crew a submarine as a team of four, each with a different screen, and get three divers past the beast | Not run yet | Not run yet |
+| [`lone_captain`](../playtest_environments/pl/playglutamate/hush/derived_tasks/lone_captain) | The same dive alone, with all four screens | Not run yet | Not run yet |
