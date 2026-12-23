@@ -85,7 +85,7 @@ function showText() {
   if (message.textContent !== text) message.textContent = text;
   message.dataset.status = state.status;
   const best = attempts?.models[0]?.moves;
-  moves.textContent = `Moves: ${state.moves}${best ? `, best model: ${best}` : ""}`;
+  moves.textContent = `Moves: ${state.moves}${best ? `, best model's winning try: ${best}` : ""}`;
   const sheep = state.sheep.map(([x, y, value]) => `sheep ${value} at column ${x + 1}, row ${y + 1}`);
   const [x, y] = state.players[0];
   canvas.setAttribute("aria-label", [`Carrot at column ${x + 1}, row ${y + 1}`, ...sheep].join("; "));
