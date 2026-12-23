@@ -205,7 +205,7 @@ function showResult() {
   const models = attempts?.models ?? [];
   const beaten = models.filter((entry) => state.moves < entry.moves).length;
   const perfect = attempts?.shortest && state.moves <= attempts.shortest;
-  let title = `You won in ${state.moves} moves!`;
+  let title = "Solved!"; // The line beside the board already says in how many moves.
   if (perfect) title = `${state.moves} moves: nobody can do better!`;
   else if (beaten) title = beaten === models.length ? "You beat every model!" : `You beat ${beaten} of ${models.length} models!`;
   document.querySelector("#result-title").textContent = title;
@@ -237,6 +237,8 @@ function showResult() {
 }
 
 async function perform(name) {
+  // The server counts moves even after the end. Keys still in the queue must not spoil a finished game's count.
+  if (name in DELTAS && state.status !== "playing") return;
   try {
     const from = state;
     if (name === "reset") {
