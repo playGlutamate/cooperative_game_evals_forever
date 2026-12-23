@@ -173,6 +173,13 @@ def fail(pitch: float) -> Audio:
     return out
 
 
+def miss(pitch: float) -> Audio:
+    """A loss in passing: one soft low note, over a band that carries on."""
+    out = _canvas(0.8)
+    add(out, mallet(53 + pitch, 0.6), 0, 0.8)
+    return out + 0.2 * reverb(out, 0.6)
+
+
 def passed(pitch: float) -> Audio:
     """The chord the theme keeps promising, rolled by hand, with a chime on top."""
     out = _canvas(1.6)
@@ -236,6 +243,7 @@ EFFECTS = {
     "tick": Effect(tick, 0.4),
     "heartbeat": Effect(heartbeat, 0.6, duck=0.8, hold=0.42),
     "fail": Effect(fail, 0.6, duck=0.85, hold=0.4),
+    "miss": Effect(miss, 0.6),
     "passed": Effect(passed, 0.6, duck=0.45, hold=0.2),
     "first_second": Effect(first_second, 1.5),
     "fall": Effect(fall, 0.5, duck=0.4, hold=2 * BEAT, stretches=True),
