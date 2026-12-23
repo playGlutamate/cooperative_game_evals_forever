@@ -3,7 +3,7 @@
 import { place } from "./fall.js";
 
 const KEY = "perihelion-levels";
-const DESIGN = "https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/playtest_environments/pl/playglutamate/perihelion/community_levels/README.md";
+export const DESIGN = "https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/playtest_environments/pl/playglutamate/perihelion/community_levels/README.md";
 const COLOURS = { ember: "#ff8a4c", tide: "#4a9dff", rose: "#ff7fae", gold: "#ffcf5e", moss: "#86cf62", frost: "#bfe9ff" };
 
 function book() {
@@ -68,14 +68,20 @@ function card({ id, by, proven, level, file, error }, playing, choose) {
   return button;
 }
 
-// `choose` gets the id of a player's level, or null for the game's own three.
-export function show(dialog, levels, playing, choose) {
+// `choose` gets the id of a player's level, or null for the game's own three. `makers` are the ways to begin a level
+// of your own, each a title, a note and what to do.
+export function show(dialog, levels, playing, choose, makers) {
   const pick = (id) => { dialog.close(); choose(id); };
   const own = make("button", { type: "button", className: "own" }, make("strong", { textContent: "Levels 1 to 3" }), make("span", { textContent: "Go on where you were" }));
   own.addEventListener("click", () => pick(null));
-  const yours = make("a", { href: DESIGN, target: "_blank", rel: "noopener" }, make("strong", { textContent: "Your level here" }), make("span", { textContent: "Write it in a text file, with your name on it" }));
+  const starts = makers.map(([title, note, start]) => {
+    const button = make("button", { type: "button" }, make("strong", { textContent: title }), make("span", { textContent: note }));
+    button.addEventListener("click", () => { dialog.close(); start(); });
+    return button;
+  });
+  const yours = make("a", { href: DESIGN, target: "_blank", rel: "noopener" }, make("strong", { textContent: "Your level here" }), make("span", { textContent: "In the game for good, with your name on it" }));
   const cards = [...levels.map((level) => card(level, playing, pick)), yours];
-  dialog.querySelector("#own").replaceChildren(own);
+  dialog.querySelector("#own").replaceChildren(own, ...starts);
   dialog.querySelector("ul").replaceChildren(...cards.map((one) => make("li", {}, one)));
   dialog.showModal();
   dialog.scrollTop = 0;

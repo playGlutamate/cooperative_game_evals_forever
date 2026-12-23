@@ -25,4 +25,7 @@ uv run --with numpy python <this folder>/find_days.py --after <last seed + 1> --
 ## What is kept, and where
 
 The page keeps the launches of each day and the streak in the player's own browser. The server is asked only for the level of
-a date and for the flight of a launch. The fewest launches for each level by a player are kept in the same way. It stores nothing, and there is no scoreboard, so nobody has to be stopped from cheating.
+a date and for the flight of a launch. The fewest launches for each level by a player are kept in the same way.
+
+A level that somebody makes on the page is kept in their browser as a draft, and a shared one lives in its link. The page sends its
+text with every throw (`{"text": ...}` in place of `{"id": ...}`), and `read_level` in `shared_levels.py` is the only reader. It stores nothing, and there is no scoreboard, so nobody has to be stopped from cheating.

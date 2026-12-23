@@ -16,6 +16,8 @@ from perihelion.physics import HEIGHT, WIDTH, Body, End, Level, Orbit, Ring, fly
 HERE = Path(__file__).resolve().parent.parent / "community_levels"
 GITHUB_NAME = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}")
 LONGEST_TITLE = 30
+# A level that comes in a link. The largest that the page can make has about 700 letters.
+LONGEST_TEXT = 2000
 MOST_BODIES, MOST_RINGS = 6, 8
 # How far the comet glows around its middle while it waits.
 COMET = 20.0
@@ -215,6 +217,16 @@ def belongs(stray: Path) -> str:
     except (LevelError, OSError):
         pass
     return f"nobody would see it in this place. Move it to {where}"
+
+
+def asked_for(data: dict[str, object]) -> Shared:
+    """A level on the shelf by its `id`, or one that somebody made on the page, by its whole `text`."""
+    if "text" not in data:
+        return find(data.get("id"))
+    text = data["text"]
+    if not isinstance(text, str) or len(text) > LONGEST_TEXT:
+        raise LevelError(f"a level is a text of at most {LONGEST_TEXT} letters")
+    return _read(text)
 
 
 def find(name: object) -> Shared:
