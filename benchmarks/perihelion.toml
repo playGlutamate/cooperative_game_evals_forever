@@ -1,7 +1,8 @@
 schema = "cge-benchmark/1"
 title = "Perihelion"
 version = "1.0.0"
-description = "Gravity as a playground: throw a comet through every ring."
+description = "Gravity as a playground: throw a comet through every ring, then find a planet nobody can see."
 tasks = [
   "playglutamate/perihelion/by_eye",
+  "playglutamate/perihelion/dark_planet",
 ]

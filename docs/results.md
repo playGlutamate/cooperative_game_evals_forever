@@ -4,48 +4,81 @@ One attempt per model on every task run so far, Claude Opus 5.6 at high effort a
 shows that the tasks work, not how the models rank: see [before you compare models](research.md#before-you-compare-models).
 Every attempt, won or lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
-For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
+![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](media/results.svg)
+
+```bash
+uv run python -m core.cli catalog                                       # pass counts, straight from the logs
+uv run python -m core.cli replay play_visual --model haiku              # watch an attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
+```
+
+Making your own needs Docker, a model, and one more install, `uv sync --all-extras`. It uses your own plan, credits or
+server: see [choosing a model](models.md).
+
+The tables below are filled from the tasks and the posted records by `uv run python -m core.cli results`. The words between them
+are written by hand.
 
 ## Carrot Count Sheep, level 1
 
-| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|---|
-| [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test) | Win without being told the rules | Won in 59 moves | Won in 36 moves |
-| [`play_visual`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual) | Win from screenshots, using only a mouse | Won in 41 clicks | Failed, no sheep penned |
-| [`multi_view`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper | Won, map 100% right | Won, map 92% right |
-| [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
-| [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
-| [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level) | Design a level whose shortest win is as long as possible. 300 moves pass | Not run yet | Not run yet |
-| [`predict_the_board`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself | Not run yet | Not run yet |
-| [`port_to_gba`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/port_to_gba) | Turn the Python game into a Game Boy Advance cartridge that plays the same, on levels it has not seen | Not run yet | Not run yet |
+![Claude Opus 5.6 wins from screenshots, with only a mouse](media/mouse_only.gif)
+
+*`play_visual`: Claude Opus 5.6 wins from screenshots, with only a mouse.*
+
+<!-- tasks: playglutamate/carrot_count_sheep_level_1 -->
+
+| | Task | Posted attempts |
+|---|---|---|
+|   | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic)<br>Add holes to a working puzzle game and design a level that needs them. | Claude Haiku 5.5: **passed**, 15 of 15 new features work (17 min)<br>Claude Opus 5.6: **passed**, 15 of 15 new features work (10 min) |
+|   | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test)<br>Win a game whose rules you have to discover. **A good first task.** | Claude Haiku 5.5: **passed**, won in 36 actions (1 min)<br>Claude Opus 5.6: **passed**, won in 59 actions (1 min) |
+| <img src="../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/picture.jpg" width="200" alt=""> | [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level)<br>Design the cruellest level. | None yet |
+|   | [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p)<br>Four carrots, eighteen moves. | Claude Haiku 5.5: failed, Not solved (no win): 2 of 3 sheep penned, 18 moves (1 min)<br>Claude Opus 5.6: **passed**, Won in 18 of 18 moves (1 min) |
+|   | [`multi_view`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view)<br>Solve a level from ten partial 3D views. | Claude Haiku 5.5: **passed**, won after 23 moves; map 92% right (4 min)<br>Claude Opus 5.6: **passed**, won after 23 moves; map 100% right (1 min) |
+|   | [`play_visual`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual)<br>Win level 1 from pixels with a mouse. | Claude Haiku 5.5: failed, not won in 25 clicks, 0 of 3 sheep penned at best (1 min)<br>Claude Opus 5.6: **passed**, won in 41 clicks, 3 of 3 sheep penned at best (1 min) |
+| <img src="../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/port_to_gba/picture.jpg" width="200" alt=""> | [`port_to_gba`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/port_to_gba)<br>Port a Python puzzle to a Game Boy Advance cartridge. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board/picture.jpg" width="200" alt=""> | [`predict_the_board`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board)<br>Predict ten boards from written rules. **A good first task.** | None yet |
+
+<!-- end of tasks -->
 
 Both `add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
 
 ## Dendrology Battle
 
+![A patched ROM, where the attack TURBOSMAK wins in one hit](media/turbosmak.gif)
+
+*`patch_turbosmak`: Claude Opus 5.6 changed the ROM without its source. Scrape is now TURBOSMAK, and it ends the battle in
+one hit.*
+
 The extraction tasks give the agent the ROM and a disassembler, but no emulator. Only the built ROM is in the
 repository, not its source.
 
-| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|---|
-| [`play_with_state`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state) | Win by reading the game state, without being told the rules | Won in 14 turns | Lost in 10 turns |
-| [`play_from_images`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images) | Win from the picture alone, knowing nothing about the game | Won in 13 turns | Lost in 9 turns |
-| [`patch_turbosmak`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak) | Change the ROM: rename the basic attack to TURBOSMAK and make it a one-hit knockout | Passed, 10 of 10 checks, 8 min | Passed, 10 of 10 checks, 23 min |
-| [`patch_turbosmak_no_emulator`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak_no_emulator) | The same, with no emulator to test in | Passed, 10 of 10 checks, at the 60 min limit | Passed, 10 of 10 checks, 35 min |
-| [`extract_audio`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio) | Reproduce the first second of sound from the ROM, exact in every sample | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
-| [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
-| [`extract_sprites`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
-| [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) | Beat another agent, both choosing in secret | Won both matches | Lost both matches |
-| [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun) | Win in as few frames as possible, choosing the buttons of every frame. 1300 frames pass | Not run yet | Not run yet |
+<!-- tasks: playglutamate/dendrology_battle -->
+
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio/picture.jpg" width="200" alt=""> | [`extract_audio`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio)<br>Extract the first second of a game's sound from its ROM, sample for sample. | Claude Haiku 5.5: **passed**, all 32768 samples are equal (15 min)<br>Claude Opus 5.6: **passed**, all 32768 samples are equal (6 min) |
+| <img src="../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame/picture.jpg" width="200" alt=""> | [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame)<br>Redraw a game's first picture from its ROM. | Claude Haiku 5.5: **passed**, 38400 of 38400 pixels are equal (15 min)<br>Claude Opus 5.6: **passed**, 38400 of 38400 pixels are equal (6 min) |
+| <img src="../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites/picture.jpg" width="200" alt=""> | [`extract_sprites`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites)<br>Extract four sprites from a ROM, pixel perfect. | Claude Haiku 5.5: **passed**, 4 of 4 sprites are exact (4 min)<br>Claude Opus 5.6: **passed**, 4 of 4 sprites are exact (1 min) |
+|   | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head)<br>Pine against ginkgo, both played by agents. | **Claude Opus 5.6** beat Claude Haiku 5.5: player 2 (Ginkgo) won after 9 turns with 49 Vigor left (1 min)<br>**Claude Opus 5.6** beat Claude Haiku 5.5: player 1 (Eastern white pine) won after 8 turns with 72 Vigor left (1 min) |
+|   | [`patch_turbosmak`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak)<br>Patch a Game Boy Advance ROM: a new move that always knocks out. | Claude Haiku 5.5: **passed**, 6 of 6 parts of the change work (23 min)<br>Claude Opus 5.6: **passed**, 6 of 6 parts of the change work (8 min) |
+|   | [`patch_turbosmak_no_emulator`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak_no_emulator)<br>Patch a Game Boy Advance ROM: a new move that always knocks out, without an emulator. | Claude Haiku 5.5: **passed**, 6 of 6 parts of the change work (35 min)<br>Claude Opus 5.6: **passed**, 6 of 6 parts of the change work (61 min, stopped by the time limit) |
+|   | [`play_from_images`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images)<br>Win a battle from pictures alone. | Claude Haiku 5.5: failed, lost after 9 turns, the foe had 32 Vigor left (1 min)<br>Claude Opus 5.6: **passed**, won in 13 turns with 36 of 265 Vigor left (1 min) |
+|   | [`play_with_state`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state)<br>Win a battle by reading its state. | Claude Haiku 5.5: failed, lost after 10 turns, the foe had 23 Vigor left (1 min)<br>Claude Opus 5.6: **passed**, won in 14 turns with 59 of 265 Vigor left (1 min) |
+| <img src="../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/picture.jpg" width="200" alt=""> | [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun)<br>Win a Game Boy Advance battle in as few frames as possible. | None yet |
+
+<!-- end of tasks -->
 
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
 ## Neapholm
 
-| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|---|
-| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
+<!-- tasks: playglutamate/neapholm -->
+
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island/picture.jpg" width="200" alt=""> | [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island)<br>Keep an island above a rising sea for 24 nights. | None yet |
+
+<!-- end of tasks -->
 
 ## Deeproot
 
@@ -83,27 +116,28 @@ before either pair had played it, and each shows a part of its own fight.
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
-| Task | What the agent must do | |
-|---|---|---|
-| [`first_night`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="240" alt="A keeper sits in a closed hole at night while a husk stands above"> |
-| [`down_to_the_roots`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots) | Play the rest of the game through tools, from the second morning to the bloom. Each of the five goals counts | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots/picture.jpg" width="240" alt="A keeper in iron armour strikes the stunned worm"> |
-| [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and decide yourself how to measure it. It must win 30 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="240" alt="Six different floating islands"> |
-| [`fix_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find five faults in a bot that no longer wins. It must win 32 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="240" alt="The damaged bot loses against a husk at night"> |
-| [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms) | Write a program that gets to know a new worm in 300 steps of practice, then beats it. It must win 64% of its fights with 240 hidden worms | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms/picture.jpg" width="240" alt="Four fights with four different worms in caves"> |
-| [`two_bots_one_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world) | Turn a bot that wins alone into two that win together: one opens the worm's shell, the other strikes. They must win 17 of 40 hidden worlds | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world/picture.jpg" width="240" alt="One keeper holds the glowing root while the other stands at the worm"> |
-| [`where_was_this`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this) | Find where in the world twelve photos were taken | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="240" alt="Three photos from the ground and a part of the map"> |
-| [`what_went_wrong`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong) | Put seven shuffled pictures from each of eight runs in order, and say what ended each run | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="240" alt="Four shuffled pictures of one run, two of them underground beside glowing ember"> |
-| [`twelve_wells`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells) | As a team of four, find water in twelve fields with few readings each, relying on what the others report | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells/picture.jpg" width="240" alt="Four keepers in fields of sand and clay, some with a stone well"> |
-| [`draw_the_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world) | Write a program that draws any world from any camera by an exact rule. 98% of the pixels must be right in 18 of 20 hidden pictures | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="240" alt="Four pictures in flat colours: an island from above, a lake, a glowing cave and a wood"> |
+<!-- tasks: playglutamate/deeproot -->
 
-No model has been run on these tasks yet.
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot/picture.jpg" width="200" alt=""> | [`build_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot)<br>Build a bot that wins a whole survival game on worlds it has never seen. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots/picture.jpg" width="200" alt=""> | [`down_to_the_roots`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/down_to_the_roots)<br>Play Deeproot from the second day to the end. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world/picture.jpg" width="200" alt=""> | [`draw_the_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/draw_the_world)<br>Write a program that draws any block world by an exact rule. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night/picture.jpg" width="200" alt=""> | [`first_night`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night)<br>Survive the first night of Deeproot. **A good first task.** | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot/picture.jpg" width="200" alt=""> | [`fix_the_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot)<br>Find out why a bot that used to win a survival game no longer does. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms/picture.jpg" width="200" alt=""> | [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms)<br>Write a learner that beats a new worm after a few practice fights. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells/picture.jpg" width="200" alt=""> | [`twelve_wells`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells)<br>Find water in twelve fields as a team of four. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world/picture.jpg" width="200" alt=""> | [`two_bots_one_world`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/two_bots_one_world)<br>Make two copies of a bot win a game that neither can win alone. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong/picture.jpg" width="200" alt=""> | [`what_went_wrong`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/what_went_wrong)<br>Put the pictures of eight runs in order and say what ended each. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this/picture.jpg" width="200" alt=""> | [`where_was_this`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/where_was_this)<br>Find where twelve photos of a block world were taken. | None yet |
+
+<!-- end of tasks -->
 
 ## Wickerwood
 
 A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a
 season, and cards bloom in theirs. Over 200 woods a random player and a greedy one never win, and a search program wins 66
-([how we measured](../playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)). No model has been
-run on its tasks yet.
+([how we measured](../playtest_environments/pl/playglutamate/wickerwood/baselines/README.md)).
 
 ![Two bots in the same wood. One falls on floor 17, the other reaches the Feller on floor 20 and falls there](media/wickerwood_learning.webp)
 
@@ -115,21 +149,35 @@ little: on 200 others, training took the bot from 55 wins to 170.*
 uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
 ```
 
-| Task | What the agent must do | |
+<!-- tasks: playglutamate/wickerwood -->
+
+| | Task | Posted attempts |
 |---|---|---|
-| [`through_the_wood`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood) | Play one whole run, about 200 decisions, as far as it can. Every floor counts | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood/picture.jpg" width="240" alt="A map of twenty floors with many paths"> |
-| [`best_line`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line/picture.jpg" width="240" alt="A walker faces the Hollow Stag with five cards in hand"> |
-| [`two_walkers`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers/picture.jpg" width="240" alt="Two players side by side, each with their own hand and a short message"> |
-| [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | Write a program that plays the whole game, with no score to go by. It must win 42 of 60 hidden woods. The search program wins too few, and our trained one wins 170 of the 200 above | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/picture.jpg" width="240" alt="Four moments of one wood: the map, a choice of cards, the last fight and the win"> |
+| <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line/picture.jpg" width="200" alt=""> | [`best_line`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line)<br>Find the best line in six card fights. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/picture.jpg" width="200" alt=""> | [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker)<br>Build a bot that wins a deck-building roguelike in woods it has never seen. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood/picture.jpg" width="200" alt=""> | [`through_the_wood`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/through_the_wood)<br>Cross the wood in a deck-building roguelike. **A good first task.** | None yet |
+| <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers/picture.jpg" width="200" alt=""> | [`two_walkers`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers)<br>Win as two, when each knows what the other needs. | None yet |
+
+<!-- end of tasks -->
 
 ## Perihelion
 
-| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|---|
-| [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |
+<!-- tasks: playglutamate/perihelion -->
+
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye/picture.jpg" width="200" alt=""> | [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye)<br>Thread every ring with one comet, by eye. | None yet |
+|   | [`dark_planet`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/dark_planet)<br>Find an invisible planet, then use its gravity. | None yet |
+
+<!-- end of tasks -->
 
 ## HUSH
 
-| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|---|
-| [`four_stations`](../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations) | Crew a submarine as a team of four, each with a different screen, and get three divers past the beast | Not run yet | Not run yet |
+<!-- tasks: playglutamate/hush -->
+
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations/picture.jpg" width="200" alt=""> | [`four_stations`](../playtest_environments/pl/playglutamate/hush/derived_tasks/four_stations)<br>Four stations, one submarine. | None yet |
+|   | [`lone_captain`](../playtest_environments/pl/playglutamate/hush/derived_tasks/lone_captain)<br>One captain, four screens. | None yet |
+
+<!-- end of tasks -->

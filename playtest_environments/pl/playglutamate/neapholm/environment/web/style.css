@@ -7,6 +7,7 @@ h1, h2 { font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia,
 header { position: fixed; top: 20px; left: 24px; color: var(--paper); pointer-events: none; text-shadow: 0 1px 8px #0a2836aa; }
 h1 { font-size: 40px; line-height: 1; letter-spacing: -.01em; }
 #goal { margin: 6px 0 16px; opacity: .9; }
+#next { max-width: 270px; margin: -8px 0 16px; font-weight: 600; } #next:empty { display: none; }
 #stores { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; width: max-content; align-items: baseline; }
 #stores dt { opacity: .8; }
 #stores dd { margin: 0; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -54,14 +55,14 @@ dialog button:first-child { background: var(--ink); color: var(--paper); }
 dialog button:first-child:hover { background: #2a4557 !important; }
 [hidden] { display: none !important; }
 @media (max-width: 860px) {
-  header { top: 12px; left: 14px; } h1 { font-size: 27px; } #goal { margin: 3px 0 8px; }
+  header { top: 12px; left: 14px; } h1 { font-size: 27px; } #goal { margin: 3px 0 4px; } #next { max-width: none; margin: 0 14px 6px 0; font-size: 13px; }
   #stores { grid-template-columns: repeat(3, auto auto); gap: 2px 8px; font-size: 13px; } #stores dd { font-size: 15px; } #stores small { display: none; }
   nav { top: 10px; right: 12px; gap: 5px; } nav button { padding: 6px 9px; font-size: 13px; }
   footer { flex-direction: column; align-items: stretch; left: 8px; right: 8px; bottom: 8px; gap: 10px; padding: 10px; }
   #tides { height: 66px; flex: none; gap: 2px; } #acts { flex-wrap: wrap; justify-content: space-between; } #plan { flex: 1 1 100%; } #acts button { flex: 1; } #news { bottom: 210px; width: 90vw; }
 }
 @media (max-height: 480px) and (min-width: 560px) {
-  header { top: 8px; left: 12px; } h1 { font-size: 22px; display: inline; } #goal { display: inline; margin: 0 0 0 10px; }
+  header { top: 8px; left: 12px; } h1 { font-size: 22px; display: inline; } #goal { display: inline; margin: 0 0 0 10px; } #next { max-width: 470px; margin: 2px 0 0; font-size: 12px; }
   #stores { grid-template-columns: auto auto; gap: 1px 8px; margin-top: 6px; font-size: 12px; } #stores dd { font-size: 13px; }
   nav { top: 8px; right: 8px; width: 236px; gap: 4px; } nav button { flex: 1; padding: 6px 4px; font-size: 12px; white-space: nowrap; }
   footer { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; left: auto; right: 8px; top: 44px; bottom: 8px; width: 236px; padding: 10px; }
