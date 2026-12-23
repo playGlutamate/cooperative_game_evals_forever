@@ -3,8 +3,9 @@ import re
 from urllib.parse import unquote
 
 import pytest
+from PIL import Image
 
-from core import site
+from core import scaffold, site
 from core.errors import UsageError
 
 
@@ -24,6 +25,7 @@ def test_every_link_of_the_page_is_a_file_beside_it(repo, tmp_path):
         assert (folder / unquote(link)).is_file(), link
     assert count == sum(file.is_file() for file in folder.rglob("*"))
     assert "Counter" in page and "claude-test-1 passed" in page
+    assert site.WATCH in page and "in your browser" not in page, "nothing can be played on this one"
 
 
 def test_a_published_page_has_no_button_that_needs_a_server(repo, tmp_path):
@@ -75,3 +77,37 @@ def test_a_game_that_runs_in_the_browser_can_be_played_from_the_page(repo, tmp_p
     assert "play/counter/index.html" in found
     assert "Play it on your own machine." not in page
     assert count == sum(file.is_file() for file in (tmp_path / "site").rglob("*"))
+
+
+def test_the_front_page_says_who_we_are_and_leads_with_games_to_play(repo, tmp_path, monkeypatch):
+    scaffold.create("someone/aardvark")  # before "counter" in every order but this one
+    monkeypatch.setattr(site.browser, "write", lambda folder: {"counter": "counter/index.html"})
+    site.write(tmp_path / "site", "https://example.org/games", games=True)
+    page, found = links(tmp_path / "site")
+    head, body = page.split("</head>")
+    assert site.NAME in head and site.NAME in body and "Pick a game" not in page
+    assert 'property="og:image" content="https://example.org/games/social_card.png"' in head
+    assert page.count(site.PLAY) == 3, "the description, the preview and the page"
+    assert {"logo.svg"} <= set(found) and (tmp_path / "site" / "social_card.png").is_file()
+    order = [body.index(f"<strong>{name}</strong>") for name in ("Counter", "Aardvark", "Your game here")]
+    assert order == sorted(order)
+    assert "How agents did" in body and "Challenges" in body, "a promise only where there are attempts"
+
+
+def test_a_visitor_gets_links_where_the_local_page_has_commands(repo, tmp_path, monkeypatch):
+    level = repo.environment.parent / "community_levels" / "an" / "ann" / "one.txt"
+    level.parent.mkdir(parents=True)
+    level.write_text("", encoding="utf-8")
+    monkeypatch.setattr(site.browser, "write", lambda folder: {"counter": "counter/index.html"})
+    site.write(tmp_path / "site", games=True)
+    page, found = links(tmp_path / "site")
+    where = f"{site.REPOSITORY}/tree/main/playtest_environments/so/someone/counter/derived_tasks/count_up"
+    assert f"{site.REPOSITORY}/tree/main/playtest_environments/so/someone/counter/community_levels" in found
+    assert where in found and "Give it to a model" not in page
+    [play] = set(re.findall(r'<a class="button play"[^>]*>', page))
+    assert "target" not in play, "Back should lead to the gallery"
+
+
+def test_previews_state_the_true_size_of_their_picture():
+    with Image.open(site.MEDIA / "social_card.png") as card:
+        assert card.size == site.SOCIAL_SIZE
