@@ -7,7 +7,7 @@ const TITLES = {
   wood: ["Wood", "The first tree falls"], workbench: ["Workbench", "Now there is something to build on"],
   stone_tools: ["Stone tools", "Harder rock gives way"], first_night: ["First night", "Dawn, and still alive"],
   iron: ["Iron", "A vein in the dark"], armour: ["Armour", "Ready for what is below"],
-  rootworld: ["The Rootworld", "Down where the tree is dying"], boss_down: ["The blight is broken", "The heart stops beating"],
+  rootworld: ["The Rootworld", "Down where the tree is dying"], boss_down: ["The Gnaw is dead", "The roots can breathe again"],
   bloom: ["The tree blooms", "The game is won"],
 };
 const titleOf = (name) => TITLES[name] ?? [name.replaceAll("_", " "), ""];
@@ -49,6 +49,8 @@ class Player {
     const { film } = this, { status, steps } = film.json.result ?? {};
     drawLogo($("logo"));
     $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.milestones.length} of 9 milestones` }[status] ?? status}`;
+    const note = $("film")?.dataset.note;
+    if (note) $("facts").textContent += `. ${note}`;
     $("badge").hidden = !film.synthetic;
     $("badge").textContent = "Synthetic film: scripted to build this player. No bot played it.";
     $("opening-note").textContent = this.calm ? "Reduced motion is on: still cameras, no particles." : "";
@@ -91,6 +93,7 @@ class Player {
     if (kind === "kill" && !worm) this.dust.sparks(there, 34, [1, 0.7, 0.3], 2, 6);
     if (kind === "kill" && worm) for (const part of before.filter((m) => m.kind.startsWith("gnaw"))) this.dust.sparks(add3(part.pos, [0, 0.6, 0]), 45, [1, 0.4, 0.68], 2.6, 10);
     if (kind === "milestone") this.dust.sparks(at, 34, [1, 0.8, 0.35], 1.4, 5);
+    if (kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
     if (kind === "grow") this.dust.petals(add3(this.film.heart, [0, 4, 0]), 7, 160);
   }
 
@@ -156,7 +159,7 @@ class Player {
     for (const li of $("marks").children) li.classList.toggle("done", li.dataset.frame <= f && !li.classList.contains("last"));
     this.#bag(film.inventories[f], player.held);
     const over = film.bloomFrame === Infinity && second > timeline.at[film.count] + 0.6;
-    const card = over ? this.ending : film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < s + (m.name === "bloom" ? 1e9 : 3.4); });
+    const card = over ? this.ending : film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < (m.name === "bloom" ? Infinity : Math.min(s + 3.4, s < timeline.second(film.bloomFrame) ? timeline.second(film.bloomFrame) - 0.6 : Infinity)); });
     const late = card?.name === "bloom" && second > timeline.second(card.frame) + 4 && second < timeline.length - HOLD + 0.5;
     $("card").classList.toggle("on", Boolean(card) && !late);
     if (over && card !== this.card) {

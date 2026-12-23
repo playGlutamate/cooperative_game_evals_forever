@@ -4,8 +4,11 @@ Plays a recorded run (`deeproot-film/1`) in 3D in the browser. It draws only wha
 
 ```bash
 cd playtest_environments/pl/playglutamate/deeproot/environment/web
-python3 film_page.py ../films/first_armour.json /tmp/run.html   # a real run of the reference bot
-python3 synthetic_film.py /tmp/demo.json                        # SYNTHETIC: scripted, no bot played it
+# A real run: the reference bot wins on seed 23.
+python3 film_page.py ../films/first_win.json /tmp/run.html --note "Reference bot, before any training"
+
+# SYNTHETIC: scripted, no bot played it.
+python3 synthetic_film.py /tmp/demo.json
 python3 film_page.py /tmp/demo.json /tmp/demo.html
 ```
 
@@ -47,4 +50,4 @@ added by the player. They are not in the film and mean nothing in the game.
 
 No libraries and no image files. Code and the art it draws are Apache-2.0.
 
-In `docs/media/`, `deeproot_run_*.jpg` show the real run on seed 3 and `deeproot_synthetic_*.jpg` the scripted film.
+`docs/media/deeproot_*` shows that real run: seed 23, the reference bot with numbers set by hand, before any training.

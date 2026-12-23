@@ -68,7 +68,8 @@ class Film {
     // The tree starts to grow some frames before the milestone, which marks its last blossom.
     const bloom = this.events.find((e) => e.kind === "grow") ?? this.milestones.find((m) => m.name === "bloom");
     this.bloomFrame = bloom ? bloom.frame : Infinity;
-    this.boss = this.events.find((e) => e.kind === "boss")?.frame ?? Infinity;
+    // The fight lasts from the worm's waking to its end, or to the end of the film.
+    this.fight = [this.events.find((e) => e.kind === "boss")?.frame ?? Infinity, this.milestones.find((m) => m.name === "boss_down")?.frame ?? Infinity];
     const armour = this.milestones.find((m) => m.name === "armour");
     this.armourFrame = armour ? armour.frame : Infinity;
     this.heart = this.#findSapling(blocks);

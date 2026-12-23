@@ -20,7 +20,7 @@ const RAMP = {
   leaf: ramps("#27523a", "#3c743c", "#5f9640", "#93b94e"),
   root: ramps("#241d38", "#352b4d", "#4a3d63", "#66567d"),
   blight: ramps("#23122b", "#3a1a3f", "#5a2350", "#7d2f60"),
-  petal: ramps("#cf7d9c", "#e59ab6", "#f3bccd", "#fde4ea"),
+  petal: ramps("#a8406c", "#c9628c", "#de86a6", "#efb0c4"),
   heart: ramps("#70524a", "#8f6b58", "#ad8768", "#caa683"),
   cloth: ramps("#1d5a63", "#257480", "#2f909a", "#4fb0b0"),
 };
@@ -147,6 +147,8 @@ const PAINT = {
   blight_side: (x, y) => (y < 3 + hash2(x, 3, 9) * 3 ? PAINT.blight(x, y) : plainDirt(x, y)),
   heartwood: veins(RAMP.heart, "#ffd98a", 75, 75),
   heartwood_top: (x, y) => [...mix3(PAINT.log_top(x, y), [255, 190, 110], 0.35), 255, 30],
+  // A sick growth: swollen blisters that shine from within.
+  gall: (x, y) => { const c = cobbles(x, y, 82, 7), v = clamp(1 - c.near / 5); return [...mix3([84, 72, 30], [246, 255, 128], v), 255, v * v * 200]; },
   ember: (x, y) => { const v = fbm(x, y, 81, 3); return [...mix3([222, 92, 26], [255, 214, 96], Math.round(v * 5) / 5), 255, 70 + v * 75]; },
   unknown: (x, y) => RAMP.stone(fbm(x, y, 91)),
   // Plants: empty except for the plant.
@@ -232,7 +234,7 @@ const BLOCKS = {
   coal_ore: cube("coal_ore"), iron_ore: cube("iron_ore"), deeprock: cube("deeprock"), rootrock: cube("rootrock"),
   root: cube("root", "root_top"), heartroot: cube("heartroot", "heartroot", "heartroot", { light: HEART }),
   heartwood: cube("heartwood", "heartwood_top", "heartwood_top", { light: [8, 7, 4] }), blight: cube("blight_side", "blight", "dirt"),
-  ember: cube("ember", "ember", "ember", { light: AMBER }),
+  gall: cube("gall", "gall", "gall", { light: [13, 13, 4] }), ember: cube("ember", "ember", "ember", { light: AMBER }),
   torch: { shape: "torch", side: "torch", light: WARM },
   sapling: plant("sapling", { light: [2, 3, 1] }), tall_grass: plant("tall_grass", { vary: true }),
   flower_red: plant("flower_red"), flower_blue: plant("flower_blue"), glowcap: plant("glowcap", { light: TEAL, sway: false }),

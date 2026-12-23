@@ -49,9 +49,10 @@ def test_the_page_needs_no_other_file(film, pack):
 
 
 def test_a_real_run_becomes_a_page():
-    recorded = WEB.parent / "films" / "first_armour.json"
+    recorded = WEB.parent / "films" / "first_win.json"
     assert "synthetic" not in json.loads(recorded.read_bytes())
-    assert 'id="film"' in load("film_page").build_page(recorded.read_bytes())
+    page = load("film_page").build_page(recorded.read_bytes(), 'Played by "a bot" <b>')
+    assert 'data-note="Played by &quot;a bot&quot; &lt;b&gt;"' in page
 
 
 def test_other_files_are_refused():

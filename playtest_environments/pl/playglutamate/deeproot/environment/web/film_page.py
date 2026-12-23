@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import gzip
+import html
 import json
 import re
 from pathlib import Path
@@ -16,8 +17,11 @@ POLICY = (
 )
 
 
-def build_page(film: bytes) -> str:
-    """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not."""
+def build_page(film: bytes, note: str = "") -> str:
+    """The player with its styles, scripts and the packed film inside. `film` is JSON, gzipped or not.
+
+    `note` is shown under the title: say who played.
+    """
     raw = gzip.decompress(film) if film[:2] == b"\x1f\x8b" else film
     schema = json.loads(raw).get("schema")
     if schema != "deeproot-film/1":
@@ -34,9 +38,8 @@ def build_page(film: bytes) -> str:
     page = (WEB / "index.html").read_text(encoding="utf-8")
     page = page.replace("<head>", f"<head>\n{POLICY}", 1)
     page = re.sub(r'<link rel="stylesheet" href="([\w./]+)">', style, page)
-    page = page.replace(
-        "<script src=", f'<script type="text/plain" id="film">{packed}</script>\n<script src=', 1
-    )
+    data = f'<script type="text/plain" id="film" data-note="{html.escape(note)}">{packed}</script>'
+    page = page.replace("<script src=", f"{data}\n<script src=", 1)
     return re.sub(r'<script src="([\w./]+)"></script>', script, page)
 
 
@@ -44,8 +47,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("film", type=Path, help="a deeproot-film/1 file, .json or .json.gz")
     parser.add_argument("page", type=Path, help="the HTML file to write")
+    parser.add_argument("--note", default="", help="one line under the title, such as who played")
     args = parser.parse_args()
-    args.page.write_text(build_page(args.film.read_bytes()), encoding="utf-8")
+    args.page.write_text(build_page(args.film.read_bytes(), args.note), encoding="utf-8")
     print(f"wrote {args.page} ({args.page.stat().st_size / 1e6:.1f} MB)")
 
 

@@ -20,6 +20,7 @@ class Timeline {
         if (e.kind === "milestone") lift(e.frame - 12, e.frame + 13, 1);
         else if (e.kind === "boss" && e.name === "wake") lift(e.frame - 3, e.frame + 20, 0.9);
         else if (e.kind === "boss" && e.name === "wounded") lift(e.frame - 2, e.frame + 2, 0.55);
+        else if (e.kind === "gall") lift(e.frame - 8, e.frame + 6, 0.8);
         else if (e.kind === "hurt" || e.kind === "kill") lift(e.frame - 7, e.frame + 5, 0.8);
       }
       if (film.bloomFrame < Infinity) lift(film.bloomFrame, n, 0.8);
@@ -32,6 +33,12 @@ class Timeline {
       const soft = new Float32Array(n);
       for (let f = 0; f < n; f++) { let sum = 0, w = 0; for (let k = -5; k <= 5; k++) if (cost[f + k]) { sum += cost[f + k]; w++; } soft[f] = sum / w; }
       cost.set(soft);
+      // The way home, from the dead worm to the sapling, is worth a shot of its own.
+      const from = film.fight[1] + 12, to = Math.min(n, film.bloomFrame - 12);
+      if (to - from > 5) {
+        const spent = cost.subarray(from, to).reduce((a, b) => a + b, 0);
+        for (let f = from; f < to && spent < 4.5; f++) cost[f] *= 4.5 / spent;
+      }
     }
     this.at = new Float64Array(n + 1);
     this.at[0] = INTRO;
@@ -88,7 +95,7 @@ class Director {
     if (film.bloomFrame < Infinity) anchors.push({ from: timeline.second(film.bloomFrame) - 1.6, to: timeline.length, kind: "bloom" });
     for (const m of film.milestones) {
       const s = timeline.second(m.frame);
-      if (m.name !== "bloom") anchors.push({ from: Math.max(INTRO + 0.5, s - 2.2), to: s + 3, kind: m.name === "boss_down" ? "duel" : "hero" });
+      if (m.name !== "bloom") anchors.push({ from: Math.max(INTRO + 0.5, s - 2.2), to: s + (m.name === "boss_down" ? 0.9 : 3), kind: m.name === "boss_down" ? "duel" : "hero" });
     }
     for (const e of film.events) if (e.kind === "boss" && e.name === "wake") anchors.push({ from: timeline.second(e.frame) - 0.5, to: timeline.second(e.frame) + 4.5, kind: "duel" });
     // A run that stops before the bloom ends on the whole island.
@@ -98,7 +105,7 @@ class Director {
     const shots = [];
     let at = 0;
     const fill = (from, to) => {
-      const parts = Math.max(1, Math.round((to - from) / 6));
+      const parts = Math.max(1, Math.round((to - from) / (timeline.frame((from + to) / 2) > film.fight[0] && timeline.frame((from + to) / 2) < film.fight[1] ? 3.5 : 6)));
       for (let i = 0; i < parts; i++) shots.push({ from: mix(from, to, i / parts), to: mix(from, to, (i + 1) / parts), kind: null });
     };
     for (const a of anchors) {
@@ -113,6 +120,7 @@ class Director {
     for (const shot of shots) {
       const mid = timeline.frame((shot.from + shot.to) / 2), fast = timeline.rate((shot.from + shot.to) / 2) > 20;
       const under = [0, 0.25, 0.5, 0.75, 1].some((u) => this.#buried(timeline.frame(mix(shot.from, shot.to, u))));
+      if (mid >= film.fight[0] && mid <= film.fight[1] + 4) shot.kind = "duel";
       shot.kind ??= under ? "cave" : fast ? ["wide", "crane", "side"][turn++ % 3] : ["follow", "orbit", "side", "crane"][turn++ % 4];
       if (under && shot.kind === "hero") shot.kind = "cave";
       this.#place(shot, last);
@@ -139,18 +147,18 @@ class Director {
       const [x, y, z] = p.map(Math.floor), [X, Y, Z] = this.film.size;
       return x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && this.world.shape[blocks[this.film.index(x, y, z)]] === "cube";
     };
-    const samples = shot.kind === "opening" ? [0.8, 0.9, 1] : [0.05, 0.35, 0.65, 0.95], home = shot.kind === "opening" ? 2.5 : 0;
+    const samples = shot.kind === "opening" ? [0.55, 0.7, 0.85, 1] : [0.05, 0.35, 0.65, 0.95], home = shot.kind === "opening" ? 2.5 : 0;
     let best = -Infinity;
     for (let i = 0; i < 16; i++) {
       const turn = home + (i * Math.PI) / 8;
       let score = -Math.max(0, 0.8 - Math.abs(Math.atan2(Math.sin(turn - last), Math.cos(turn - last)))) * 0.5 + hash2(i, Math.floor(shot.from * 10)) * 0.12;
       let sight = 0;
       for (const u of samples) {
-        const { eye, target } = this.#aim({ ...shot, turn }, u), d = sub3(eye, target), steps = Math.ceil(len3(d) / 0.35), across = unit3(cross3(d, [0, 1, 0]));
+        const { eye, target } = this.#aim({ ...shot, turn }, u), bodies = this.#bodies(shot, u), d = sub3(eye, target), steps = Math.ceil(len3(d) / 0.35), across = unit3(cross3(d, [0, 1, 0]));
         let clear = steps;
         for (let s = 2; s <= steps; s++) {
           const q = add3(target, d, s / steps);
-          if (solid(q) || (s > 3 && (solid(add3(q, across, 0.6)) || solid(add3(q, across, -0.6))))) { clear = s; break; }
+          if (solid(q) || (s > 3 && (solid(add3(q, across, 0.6)) || solid(add3(q, across, -0.6)))) || (s > steps * 0.45 && bodies.some((b) => len3(sub3(b, q)) < 1.8))) { clear = s; break; }
         }
         sight += clear / steps / samples.length;
       }
@@ -163,7 +171,11 @@ class Director {
       if (score > best) { best = score; shot.turn = turn; shot.sight = sight; }
     }
     // No room for a camera: open the island and look in from the side.
-    if (shot.kind === "cave" && shot.sight < 0.8) this.#slice(shot);
+    if ((shot.kind === "cave" && shot.sight < 0.8) || (shot.kind === "hero" && shot.sight < 0.7)) this.#slice(shot);
+  }
+
+  #bodies(shot, u) {
+    return this.film.mobsAt(this.timeline.frame(mix(shot.from, shot.to, u))).map((m) => add3(m.pos, [0, 0.7, 0]));
   }
 
   #boss(shot) {
@@ -191,7 +203,7 @@ class Director {
       case "opening": {
         // From the whole island down to the keeper beside the sapling.
         const t = smooth(0.08, 0.95, u), c = mix3([X / 2, ground - 7, Z / 2], chest, smooth(0, 0.75, t));
-        return { eye: around(c, shot.turn + (1 - t) * 1.1, mix(86, 6.5, Math.pow(t, 0.8)), mix(34, 2.2, t)), target: c, fov: mix(0.72, 0.85, t), free: t < 0.8 };
+        return { eye: around(c, shot.turn + (1 - t) * 1.1, mix(86, 6.5, Math.pow(t, 0.8)), mix(34, 2.6, t * t)), target: c, fov: mix(0.72, 0.85, t), free: t < 0.8 };
       }
       case "wide": return { eye: around([X / 2, ground, Z / 2], shot.turn + u * 0.35, 76, 28 - e * 6), target: [X / 2, ground - 7, Z / 2], fov: 0.72, free: true };
       case "section": {
@@ -200,14 +212,16 @@ class Director {
       }
       case "bloom": {
         const heart = this.film.heart, t = smooth(0.0, 0.8, u);
-        const c = add3(heart, [0, mix(1.2, 9.5, smooth(0.05, 0.5, u)), 0]);
-        return { eye: around(c, shot.turn + u * 1.5, mix(9, 40, t), mix(4.5, 13, smooth(0, 0.3, u))), target: c, fov: mix(0.85, 0.8, t), free: true };
+        const c = add3(heart, [0, mix(mix(1.2, 9, smooth(0.05, 0.4, u)), 5.5, smooth(0.5, 0.9, u)), 0]);
+        return { eye: around(c, shot.turn + u * 1.5, mix(9, 37, t), mix(4.5, 13, smooth(0, 0.3, u))), target: c, fov: mix(0.85, 0.8, t), free: true };
       }
       case "hero": return { eye: around(p, shot.turn + (u - 0.5) * 0.7, mix(6.6, 5, e), mix(2.2, 1.5, e)), target: add3(p, [0, 0.45, 0]), fov: 0.8 };
       case "duel": {
         const boss = this.film.mobsAt(f).find((m) => m.kind === "gnaw");
-        const c = boss ? mix3(chest, add3(boss.pos, [0, 1.4, 0]), 0.5) : chest;
-        return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e), mix(2.8, 1.2, e)), target: c, fov: 0.95 };
+        // Between the two, but never far from the keeper: the worm may still be on its way.
+        const gap = boss ? sub3(add3(boss.pos, [0, 1.4, 0]), chest) : [0, 0, 0], c = add3(chest, gap, 0.5 * Math.min(1, 7 / Math.max(1, len3(gap))));
+        c[1] = Math.max(c[1], chest[1]);
+        return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e), mix(4.6, 3.4, e)), target: c, fov: 0.95 };
       }
       case "cave": return { eye: around(p, shot.turn + (u - 0.5) * 0.4, 4.6, 2.2), target: chest, fov: 1.0 };
       case "shoulder": return { eye: around(p, head + Math.PI + 0.35, 3.8, 2.5), target: add3(p, [Math.sin(head) * 1.5, 1.1, Math.cos(head) * 1.5]), fov: 1.05 };
@@ -234,6 +248,10 @@ class Rig {
   constructor(world) { this.world = world; this.pull = 1; this.shot = null; }
   settle(view, dt) {
     if (view.free) { this.pull = 1; this.shot = view.shot; return view; }
+    // Look over a ledge rather than into it.
+    let lift = 0;
+    while (lift < 4 && this.world.blocksView(add3(view.target, [0, lift, 0]))) lift++;
+    if (lift) view = { ...view, target: add3(view.target, [0, lift, 0]), eye: add3(view.eye, [0, lift, 0]) };
     const d = sub3(view.eye, view.target), far = len3(d), sideways = unit3(cross3(d, [0, 1, 0]));
     let reach = this.world.reach(view.target, view.eye);
     for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s)) + 0.25);
