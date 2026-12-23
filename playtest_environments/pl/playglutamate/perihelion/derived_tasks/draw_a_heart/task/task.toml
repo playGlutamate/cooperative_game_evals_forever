@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/perihelion/draw_a_heart"
+version = "1.0.0"
+title = "Design a solar system whose gravity draws a heart"
+kind = "workspace"
+capabilities = ["open_ended_level_design"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 3600
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/heart.json"]
+image_tool = true
+
+[verifier]
+timeout_sec = 300
