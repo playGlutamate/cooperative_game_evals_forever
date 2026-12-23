@@ -1,0 +1,106 @@
+# Instructions for agents
+
+You are in a repository of games, tasks built on them, and recorded attempts ("rollouts"). Run every command from the
+repository root, the folder that holds this file. Do the steps in order and compare what you see with what is written.
+
+## 1. Set up
+
+```bash
+uv sync --all-extras
+uv run python -m core.cli doctor
+```
+
+Success: the first line of `doctor` is `Play and watch games: ready`. If a line starts with `MISSING`, the line below it
+says how to fix it. A line that starts with `skipped` is optional. If `uv` is not found, install it from
+https://docs.astral.sh/uv/ first.
+
+## 2. Pick what the person wants
+
+| They want to | Do |
+|---|---|
+| See something | Step 3 |
+| Play a game | Step 4 |
+| Know whether a task works | Step 5 |
+| Have a model attempt a task | Step 6 |
+| Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
+| Change or add something | Step 7 |
+
+## 3. Watch a recorded game (no Docker, key or account)
+
+```bash
+uv run python -m core.cli replay --gif four_carrots.local.gif
+```
+
+Success: the last line is `wrote four_carrots.local.gif`. Show that file to the person. Without `--gif`, the command opens
+a page in the browser and **keeps running until it is stopped**, so start it in the background.
+
+To watch another one, give a task name, and part of a model name if you like:
+`uv run python -m core.cli replay play_visual --model haiku --gif visual.local.gif`
+
+## 4. Play a game (no Docker, key or account)
+
+From the terminal. `U D L R` move, `Z` undoes, `X` restarts:
+
+```bash
+uv run python -m core.cli play --moves URR
+```
+
+Success: one line of JSON that contains `"status": "playing", "moves": 3`. Every call starts a new game, so send all your
+moves each time.
+
+For a person, `uv run python -m core.cli play` opens the game in the browser. It also **keeps running until it is stopped**.
+
+## 5. Test a task (needs Docker)
+
+```bash
+uv run python -m core.cli list
+uv run python -m core.cli check basic_play_test
+```
+
+Success: `list` prints one task per line, and `check` prints two lines that start with `ok`. The last part of a task's id
+is enough as its name.
+
+## 6. Have a model attempt a task (needs Docker and a model)
+
+**This uses the person's plan, credits or server. Ask them first.** With a Claude login:
+
+```bash
+uv run python -m core.cli doctor run
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5
+```
+
+Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
+that the attempt could not be made: read the message, fix that and run it again.
+
+With OpenAI, or any server that speaks its API, set `OPENAI_API_KEY`, `OPENAI_BASE_URL` or both, and write
+`--model openai:<name>`. [docs/models.md](docs/models.md) has the values for common servers. Never ask the person to paste
+a key into the chat, and never write one into a file.
+
+## 7. Change something
+
+To add a game, start with the command below. `newcomer` is the person's GitHub name and `pebbles` the game's name:
+
+```bash
+uv run python -m core.cli new newcomer/pebbles
+uv run python -m core.cli play pebbles --moves RD
+uv run python -m core.cli check win_pebbles
+```
+
+Success: `new` prints two lines that start with `Created`, `play` prints JSON with `"found": 1`, and `check`, which needs
+Docker, prints two lines that start with `ok`. Then change the game in small steps, and repeat these commands after each.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/authoring-tasks.md](docs/authoring-tasks.md) if it is a task. Then:
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -n auto
+```
+
+Success: `All checks passed!`, `... files already formatted`, `Success: no issues found`, and a last line with `passed`
+and without `failed`. Tests of a game that `doctor` lists as `skipped` count as `skipped` here too.
+
+## Never do this
+
+- Never edit a file in a `task/` folder that already has rollouts. One changed byte makes them invalid.
+- Never write, edit or invent a rollout, score or result. Only `core.cli run` makes them.
+- Never skip, weaken or delete a test to make it pass.
+- Never commit keys, email addresses or paths from the person's machine.

@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from html import escape
 from statistics import median
 
+from core.errors import UsageError
+from core.models import seat
 from core.rollouts import Catalog
 from core.tasks import Task
-from interfaces import RolloutRecord
+from interfaces import PlayerModel, RolloutRecord
 
 INK, QUIET, GRID, AXIS, SURFACE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
 SERIES = ("#257de0", "#f47230", "#00b894")  # one per model, in the order the caller names them
@@ -29,9 +31,11 @@ class Cell:
     minutes: float | None
 
 
-def draw(catalog: Catalog, models: Sequence[str]) -> str:
-    if not 1 <= len(models) <= len(SERIES):
-        raise ValueError(f"name 1 to {len(SERIES)} models")
+def draw(catalog: Catalog, names: Sequence[str]) -> str:
+    """`names` are written as for `run`, so `openai:x` and `claude:x` are different columns."""
+    if not 1 <= len(names) <= len(SERIES):
+        raise UsageError(f"name 1 to {len(SERIES)} models")
+    models = [seat(name) for name in names]
     groups = [
         (environment.title, [t for t in catalog.tasks if t.environment_dir == environment.path])
         for environment in catalog.environments
@@ -59,7 +63,7 @@ def draw(catalog: Catalog, models: Sequence[str]) -> str:
     for i, model in enumerate(models):
         middle = LEFT + NAMES + MARK * i + MARK / 2
         out.append(f'<rect x="{middle - 34}" y="78" width="10" height="10" rx="2" fill="{SERIES[i]}"/>')
-        out.append(_text(middle - 20, 88, _short(model)))
+        out.append(_text(middle - 20, 88, _short(model.model)))
     for tick in ticks:
         colour = GRID if tick else AXIS
         out.append(f'<path d="M{x(tick):.1f} {TOP}V{height}" stroke="{colour}"/>')
@@ -82,12 +86,16 @@ def draw(catalog: Catalog, models: Sequence[str]) -> str:
     return "\n".join([*out, "</svg>", ""])
 
 
-def _cell(catalog: Catalog, task: Task, model: str) -> Cell:
+def _same(player: PlayerModel, model: PlayerModel) -> bool:
+    return (player.model, player.harness) == (model.model, model.harness)
+
+
+def _cell(catalog: Catalog, task: Task, model: PlayerModel) -> Cell:
     records = [r.record for r in catalog.rollouts if r.current and r.record.task == task.id]
     if task.competitive:
-        seats = [(r, i) for r in records for i, p in enumerate(r.players) if p.model == model]
+        seats = [(r, i) for r in records for i, p in enumerate(r.players) if _same(p, model)]
         return Cell(sum(r.verdict.winner == i for r, i in seats), len(seats), None)
-    mine: list[RolloutRecord] = [r for r in records if r.model == model]
+    mine: list[RolloutRecord] = [r for r in records if (r.model, r.harness) == (model.model, model.harness)]
     minutes = median(r.duration_sec for r in mine) / 60 if mine else None
     return Cell(sum(r.verdict.passed for r in mine), len(mine), minutes)
 

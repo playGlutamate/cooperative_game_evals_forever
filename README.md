@@ -3,6 +3,11 @@
 An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
 one level, and they play it, build on it and tell you what was fun and what was confusing.
 
+![A bot fights a giant worm underground in a 3D block world, then a dying tree blooms](docs/media/deeproot_win.webp)
+
+*A bot wins [Deeproot](#deeproot-a-whole-survival-game), our own block-survival game. This is our reference bot, before any
+training: its numbers were set by hand.*
+
 ![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
 
 *Four separate agents, one carrot each, one message per move, and exactly as many moves as the puzzle needs.*
@@ -13,17 +18,26 @@ one level, and they play it, build on it and tell you what was fun and what was 
 
 New here? Read the [constitution](CONSTITUTION.md), the prompt this project began as.
 
-## Play the examples
+## Start here
 
-You need [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
 
 ```bash
 git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
 uv sync --all-extras
-uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py
+uv run python -m core.cli doctor    # what works on your machine, and how to fix what does not
 ```
 
-Then open http://127.0.0.1:8000. It is the first level of
+Then pick one. Each opens a page in your browser, and Ctrl+C stops it:
+
+```bash
+uv run python -m core.cli replay    # watch the four agents above solve it together
+uv run python -m core.cli play      # play that level yourself
+```
+
+Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
+
+The game is the first level of
 [Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md), playable
 by keyboard, mouse or API.
 
@@ -32,10 +46,27 @@ through the [mGBA](https://mgba.io) emulator. Build the emulator once (needs git
 
 ```bash
 playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
-uv run python playtest_environments/pl/playglutamate/dendrology_battle/environment/play.py
+uv run python -m core.cli play dendrology_battle
 ```
 
-## Carrot Count Sheep: one level, five evals
+## Deeproot: a whole survival game
+
+![The floating island at the start of the run](docs/media/deeproot_island.jpg)
+
+You wake beside a dying sapling. Gather, craft, live through the nights, dig down to the Rootworld, beat the worm that eats
+the roots, and the tree blooms. Every world comes from a seed, so a bot has to win in places it has never seen. The game is
+original, and inspired by METR's Minecraft Bot tasks.
+
+Write the run above as a 3D film in one file, and open it in a browser with WebGL 2:
+
+```bash
+uv run python playtest_environments/pl/playglutamate/deeproot/environment/web/film_page.py playtest_environments/pl/playglutamate/deeproot/environment/films/first_win.json deeproot.local.html
+```
+
+The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) wins 34 of the worlds with seeds 1 to 60, before any training. **The tasks are still being
+built,** so there are no model results yet. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+
+## Carrot Count Sheep: one game, six evals
 
 | Task | What the agent must do |
 |---|---|
@@ -44,6 +75,7 @@ uv run python playtest_environments/pl/playglutamate/dendrology_battle/environme
 | [`multi_view`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper |
 | [`multi_agent_4p`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare |
 | [`add_hole_mechanic`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it |
+| [`predict_the_board`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/predict_the_board) | Say what ten boards look like after a list of moves, from the written rules. **Start here with a small model:** each board counts by itself |
 
 ### Results
 
@@ -54,6 +86,7 @@ uv run python playtest_environments/pl/playglutamate/dendrology_battle/environme
 | `multi_view` | Won, map 100% right | Won, map 92% right |
 | `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
 | `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+| `predict_the_board` | Not run yet | Not run yet |
 
 ## Dendrology Battle: one ROM, eight evals
 
@@ -105,14 +138,17 @@ the repository with its full log, wins and failures alike. Both
 uv run python -m core.cli list                                        # every task
 uv run python -m core.cli catalog                                     # the results table
 uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
-uv run python -m core.cli replay <rollout folder>                     # watch an attempt (or --gif, --html)
+uv run python -m core.cli replay play_visual --model haiku            # watch an attempt (or --gif, --html)
+uv run python -m core.cli check basic_play_test                       # test a task without a model
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your own attempt
 ```
 
-Running a model needs Docker and a logged-in [Claude Code](https://code.claude.com) on your own account. It uses your
-plan or credits. The agent runner only supports Claude models so far.
+`check` needs Docker. `run` also needs a model: a [Claude Code](https://code.claude.com) login, or any OpenAI-compatible
+server with `--model openai:<name>`, including one on your own machine. It uses your own plan, credits or server. The
+OpenAI-compatible path has only been tested against a stub server so far: see [choosing a model](docs/models.md).
+Codex and other agents can take part through MCP with `core.cli join`, in a results table of their own.
 
-To add your game, see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
+To add your game, start with `uv run python -m core.cli new <your github name>/<your game>` and see [CONTRIBUTING](CONTRIBUTING.md). To understand the design, see
 [architecture](docs/architecture.md).
 
 ## License

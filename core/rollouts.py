@@ -19,9 +19,12 @@ from pathlib import Path
 from typing import get_args
 
 from core import tasks
+from core.errors import UsageError
+from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
 from core.tasks import Task
 from interfaces import (
+    CLAUDE_HARNESS,
     AgentUsage,
     Check,
     GameEnvironment,
@@ -85,7 +88,8 @@ def parse_record(data: JsonObject) -> RolloutRecord:
         final_messages=tuple(str(m) for m in data["final_messages"]),
         has_replay=data["has_replay"],
         regraded_from=None if data.get("regraded_from") is None else str(data["regraded_from"]),
-        players=tuple(PlayerModel(str(p["model"]), str(p["effort"])) for p in data.get("players", ())),
+        players=tuple(PlayerModel.from_json(p) for p in data.get("players", ())),
+        harness=str(data.get("harness", CLAUDE_HARNESS)),
     )
 
 
@@ -191,17 +195,34 @@ class Catalog:
     def leaderboard(self) -> str:
         """A Markdown table of passes/attempts. Attempts at an older version of a task do not count.
 
+        One model in two harnesses gets two rows, because the harness is part of what was measured.
         Competitive tasks have a winner instead of a pass, so they are only in `standings`.
         """
+        return self._scores(isolated=True)
+
+    def outside(self) -> str:
+        """The same for agents that had tools of their own, or nothing if there are none."""
+        records = [r for r in self.rollouts if r.current and not is_isolated(r.record.harness)]
+        warning = "Outside agents. They had their own tools, so do not compare them with the results above."
+        return f"{warning}\n\n{self._scores(isolated=False)}" if records else ""
+
+    def _scores(self, *, isolated: bool) -> str:
         solo = [t for t in self.tasks if not t.competitive]
         ids = {t.id for t in solo}
-        current = [r.record for r in self.rollouts if r.current and r.record.task in ids]
+        current = [
+            r.record
+            for r in self.rollouts
+            if r.current and r.record.task in ids and is_isolated(r.record.harness) is isolated
+        ]
         names = [t.path.name for t in solo]
-        lines = ["| Model | " + " | ".join([*names, "Total"]) + " |", "|---" * (len(names) + 2) + "|"]
-        for model in sorted({r.model for r in current}):
-            mine = [r for r in current if r.model == model]
+        lines = [
+            "| Model | Harness | " + " | ".join([*names, "Total"]) + " |",
+            "|---" * (len(names) + 3) + "|",
+        ]
+        for model, harness in sorted({(r.model, r.harness) for r in current}):
+            mine = [r for r in current if (r.model, r.harness) == (model, harness)]
             cells = [_score([r for r in mine if r.task == t.id]) for t in solo]
-            lines.append("| " + " | ".join([model, *cells, _score(mine)]) + " |")
+            lines.append("| " + " | ".join([model, harness, *cells, _score(mine)]) + " |")
         return "\n".join(lines)
 
     def standings(self) -> str:
@@ -209,15 +230,22 @@ class Catalog:
         contests = {t.id: t.path.name for t in self.tasks if t.competitive}
         if not contests:
             return ""
-        tally: dict[tuple[str, str, int], Counter[str]] = {}
+        tally: dict[tuple[str, str, str, int], Counter[str]] = {}
         for record in (r.record for r in self.rollouts if r.current and r.record.task in contests):
             for seat, player in enumerate(record.players):
-                row = tally.setdefault((contests[record.task], player.model, seat + 1), Counter())
+                row = tally.setdefault(
+                    (contests[record.task], player.model, player.harness, seat + 1), Counter()
+                )
                 row[_result(record.verdict, seat)] += 1
-        lines = ["| Match | Model | Seat | " + " | ".join(RESULTS) + " |", "|---" * (3 + len(RESULTS)) + "|"]
+        lines = [
+            "| Match | Model | Harness | Seat | " + " | ".join(RESULTS) + " |",
+            "|---" * (4 + len(RESULTS)) + "|",
+        ]
         lines += [
-            f"| {name} | {model} | player {seat} | " + " | ".join(str(row[r]) for r in RESULTS) + " |"
-            for (name, model, seat), row in sorted(tally.items())
+            f"| {name} | {model} | {harness} | player {seat} | "
+            + " | ".join(str(row[r]) for r in RESULTS)
+            + " |"
+            for (name, model, harness, seat), row in sorted(tally.items())
         ]
         return "\n".join(lines)
 
@@ -366,6 +394,10 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             p.model for p in record.players
         )
         checks.append(Check("players match the folder", named))
+    if record.players:
+        checks.append(
+            Check("harness is named", record.harness == harness_label(record.players), record.harness)
+        )
     winner = record.verdict.winner
     if winner is not None:
         checks.append(Check("winner is a player", task.competitive and winner < task.players))
@@ -416,11 +448,19 @@ def cmd_validate(args: argparse.Namespace) -> bool:
 
 
 def cmd_catalog(args: argparse.Namespace) -> bool:
-    catalog = load_catalog().select(capability=args.capability, model=args.model, task=args.task)
+    everything = load_catalog()
+    if args.capability and args.capability not in tasks.capabilities():
+        known = tasks.suggest(args.capability, list(tasks.capabilities()))
+        raise UsageError(f"there is no capability called {args.capability!r}. {known}")
+    catalog = everything.select(capability=args.capability, model=args.model, task=args.task)
+    if args.task and not everything.select(task=args.task).tasks:
+        known = tasks.suggest(args.task, [t.path.name for t in everything.tasks])
+        raise UsageError(f"there is no task called {args.task!r}. {known}")
     if args.json:
         print(json.dumps(catalog.to_json(), indent=2, ensure_ascii=False))
     else:
-        print("\n\n".join(table for table in (catalog.leaderboard(), catalog.standings()) if table))
+        tables = (catalog.leaderboard(), catalog.standings(), catalog.outside())
+        print("\n\n".join(table for table in tables if table))
     return True
 
 

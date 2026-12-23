@@ -40,3 +40,7 @@ description = "Build a program that plays a whole long game alone, without being
 [capabilities.long_horizon_debugging]
 title = "Long-horizon debugging"
 description = "Find faults in a program from how it behaves over thousands of steps, when one can hide another."
+
+[capabilities.simulation_from_written_rules]
+title = "Simulation from written rules"
+description = "Follow a written description of a system step by step and say what it does, without running it."
