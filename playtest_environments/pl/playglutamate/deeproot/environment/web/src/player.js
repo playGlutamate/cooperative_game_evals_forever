@@ -7,7 +7,7 @@ const TITLES = {
   wood: ["Wood", "The first tree falls"], workbench: ["Workbench", "Now there is something to build on"],
   stone_tools: ["Stone tools", "Harder rock gives way"], first_night: ["First night", "Dawn, and still alive"],
   iron: ["Iron", "A vein in the dark"], armour: ["Armour", "Ready for what is below"],
-  rootworld: ["The Rootworld", "Down where the tree is dying"], boss_down: ["The blight is broken", "The heart stops beating"],
+  rootworld: ["The Rootworld", "Down where the tree is dying"], boss_down: ["The Gnaw is dead", "The roots can breathe again"],
   bloom: ["The tree blooms", "The game is won"],
 };
 const titleOf = (name) => TITLES[name] ?? [name.replaceAll("_", " "), ""];
@@ -25,7 +25,7 @@ class Player {
     this.rig = new Rig(this.world);
     this.cut = !options.has("every");
     this.second = 0; this.speed = 1; this.time = 0; this.frame = 0; this.playing = false;
-    this.manual = null; this.sky = 1; this.warm = [];
+    this.manual = null; this.sky = 1; this.ending = { name: "ending" };
     this.#direct();
     this.#labels();
     this.#input();
@@ -48,7 +48,9 @@ class Player {
   #labels() {
     const { film } = this, { status, steps } = film.json.result ?? {};
     drawLogo($("logo"));
-    $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps${status ? `, ${status}` : ""}`;
+    $("facts").textContent = `Seed ${film.json.seed}, ${steps ?? film.count} steps, ${{ won: "won", lost: "lost", playing: `${film.milestones.length} of 9 milestones` }[status] ?? status}`;
+    const note = $("film")?.dataset.note;
+    if (note) $("facts").textContent += `. ${note}`;
     $("badge").hidden = !film.synthetic;
     $("badge").textContent = "Synthetic film: scripted to build this player. No bot played it.";
     $("opening-note").textContent = this.calm ? "Reduced motion is on: still cameras, no particles." : "";
@@ -70,20 +72,29 @@ class Player {
       for (const [x, y, z, id] of now.set ?? []) {
         const old = world.get(x, y, z);
         world.set(x, y, z, id);
-        const gone = world.shape[id] === "none", count = gone ? 14 : world.names[id] === "blossom" ? 1 : 4;
+        const gone = world.shape[id] === "none", count = gone ? 14 : world.looks[id].leafy ? 1 : 4;
         if (budget > 0) { this.dust.chips([x, y, z], gone ? old : id, count, gone ? 1 : 0.5); budget -= count; }
+      }
+      if (!quiet) for (const m of now.mobs ?? []) {
+        if (m.act === "hurt" && film.frames[this.frame - 1]?.mobs?.find((o) => o.id === m.id)?.act !== "hurt") this.dust.sparks(add3(m.pos, [0, 1, 0]), 10, [1, 0.75, 0.35], 1.6);
+        if (m.act === "burn") this.dust.sparks(add3(m.pos, [0, 1, 0]), 3, [1, 0.5, 0.15], 4, 1.5);
       }
       if (!quiet) for (const event of now.events ?? []) this.#celebrate(event, now);
     }
   }
 
-  #celebrate({ kind, name }, { player, mobs = [] }) {
-    const at = add3(player.pos, [0, 1.2, 0]), foe = mobs.find((m) => m.kind === name), there = foe ? add3(foe.pos, [0, 1.4, 0]) : at;
-    if (kind === "hit") this.dust.sparks(there, 14, /heart|boss/.test(name) ? [1, 0.35, 0.62] : [1, 0.75, 0.35], 1.8);
+  #celebrate({ kind, name }, { player }) {
+    // What died is already gone from this frame, so look one frame back.
+    const at = add3(player.pos, [0, 1.2, 0]), before = this.film.frames[Math.max(0, this.frame - 1)].mobs ?? [];
+    const far = (m) => len3(sub3(m.pos, player.pos)), foe = before.filter((m) => m.kind === name).sort((a, b) => far(a) - far(b))[0];
+    const there = foe ? add3(foe.pos, [0, 0.8, 0]) : at, worm = name.startsWith("gnaw");
+    if (kind === "boss" && name === "wounded") { const head = before.find((m) => m.kind === "gnaw"); if (head) this.dust.sparks(add3(head.pos, [0, 0.8, 0]), 22, [1, 0.35, 0.62], 1.8); }
     if (kind === "hurt") this.dust.sparks(at, 10, [1, 0.3, 0.3], 1.5, 4);
-    if (kind === "kill") this.dust.sparks(there, /heart|boss/.test(name) ? 220 : 40, /heart|boss/.test(name) ? [1, 0.4, 0.68] : [1, 0.7, 0.3], 3.4, /heart|boss/.test(name) ? 13 : 6);
+    if (kind === "kill" && !worm) this.dust.sparks(there, 34, [1, 0.7, 0.3], 2, 6);
+    if (kind === "kill" && worm) for (const part of before.filter((m) => m.kind.startsWith("gnaw"))) this.dust.sparks(add3(part.pos, [0, 0.6, 0]), 45, [1, 0.4, 0.68], 2.6, 10);
     if (kind === "milestone") this.dust.sparks(at, 34, [1, 0.8, 0.35], 1.4, 5);
-    if (kind === "milestone" && name === "bloom") this.dust.petals(add3(this.film.heart, [0, 4, 0]), 7, 160);
+    if (kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
+    if (kind === "grow") this.dust.petals(add3(this.film.heart, [0, 4, 0]), 7, 160);
   }
 
   // Everything that moves by itself, advanced by `dt` seconds.
@@ -106,7 +117,7 @@ class Player {
   draw(dt = 1 / 60) {
     const { film, renderer } = this, f = this.timeline.frame(this.second), player = film.playerAt(f), whole = Math.floor(f);
     let view = this.manual ? this.#manualView(player) : this.director.camera(this.second);
-    this.world.cutAway(view.shot.slice ?? null);
+    this.world.cutAway(view.slice ?? null);
     renderer.refresh();
     const mining = film.mining[whole];
     renderer.actors.clear(); renderer.dust.clear();
@@ -120,7 +131,7 @@ class Player {
     if (!this.manual && view.free) view = { ...view, eye: add3(view.target, sub3(view.eye, view.target), 1 + tall * 0.95) };
     view = this.rig.settle(view, dt);
     renderer.draw(view, {
-      shot: view.shot, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
+      shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
       fade: this.calm ? 1 : smooth(0, 1.2, this.second + 0.25),
     });
@@ -147,10 +158,16 @@ class Player {
     $("scrub").style.setProperty("--done", `${done}%`);
     for (const li of $("marks").children) li.classList.toggle("done", li.dataset.frame <= f && !li.classList.contains("last"));
     this.#bag(film.inventories[f], player.held);
-    const card = film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < s + (m.name === "bloom" ? 1e9 : 3.4); });
+    const over = film.bloomFrame === Infinity && second > timeline.at[film.count] + 0.6;
+    const card = over ? this.ending : film.milestones.findLast((m) => { const s = timeline.second(m.frame); return second >= s && second < (m.name === "bloom" ? Infinity : Math.min(s + 3.4, s < timeline.second(film.bloomFrame) ? timeline.second(film.bloomFrame) - 0.6 : Infinity)); });
     const late = card?.name === "bloom" && second > timeline.second(card.frame) + 4 && second < timeline.length - HOLD + 0.5;
     $("card").classList.toggle("on", Boolean(card) && !late);
-    if (card && card !== this.card) {
+    if (over && card !== this.card) {
+      $("card").classList.remove("last");
+      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? "The keeper falls" : "The run stops here",
+        `${film.milestones.length} of 9 milestones in ${film.json.result?.steps ?? film.count} steps`].forEach((text, i) => { $("card").children[i].textContent = text; });
+      this.card = card;
+    } else if (card && card !== this.card) {
       const [title, note] = titleOf(card.name), n = film.milestones.indexOf(card) + 1;
       $("card").classList.toggle("last", card.name === "bloom");
       $("card").children[0].textContent = `Milestone ${n} of ${Math.max(9, film.milestones.length)}, step ${film.frames[card.frame].step}`;

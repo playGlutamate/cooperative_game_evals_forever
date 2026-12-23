@@ -22,12 +22,12 @@ X, Y, Z = 64, 40, 64
 SEA = 15
 DAY_STEPS = 620
 PALETTE = [
-    *("air", "bedrock", "stone", "dirt", "grass", "sand", "gravel", "water", "log", "leaves", "planks"),
-    *("workbench", "furnace", "torch", "sapling", "tall_grass", "flower", "coal_ore", "iron_ore"),
-    *("crystal_ore", "rootstone", "root", "blight", "glowcap", "sap", "heartwood", "blossom", "cobble"),
+    *("air", "bedstone", "stone", "dirt", "grass", "sand", "water", "log", "leaves", "plank", "workbench"),
+    *("furnace", "torch", "sapling", "tall_grass", "flower_blue", "coal_ore", "iron_ore", "deeprock"),
+    *("rootrock", "root", "moss", "glowcap", "ember", "heartwood", "blossom"),
 ]
 ID = {name: index for index, name in enumerate(PALETTE)}
-OPEN = {ID[n] for n in ("air", "torch", "sapling", "tall_grass", "flower", "glowcap")}
+OPEN = {ID[n] for n in ("air", "torch", "sapling", "tall_grass", "flower_blue", "glowcap")}
 
 
 class Noise:
@@ -79,7 +79,7 @@ class Scene:
 
     def get(self, x: int, y: int, z: int) -> int:
         if not (0 <= x < X and 0 <= y < Y and 0 <= z < Z):
-            return ID["bedrock"]
+            return ID["bedstone"]
         return self.world[(y * Z + z) * X + x]
 
     def put(self, x: int, y: int, z: int, name: str) -> None:
@@ -117,12 +117,12 @@ class Scene:
 
     def natural(self, x: int, y: int, z: int, top: int) -> str:
         if y == 0:
-            return "bedrock"
+            return "bedstone"
         if y > top:
             return "water"
         if y == top:
             if top <= SEA:
-                return "sand" if top >= SEA - 2 else "gravel"
+                return "sand"
             return "stone" if top > 26 else "grass"
         if y > top - 3:
             return "sand" if top <= SEA else "dirt"
@@ -132,13 +132,11 @@ class Scene:
         if tunnel < 0.075 and 9 < y < top - 3 and top > SEA + 1:
             return "air"
         if y < 9:
-            return "rootstone"
+            return "rootrock"
         roll = self.rng.random()
         for chance, name in (
             (0.012, "iron_ore"),
             (0.034, "coal_ore"),
-            (0.04, "crystal_ore"),
-            (0.06, "gravel"),
         ):
             if roll < chance:
                 return name
@@ -157,9 +155,9 @@ class Scene:
                 for y in range(2, roof):
                     self.put(x, y, z, "air")
                 if self.noise.at(x / 6 + 70, z / 6) < 0.27:
-                    self.put(x, 1, z, "sap")
+                    self.put(x, 1, z, "ember")
                     continue
-                self.put(x, 1, z, "blight" if self.noise.at(x / 5, z / 5 + 90) > 0.68 else "rootstone")
+                self.put(x, 1, z, "moss" if self.noise.at(x / 5, z / 5 + 90) > 0.68 else "rootrock")
                 roll = self.rng.random()
                 if roll < 0.045:
                     self.put(x, 2, z, "glowcap")
@@ -200,7 +198,7 @@ class Scene:
                     if roll < 0.07:
                         self.put(x, y, z, "tall_grass")
                     elif roll < 0.085:
-                        self.put(x, y, z, "flower")
+                        self.put(x, y, z, "flower_blue")
 
     # The film.
 
@@ -209,7 +207,7 @@ class Scene:
         x, y, z = self.pos
         player: dict[str, Any] = {
             "pos": [x + 0.5, y, z + 0.5],
-            "yaw": round(self.yaw, 1),
+            "yaw": round((180 - self.yaw) % 360, 1),
             "pitch": round(self.pitch, 1),
             "health": self.health,
             "food": self.food,
@@ -222,14 +220,7 @@ class Scene:
             "step": self.step,
             "day": round(self.day % 1, 5),
             "player": player,
-            "mobs": [
-                {
-                    k: ([round(c, 2) for c in v] if k == "pos" else v)
-                    for k, v in m.items()
-                    if not k.startswith("_")
-                }
-                for m in self.mobs.values()
-            ],
+            "mobs": [{k: self.export(k, v) for k, v in m.items()} for m in self.mobs.values()],
             "set": [[*cell, block] for cell, block in self.pending.items()],
             "events": self.events,
         }
@@ -239,6 +230,13 @@ class Scene:
         self.pending, self.events = {}, []
         self.step += 1
         self.day += 1 / DAY_STEPS
+
+    @staticmethod
+    def export(key: str, value: Any) -> Any:
+        """Yaw is kept as an angle from +z here, and written as the contract has it: clockwise from north."""
+        if key == "yaw":
+            return round((180 - value) % 360, 1)
+        return [round(c, 2) for c in value] if key == "pos" else value
 
     def wait(self, count: int, act: str = "idle") -> None:
         for _ in range(count):
@@ -264,7 +262,7 @@ class Scene:
             inside
             and self.get(x, y, z) in OPEN
             and self.get(x, y + 1, z) in OPEN
-            and self.get(x, y - 1, z) not in OPEN | {ID["water"], ID["sap"]}
+            and self.get(x, y - 1, z) not in OPEN | {ID["water"], ID["ember"]}
         )
 
     def neighbours(self, cell: Cell) -> Iterator[Cell]:
@@ -300,7 +298,7 @@ class Scene:
         for cell in self.route(self.pos, goal, near):
             self.face(cell[0], self.pos[1] + 1, cell[2])
             self.pos = cell
-            self.frame("walk")
+            self.frame("move")
 
     def mine(self, cell: Cell, steps: int = 4, loot: str = "") -> None:
         block = PALETTE[self.get(*cell)]
@@ -326,7 +324,6 @@ class Scene:
             "pos": [pos[0] + 0.5, float(pos[1]), pos[2] + 0.5],
             "yaw": 0.0,
             "health": health,
-            "max_health": health,
             "act": "idle",
         }
         return number
@@ -334,7 +331,7 @@ class Scene:
     def chase(self) -> None:
         """Every creature takes a slow step toward the player and stops within reach."""
         for mob in self.mobs.values():
-            if mob["act"] in ("dead", "hurt") or mob["kind"] == "blightheart":
+            if mob["act"] in ("dead", "hurt"):
                 continue
             x, y, z = mob["pos"]
             dx, dz = self.pos[0] + 0.5 - x, self.pos[2] + 0.5 - z
@@ -359,7 +356,6 @@ class Scene:
             self.frame("attack")
             mob["health"] = max(0, mob["health"] - blow)
             mob["act"] = "hurt"
-            self.events.append({"kind": "hit", "name": mob["kind"]})
             away = math.radians(self.yaw)
             x, y, z = mob["pos"]
             nx, nz = x + math.sin(away) * knock, z + math.cos(away) * knock
@@ -369,7 +365,7 @@ class Scene:
             mob["act"] = "walk"
             self.wait(2)
         mob["act"] = "dead"
-        self.event("kill", mob["kind"])
+        self.events.append({"kind": "kill", "mob": mob["kind"]})
         self.wait(4)
         del self.mobs[number]
 
@@ -418,19 +414,19 @@ class Scene:
                 for cell in crown[start : start + 7]:
                     self.change(cell, "air")
                 self.frame()
-            self.gain("sapling_seed", 1)
+            self.gain("berry", 1)
 
     def workbench(self) -> None:
         self.walk((35, self.ground(35, 32), 32), near=1.0)
         self.inventory["log"] -= 4
-        self.gain("planks", 40)
+        self.gain("plank", 40)
         self.wait(4, "craft")
         x, z = 36, 31
         self.place((x, self.ground(x, z), z), "workbench")
         self.event("milestone", "workbench")
         self.wait(6, "craft")
-        self.held = "wood_pickaxe"
-        self.gain("wood_pickaxe")
+        self.held = "wood_pick"
+        self.gain("wood_pick")
         self.wait(4, "craft")
 
     def stone_tools(self) -> None:
@@ -443,17 +439,17 @@ class Scene:
         x, y, z = self.pos
         for cell in ((x, y - 1, z - 1), (x + 1, y - 1, z), (x, y - 2, z - 1), (x + 1, y - 2, z)):
             if self.get(*cell) not in OPEN:
-                self.mine(cell, 5, "cobble")
-        self.gain("cobble", 14)
-        self.held = "stone_pickaxe"
-        self.gain("stone_pickaxe")
+                self.mine(cell, 5, "stone")
+        self.gain("stone", 14)
+        self.held = "stone_pick"
+        self.gain("stone_pick")
         self.gain("stone_sword")
         self.event("milestone", "stone_tools")
         self.wait(8, "craft")
 
     def first_night(self) -> None:
         self.walk((38, self.ground(38, 37), 37), near=1.0)
-        self.held = "planks"
+        self.held = "plank"
         bx, bz, floor = 39, 38, self.ground(39, 38)
         self.pos = (bx, floor, bz)
         ring = [
@@ -466,14 +462,14 @@ class Scene:
                     continue
                 corner = abs(x - bx) == abs(z - bz)
                 if self.get(x, y, z) in OPEN:
-                    self.place((x, y, z), "log" if corner else "planks")
+                    self.place((x, y, z), "log" if corner else "plank")
         self.held = "torch"
         for cell in ((bx - 3, bz - 2), (bx - 3, bz + 2), (bx + 1, bz + 1)):
             self.place((cell[0], self.ground(*cell), cell[1]), "torch")
-        self.held = "planks"
+        self.held = "plank"
         for x in range(bx - 2, bx + 3):
             for z in range(bz - 2, bz + 3):
-                self.change((x, floor + 3, z), "planks")
+                self.change((x, floor + 3, z), "plank")
             self.frame("place")
         self.held = "stone_sword"
         self.walk((bx - 4, self.ground(bx - 4, bz), bz), near=1.0)
@@ -499,7 +495,7 @@ class Scene:
                 self.frame()
             if number == foes[1]:
                 self.health -= 5
-                self.event("hurt", "husk")
+                self.events.append({"kind": "hurt", "by": "husk"})
                 self.frame("hurt")
             self.fight(number, 7)
         self.mobs.clear()
@@ -507,14 +503,14 @@ class Scene:
         self.walk((bx, floor, bz), near=1.0)
         while self.day < 1.27:
             self.day += 0.004
-            self.frame("sleep")
+            self.frame()
         self.health, self.food = 20, 14
         self.event("milestone", "first_night")
         self.wait(6)
 
     def descend(self) -> None:
         """A stair from the hill to the Rootworld, with torches, iron on the way and armour at the bottom."""
-        self.held = "stone_pickaxe"
+        self.held = "stone_pick"
         start = (45, 22)
         self.walk((start[0], self.ground(*start), start[1]), near=1.0)
         x, y, z = self.pos
@@ -526,16 +522,16 @@ class Scene:
             y -= 1
             for cell in ((nx, y + 2, nz), (nx, y + 1, nz), (nx, y, nz)):
                 if self.get(*cell) not in OPEN:
-                    self.mine(cell, 2, "cobble")
+                    self.mine(cell, 2, "stone")
             for wet in ((nx, y - 1, nz), (nx + 1, y, nz), (nx - 1, y, nz)):
-                if self.get(*wet) in (ID["water"], ID["sap"]):
-                    self.change(wet, "cobble")
+                if self.get(*wet) in (ID["water"], ID["ember"]):
+                    self.change(wet, "stone")
             if self.get(nx, y - 1, nz) in OPEN:
-                self.change((nx, y - 1, nz), "cobble")
+                self.change((nx, y - 1, nz), "stone")
             self.yaw, self.pitch = 270.0, -25.0
             x, z = nx, nz
             self.pos = (x, y, z)
-            self.frame("walk")
+            self.frame("move")
             level += 1
             if level % 4 == 2:
                 self.change((x + 1, y + 1, z), "torch")
@@ -561,53 +557,64 @@ class Scene:
         self.wait(12, "craft")
         self.held = "iron_sword"
         self.gain("iron_sword")
-        self.gain("iron_armour")
+        self.gain("iron_plate")
         self.event("milestone", "armour")
         self.wait(10, "craft")
-        self.held = "stone_pickaxe"
+        self.held = "stone_pick"
 
     def boss(self) -> None:
+        """The Gnaw circles, charges and lies stunned until it falls. Its body follows the head's track."""
         self.held = "iron_sword"
         self.walk((30, 2, 27), near=5.0)
-        px, _, pz = self.pos
-        boss = self.spawn("blightheart", (30, 2, 24), 120)
-        mob = self.mobs[boss]
-        self.event("boss", "blightheart")
-        angle, turns = 0.0, 0
-        while mob["health"] > 0:
-            angle += 0.13
-            mob["pos"] = [
-                30.5 + math.sin(angle) * 1.5,
-                2.6 + math.sin(angle * 3) * 0.4,
-                25.5 + math.cos(angle) * 1.5,
-            ]
-            ring = math.pi / 2 + turns * 0.11
-            goal = (round(30 + math.sin(ring) * 6), 2, round(26 + math.cos(ring) * 6))
-            if self.stands(*goal) and math.dist(goal, self.pos) < 3:
-                self.pos = goal
-            mob["yaw"] = round(
-                math.degrees(math.atan2(self.pos[0] - mob["pos"][0], self.pos[2] - mob["pos"][2])) % 360, 1
-            )
-            self.face(mob["pos"][0], mob["pos"][1] + 2, mob["pos"][2])
-            beat = turns % 8
-            mob["act"] = "attack" if beat in (2, 3) else "hurt" if beat in (5, 7) else "walk"
-            if beat in (5, 7):
-                mob["health"] = max(0, mob["health"] - 8)
-                self.event("hit", "blightheart")
-            if beat == 3 and turns % 24 == 3:
+        head = self.spawn("gnaw", (30, 2, 24), 110)
+        body = [head] + [self.spawn("gnaw_segment", (30, 2, 24), 110) for _ in range(7)]
+        self.events.append({"kind": "boss", "phase": "wake"})
+        track = [(30.5 - 0.5 * i, 2.0, 18.0) for i in range(40)]
+        turn = 0
+        while self.mobs[head]["health"] > 0:
+            beat, angle = turn % 48, turn * 0.16
+            phase = "circle" if beat < 26 else "charge" if beat < 32 else "stunned"
+            px, pz = self.pos[0] + 0.5, self.pos[2] + 0.5
+            x, y, z = track[0]
+            if phase == "circle":
+                height = 3.2 + math.sin(angle * 2) * 1.2
+                goal = (px + math.sin(angle) * 5.5, height, pz + math.cos(angle) * 5.5)
+            else:
+                goal = (px, 2.0, pz)
+            dx, dy, dz = goal[0] - x, goal[1] - y, goal[2] - z
+            far = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if phase != "stunned" and far > (1.9 if phase == "charge" else 0.2):
+                pace = min(1.0, 0.9 / far)
+                for part in (pace / 2, pace):
+                    track.insert(0, (x + dx * part, y + dy * part, z + dz * part))
+            for number, mob in enumerate(body):
+                place, ahead = track[number * 2 + (number > 0)], track[max(0, number * 2 - 2)]
+                if number == 0:
+                    place, ahead = track[0], (px, 0.0, pz) if phase != "circle" else goal
+                self.mobs[mob] |= {"pos": list(place), "act": phase}
+                if math.dist(place, ahead) > 0.05:
+                    self.mobs[mob]["yaw"] = math.degrees(math.atan2(ahead[0] - place[0], ahead[2] - place[2]))
+            self.face(track[0][0] - 0.5, track[0][1] + 1, track[0][2] - 0.5)
+            act = "idle"
+            if phase == "stunned" and beat % 4 in (0, 1):
+                act = "attack"
+                if beat % 4 == 1:
+                    self.mobs[head]["health"] -= 10
+                    self.events.append({"kind": "boss", "phase": "wounded"})
+            if beat == 31:
+                act = "hurt"
                 self.health -= 3
-                self.event("hurt", "blightheart")
-            self.frame("attack" if beat >= 4 else "walk")
-            turns += 1
-        mob["act"] = "dead"
-        self.event("kill", "blightheart")
+                self.events.append({"kind": "hurt", "by": "gnaw"})
+            self.frame(act)
+            del track[60:]
+            turn += 1
+        self.mobs.clear()
+        self.events.append({"kind": "kill", "mob": "gnaw"})
         self.event("milestone", "boss_down")
         self.wait(16)
-        self.mobs.clear()
-        self.gain("heart_seed")
-        self.held = "heart_seed"
+        self.gain("heartseed")
+        self.held = "heartseed"
         self.wait(6)
-        del px, pz
 
     def bloom(self, glade: int) -> None:
         self.walk((34, self.ground(34, 36), 36), near=1.0)
@@ -615,8 +622,8 @@ class Scene:
             self.day += 0.003
             self.frame()
         self.face(32, glade, 34)
-        self.wait(8, "place")
-        self.event("milestone", "bloom")
+        self.wait(8, "plant")
+        self.events.append({"kind": "grow"})
         cells = self.great_tree(32, glade, 34)
         pace = 9
         for start in range(0, len(cells), pace * 2):
@@ -626,7 +633,8 @@ class Scene:
             self.day -= 0.7 / DAY_STEPS
             self.pitch = min(60.0, self.pitch + 1)
             self.frame()
-        self.wait(40)
+        self.event("milestone", "bloom")
+        self.wait(20)
 
     def great_tree(self, x: int, y: int, z: int) -> list[tuple[Cell, str]]:
         """Every block of the grown tree, root first, so that placing them in order looks like growth."""

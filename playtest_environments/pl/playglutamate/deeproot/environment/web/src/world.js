@@ -44,7 +44,7 @@ class World {
     this.looks = film.palette.map(blockLook);
     this.names = film.palette.slice();
     this.extra = {};
-    for (const name of ["air", "stone", "dirt", "rootstone", "root"]) {
+    for (const name of ["air", "deeprock", "rootrock", "root"]) {
       let id = this.names.indexOf(name);
       if (id < 0) { id = this.names.length; this.names.push(name); this.looks.push(BLOCKS[name]); }
       this.extra[name] = id;
@@ -88,7 +88,7 @@ class World {
       const deep = Math.min(UNDER - 2, (1 - mix(edge, round, 0.65)) * 21 + rough * 11 - 3.5);
       for (let y = 1; y <= deep; y++) {
         const strand = y > deep - 3 && hash2(x, z, seed) < 0.12;
-        this.cells[this.at(x, -y, z)] = strand ? this.extra.root : rough + hash2(x, z, y) * 0.3 > 0.66 ? this.extra.stone : this.extra.rootstone;
+        this.cells[this.at(x, -y, z)] = strand ? this.extra.root : rough + hash2(x, z, y) * 0.3 > 0.66 ? this.extra.deeprock : this.extra.rootrock;
       }
     }
   }
@@ -232,7 +232,7 @@ class World {
             open++;
             this.#face(solid, x, y, z, i, f, layers[id][f], flags);
           }
-          if (look.leafy && open) this.#tuft(solid, x, y, z, layers[id][0], flags, 1.42, 0);
+          if (look.spray && open) this.#spray(solid, x, y, z, layerOf(look.spray), flags);
           if (look.tufts && !opaque[cells[i + this.sy]] && shape[cells[i + this.sy]] === "none") this.#lawn(solid, x, y + 1, z);
         } else if (kind === "cross") {
           const flags = FLAG.cutout | (looks[id].sway ? FLAG.sway : 0) | (looks[id].vary ? FLAG.vary : 0);
@@ -277,11 +277,27 @@ class World {
     }
   }
 
+  // Three round sprays per outer leaf block, each turned its own way, hide the cube beneath.
+  #spray(out, x, y, z, layer, flags) {
+    const c = [x + 0.5, y + 0.5, z + 0.5], spin = hash2(x * 7 + y, z, 31) * Math.PI;
+    for (let k = 0; k < 3; k++) {
+      const a = spin + (k * Math.PI) / 3 * 2, tilt = 0.35 + hash2(x + k, z + y * 3, 32) * 0.5, size = 0.98 + hash2(x, z + k, y) * 0.22;
+      const u = [Math.cos(a), 0, Math.sin(a)], v = [-Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt)];
+      for (const flip of [1, -1]) {
+        CORNERS.forEach(([p, q], i) => {
+          const s = (p * 2 - 1) * flip * size, t = (q * 2 - 1) * size;
+          out.vertex(i, c[0] + u[0] * s + v[0] * t, c[1] + v[1] * t, c[2] + u[2] * s + v[2] * t, layer, 2, p, 1 - q, q ? 3 : 2, flags);
+        });
+        out.count++;
+      }
+    }
+  }
+
   // Grass blades on open lawns, and flowers that stay folded until the tree blooms. Only decoration.
   #lawn(out, x, y, z) {
     const roll = hash2(x, z, 17);
     if (roll < 0.34) this.#tuft(out, x, y, z, layerOf("tall_grass"), FLAG.cutout | FLAG.sway | FLAG.vary, 0.9, -0.03, 0.3, 0.3 + roll * 1.2);
-    else if (roll > 0.62) this.#tuft(out, x, y, z, layerOf("flower"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
+    else if (roll > 0.62) this.#tuft(out, x, y, z, layerOf(hash2(x, z, 18) < 0.5 ? "flower_blue" : "flower_red"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
   }
 
   #torch(out, x, y, z, layer) {
