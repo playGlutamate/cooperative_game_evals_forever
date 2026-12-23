@@ -4,8 +4,18 @@ You have a small game in Python, and it is not made for this repository. This pa
 The example is a tray with two marbles: tilt it until both lie in cups. The person is called `ada`; put your own GitHub name
 and game name in their place.
 
-You need the rules of your game in a class or in functions, apart from `print`, `input`, pygame or whatever else shows them.
-If they are mixed, separate them first. That is most of the work.
+## Does it fit?
+
+- **The rules stand alone**, in a class or in functions, apart from `print`, `input`, pygame or whatever else shows them. If they
+  are mixed, separate them first. That is most of the work.
+- **It goes turn by turn.** Nothing happens until somebody moves. A game that runs by itself needs a move that lets some time pass.
+- **A move is one of a short list of names.** So a guess such as 427 becomes one move per digit, and a click one move per square.
+- **The rules use only Python's standard library**, because the containers have nothing else. If you need numpy, for example, add
+  `RUN pip install numpy==<version>` below the first line of both `task/session/Dockerfile` and `task/verifier/Dockerfile`. Otherwise
+  everything works until `check`, which then says `No module named 'numpy'`.
+
+The game stays yours. Your code goes in under [Apache-2.0](../LICENSE), and you choose the license of your art. If the game has a
+repository of its own, it [can stay there](architecture.md#games-in-their-own-repository).
 
 ## 1. Start from a game that works
 
@@ -154,7 +164,9 @@ class MarbleTray(GameEnvironment):
         return out.getvalue()
 ```
 
-`render_png` can wait. Without it, the page shows the state in words, but there are no replays to watch.
+If your game can be lost, `status` also has to return `Status.LOST` when it is over and not won. Ours cannot.
+
+`render_png` can wait. Without it there are no replays to watch, and the page shows you the whole state in words, secrets included.
 
 Now ask whether the game keeps its promises:
 
@@ -167,7 +179,7 @@ You should see two lines that start with `ok`. If not, the line says which field
 
 ## 4. Replace what still talks about stones
 
-Four more files know the old game. First its test. Keep the first check and write what must be true of yours:
+Four more files know the old game, so until you have changed them `pytest` and `check` fail. First its test. Keep the first check and write what must be true of yours:
 
 `playtest_environments/ad/ada/marble_tray/environment/tests/test_marble_tray.py`
 
