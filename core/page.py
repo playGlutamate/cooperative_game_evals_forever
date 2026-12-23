@@ -13,7 +13,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
-from interfaces import Action, GameEnvironment
+from interfaces import Action, GameEnvironment, Status
 from interfaces.serialization import JsonObject
 
 HOST = "127.0.0.1"
@@ -26,15 +26,31 @@ PAGE = """<!DOCTYPE html>
 :root { color-scheme: light dark }
 body { font: 16px system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem }
 img { width: 100%; image-rendering: pixelated; border-radius: 8px }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+details { margin-top: 1rem }
 button { font: inherit; padding: .5rem 1rem; margin: .25rem .25rem 0 0 }
 </style></head><body>
 <h1>TITLE</h1>
 <img id="picture" alt="The game"><p id="status" role="status"></p><div id="buttons"></div>
+<pre id="state" hidden></pre>
+<details id="moves" hidden><summary></summary><pre></pre></details>
 <script>
 const keys = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right"};
 let actions = [], shown = 0;
+// A game that cannot draw itself yet shows its state in words.
+document.getElementById("picture").onerror = () => {
+  document.getElementById("picture").hidden = true;
+  document.getElementById("state").hidden = false;
+};
 function show(reply) {
   document.getElementById("picture").src = "/api/frame.png?" + shown++;
+  document.getElementById("state").textContent = JSON.stringify(reply.state);
+  const moves = document.getElementById("moves"), won = reply.status === "won";
+  moves.hidden = !reply.moves.length;
+  moves.open = moves.open || won;
+  moves.querySelector("summary").textContent = won ? "You won with these moves" : "Your moves";
+  moves.querySelector("pre").textContent =
+    JSON.stringify([{player: 0, tool: "act", arguments: {actions: reply.moves}}]);
   document.getElementById("status").textContent = [reply.status, reply.message].filter(Boolean).join(": ");
 }
 async function send(path, body) {
@@ -69,6 +85,7 @@ class PageServer(ThreadingHTTPServer):
         super().__init__((HOST, port), _Handler)
         self.game = game
         self.lock = Lock()
+        self.moves: list[str] = []
         self.page = PAGE.replace("TITLE", html.escape(title)).encode()
         # A page on another site could otherwise reach this server through a name of its own.
         self.hosts = {f"{name}:{self.server_port}" for name in (HOST, "localhost")}
@@ -92,8 +109,12 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             self._send_state("")
         elif path == "/api/frame.png":
-            with self.server.lock:
-                picture = self.server.game.render_png()
+            try:
+                with self.server.lock:
+                    picture = self.server.game.render_png()
+            except NotImplementedError:
+                self._send(404, "text/plain", b"this game has no picture yet")
+                return
             self._send(200, "image/png", picture)
         else:
             self._send(404, "text/plain", b"not found")
@@ -116,10 +137,14 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path == "/api/reset":
                 with self.server.lock:
                     self.server.game.reset()
+                    self.server.moves.clear()
             elif self.path == "/api/step":
                 action = Action.from_json(json.loads(body))
                 with self.server.lock:
+                    playing = self.server.game.status() is Status.PLAYING
                     message = self.server.game.step(action).message
+                    if playing:
+                        self.server.moves.append(action.name)
             else:
                 self._send(404, "text/plain", b"not found")
                 return
@@ -135,6 +160,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "status": game.status().value,
                 "actions": list(game.action_names()),
                 "message": message,
+                "moves": self.server.moves,
             }
         self._send(200, "application/json", json.dumps(reply).encode())
 
@@ -169,7 +195,8 @@ def main(game: GameEnvironment, title: str, argv: list[str] | None = None) -> No
     if args.moves is not None:
         names = read_moves(args.moves, game.action_names())
         if unknown := sorted(set(names) - set(game.action_names())):
-            parser.error(f"unknown action {unknown[0]!r}: use {', '.join(game.action_names())}")
+            known = ", ".join(game.action_names())
+            parser.error(f"unknown action {unknown[0]!r}. Put commas between moves. The actions are: {known}")
         for name in names:
             game.step(Action(name))
         print(json.dumps({"state": game.state(), "status": game.status().value}))

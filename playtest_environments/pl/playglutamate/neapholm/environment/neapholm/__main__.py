@@ -6,9 +6,7 @@ import argparse
 import json
 import sys
 
-from interfaces import Action
-
-from .env import Neapholm
+from .env import Neapholm, read_order
 from .server import DEFAULT_PORT, serve
 from .text import RULES, describe
 
@@ -31,8 +29,10 @@ def main() -> None:
     if args.moves is None:
         print(RULES, end="\n\n")
     for line in filter(None, (part.strip() for part in orders.split(","))):
-        job, _, tile = line.partition(" ")
-        result = game.step(Action(job, args={"tile": tile.strip()} if tile else {}))
+        action = read_order(line)
+        if action is None:
+            raise SystemExit(f"{line!r} is not an order")
+        result = game.step(action)
         if not result.changed:
             print(f"{line}: {result.message}", file=sys.stderr if args.moves is not None else None)
     print(describe(game.island) if args.moves is None else json.dumps(game.state()))

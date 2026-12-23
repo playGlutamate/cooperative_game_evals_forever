@@ -1,4 +1,5 @@
 // Python, and one game's server in it. The page sends {id, method, path, body}, one request after the other.
+import { about, keep } from "./keep.js";
 import { loadPyodide } from "./pyodide/pyodide.mjs";
 
 const here = (name) => new URL(name, import.meta.url).href;
@@ -17,9 +18,11 @@ function countDownloads(sizes) {
   let told = 0;
   self.fetch = async (resource, options) => {
     const name = String(resource.url ?? resource).split("/").pop();
-    const response = await network(resource, options).catch((error) => fail(name, error.message));
-    if (!response.ok && name in sizes) fail(name, response.status); // Pyodide itself would wait forever.
-    if (!response.ok || !response.body || !(name in sizes)) return response;
+    const large = name in sizes;
+    const answer = large ? keep(String(resource.url ?? resource), network) : network(resource, options);
+    const response = await answer.catch((error) => fail(name, error.message));
+    if (!response.ok && large) fail(name, response.status); // Pyodide itself would wait forever.
+    if (!response.ok || !response.body || !large) return response;
     const counted = response.body.pipeThrough(new TransformStream({
       transform(chunk, controller) {
         done += chunk.byteLength;
@@ -33,7 +36,7 @@ function countDownloads(sizes) {
 }
 
 async function start(game) {
-  countDownloads(await (await fetch(here("sizes.json"))).json());
+  countDownloads((await about).sizes);
   const [python, files] = await Promise.all([
     loadPyodide({ indexURL: here("pyodide/") }),
     fetch(here(`../${game}/game.zip`)).then((response) => {

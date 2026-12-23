@@ -12,11 +12,11 @@ import io
 import json
 import multiprocessing
 import shutil
+import subprocess
 import tarfile
 import tomllib
 import urllib.request
 import zipfile
-from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from html import escape
@@ -37,6 +37,7 @@ PYODIDE_SHA512 = (
 )
 RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 COUNTED = ("pyodide.asm.wasm", "python_stdlib.zip")
+PACKED = {".py", ".toml", ".json", ".txt", ".png", ".html", ".css", ".js"}
 LEFT_OUT = {"tests", "films", "__pycache__"}
 CHARSET = '<meta charset="utf-8">'
 
@@ -85,8 +86,8 @@ class BrowserGame:
     asks: tuple[str, ...]
     folders: tuple[str, ...] = ("environment",)
     data: tuple[str, ...] = ()
-    invitation: str = "Add your own game"
-    add: str = "CONTRIBUTING.md"
+    invitation: str = "Join in"
+    add: str = "docs/first-contributions.md"
 
     @property
     def home(self) -> Path:
@@ -104,7 +105,14 @@ GAMES = (
         "Add your own level",
         "playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md",
     ),
-    BrowserGame("hush", "hush.server", "GameServer", ("api/state",)),
+    BrowserGame(
+        "hush",
+        "hush.server",
+        "GameServer",
+        ("api/state",),
+        invitation="Help build dive links",
+        add="docs/first-contributions.md#a-little-code-a-game",
+    ),
     BrowserGame("neapholm", "neapholm.server", "GameServer", ("api/view",)),
     BrowserGame("perihelion", "perihelion.server", "GameServer", ("api/state",)),
     BrowserGame(
@@ -113,12 +121,32 @@ GAMES = (
 )
 
 
-def _files(game: BrowserGame) -> Iterator[Path]:
-    """What the game's server reads, and nothing that only tests or graders need."""
-    roots = [game.home / name for name in (*game.folders, *game.data)]
-    found = {p for root in roots for p in root.rglob("*") if p.is_file()}
-    found |= set((REPO / "interfaces").glob("*.py")) | {PAGE / "bridge.py"}
-    return (p for p in sorted(found) if not LEFT_OUT & set(p.relative_to(REPO).parts))
+def _files(game: BrowserGame) -> list[Path]:
+    """What the game's server reads: no tests, no transcripts, and nothing that git does not know."""
+    folders = [str((game.home / name).relative_to(REPO)) for name in (*game.folders, *game.data)]
+    bridge_file = str((PAGE / "bridge.py").relative_to(REPO))
+    listing = [
+        "git",
+        "-C",
+        str(REPO),
+        "ls-files",
+        "-z",
+        "--",
+        *folders,
+        ":(glob)interfaces/*.py",
+        bridge_file,
+    ]
+    try:
+        names = subprocess.run(listing, capture_output=True, check=True).stdout.decode().split("\0")
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise UsageError(
+            "the games are packed from what git knows, so this needs a clone of the repository"
+        ) from error
+    found = [REPO / name for name in sorted(filter(None, names))]
+    found = [p for p in found if p.suffix in PACKED and not LEFT_OUT & set(p.relative_to(REPO).parts)]
+    if links := [str(p.relative_to(REPO)) for p in found if p.is_symlink()]:
+        raise UsageError(f"a link could lead out of the repository, so it is not packed: {', '.join(links)}")
+    return found
 
 
 def _pack(game: BrowserGame) -> bytes:
@@ -187,12 +215,14 @@ def write(folder: Path) -> dict[str, str]:
     (runtime / "pyodide").mkdir(parents=True, exist_ok=True)
     for name, content in python.items():
         (runtime / "pyodide" / name).write_bytes(content)
-    (runtime / "sizes.json").write_text(json.dumps({n: len(python[n]) for n in COUNTED}), encoding="utf-8")
+    sizes = {name: len(python[name]) for name in COUNTED}
+    about = json.dumps({"version": VERSION, "sizes": sizes})
+    (runtime / "sizes.json").write_text(about, encoding="utf-8")
     number = json.loads(python["pyodide-lock.json"])["info"]["python"]
     notice = LICENSES.format(repository=REPOSITORY, version=VERSION, python=number)
     (folder / "LICENSES.txt").write_text(notice, encoding="utf-8")
     shutil.copy(REPO / "docs" / "media" / "logo.svg", folder)
-    for name in ("shim.js", "worker.js", "ahead.js"):
+    for name in ("shim.js", "worker.js", "ahead.js", "keep.js"):
         shutil.copy(PAGE / name, runtime)
     with ProcessPoolExecutor(
         max_tasks_per_child=1, mp_context=multiprocessing.get_context("spawn")

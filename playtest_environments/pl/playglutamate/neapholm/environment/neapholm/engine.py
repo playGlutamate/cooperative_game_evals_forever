@@ -9,7 +9,7 @@ from enum import StrEnum
 
 RADIUS = 4
 NIGHTS = 24
-GOAL = 12
+GOAL = 15
 TOP = 6
 
 FELL_TIMBER = 3
@@ -30,6 +30,15 @@ START_HANDS = 3
 START_FOOD = 8
 START_TIMBER = 4
 START_STONE = 2
+START_STAGES = 2
+
+# The nights from which a master may come. Each comes with the first ship after that.
+MASTER_NIGHTS = (1, 6, 12)
+CRAFT_DYKE = 2
+CRAFT_FOOD = 3
+CRAFT_BEDS = 3
+CRAFT_TIMBER = 6
+CRAFT_COMB = 2
 
 type Hex = tuple[int, int]
 
@@ -59,6 +68,15 @@ class Built(StrEnum):
     TOWER = "tower"
 
 
+class Craft(StrEnum):
+    """What a master can teach. The whole island knows it from then on."""
+
+    DYKER = "dyker"
+    FARMER = "farmer"
+    CARPENTER = "carpenter"
+    FORESTER = "forester"
+
+
 class Job(StrEnum):
     FELL = "fell"
     QUARRY = "quarry"
@@ -67,6 +85,7 @@ class Job(StrEnum):
     HOUSE = "house"
     DYKE = "dyke"
     TOWER = "tower"
+    LEARN = "learn"
     SLEEP = "sleep"
 
 
@@ -116,6 +135,10 @@ def step_to(at: Hex, direction: str) -> Hex:
 NEIGHBOURS: dict[Hex, tuple[Hex, ...]] = {at: tuple(step_to(at, d) for d in DIRECTIONS) for at in HEXES}
 
 
+# Where the old lighthouse may stand.
+NEAR_HALL: tuple[Hex, ...] = tuple(at for at in HEXES if 1 <= max(map(abs, (*at, sum(at)))) <= 2)
+
+
 @dataclass(slots=True)
 class Island:
     tiles: dict[Hex, Tile]
@@ -128,6 +151,11 @@ class Island:
     stone: int = START_STONE
     stages: int = 0
     ships: int = 0
+    # Two crafts for the first master and two for the second. The third brings back the two that were refused.
+    masters: tuple[Craft, ...] = ()
+    met: int = 0
+    offer: tuple[Craft, ...] = ()
+    known: tuple[Craft, ...] = ()
     flooded: tuple[Hex, ...] = ()
     news: tuple[str, ...] = field(default=())
 
@@ -140,8 +168,28 @@ class Island:
 
     @property
     def beds(self) -> int:
-        beds = {Built.HALL: HALL_BEDS, Built.HOUSE: HOUSE_BEDS}
+        beds = {Built.HALL: HALL_BEDS, Built.HOUSE: self.house_beds}
         return sum(beds.get(t.built, 0) for t in self.tiles.values())
+
+    @property
+    def house_beds(self) -> int:
+        return CRAFT_BEDS if Craft.CARPENTER in self.known else HOUSE_BEDS
+
+    @property
+    def field_food(self) -> int:
+        return CRAFT_FOOD if Craft.FARMER in self.known else FIELD_FOOD
+
+    @property
+    def dyke_rise(self) -> int:
+        return CRAFT_DYKE if Craft.DYKER in self.known else 1
+
+    @property
+    def fell_timber(self) -> int:
+        return CRAFT_TIMBER if Craft.FORESTER in self.known else FELL_TIMBER
+
+    @property
+    def comb_timber(self) -> int:
+        return CRAFT_COMB if Craft.FORESTER in self.known else COMB_TIMBER
 
     def tower(self) -> Hex | None:
         return next((at for at, t in self.tiles.items() if t.built is Built.TOWER), None)
@@ -165,6 +213,8 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
         return "The game is over."
     if job is Job.SLEEP:
         return ""
+    if job is Job.LEARN:
+        return "" if island.offer else "No master is here to learn from."
     if island.idle == 0:
         return "Nobody is idle. Sleep to end the day."
     if job is Job.COMB:
@@ -208,22 +258,34 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
     return ""
 
 
+def learn(island: Island, craft: Craft) -> None:
+    """Takes no time. The master sails on, and the other craft comes back with the third master."""
+    if problem := refuse(island, Job.LEARN, None):
+        raise OrderError(problem)
+    if craft not in island.offer:
+        raise OrderError(f"The master here teaches {' or '.join(island.offer)}.")
+    island.known = (*island.known, craft)
+    island.offer = ()
+
+
 def order(island: Island, job: Job, at: Hex | None = None) -> None:
     """Changes the island, or raises OrderError and changes nothing."""
     if problem := refuse(island, job, at):
         raise OrderError(problem)
+    if job is Job.LEARN:
+        raise OrderError("Say which craft to learn.")
     if job is Job.SLEEP:
         _sleep(island)
         return
     island.idle -= 1
     if job is Job.COMB:
-        island.timber += COMB_TIMBER
+        island.timber += island.comb_timber
         return
     assert at is not None
     tiles, tile = island.tiles, island.tiles[at]
     match job:
         case Job.FELL:
-            island.timber += FELL_TIMBER
+            island.timber += island.fell_timber
             tiles[at] = replace(tile, ground=Ground.GRASS)
         case Job.QUARRY:
             island.stone += QUARRY_STONE
@@ -235,7 +297,7 @@ def order(island: Island, job: Job, at: Hex | None = None) -> None:
             island.timber -= HOUSE_TIMBER
             tiles[at] = replace(tile, built=Built.HOUSE)
         case Job.DYKE:
-            tiles[at] = Tile(tile.height + 1, Ground.GRASS, Built.DYKE)
+            tiles[at] = Tile(min(TOP, tile.height + island.dyke_rise), Ground.GRASS, Built.DYKE)
         case Job.TOWER:
             island.timber -= STAGE_TIMBER
             island.stone -= STAGE_STONE
@@ -267,6 +329,15 @@ def _sleep(island: Island) -> None:
     if lost:
         news.append(f"The sea took {', '.join(lost)}.")
 
+    saved = [
+        f"the {tile.built} at {name_of(at)}"
+        for at, tile in tiles.items()
+        if at not in wet and tile.height < tonight.tide and tile.built not in (Built.NOTHING, Built.DYKE)
+    ]
+    if saved:
+        more = f" and {len(saved) - 1} more" if len(saved) > 1 else ""
+        news.append(f"The dykes kept the sea off {saved[0]}{more}.")
+
     if tonight.gale:
         struck = [
             at
@@ -290,6 +361,14 @@ def _sleep(island: Island) -> None:
         island.ships += came
         landed = came
         news.append(f"{came} ship{'s' * (came > 1)} came home by the light.")
+        if (
+            island.met < len(MASTER_NIGHTS)
+            and island.night + 1 >= MASTER_NIGHTS[island.met]
+            and not island.offer
+        ):
+            island.offer = _next_offer(island)
+            island.met += 1
+            news.append(f"A master came ashore, who can teach {' or '.join(island.offer)}.")
 
     for at, tile in tiles.items():
         if at in wet:
@@ -301,7 +380,7 @@ def _sleep(island: Island) -> None:
         elif tile.salt:
             tiles[at] = replace(tile, salt=tile.salt - 1)
 
-    island.food += FIELD_FOOD * sum(t.built is Built.FIELD for t in tiles.values())
+    island.food += island.field_food * sum(t.built is Built.FIELD for t in tiles.values())
     beds = island.beds
     if beds < island.hands:
         news.append(f"{island.hands - beds} left without a bed.")
@@ -318,6 +397,12 @@ def _sleep(island: Island) -> None:
     island.idle = island.hands
     island.flooded = tuple(sorted(wet, key=HEXES.index))
     island.news = tuple(news)
+
+
+def _next_offer(island: Island) -> tuple[Craft, ...]:
+    if island.met < 2:
+        return island.masters[2 * island.met : 2 * island.met + 2]
+    return tuple(craft for craft in island.masters if craft not in island.known)
 
 
 def make_nights(rng: random.Random) -> tuple[Night, ...]:
@@ -350,9 +435,16 @@ def make_island(seed: int) -> Island:
             and grounds.count(Ground.WOOD) >= 7
             and 4 <= grounds.count(Ground.ROCK) <= 7
             and low >= 8
+            and (
+                crags := [at for at in NEAR_HALL if tiles[at].ground is Ground.ROCK and tiles[at].height >= 3]
+            )
         ):
             tiles[0, 0] = Tile(4, Ground.GRASS, Built.HALL)
-            return Island(tiles, make_nights(rng))
+            site = max(crags, key=lambda at: tiles[at].height)
+            tiles[site] = replace(tiles[site], built=Built.TOWER)
+            nights = make_nights(rng)
+            masters = tuple(rng.sample(list(Craft), len(Craft)))
+            return Island(tiles, nights, stages=START_STAGES, masters=masters)
 
 
 def _land(rng: random.Random) -> dict[Hex, Tile]:

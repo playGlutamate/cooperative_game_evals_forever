@@ -25,9 +25,9 @@ orange.
 
 | Action | Mouse or touch | Keyboard |
 |---|---|---|
-| Aim | Drag away from the comet | Arrow keys, with Shift for tenths |
-| Launch | Let go | Space |
-| Fast forward | Hold during a flight | Hold Space |
+| Aim | Drag anywhere. The dots show how the flight begins | Arrow keys, with Shift for tenths |
+| Launch | Let go, or tap the comet. Go back to where the drag began to cancel | Space |
+| Fast forward | Hold during a flight. A new drag starts the next throw at once | Hold Space |
 | Next level | Button | Enter |
 | Save the last flight as a video, with sound | Button | S |
 | Restart, sound | Buttons | R, M |
@@ -52,6 +52,7 @@ curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.
 
 - [`by_eye`](../derived_tasks/by_eye): clear all three levels from pictures alone.
 - [`dark_planet`](../derived_tasks/dark_planet): find a planet nobody can see, then use its gravity.
+- [`draw_a_heart`](../derived_tasks/draw_a_heart): design a solar system whose gravity draws a heart. Beat the record.
 
 ## Add a level
 
