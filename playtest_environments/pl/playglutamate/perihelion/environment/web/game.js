@@ -10,6 +10,13 @@ const ENDS = {
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
+// Said after a few misses on one level. Most people throw too hard at first.
+const STUCK = 4;
+const HINTS = {
+  1: "Hint: throw gently, with a power under 10, and let the comet fall back. Away from the planet works too.",
+  2: "Hint: a power between 10 and 25 is slow enough to swing round both planets.",
+  3: "Hint: this one needs speed. Try a power between 50 and 70.",
+};
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
 const pen = canvas.getContext("2d");
@@ -147,7 +154,9 @@ function advance(seconds) {
       crash();
       shake = calm ? 0 : 1;
     }
-    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ENDS[flight.end];
+    const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
+    const ending = misses >= STUCK && flight.end !== "cleared" ? HINTS[view.state.level] : ENDS[flight.end];
+    const last = view.state.status === "won" ? "You cleared every level. Restart to beat your launch count." : ending;
     $("message").textContent = last;
     words();
   }
@@ -278,6 +287,9 @@ function frame(time) {
   requestAnimationFrame(frame);
 }
 
+// Short drags change the power slowly, because gentle throws need the finest aim.
+const dragPower = (reach) => Math.round(Math.min(100, 100 * ((reach - 20) / 600) ** 1.6) * 10) / 10;
+
 function point(event) {
   const box = canvas.getBoundingClientRect();
   const [x, y] = view.level.start;
@@ -287,7 +299,7 @@ function point(event) {
   const reach = Math.hypot(dx, dy);
   if (reach < 20) return;
   const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-  aim = { angle: Math.round(angle * 10) / 10 % 360, power: Math.round(Math.min(100, (reach - 20) / 6) * 10) / 10 };
+  aim = { angle: Math.round(angle * 10) / 10 % 360, power: dragPower(reach) };
   words();
 }
 
