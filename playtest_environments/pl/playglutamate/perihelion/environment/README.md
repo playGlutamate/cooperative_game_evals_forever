@@ -47,6 +47,11 @@ The local server answers `GET /api/state`, `GET /api/frame.png`, `POST /api/rese
 curl -d '{"name": "launch", "args": {"angle": 10, "power": 40}}' http://127.0.0.1:8000/api/step
 ```
 
+## Tasks
+
+- [`by_eye`](../derived_tasks/by_eye): clear all three levels from pictures alone.
+- [`dark_planet`](../derived_tasks/dark_planet): find a planet nobody can see, then use its gravity.
+
 ## Add a level
 
 Levels are small JSON files in `levels/`, in a picture 1600 wide and 900 high, with y growing downwards. A body has a

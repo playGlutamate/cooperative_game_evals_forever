@@ -42,3 +42,4 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 | Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|---|
 | [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |
+| [`dark_planet`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/dark_planet) | Find an invisible planet from recorded flights, then use its gravity | Not run yet | Not run yet |

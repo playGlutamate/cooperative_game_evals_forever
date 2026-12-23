@@ -56,6 +56,14 @@ one-hit TURBOSMAK above is Claude Opus 5.6's work.
 </td>
 </tr>
 <tr>
+<td width="50%" valign="top">
+<img src="docs/media/perihelion.gif" width="100%" alt="A comet in Perihelion swings around planets and threads five glowing rings in one flight">
+<br><b><a href="playtest_environments/pl/playglutamate/perihelion/environment/README.md">Perihelion</a></b> · <a href="docs/results.md#perihelion">2 evals</a>
+<br>Throw one comet and let gravity carry it through every ring. Agents play it from pictures alone, or track down a
+planet nobody can see. No model has tried it yet: the picture is a scripted flight.
+</td>
+</tr>
+<tr>
 <td colspan="2" align="center">
 <b><a href="docs/first-game.md">Your game here</a></b>
 <br>One level is enough.
