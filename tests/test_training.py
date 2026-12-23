@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -28,6 +29,13 @@ def game(repo):
     with (repo.environment / "environment.toml").open("a", encoding="utf-8") as file:
         file.write('\n[train]\nscript = "learn.py"\n')
     return repo
+
+
+def own_port():
+    """`free_port` gives the usual port to all who ask before one of them uses it, as parallel tests do."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def run(*words):
@@ -66,7 +74,7 @@ def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path):
     (game.environment / "page.py").write_text(page, encoding="utf-8")
     with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
         file.write('page = "page.py"\n')
-    port = training.play.free_port()
+    port = own_port()
     assert run("counter", "--out", tmp_path / "bot", "--port", port, "--no-open")
     assert (tmp_path / "bot.page").read_text() == f"--port {port}"
 
@@ -75,7 +83,8 @@ def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path):
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
 def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
     """A shell script starts the command, deaf to Ctrl+C, and only that one process is told to stop."""
-    folder, port = tmp_path / "bot", training.play.free_port()
+    folder = tmp_path / "bot"
+    port = own_port()
     command = f"'{sys.executable}' -m core.cli train deeproot --quick --rounds 50 --no-open"
     script = f"{command} --out '{folder}' --port {port} > /dev/null 2>&1 & echo $!"
     root = Path(training.__file__).parent.parent

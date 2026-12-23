@@ -296,7 +296,7 @@ function showShelf(levels) {
     if (error) {
       const draft = Object.assign(document.createElement("div"), { className: "draft" });
       const name = Object.assign(document.createElement("strong"), { textContent: file });
-      draft.append(name, Object.assign(document.createElement("span"), { textContent: `Not a level yet: ${error}` }));
+      draft.append(name, Object.assign(document.createElement("span"), { textContent: error }));
       return draft;
     }
     const picture = document.createElement("canvas");

@@ -13,6 +13,7 @@ from argparse import Namespace
 import pytest
 
 from core import cli, rollouts, runner, submissions, tasks
+from core.affected import changed_attempts
 from core.containers import keep_plain_files
 from core.errors import UsageError
 from core.plan import make_plan
@@ -436,3 +437,11 @@ def test_an_attempt_behind_a_link_is_refused(posted, repo, tmp_path, where):
         pytest.skip("this system lets only administrators make links")
     failed = [check for _, checks in rollouts.validate() for check in checks if not check.passed]
     assert "there are no links" in [check.name for check in failed]
+
+
+def test_a_linked_game_that_moved_has_all_its_attempts_graded(posted, repo):
+    link = repo.environment.parent.relative_to(tasks.ENVIRONMENTS.parent).as_posix()
+    assert posted in changed_attempts([link]) and repo.rollout in changed_attempts([link])
+    assert changed_attempts([f"{link}/gone", "docs"]) == []
+    plan = make_plan([link])
+    assert plan.tasks and link in plan.tests
