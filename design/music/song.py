@@ -349,7 +349,7 @@ DUCK = {
 ROOM = {"snare": 0.22, "toms": 0.3, "chords": 0.18, "pad": 0.3, "lead": 0.24, "chip": 0.15, "arp": 0.25}
 ROOM |= {"bell": 0.5, "fx": 0.2, "final": 0.5}
 ECHO = {"lead": 0.35, "chip": 0.35, "arp": 0.45, "bell": 0.5}
-RIDE_DB = (1, 0.5, 1.2, 1.2, 0, 0, -1, 1, 1, 0.5, 0, 0, -1.5, 1, 1, 2)
+RIDE_DB = (1, 0.5, 1.2, 1.2, 0, 0, -1, 1, 1, 0.5, 0, 0, -1.5, 1, 1, 0.5)
 """One fader move per bar, so that every build stays under the drop it leads to."""
 BREATHS = (2, 13)
 """Bars that a drop lands on. The sixteenth before each is silent, tails included."""

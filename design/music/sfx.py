@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from drums import block, boom, clap, crash, kick
+from drums import block, boom, clap, crash, kick, riser
 from song import BEAT, stab
 from synth import (
     SR,
@@ -62,6 +62,22 @@ def click(pitch: float) -> Audio:
     add(out, snap + 0.5 * np.sin(2 * np.pi * hz(96 + pitch) * clock(0.03)) * decay(0.03, 0.006), 0, 1.2)
     add(out, snap, 0.055, 0.45)
     return out
+
+
+def rise(pitch: float, seconds: float = BEAT * 2) -> Audio:
+    """Noise and a tone that climb for `seconds` and stop dead. Put a hit where it ends."""
+    x = clock(seconds) / seconds
+    growl = np.tanh(5 * glide(hz(29 + pitch) * 4**x) * x**1.5) * np.clip((1 - x) * seconds / 0.004, 0, 1)
+    return 1.4 * riser(seconds, 500, 15_000, midi=53 + pitch) + stereo(0.5 * growl)
+
+
+def suck(pitch: float) -> Audio:
+    """A crash played backwards. It is cut off on the cue, where the music drops out with it."""
+    seconds = 0.4
+    x = clock(seconds) / seconds
+    env = np.clip((1 - x) / 0.01, 0, 1)
+    air = highpass(noise(seconds, 37), 1200) * (x**3 * env)[:, None]
+    return air + stereo(0.5 * glide(hz(41 + pitch) * 3**x) * x**2 * env)
 
 
 def shutter(pitch: float) -> Audio:
@@ -209,6 +225,8 @@ EFFECTS = {
     "impact": Effect(impact, 0.55),
     "whoosh": Effect(whoosh, 0.5, lead_in=0.35),
     "click": Effect(click, 0.75),
+    "rise": Effect(rise, 1.1, duck=0.3, hold=BEAT * 2, stretches=True),
+    "suck": Effect(suck, 0.7, duck=0.85, hold=0.1, lead_in=0.4),
     "shutter": Effect(shutter, 0.55),
     "typing": Effect(typing, 0.5, stretches=True),
     "hit": Effect(hit, 0.6),
@@ -246,10 +264,11 @@ def place(cues: list[Cue], length: int) -> tuple[Audio, Audio]:
             raise ValueError(f"Unknown sound {name!r} at {time} s. Pick one of {', '.join(EFFECTS)}.")
         effect = EFFECTS[name]
         add(track, sound_of(cue, effect), time - effect.lead_in, effect.level * float(cue.get("gain", 1)))
-        if effect.duck:
+        depth = float(cue.get("duck", effect.duck))
+        if depth:
             t = np.arange(length) / SR - time
             hold = float(cue.get("length", effect.hold))
             down = np.clip((t + 0.012) / 0.012, 0, 1)
             up = np.clip((t - hold) / 0.25, 0, 1)
-            bed = np.minimum(bed, 1 - effect.duck * down * (1 - up))
+            bed = np.minimum(bed, 1 - depth * down * (1 - up))
     return track, bed

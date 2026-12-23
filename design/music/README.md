@@ -27,14 +27,16 @@ Edit `cues.json` and run `compose.py` again. Nothing else needs to change.
 ```
 
 `time` is seconds from the start of the film and `gain` 1 sits properly over the music. Optional: `pitch` in
-semitones, `pan` from -1 (left) to 1, and `length` in seconds, which stretches `fall` and `typing` and cuts any
-other sound short.
+semitones, `pan` from -1 (left) to 1, `duck` from 0 to 1 for how far the music drops underneath, and `length` in
+seconds, which stretches `fall`, `rise` and `typing` and cuts any other sound short.
 
 | Sound | What it is |
 |---|---|
 | `impact`, `slam` | A cinematic hit; the logo landing |
 | `hit`, `pop` | A tight punch for a title; a bubble bursting |
 | `whoosh` | Peaks **on** the cue, so it starts 0.35 s before |
+| `rise` | Climbs for `length` seconds, then stops dead: put a hit there. The music ducks under it |
+| `suck` | A reversed crash that ends **on** the cue and takes the music out for a moment |
 | `click`, `typing`, `shutter` | One mouse click; a run of keystrokes; a camera |
 | `push`, `pling` | Shoving a sheep; a sheep in the pen |
 | `tick`, `heartbeat` | The move counter losing one; lub-dub, with the music pulled right back |
