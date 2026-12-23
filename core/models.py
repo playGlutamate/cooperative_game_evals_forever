@@ -28,7 +28,7 @@ VERSUS, TOGETHER = "_vs_", "_and_"
 
 
 def openai_url() -> str:
-    return (os.environ.get("OPENAI_BASE_URL") or OPENAI_URL).rstrip("/")
+    return (os.environ.get("OPENAI_BASE_URL", "").strip() or OPENAI_URL).rstrip("/")
 
 
 def _server() -> str:

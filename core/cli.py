@@ -9,11 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core import chart, doctor, outside, play, replay, rollouts, scaffold, tasks
-from core.errors import InfraError, UsageError
+from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
 from core.runner import check, describe_outcome, finish_rollout, record_rollout, regrade
-from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task, suggest
+from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check
 
 START = f"""New here? None of these need Docker, a key or an account:
@@ -170,7 +170,7 @@ def main() -> int:
     regrading.set_defaults(run=cmd_regrade)
 
     charting = commands.add_parser("chart", help="draw the posted results as an SVG")
-    charting.add_argument("output", type=Path)
+    charting.add_argument("output", type=replay.output_file)
     charting.add_argument("--model", action="append", required=True, help="once per model, at most three")
     charting.set_defaults(run=cmd_chart)
 

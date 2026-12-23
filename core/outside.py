@@ -14,6 +14,7 @@ import contextlib
 import re
 import secrets
 import signal
+import socket
 import sys
 import time
 from collections.abc import Iterator
@@ -147,19 +148,26 @@ async def serving(desk: Desk, port: int):  # type: ignore[no-untyped-def]  # noq
             """Ctrl+C is ours: it ends the attempt and grades it."""
             yield
 
+    listening = socket.socket()
+    # As servers do, so that a port is free again right after the last attempt.
+    if sys.platform != "win32":
+        listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        listening.bind((HOST, port))
+    except OSError as error:
+        listening.close()
+        raise UsageError(f"cannot use port {port}: {error.strerror}. Try another with --port") from error
     path = f"/{secrets.token_urlsafe(16)}/mcp"
     app = mcp_server(desk).streamable_http_app(streamable_http_path=path, host=HOST)
-    config = uvicorn.Config(
-        app, host=HOST, port=port, log_level="error", access_log=False, timeout_graceful_shutdown=2
-    )
+    config = uvicorn.Config(app, log_level="error", access_log=False, timeout_graceful_shutdown=2)
     server = Quiet(config)
-    running = asyncio.create_task(server.serve())
+    running = asyncio.create_task(server.serve(sockets=[listening]))
     try:
         while not server.started:
             if running.done():
-                raise InfraError(f"cannot use port {port}. Try another with --port")
+                raise InfraError("the server for the agent did not start")
             await asyncio.sleep(0.02)
-        yield f"http://{HOST}:{server.servers[0].sockets[0].getsockname()[1]}{path}"
+        yield f"http://{HOST}:{listening.getsockname()[1]}{path}"
     finally:
         # A moment for the answer to `finish` to leave.
         await asyncio.sleep(0.3)

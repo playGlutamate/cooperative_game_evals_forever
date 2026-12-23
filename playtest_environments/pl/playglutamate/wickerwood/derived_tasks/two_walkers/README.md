@@ -46,7 +46,12 @@ at the wins and not only at the reward. In the world of this task, seed 48, the 
 
 After a round both see how hard the foes struck, and the Lookout sees how hard the twigs hit. By then both have been rolled anew.
 
-Nobody has run models on this task yet.
+## Watch an attempt
+
+`core.cli replay <rollout folder>` shows both players side by side: what each one sees, what they say, and the blows landing. The
+page is in `watch/`, and is built from the two transcripts and the rules.
+
+Nobody has run models on this task yet, so there is no posted attempt to watch.
 
 ```bash
 uv run python -m core.cli check two_walkers

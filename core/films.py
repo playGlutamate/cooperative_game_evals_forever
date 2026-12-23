@@ -23,6 +23,7 @@ from pathlib import Path
 from core import tasks
 from core.probes import load_environment
 from core.rollouts import environment_directory
+from core.tasks import Task
 from interfaces import Replay
 
 
@@ -56,6 +57,20 @@ class Player:
         # The script imports the game that it belongs to.
         load_environment(environment_directory(replay.environment))
         return self.build(runpy.run_path(str(self.from_replay))["film_of"](replay.to_json()), note)
+
+
+def watcher(task: Task) -> Path | None:
+    """`watch/page.py` next to a task's `task/` folder, if its attempts need a page of their own.
+
+    It has `page_of(folder: Path, note: str) -> str`, one whole page from the folder of a rollout. It is not a
+    part of the task, so it can change without making any rollout invalid.
+    """
+    script = task.path / "watch" / "page.py"
+    return script if script.is_file() else None
+
+
+def watch(script: Path, folder: Path, note: str) -> str:
+    return str(runpy.run_path(str(script))["page_of"](folder, note))
 
 
 def players() -> dict[str, Player]:

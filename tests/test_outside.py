@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from core import outside, rollouts
-from core.errors import InfraError
+from core.errors import InfraError, UsageError
 from core.models import is_isolated, outside_seat
 from core.runner import Arena, record_rollout
 from core.tasks import REPO, find_task
@@ -121,6 +121,18 @@ def test_the_address_is_secret_and_local(repo):
     first, second = asyncio.run(scenario())
     assert first.startswith("http://127.0.0.1:")
     assert first.split("/")[3] != second.split("/")[3] and len(first.split("/")[3]) >= 20
+
+
+def test_a_taken_port_is_explained(repo):
+    async def scenario():
+        desk = outside.Desk(repo.task, Arena([ADD], None, None, None))
+        async with outside.serving(desk, 0) as address:
+            taken = int(address.split(":")[2].split("/")[0])
+            async with outside.serving(desk, taken):
+                pass
+
+    with pytest.raises(UsageError, match="Try another with --port"):
+        asyncio.run(scenario())
 
 
 def test_calls_after_the_end_change_nothing(repo):
