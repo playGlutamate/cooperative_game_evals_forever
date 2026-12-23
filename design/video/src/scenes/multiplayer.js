@@ -1,27 +1,31 @@
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
-import { inOut, lerp, out, ramp } from "../lib/ease.js";
-import { COLOR, FONT } from "../lib/theme.js";
-import { alpha, bubble, lookHere, moveAt, tween, type } from "../lib/versus.js";
-import { BEAT } from "../timeline.js";
+import { inOut, out, ramp } from "../lib/ease.js";
+import { COLOR } from "../lib/theme.js";
+import { backdrop, card, quote, say } from "../lib/type.js";
+import { lookHere, moveAt, tween, veil } from "../lib/versus.js";
+import { BEAT, SCENES } from "../timeline.js";
 
+const START = SCENES.find((s) => s.id === "multiplayer").start;
 const beat = (n) => n * BEAT;
-const MOVE_TIMES = [3, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.3, 6.6, 6.85, 7.1, 7.5, 8.5].map(beat);
+const MOVE_TIMES = [3, 3.4, 3.7, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.3, 6.6, 6.85, 7.1, 7.5, 8.5].map(beat);
 const [THIRD, LAST] = MOVE_TIMES.slice(16);
 const RESULT = beat(9);
 const SORRY = beat(9.95);
-const CAPTION_OUT = beat(3.9);
-const TILE = 124;
+// `say` needs a number here to fade its words in.
+const STAYS = 99;
+const TILE = 110;
 // The walkable part of the level. The rest is water and wall.
 const CROP = { x: 1, y: 1, columns: 6, rows: 5 };
 const WIDTH = CROP.columns * TILE;
 const HEIGHT = CROP.rows * TILE;
-const TOP = 236;
-const SIDES = { haiku: 58, opus: 1862 - WIDTH };
+const TOP = 256;
+const ENTER = 1.08;
+const SIDES = { haiku: 96, opus: 1824 - WIDTH };
 const PEN = [4, 4];
 
 // Each quote is cut from the message sent with that move. load() checks it against the replay.
-const CHECKED = { move: 2, from: CAPTION_OUT, to: beat(7), text: "I checked P1's plan step by step: it works, no errors." };
-const REGRET = { move: 17, from: SORRY, to: Infinity, text: "Sorry team...", size: 84 };
+const CHECKED = { move: 2, from: MOVE_TIMES[1], to: beat(7.9), text: "I checked P1's plan step by step: it works..." };
+const REGRET = { move: 17, from: SORRY, to: Infinity, text: "Sorry team..." };
 
 let runs;
 
@@ -32,85 +36,67 @@ function check(run, { move, text }) {
 
 const place = (left, x, y) => [left + (x - CROP.x + 0.5) * TILE, TOP + (y - CROP.y + 0.5) * TILE];
 
+/** One of the three sheep above a board. It turns green when its sheep is in the pen. */
 function sheepIcon(ctx, env, x, y, value, since) {
-  const size = 76;
-  const lit = since >= 0;
-  const pop = lit ? 0.5 * (1 - out(ramp(since, 0, 0.35))) : 0;
+  const size = 60;
+  const lit = out(ramp(since, 0, 0.35));
   ctx.save();
-  ctx.translate(x + size / 2, y + size / 2);
-  ctx.scale(1 + pop, 1 + pop);
-  ctx.globalAlpha *= lit ? 1 : 0.35;
-  ctx.fillStyle = lit ? COLOR.win : "#59606f";
+  ctx.fillStyle = COLOR.bubble;
   ctx.beginPath();
-  ctx.roundRect(-size / 2, -size / 2, size, size, 14);
+  ctx.roundRect(x, y, size, size, 14);
   ctx.fill();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(env.sprites.sheep, 0, 0, 128, 128, -size / 2, -size / 2, size, size);
-  const cell = 2 * value - 1;
-  ctx.drawImage(env.sprites.digits, (cell % 4) * 128, Math.floor(cell / 4) * 128, 128, 128, -size / 2, -size / 2, size, size);
-  ctx.restore();
-}
-
-function counter(ctx, t, n) {
-  const left = 18 - n;
-  const kick = n ? 1 - out(ramp(t - MOVE_TIMES[n - 1], 0, 0.2)) : 0;
-  const color = left <= 5 ? COLOR.fail : left <= 9 ? COLOR.gold : COLOR.paper;
-  type(ctx, "MOVES", 960, 392, 62, { align: "center" });
-  type(ctx, "LEFT", 960, 456, 62, { align: "center" });
   ctx.save();
-  ctx.translate(960, 594);
-  ctx.scale(1 + 0.16 * kick, 1 + 0.16 * kick);
-  type(ctx, String(left), 0, 88, left > 9 ? 218 : 240, { align: "center", color });
+  ctx.globalAlpha *= lit;
+  ctx.fillStyle = COLOR.win;
+  ctx.fill();
+  ctx.restore();
+  ctx.globalAlpha *= 0.35 + 0.65 * lit;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(env.sprites.sheep, 0, 0, 128, 128, x, y, size, size);
+  const cell = 2 * value - 1;
+  ctx.drawImage(env.sprites.digits, (cell % 4) * 128, Math.floor(cell / 4) * 128, 128, 128, x, y, size, size);
   ctx.restore();
 }
 
-function side(ctx, t, env, { run, name, left, passed }) {
-  const { n, k } = moveAt(t, MOVE_TIMES, t >= LAST ? 0.3 : 0.2);
+function side(ctx, t, env, { run, name, left }) {
+  const { n, k } = moveAt(t, MOVE_TIMES, 0.24);
   const state = tween(run, n, k);
 
-  type(ctx, name, left, 212, 58);
+  say(ctx, 9, [name], { x: left, y: 232, size: 44, align: "left" });
   for (const value of [3, 2, 1]) {
     const at = MOVE_TIMES[run.steps.findIndex((s) => s.state.penned.includes(value))];
-    sheepIcon(ctx, env, left + WIDTH - value * 88 + 12, 150, value, at === undefined ? -1 : t - at - 0.12);
+    sheepIcon(ctx, env, left + WIDTH - value * 70 + 10, 180, value, at === undefined ? -1 : t - at - 0.12);
   }
 
-  ctx.fillStyle = t < RESULT ? COLOR.paper : passed ? COLOR.win : COLOR.fail;
-  ctx.fillRect(left - 6, TOP - 6, WIDTH + 12, HEIGHT + 12);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left, TOP, WIDTH, HEIGHT);
-  ctx.clip();
-  ctx.translate(left - CROP.x * TILE, TOP - CROP.y * TILE);
-  const frame = Math.floor(t * 7);
-  env.drawState(ctx, { ...state, sheep: [], players: [] }, env.sprites, { tile: TILE, frame });
-  outlinePen(ctx, PEN[0] * TILE, PEN[1] * TILE, TILE);
-  // An empty grid paints no ground, so this only adds the moving pieces.
-  env.drawState(ctx, { ...state, grid: [""] }, env.sprites, { tile: TILE, frame });
-  if (n && t < RESULT) {
-    const { player } = run.steps[n - 1].action;
-    const [x, y] = state.players[player];
-    ctx.strokeStyle = COLOR.players[player];
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.roundRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8, 18);
-    ctx.stroke();
-  }
-  ctx.restore();
-  return state;
+  card(ctx, left, TOP, WIDTH, HEIGHT, () => {
+    ctx.translate(left - CROP.x * TILE, TOP - CROP.y * TILE);
+    const frame = Math.floor(t * 7);
+    env.drawState(ctx, { ...state, sheep: [], players: [] }, env.sprites, { tile: TILE, frame });
+    outlinePen(ctx, PEN[0] * TILE, PEN[1] * TILE, TILE);
+    // An empty grid paints no ground, so this only adds the moving pieces.
+    env.drawState(ctx, { ...state, grid: [""] }, env.sprites, { tile: TILE, frame });
+    if (n && t < RESULT) {
+      const { player } = run.steps[n - 1].action;
+      const [x, y] = state.players[player];
+      ctx.strokeStyle = COLOR.players[player];
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8, 18);
+      ctx.stroke();
+    }
+  });
 }
 
-function say(ctx, t, run, state, quote, { left, y, width }) {
-  if (t < quote.from || t >= quote.to) return;
-  const { player } = run.steps[quote.move - 1].action;
-  const [px, py] = place(left, ...state.players[player]);
-  const enter = ramp(t, quote.from, quote.from + 0.16);
-  bubble(ctx, { text: quote.text, size: quote.size, player, x: Math.min(left, 1862 - width), y, width, target: [px, py + TILE * 0.42], enter });
+function message(ctx, t, { from, to, text }, options) {
+  if (t < from || t >= to) return;
+  ctx.save();
+  ctx.globalAlpha = 1 - ramp(t, to - 0.2, to);
+  quote(ctx, t - from, { text, y: TOP + HEIGHT + 58, ...options });
+  ctx.restore();
 }
 
 export default {
   id: "multiplayer",
-  hits: [[THIRD + 0.12, 0.35], [RESULT, 0.6]],
-  calm: [[beat(2), beat(7)], [SORRY - 0.05, beat(12)]],
   async load(env) {
     const [haiku, opus] = await Promise.all([env.replay("multi_agent_4p/haiku"), env.replay("multi_agent_4p/opus")]);
     check(opus, CHECKED);
@@ -118,39 +104,29 @@ export default {
     runs = { haiku, opus };
   },
   draw(ctx, t, env) {
-    ctx.fillStyle = COLOR.ink;
-    ctx.fillRect(0, 0, 1920, 1080);
-    const { n } = moveAt(t, MOVE_TIMES);
-    const opus = side(ctx, t, env, { run: runs.opus, name: "OPUS 5.6", left: SIDES.opus, passed: true });
-    const haiku = side(ctx, t, env, { run: runs.haiku, name: "HAIKU 5.5", left: SIDES.haiku, passed: false });
-    counter(ctx, t, n);
+    const now = START + t;
+    backdrop(ctx, now);
+    if (t > ENTER) {
+      const { n } = moveAt(t, MOVE_TIMES);
+      side(ctx, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku });
+      side(ctx, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus });
+      say(ctx, 9, ["Moves left"], { y: 470, size: 44, color: COLOR.quiet });
+      say(ctx, 9, [String(18 - n)], { y: 640, size: 190 });
+      lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.45), { color: COLOR.win, radius: 76 });
+      lookHere(ctx, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.35, RESULT), { color: COLOR.fail, radius: 76 });
 
-    lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.4), { color: COLOR.win, radius: 84 });
-    lookHere(ctx, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.3, LAST + 0.1), { color: COLOR.fail, radius: 84 });
-    say(ctx, t, runs.opus, opus, CHECKED, { left: SIDES.opus, y: 880, width: 1010 });
+      const middle = (left) => left + WIDTH / 2;
+      const y = TOP + HEIGHT;
+      stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y, passed: true, note: "3 of 3 sheep" });
+      veil(ctx, now, 0.5 * inOut(ramp(t, SORRY - 0.12, SORRY + 0.2)), SIDES.haiku + WIDTH + 60, 180, 1920, 900);
+      stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y, passed: false, note: "2 of 3 sheep" });
+      veil(ctx, now, 1 - out(ramp(t, ENTER, ENTER + 0.35)));
 
-    const middle = (left) => left + WIDTH / 2;
-    stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 400, passed: true, note: "3/3 SHEEP" });
-    const quiet = inOut(ramp(t, SORRY - 0.12, SORRY + 0.12));
-    if (quiet > 0) {
-      ctx.fillStyle = alpha(COLOR.ink, 0.5 * quiet);
-      ctx.fillRect(SIDES.haiku + WIDTH + 6, 0, 1920, 1080);
+      message(ctx, t, CHECKED, { x: 834, width: 990, label: "Opus 5.6, agent P2 to its team" });
+      message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team", size: 52 });
+      say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right", leave: STAYS });
+      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 30, align: "right", color: COLOR.quiet, stagger: 0.03, leave: STAYS });
     }
-    stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2/3 SHEEP" });
-    say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 880, width: WIDTH });
-
-    // The boards wait until the title has passed over them on its way to the corner.
-    ctx.fillStyle = alpha(COLOR.ink, 1 - ramp(t, 0.7, 0.8));
-    ctx.fillRect(0, 0, 1920, 1080);
-
-    const caption = ramp(t, 0.68, 0.84) * (1 - ramp(t, CAPTION_OUT - 0.1, CAPTION_OUT));
-    if (caption > 0) {
-      ctx.save();
-      ctx.globalAlpha = caption;
-      type(ctx, "4 AGENTS. 18 MOVES.", 960, lerp(1000, 966, out(ramp(t, 0.68, 0.9))), 100, { align: "center" });
-      ctx.restore();
-    }
-    type(ctx, "Real replays. One attempt per model.", 1862, 108, 36, { align: "right", font: FONT.body, weight: 700, color: alpha(COLOR.paper, 0.85) });
-    chapter(ctx, t, 3, "TEAM UP");
+    chapter(ctx, t, 3, "Multi-agent coordination");
   },
 };

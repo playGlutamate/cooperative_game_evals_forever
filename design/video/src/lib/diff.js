@@ -19,31 +19,28 @@ export async function recordedEdit(level, count) {
 
 const WORD = /(\b(?:if|elif|in|dict)\b)|(\bholes\b)|(-?\b\d+\b)|(.)/g;
 
-/** Types `lines` as added code. `k` is the share of characters shown. */
-export function drawDiff(ctx, lines, k, { x, y, size, width }) {
-  const step = size * 1.5;
+/** Types `lines` as added code on a light card. `k` is the share of characters shown, `lit` how strongly the last line is marked. */
+export function drawDiff(ctx, lines, k, { x, y, size, width, lit = 0 }) {
+  const step = size * 1.75;
   let left = Math.floor(lines.join("").length * clamp(k));
   ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
   ctx.font = `700 ${size}px "${FONT.mono}"`;
   const cell = ctx.measureText("0").width;
   for (const [row, line] of lines.entries()) {
     if (left <= 0) break;
     const shown = line.slice(0, left);
-    const live = left <= line.length && k < 1;
     left -= line.length;
     const top = y + row * step;
-    ctx.fillStyle = alpha(COLOR.win, live ? 0.34 : 0.15);
-    ctx.fillRect(x, top, width, step - 4);
+    const base = top + step * 0.66;
+    ctx.fillStyle = alpha(COLOR.win, 0.1 + (row === lines.length - 1 ? 0.22 * lit : 0));
+    ctx.fillRect(x, top, width, step);
     ctx.fillStyle = COLOR.win;
-    ctx.fillRect(x, top, 10, step - 4);
-    ctx.fillText("+", x + 34, top + size * 1.08);
+    ctx.fillText("+", x + 24, base);
     for (const match of shown.matchAll(WORD)) {
-      ctx.fillStyle = match[1] ? "#ff9ad0" : match[2] ? COLOR.gold : match[3] ? "#8fd0ff" : COLOR.paper;
-      ctx.fillText(match[0], x + 34 + cell * (2 + match.index), top + size * 1.08);
-    }
-    if (live) {
-      ctx.fillStyle = COLOR.paper;
-      ctx.fillRect(x + 34 + cell * (2 + shown.length) + 4, top + 8, cell * 0.8, step - 20);
+      ctx.fillStyle = match[1] ? "#8a3ffc" : match[2] || match[3] ? "#0b62c4" : COLOR.ink;
+      ctx.fillText(match[0], x + 24 + cell * (2 + match.index), base);
     }
   }
   ctx.restore();
