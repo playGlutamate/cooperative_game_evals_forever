@@ -11,10 +11,10 @@ const LOST = 17;
 const WIN = 41;
 const at = (beat) => beat * BEAT;
 
-const LOSS = at(3.5);
-const THINK = at(4.5);
+const LOSS = at(3.25);
+const THINK = LOSS + 0.49;
 const RETRY = THINK + 1.21;
-const WON = at(8);
+const WON = at(7.75);
 // [click number, time]. Clicks between two marks are spread evenly.
 const MARKS = [[1, 0.82], [2, 1.16], [LOST, LOSS], [18, RETRY + 0.03], [19, RETRY + 0.12], [WIN - 1, WON - 0.13], [WIN, WON]];
 const TIMES = Array.from({ length: WIN + 1 }, (_, i) => {
@@ -26,6 +26,9 @@ const TIMES = Array.from({ length: WIN + 1 }, (_, i) => {
 const ringed = (n) => n <= 2 || n >= WIN - 1;
 // Said between click 17 and click 18 in transcript.jsonl.
 const QUOTE = ["\u201cPutting sheep 1 in first", "loses the game...", "I'll try 3, 2, 1.\u201d"];
+
+// From the playtest note in its final message.
+const NOTE = ["\u201c\u2018Put # here\u2019 doesn't", "mention order\u201d"];
 
 let run;
 
@@ -125,6 +128,16 @@ function thought(ctx) {
   caption(ctx, [["CLAUDE OPUS 5.6", COLOR.gold], [", AFTER CLICK 17", COLOR.paper]], 232, 900, 46);
 }
 
+/** What the designer gets out of it. */
+function playtestNote(ctx) {
+  ctx.save();
+  caption(ctx, [["ITS PLAYTEST NOTE", COLOR.gold]], 96, 700, 46);
+  ctx.fillStyle = COLOR.paper;
+  ctx.font = `700 76px "${FONT.body}"`;
+  NOTE.forEach((line, i) => ctx.fillText(line, 96 + (i ? 32 : 0), 800 + i * 92));
+  ctx.restore();
+}
+
 export default {
   id: "play",
   hits: [[LOSS, 0.5], [WON, 0.4]],
@@ -149,7 +162,8 @@ export default {
         lost(ctx, t - LOSS);
       }
       if (n && n < WIN) caption(ctx, [["CLICK ", COLOR.paper], [String(n), COLOR.hot]], 96, 975, 96);
-      stamp(ctx, t - WON, { x: 500, y: 550, passed: true, note: "ONLY TOOK 41 CLICKS", scale: 1.15 });
+      stamp(ctx, t - WON, { x: 500, y: 390, passed: true, note: "ONLY TOOK 41 CLICKS", scale: 1.15 });
+      if (t >= WON) playtestNote(ctx);
     }
     chapter(ctx, t, 1, "PLAY IT");
   },
