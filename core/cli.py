@@ -8,7 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import chart, doctor, outside, play, replay, rollouts, scaffold, tasks
+from core import chart, doctor, gallery, outside, play, replay, rollouts, scaffold, tasks
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
@@ -20,6 +20,7 @@ START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} doctor    what works on this machine and what is missing
   {doctor.CLI} replay    watch four agents solve a puzzle together
   {doctor.CLI} play      play that game yourself
+  {doctor.CLI} gallery   see every game and start it from one page
 """
 
 
@@ -128,6 +129,7 @@ def main() -> int:
 
     doctor.add_commands(commands)
     play.add_commands(commands)
+    gallery.add_commands(commands)
 
     listing = commands.add_parser("list", help="list every task")
     listing.set_defaults(run=cmd_list)
