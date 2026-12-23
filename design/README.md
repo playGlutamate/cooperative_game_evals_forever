@@ -1,9 +1,10 @@
 # Design
 
-Everything used to make the project's videos and music, as code.
+Everything used to make the project's logo, pictures, videos and music, as code.
 
 | Folder | What it holds |
 |---|---|
+| [`brand/`](brand) | The logo, the README banner and the social card, with our colours and chart style |
 | [`video/`](video) | The trailers: a browser scene per shot, and an exporter that renders them frame by frame |
 | [`music/`](music) | Their themes and sound effects, synthesised from scratch in Python |
 

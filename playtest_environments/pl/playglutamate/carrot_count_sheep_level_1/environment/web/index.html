@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Carrot Count Sheep, level 1</title>
+    <title>Carrot Count Sheep</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
     <script type="module" src="game.js"></script>
@@ -11,19 +11,30 @@
   <body>
     <main>
       <header>
-        <h1>Carrot Count Sheep</h1>
+        <h1 id="title">Carrot Count Sheep</h1>
         <span id="moves"></span>
       </header>
       <p id="message" role="status">Loading…</p>
-      <div class="stage"><canvas id="board" role="img" aria-label="Game board"></canvas></div>
+      <p class="help">
+        You are the carrot, the small purple one. Push the sheep onto PUT # HERE in the order <span id="order">3, 2, 1</span>, then walk
+        onto it yourself. Use the arrow keys or WASD, or click a tile next to you.
+      </p>
+      <div class="stage"><canvas id="board" role="img" aria-label="Game board"></canvas>
+        <section id="result" aria-labelledby="result-title" hidden>
+          <h2 id="result-title"></h2>
+          <ol id="ranking"></ol>
+          <p id="result-note"></p>
+          <button id="again" type="button">Play again <kbd>R</kbd></button>
+        </section>
+      </div>
       <div class="buttons">
         <button id="undo" type="button">Undo <kbd>Z</kbd></button>
         <button id="restart" type="button">Restart <kbd>R</kbd></button>
       </div>
-      <p class="help">
-        Move with the arrow keys or WASD, or click a tile next to the carrot. Push the sheep into the pen
-        counting down 3, 2, 1, then walk in.
-      </p>
+      <section id="playtest-note" hidden>
+        <h2></h2>
+        <p></p>
+      </section>
     </main>
   </body>
 </html>
