@@ -11,7 +11,8 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit
 
-from carrot_count_sheep.env import ROOT, CarrotCountSheepEnv
+from carrot_count_sheep.attempts import comparison
+from carrot_count_sheep.env import LEVEL_1, ROOT, CarrotCountSheepEnv
 from interfaces.environment import Action
 from interfaces.serialization import JsonObject
 
@@ -64,6 +65,9 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 state = self.server.env.view()
             self._send_json(state)
+        elif path == "/api/attempts":
+            is_level_1 = self.server.env.level == LEVEL_1  # Nobody has attempted any other level.
+            self._send_json(comparison() if is_level_1 else {"shortest": None, "models": []})
         elif path == "/api/frame.png":
             with self.server.lock:
                 frame = self.server.env.render_png()

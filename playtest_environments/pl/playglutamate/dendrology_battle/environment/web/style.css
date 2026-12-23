@@ -1,58 +1,170 @@
+/* A handheld console. Upright it has the screen on top, and on its side the screen is between the buttons. */
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#f5f7ee, #171c18);
-  --text: light-dark(#1d2a1f, #e8efe4);
-  --quiet: light-dark(#536154, #a3b0a3);
-  --button: light-dark(#fff, #263029);
-  --edge: light-dark(#8a998b, #5f6f62);
+  color-scheme: dark;
+  --ink: #0b0d12;
+  --paper: #fbf8ef;
+  --quiet: #a9b3ab;
+  --shell: #2f6b45;
+  --shell-light: #458a5d;
+  --shell-dark: #1c4630;
+  --key: #1b2029;
+  --key-edge: #05070a;
+  --hot: #ff5a1f;
+  --gold: #ffd23f;
+  --arrow: min(3.1rem, 13vw);
+  --letter: min(4.1rem, 16vw);
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 body {
+  min-height: 100dvh;
   margin: 0;
-  background: var(--page);
-  color: var(--text);
+  display: grid;
+  place-items: center;
+  /* The checkered field of the project's pictures. */
+  background: var(--ink) repeating-conic-gradient(rgb(58 122 62 / 13%) 0 25%, transparent 0 50%) 0 0 / 8rem 8rem;
+  color: var(--paper);
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-main { max-width: 45rem; margin: 0 auto; padding: 1rem; }
-h1 { margin: 0; font-size: 1.4rem; }
-#message { min-height: 1.5em; margin: 0.25rem 0 0.75rem; font-weight: 600; }
+main {
+  width: 100%;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+header { text-align: center; }
+h1 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+#message { min-height: 1.5em; margin: 0.1rem 0 0.6rem; color: var(--gold); font-weight: 600; }
+
+.console {
+  display: grid;
+  grid-template: "screen screen" auto "arrows letters" auto "select select" auto / 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 1.25rem;
+  width: min(100%, 42rem, max(22rem, (100dvh - 24rem) * 1.5));
+  margin: 0 auto;
+  padding: 1rem;
+  border-radius: 1.5rem 1.5rem 3rem 3rem;
+  background: linear-gradient(160deg, var(--shell-light), var(--shell) 30%, var(--shell-dark));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 25%), inset 0 -6px 0 rgb(0 0 0 / 25%), 0 1.25rem 3rem rgb(0 0 0 / 55%);
+}
+.pad { display: contents; }
 
 canvas {
+  grid-area: screen;
   display: block;
-  width: min(100%, 90vh);
-  margin: 0 auto;
+  width: 100%;
+  border: 0.6rem solid var(--ink);
+  border-radius: 0.9rem;
   image-rendering: pixelated;
   background: #000;
 }
 
-.pad, .choices { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem; margin: 1rem 0; }
-.pad { justify-content: space-between; touch-action: none; user-select: none; }
-.letters { display: flex; gap: 0.75rem; }
-.arrows { display: grid; grid-template-areas: ". up ." "left . right" ". down ."; gap: 0.25rem; }
-[data-button="up"] { grid-area: up; }
-[data-button="left"] { grid-area: left; }
-[data-button="right"] { grid-area: right; }
-[data-button="down"] { grid-area: down; }
-
 button {
-  min-width: 2.75rem;
+  border: 0;
+  background: var(--key);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+kbd { opacity: 0.75; font: inherit; font-size: 0.75rem; font-weight: 400; }
+
+.arrows {
+  grid-area: arrows;
+  display: grid;
+  grid-template-areas: ". up ." "left middle right" ". down .";
+  grid-template-columns: repeat(3, var(--arrow));
+  grid-template-rows: repeat(3, var(--arrow));
+  filter: drop-shadow(0 4px 0 var(--key-edge));
+}
+.arrows::before { grid-area: middle; background: var(--key); content: ""; }
+[data-button="up"] { grid-area: up; border-radius: 0.6rem 0.6rem 0 0; }
+[data-button="left"] { grid-area: left; border-radius: 0.6rem 0 0 0.6rem; }
+[data-button="right"] { grid-area: right; border-radius: 0 0.6rem 0.6rem 0; }
+[data-button="down"] { grid-area: down; border-radius: 0 0 0.6rem 0.6rem; }
+
+.letters { grid-area: letters; display: flex; gap: 0.75rem; }
+.letters button {
+  width: var(--letter);
+  height: var(--letter);
+  border-radius: 50%;
+  background: #b83408;
+  font-size: 1.25rem;
+  line-height: 1;
+  box-shadow: 0 5px 0 #6a1d03;
+}
+.letters kbd { display: block; margin-top: 0.15rem; }
+[data-button="a"] { transform: translateY(-0.9rem); }
+[data-button="b"] { transform: translateY(0.9rem); }
+
+[data-button="select"] {
+  grid-area: select;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border-radius: 2rem;
+  box-shadow: 0 4px 0 var(--key-edge);
+}
+
+/* Pressed, by a finger, the mouse or the key it stands for. */
+.arrows .held { background: #3a4353; color: var(--gold); }
+[data-button="select"].held { box-shadow: 0 1px 0 var(--key-edge); translate: 0 3px; }
+.letters .held { background: var(--hot); color: var(--ink); box-shadow: 0 1px 0 #6a1d03; translate: 0 4px; }
+
+.choices { grid-area: 2 / 1 / 4 / 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.choices button {
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.5rem;
-  background: var(--button);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 0 var(--key-edge);
+  touch-action: manipulation;
 }
-button:hover:enabled { border-color: currentColor; }
-button:active:enabled { transform: translateY(1px); }
-button:disabled { opacity: 0.5; cursor: default; }
-button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-kbd { color: var(--quiet); font: inherit; }
+.choices button:hover:enabled { color: var(--gold); }
+.choices button:active:enabled { box-shadow: 0 1px 0 var(--key-edge); translate: 0 3px; }
+.choices button:disabled { opacity: 0.55; cursor: default; }
 
-.help { color: var(--quiet); text-align: center; text-wrap: balance; }
+.help { margin: 1rem 0 0; color: var(--quiet); text-align: center; text-wrap: balance; }
+
+/* On its side. The screen takes what the height and the buttons leave. */
+@media (min-width: 40rem) and (min-aspect-ratio: 5 / 4), (max-height: 30rem) and (min-width: 33rem) {
+  .console {
+    grid-template: "arrows screen letters" 1fr "arrows screen select" auto "choices choices choices" auto / auto auto auto;
+    gap: 0 1.5rem;
+    width: fit-content;
+    padding: 1.25rem 1.75rem;
+    border-radius: 3.5rem;
+  }
+  canvas { width: min(61.2rem, 100vw - 27rem, (100dvh - 12rem) * 1.5); }
+  .letters { margin-top: 3rem; }
+  .choices { grid-area: choices; margin-top: 1.25rem; }
+}
+
+/* A phone on its side: every pixel of height goes to the screen. */
+@media (min-width: 33rem) and (max-height: 30rem) {
+  :root { --arrow: 2.75rem; --letter: 3.25rem; }
+  header { display: flex; justify-content: center; align-items: baseline; gap: 1rem; }
+  h1 { font-size: 1rem; }
+  #message { margin-bottom: 0.25rem; }
+  .console { gap: 0 1rem; padding: 0.6rem 1.25rem; border-radius: 2rem; }
+  canvas { width: min(100vw - 22rem, (100dvh - 5.5rem) * 1.5); border-width: 0.35rem; }
+  .letters { margin: 0.9rem 0 1.5rem; }
+  .letters button { font-size: 1.1rem; }
+  .help { display: none; }
+  /* The Ginkgo's player has no pad, so the moves take its place beside the screen. */
+  .console:has(.choices:not([hidden])) { grid-template: "screen choices" auto / auto 11rem; }
+  .choices { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin: 0; }
+  .choices button { padding: 0 0.5rem; font-size: 0.9rem; }
+}
+
+/* No keyboard, no key names. */
+@media (hover: none) and (pointer: coarse) {
+  .pad kbd, .help.keys { display: none; }
+}

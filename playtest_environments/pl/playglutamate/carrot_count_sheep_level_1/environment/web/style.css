@@ -5,6 +5,8 @@
   --quiet: light-dark(#536154, #a3b0a3);
   --button: light-dark(#fff, #263029);
   --edge: light-dark(#8a998b, #5f6f62);
+  --bar: light-dark(#dde5d6, #2c382f);
+  --mine: light-dark(#ffd08a, #7a5216);
   --won: light-dark(#1c6b2c, #8fdc9b);
   --lost: light-dark(#a32a1d, #ffab9e);
 }
@@ -24,11 +26,11 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; align-i
 h1 { margin: 0; font-size: 1.4rem; }
 #moves { font-variant-numeric: tabular-nums; }
 
-#message { min-height: 1.5em; margin: 0.25rem 0 0.75rem; font-weight: 600; }
+#message { min-height: 1.5em; margin: 0.25rem 0 0; font-weight: 600; }
 #message[data-status="won"] { color: var(--won); }
 #message[data-status="lost"] { color: var(--lost); }
 
-.stage { display: flex; justify-content: center; }
+.stage { position: relative; display: flex; justify-content: center; }
 canvas { display: block; image-rendering: pixelated; touch-action: manipulation; }
 
 .buttons { display: flex; justify-content: center; gap: 0.75rem; margin: 1rem 0; }
@@ -47,4 +49,40 @@ button:hover { border-color: currentColor; }
 button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 kbd { color: var(--quiet); font: inherit; }
 
-.help { color: var(--quiet); text-align: center; text-wrap: balance; }
+#result {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(26rem, 94%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  background: var(--page);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 35%);
+  text-align: center;
+}
+#result[hidden] { display: none; }
+#result h2 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+#ranking { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; text-align: left; }
+#ranking li {
+  display: grid;
+  grid-template-columns: 1fr auto 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.35rem;
+  background: linear-gradient(var(--bar), var(--bar)) no-repeat 0 / var(--length) 100%;
+  font-variant-numeric: tabular-nums;
+}
+#ranking button { min-height: 2rem; padding: 0 0.6rem; }
+#ranking .you { --bar: var(--mine); font-weight: 700; }
+#result-note { margin: 0.75rem 0; color: var(--quiet); font-size: 0.9rem; text-wrap: balance; }
+
+.help { margin: 0 0 0.75rem; color: var(--quiet); }
+
+#playtest-note h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+#playtest-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
