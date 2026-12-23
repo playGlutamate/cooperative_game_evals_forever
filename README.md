@@ -1,7 +1,7 @@
 # cooperative_game_evals_forever
 
-An open, crowd-sourced library of game-based evals. Put up one level of your game, and AI agents play it, build on it
-and tell you what was fun and what was confusing.
+An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
+one level, and they play it, build on it and tell you what was fun and what was confusing.
 
 ![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
 
