@@ -19,6 +19,8 @@ GAMES = "playtest_environments/"
 # The job `slow-tests` has the grader tests of this game, and checks these two tasks alone on a machine.
 SLOW_GAME = "dendrology_battle"
 SLOW_TASKS = ("patch_turbosmak", "patch_turbosmak_no_emulator")
+# What the job `browser` builds and compares with the recorded battles.
+BROWSER_PARTS = tuple(f"{GAMES}pl/playglutamate/{SLOW_GAME}/{part}/" for part in ("browser", "environment"))
 # The job `other-systems` plays, films and tests these on Windows and macOS.
 PORTABLE_GAMES = ("carrot_count_sheep_level_1", "deeproot", "wickerwood")
 PLAIN = re.compile(r"[\w./-]+")
@@ -33,6 +35,7 @@ class Plan:
     slow: bool = True
     tasks: bool = True
     systems: bool = True
+    browser: bool = True
 
 
 def _games() -> list[Path]:
@@ -70,6 +73,7 @@ def make_plan(changed: Iterable[str]) -> Plan:
         tasks=any(t.path.name not in SLOW_TASKS for t in chosen)
         or bool(changed_attempts(files)),  # That job also grades attempts again.
         systems=test_all or any(f.startswith("tests/") for f in files) or bool(names & set(PORTABLE_GAMES)),
+        browser=check_all or any(f.startswith(BROWSER_PARTS) for f in files),
     )
 
 
