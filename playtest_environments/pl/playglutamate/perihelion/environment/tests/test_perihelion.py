@@ -12,7 +12,7 @@ from perihelion.server import FIRST_AIMS, GameServer
 
 from interfaces.environment import Action, Status
 
-WINS = [(-33.5, 6), (58.5, 19), (-28, 64.5)]
+WINS = [(-33.5, 6), (58.5, 19), (-52.1, 36.2)]
 NOWHERE = (Ring(-9999, -9999, 1),)
 
 
@@ -56,9 +56,8 @@ def test_a_flight_keeps_its_energy():
 
 
 def test_moons_return_after_one_period():
-    moon = LEVELS[2].bodies[1]
-    assert moon.orbit is not None
-    start, later = (places_at((moon,), round(120 * t))[0] for t in (0, moon.orbit.period))
+    moon = next(body for body in LEVELS[2].bodies if body.orbit)
+    start, later = (places_at((moon,), round(120 * t))[0] for t in (0, abs(moon.orbit.period)))
     assert later == pytest.approx(start)
     assert places_at((moon,), 200)[0] != pytest.approx(start, abs=50)
 
@@ -79,10 +78,25 @@ def test_the_first_throw_of_every_level_falls_just_short(number):
     assert first.rings[0][1] < 4 * 120
 
 
+@pytest.mark.parametrize("number", range(1, len(LEVELS) + 1))
+def test_a_steady_thumb_can_win_from_the_first_throw(number):
+    """Drags that end within 10 pixels of the prepared one, on a phone 325 pixels across."""
+    angle, power = FIRST_AIMS[number]
+    reach, wins = 20 + 600 * (power / 100) ** (1 / 1.6), 0
+    for across in range(-10, 11, 2):
+        for up in range(-10, 11, 2):
+            x = reach * math.cos(math.radians(angle)) + across * 900 / 325
+            y = reach * math.sin(math.radians(angle)) + up * 900 / 325
+            near = 100 * ((math.hypot(x, y) - 20) / 600) ** 1.6
+            aim = round(math.degrees(math.atan2(y, x)), 1), round(near, 1)
+            wins += fly(LEVELS[number - 1], *aim).end is End.CLEARED
+    assert wins >= 5, "about 5% of the 121 drags should win, or it takes luck"
+
+
 def test_flights_are_pinned():
     """A change here changes every recorded game: raise the environment's version."""
     ends = [flight(n, a % 360, p) for n, (a, p) in enumerate(WINS)]
-    assert [len(f.path) for f in ends] == [1057, 1993, 1528]
+    assert [len(f.path) for f in ends] == [1057, 1993, 1479]
 
 
 def test_next_needs_a_cleared_level():

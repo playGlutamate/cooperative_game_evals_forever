@@ -20,19 +20,43 @@ REPOSITORY = next(p for p in PAGE.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(PAGE), str(PAGE.parent / "environment"), str(REPOSITORY)]
 
 from daily import DAYS, level_of_seed  # noqa: E402
-from perihelion.physics import DT, HEIGHT, MARGIN, WIDTH, Clockwork, End, Level, fly  # noqa: E402
+from perihelion.physics import DT, HEIGHT, MARGIN, MAX_SECONDS, WIDTH, Clockwork, End, Level, fly  # noqa: E402
 
 ANGLES, POWERS = np.arange(0, 360, 2.0), np.arange(1, 85, 1.5)
-SECONDS = 17
-# Winning launches among the 10,080 of the grid. The three levels of the game have 38, 5 and 1 by this count.
+# Winning launches among the 10,080 of the grid. The three levels of the game have 38, 19 and 8 by this count.
 FEWEST, MOST = 5, 45
 # A flight worth seeing bends this far in all, in degrees, and stays in the picture for most of it.
 BEND, INSIDE = 330, 0.86
+# The game's units in one pixel of an upright phone, 325 pixels across.
+PIXEL = 900 / 325
+# Of the 441 aims within 10 pixels of a win, so many have to win too, or it takes luck and not a steady thumb.
+ROOM = 60
 
 
 def sweep(level: Level) -> np.ndarray:
-    """How many rings each launch of the grid threads before it hits something or is lost."""
+    """How many rings each launch of the grid threads."""
     angle, power = (g.ravel() for g in np.meshgrid(ANGLES, POWERS, indexing="ij"))
+    return threads(level, angle, power).reshape(ANGLES.size, POWERS.size)
+
+
+def drags_near(angle: float, power: float) -> tuple[np.ndarray, np.ndarray]:
+    """The 441 aims within 10 pixels of this one on a phone, by the same rule as `dragPower` in game.js."""
+    offsets = np.arange(-10, 11) * PIXEL
+    reach = 20 + 600 * (power / 100) ** (1 / 1.6)
+    x = reach * np.cos(np.radians(angle)) + offsets[:, None]
+    y = reach * np.sin(np.radians(angle)) + offsets[None, :]
+    far = np.hypot(x, y).ravel()
+    powers = 100 * np.clip((far - 20) / 600, 0, 1) ** 1.6
+    return np.degrees(np.arctan2(y, x)).ravel().round(1), powers.round(1)
+
+
+def room(level: Level, angle: float, power: float) -> int:
+    """How many of the 441 aims around this one win: how steady a thumb has to be."""
+    return int((threads(level, *drags_near(angle, power)) == len(level.rings)).sum())
+
+
+def threads(level: Level, angle: np.ndarray, power: np.ndarray) -> np.ndarray:
+    """How many rings each launch threads before it hits something or is lost."""
     speed = 100 + 3 * power
     state = np.stack(
         [
@@ -61,7 +85,7 @@ def sweep(level: Level) -> np.ndarray:
         return ax, ay, hit
 
     ax, ay, _ = pull()
-    for _ in range(round(SECONDS / dt)):
+    for _ in range(round(MAX_SECONDS / dt)):
         state[2] += dt / 2 * ax
         state[3] += dt / 2 * ay
         state[0] += dt * state[2]
@@ -80,7 +104,7 @@ def sweep(level: Level) -> np.ndarray:
             state, who, ax, ay = state[:, keep], who[keep], ax[keep], ay[keep]
         if not who.size:
             break
-    return done.sum(axis=0).reshape(ANGLES.size, POWERS.size)
+    return done.sum(axis=0)
 
 
 def first_aim(level: Level, threaded: np.ndarray) -> tuple[float, float] | None:
@@ -113,6 +137,8 @@ def judge(seed: int) -> tuple[int, float, float, int, int] | None:
         return None
     flight = fly(made.level, made.angle, made.power)
     if flight.end is not End.CLEARED or not worth_seeing(flight.path):
+        return None
+    if room(made.level, made.angle, made.power) < ROOM:
         return None
     threaded = sweep(made.level)
     wins = int((threaded == len(made.level.rings)).sum())

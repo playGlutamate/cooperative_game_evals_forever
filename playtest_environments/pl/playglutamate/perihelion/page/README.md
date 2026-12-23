@@ -10,8 +10,9 @@ on every machine. No server has to know about it. The rings are laid along a rea
 
 `find_days.py` chose the seeds. It flew 10,080 launches through each candidate and kept a level only if
 
-- between 5 and 45 of them win. By the same count, the game's own three levels have 38, 5 and 1;
+- between 5 and 45 of them win. By the same count, the game's own three levels have 38, 19 and 8;
 - the winning flight bends by 330 degrees or more in all, and is in the picture for at least 86% of the time;
+- the winning spot is wide enough for a thumb: of the 441 aims within 10 pixels of the win on a phone, 60 or more win too;
 - there is a first aim that threads one ring and is not close to a win.
 
 The list covers 400 days from 23 December 2026, and then starts again. To add days, search on from the last seed and append

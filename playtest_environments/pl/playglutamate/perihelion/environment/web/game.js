@@ -12,18 +12,12 @@ const ENDS = {
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
-// Said after a few misses on one level, unless only one ring is left: then the aim is nearly right.
+// After this many misses on one level, a miss comes with a hint. It is true of that very throw.
 const STUCK = 4;
-const HINTS = {
-  1: "Hint: throw gently, with a power under 10. Even away from the planet works.",
-  2: "Hint: aim wide, past the first planet, with a power between 10 and 25.",
-  3: "Hint: this one needs speed. Try a power between 50 and 70.",
-};
 const WON = {
   daily: "You cleared every level! There is a new one each day: tap Daily.",
   plain: "You cleared every level! Restart to beat your launch count.",
 };
-const NEARLY = "One ring short! Keep the angle, and change the power a little.";
 const TAP = 30; // Shorter drags than this are taps.
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
@@ -248,12 +242,18 @@ function advance(seconds) {
       shake = calm ? 0 : 1;
     }
     const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
-    const hint = view.level.rings.length - best() === 1 ? NEARLY : day ? verdict(whole) : HINTS[view.state.level];
-    const ending = day && flight.end === "cleared" ? solved() : misses >= STUCK && flight.end !== "cleared" ? hint : verdict(whole);
+    const ending = day && flight.end === "cleared" ? solved() : verdict(whole);
+    if (hasDaily && misses >= STUCK && flight.end !== "cleared") giveHint().catch(say);
     const last = view.state.status === "won" ? WON[hasDaily ? "daily" : "plain"] : ending;
     $("message").textContent = last;
     words();
   }
+}
+
+async function giveHint() {
+  const missed = flight, { angle, power } = flight, where = day ? { date: day.date } : { level: view.state.level };
+  const { hint } = await ask("/api/hint", { angle, power, ...where });
+  if (flight === missed && !dragging) $("message").textContent = hint;
 }
 
 function verdict(whole) {

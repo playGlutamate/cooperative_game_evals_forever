@@ -7,9 +7,10 @@ server keeps nothing about the daily level. The page remembers its launches in t
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from http import HTTPStatus
+from math import hypot, radians
 from urllib.parse import parse_qs, urlsplit
 
 from daily import day, fly_day
@@ -18,6 +19,39 @@ from perihelion.physics import Level
 from perihelion.server import DEFAULT_PORT, HOST, GameServer, Handler
 
 from interfaces.serialization import JsonObject
+
+# One win for each way round that a level of the game has.
+WINS = {1: ((326.5, 6.0), (144.0, 6.0)), 2: ((58.5, 19.0),), 3: ((307.9, 36.2),)}
+
+
+def _reach(power: float) -> float:
+    """How far a thumb drags for this power. The same rule as `dragPower` in game.js."""
+    return 20 + 600 * (power / 100) ** (1 / 1.6)
+
+
+def hint(angle: float, power: float, wins: Sequence[tuple[float, float]]) -> str:
+    """The one change that brings this aim closest to the nearest win. A direction, never a number."""
+
+    def apart(win: tuple[float, float]) -> tuple[float, float]:
+        turn = (win[0] - angle + 180) % 360 - 180
+        return radians(turn) * _reach(win[1]), _reach(win[1]) - _reach(power)
+
+    turn, push = min((apart(win) for win in wins), key=lambda both: hypot(*both))
+    if hypot(turn, push) < 25:
+        return "Hint: you are very close. Change the aim by a hair."
+    if abs(turn) > abs(push):
+        return f"Hint: turn your aim {'anticlockwise' if turn > 0 else 'clockwise'}."
+    return f"Hint: throw {'harder' if push > 0 else 'more gently'}."
+
+
+def hint_json(data: JsonObject) -> JsonObject:
+    angle, power = clean_aim(data.get("angle"), data.get("power"))
+    if "date" in data:
+        return {"hint": hint(angle, power, [day(read_date(data["date"])).win])}
+    level = data.get("level")
+    if type(level) is not int or level not in WINS:
+        raise ValueError("expected a date, or a level from 1 to 3")
+    return {"hint": hint(angle, power, WINS[level])}
 
 
 def read_date(text: object) -> date:
@@ -69,12 +103,14 @@ class PageHandler(Handler):
             self._answer(lambda: day_json(read_date(parse_qs(url.query).get("date", [""])[0])))
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/api/daily":
+        answers = {"/api/daily": self._fly, "/api/hint": lambda: hint_json(self._read_json())}
+        answer = answers.get(urlsplit(self.path).path)
+        if answer is None:
             super().do_POST()
             return
         self.close_connection = True
         if self._is_local():
-            self._answer(self._fly)
+            self._answer(answer)
 
     def _fly(self) -> JsonObject:
         data = self._read_json()

@@ -51,7 +51,7 @@ export function shareText({ number, rings, launches, streak: days = 0, url }) {
   const shown = rows.length > ROWS ? [`${rows.length - ROWS + 1} more, then`, ...rows.slice(1 - ROWS)] : rows;
   const count = launches.length === 1 ? "1 launch" : `${launches.length} launches`;
   const row = days > 1 ? `, ${days} days in a row` : "";
-  return [`Perihelion daily ${number} ☄️ ${count}${row}`, ...shown, url].join("\n");
+  return [`Perihelion daily ${number} ☄️ ${count}${row}`, ...shown, `Can you beat it? ${url}`].join("\n");
 }
 
 export async function share(text) {

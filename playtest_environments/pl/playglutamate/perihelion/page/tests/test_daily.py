@@ -17,8 +17,9 @@ for folder in (PAGE.parent / "environment", PAGE):
         sys.path.insert(0, str(folder))
 
 from daily import DAYS, FIRST_DAY, day, fly_day, level_of_seed, number_of  # noqa: E402
+from perihelion.env import LEVELS  # noqa: E402
 from perihelion.physics import End, Ring, fly  # noqa: E402
-from perihelion_page import PageServer  # noqa: E402
+from perihelion_page import WINS, PageServer, hint  # noqa: E402
 
 SEEDS = json.loads(DAYS.read_text(encoding="utf-8"))
 YEAR = 366
@@ -87,6 +88,37 @@ def test_the_page_can_play_a_day(ask):
     assert fly_day(FIRST_DAY, made.angle, made.power).end is End.CLEARED
 
 
+def test_following_the_hints_leads_to_a_win():
+    """Hints say only which way to go. Halving the step at each turn back, they always end next to a win."""
+    changes = {"anticlockwise.": (1, 0), "clockwise.": (-1, 0), "harder.": (0, 1), "gently.": (0, -1)}
+    for wins in [*WINS.values(), *([day(FIRST_DAY + timedelta(n)).win] for n in range(30))]:
+        angle, power, steps, last = 20.0, 50.0, {0: 40.0, 1: 16.0}, {0: 0, 1: 0}
+        for _ in range(60):
+            word = hint(angle, power, wins).split()[-1]
+            if word == "hair.":
+                break
+            turn, push = changes[word]
+            axis, sign = (0, turn) if turn else (1, push)
+            if last[axis] == -sign:
+                steps[axis] /= 2
+            last[axis] = sign
+            angle, power = (angle + turn * steps[0]) % 360, min(100, max(0, power + push * steps[1]))
+        assert word == "hair.", wins
+
+
+def test_every_known_win_wins():
+    for number, wins in WINS.items():
+        assert all(fly(LEVELS[number - 1], *win).end is End.CLEARED for win in wins)
+    assert "very close" in hint(*WINS[1][0], WINS[1])
+
+
+def test_the_page_gets_hints(ask):
+    aim = {"angle": 0, "power": 90}
+    assert ask("/api/hint", {**aim, "level": 1}) == (200, {"hint": "Hint: throw more gently."})
+    status, answer = ask("/api/hint", {**aim, "date": FIRST_DAY.isoformat()})
+    assert status == 200 and answer["hint"].startswith("Hint: ") and not re.search(r"\d", answer["hint"])
+
+
 def test_the_answer_does_not_give_the_win_away(ask):
     shown = json.dumps(ask(f"/api/daily?date={FIRST_DAY.isoformat()}")[1])
     made = level_of_seed(SEEDS[0][0])
@@ -103,6 +135,9 @@ def test_the_answer_does_not_give_the_win_away(ask):
         ("/api/daily", {"date": 5, "angle": 0, "power": 5}),
         ("/api/daily", {"date": "2027-01-01", "angle": "x", "power": 5}),
         ("/api/daily", {"date": "2027-01-01", "angle": 0, "power": 10**400}),
+        ("/api/hint", {"angle": 0, "power": 5}),
+        ("/api/hint", {"angle": 0, "power": 5, "level": 4}),
+        ("/api/hint", {"angle": 0, "power": 5, "date": None}),
     ],
 )
 def test_bad_questions_are_refused(ask, path, body):
@@ -132,7 +167,7 @@ def test_the_shared_result_has_no_spoilers():
     many, one, long, when, site, local = json.loads(done.stdout)
     assert many == (
         "Perihelion daily 12 ☄️ 3 launches, 3 days in a row\n🟡⚪⚪⚪\n🟡🟡🟡⚪\n🟡🟡🟡🟡\n"
-        "https://example.org/play/perihelion/#daily"
+        "Can you beat it? https://example.org/play/perihelion/#daily"
     )
     assert one.startswith("Perihelion daily 12 ☄️ 1 launch\n🟡🟡🟡\n")
     assert long[1] == "3 more, then" and len(long) == 8 and long[-2] == "🟡🟡🟡"

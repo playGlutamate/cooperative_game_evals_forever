@@ -35,11 +35,12 @@ class Made:
 
 @dataclass(frozen=True, slots=True)
 class Day:
-    """`first` is where the aim starts. It threads one ring and is far from any win."""
+    """`first` is where the aim starts: it threads one ring and is far from any win. `win` wins."""
 
     number: int
     level: Level
     first: tuple[float, float]
+    win: tuple[float, float]
 
 
 class Dice:
@@ -166,7 +167,7 @@ def day(when: date) -> Day:
     made = level_of_seed(seed)
     if made is None:
         raise ValueError(f"seed {seed} gives no level")
-    return Day(number, made.level, (angle, power))
+    return Day(number, made.level, (angle, power), (made.angle, made.power))
 
 
 def fly_day(when: date, angle: float, power: float) -> Flight:
