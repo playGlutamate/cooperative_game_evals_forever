@@ -87,7 +87,7 @@ def workspace_tool(workspace: Workspace, tool: str, arguments: JsonObject) -> To
         code, output = workspace.bash(str(arguments["command"]), limit)
         return text_result(f"{output}\n[exit code {code}]".strip())
     try:
-        data = workspace.read(str(arguments["path"]))
+        data = workspace.read(str(arguments["path"]), MAX_IMAGE_BYTES + 1)
     except FileNotFoundError:
         return text_result("No such file.", is_error=True)
     if not data.startswith(PNG_MAGIC):
