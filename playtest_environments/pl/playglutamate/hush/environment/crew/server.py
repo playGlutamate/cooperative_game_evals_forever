@@ -46,11 +46,14 @@ CONTENT_TYPES = {
 POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:"
 
 
+SHARED = ("ending.css", "ending.js", "render.js", "screens.js", "sound.js")
+
+
 def static_files() -> dict[str, Path]:
     """Every file the server may send. Requests are looked up here, never joined onto a path."""
     files = {f"/{path.name}": path for path in (HERE / "web").iterdir() if path.suffix in CONTENT_TYPES}
-    # The cave and the sounds are those of the game for one.
-    files |= {f"/{name}": HERE.parent / "web" / name for name in ("render.js", "screens.js", "sound.js")}
+    # The cave and the sounds and the ending are those of the game for one.
+    files |= {f"/{name}": HERE.parent / "web" / name for name in SHARED}
     files["/"] = files["/index.html"]
     return files
 
