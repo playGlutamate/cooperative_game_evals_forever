@@ -1,7 +1,7 @@
 """Another way to train the worm, by another author, who had read only the instruction and the README.
 
-An evolution strategy: 40 random directions in each round, each tried forwards and backwards on the same six new
-lives, and one step of Adam along the ranks of what they ate.
+An evolution strategy: 40 random directions in each round, each tried forwards and backwards on the same six
+new lives, and one step of Adam along the ranks of what they ate.
 
     uv run python training/second_search.py --minutes 8.5 --processes 4 --out worm.local.json
 """
