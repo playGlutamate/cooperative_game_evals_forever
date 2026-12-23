@@ -122,13 +122,14 @@ def judge(case: Case, played: Played, tiles: list[bytes]) -> str:
     return ""
 
 
-def save_replay(case: Case, pictures: list[bytes], output: Path) -> None:
-    """The level it came with, as the submitted cartridge drew it."""
+def save_replay(case: Case, pictures: list[bytes], output: Path, *, right: bool) -> None:
+    """The level it came with, as the submitted cartridge drew it. Only a cartridge that got it right has won."""
     steps = tuple(
         ReplayStep(Action(name), state) for name, state in zip(case.presses, case.states[1:], strict=True)
     )
-    outcome = Status(case.states[-1]["status"])
-    replay = Replay(ENVIRONMENT_ID, ENVIRONMENT_VERSION, case.states[0], steps, outcome)
+    # The states are the Python game's. When the pictures show something else, they are not this replay's.
+    outcome, meta = (Status(case.states[-1]["status"]), {}) if right else (Status.LOST, {"resimulate": False})
+    replay = Replay(ENVIRONMENT_ID, ENVIRONMENT_VERSION, case.states[0], steps, outcome, meta)
     (output / "replay.json").write_text(json.dumps(replay.to_json()), encoding="utf-8")
     frames = output / "frames"
     frames.mkdir(exist_ok=True)
@@ -157,7 +158,7 @@ def grade(source: Path, output: Path) -> Verdict:
         if trouble := judge(case, played, tiles):
             wrong[case.check].append(trouble)
         if case.level is None and len(played.pictures) == len(case.states):
-            save_replay(case, played.pictures, output)
+            save_replay(case, played.pictures, output, right=not trouble)
     checks = tuple(
         Check(
             name,

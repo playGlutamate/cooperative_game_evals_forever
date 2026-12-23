@@ -46,8 +46,8 @@ memory = console.read(0x02000000, 64)  # any address
 | B | undo, as in `env.py`. At least the last 1000 changes can be undone |
 | START | restart, as in `env.py` |
 
-One press is one step, however long the button is held. We hold each button for 2 to 20 frames and press the next one
-40 frames after the last. The first press comes 120 frames after the start.
+Undo and restart also work after a win or a loss. One press is one step, however long the button is held. We hold each
+button for 2 to 20 frames, and each press begins 40 frames after the last one began. The first press comes 120 frames after the start.
 
 ## The screen
 
@@ -78,8 +78,8 @@ bytes, little-endian, in the console's own colours: red in bits 0 to 4, green in
 
 ## Grading
 
-We play about 50 games and look at the board and the next box before the first press and 40 frames after every press.
-They must match the Python game exactly, in every pixel. You may animate in between.
+We play about 50 games and look at the board and the next box before the first press and 40 frames after every
+press began. They must match the Python game exactly, in every pixel. You may animate in between.
 
 - `shipped_level`: the first level as delivered, played to a win.
 - `level_replaced`: another level in the slot.

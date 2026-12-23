@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -154,3 +155,12 @@ def test_the_time_limit_holds():
 
 def test_the_solution_script_is_valid_shell():
     subprocess.run(["bash", "-n", TASK / "task" / "solution" / "solve.sh"], check=True)
+
+
+@pytest.mark.parametrize(("right", "outcome"), [(True, "won"), (False, "lost")])
+def test_only_a_right_cartridge_gets_a_replay_that_says_won(tmp_path, right, outcome):
+    case = CASES[0]
+    verify.save_replay(case, [paint(state) for state in case.states], tmp_path, right=right)
+    replay = json.loads((tmp_path / "replay.json").read_text())
+    assert replay["outcome"] == outcome
+    assert len(list((tmp_path / "frames").glob("*.png"))) == len(replay["steps"]) + 1
