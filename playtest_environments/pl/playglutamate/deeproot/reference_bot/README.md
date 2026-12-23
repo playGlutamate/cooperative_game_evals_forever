@@ -1,11 +1,45 @@
 # Reference bot
 
-Plays the whole of Deeproot on its own, seeing only what `observe()` gives. With its numbers (`DEFAULTS`) set by
-hand it wins 34 of the 60 seeds from 1 to 60. **Nothing here has been trained yet.** Almost every loss is to the
-worm.
+Plays the whole of Deeproot on its own, seeing only what `observe()` gives. A planner written by hand decides what to
+do next, with a path search that walks, digs, climbs and bridges. **How it moves in the fight with the worm is
+learned**, and so are the 14 numbers of the plan.
+
+## Results
+
+200 worlds, seeds 3000 to 3199, played once for the final number:
+
+| Bot | Wins | Milestones on average |
+|---|---|---|
+| From zero: the plan's first guesses, and no idea of the fight | 50 of 200 | 7.35 |
+| First bot, everything by hand (`baselines/first_bot.py`) | 105 of 200 | 7.80 |
+| Today's bot, untrained, with the hand-written fight (`baselines/hand_fight.py`) | 111 of 200 | 7.97 |
+| **Trained** | **188 of 200** | **8.79** |
+
+The first row is where training starts. It is weaker than the hand-written bots because its weights for the fight
+are all 0. The honest measure of what training gave is the last row against the one above it.
+
+## Training
+
+`train.py` uses the cross-entropy method: try 64 variations, keep the best 12, narrow down, repeat. Twelve rounds
+tune the 24 weights of the fight on games saved at the moment the worm wakes. Four rounds then tune all numbers on
+whole games. It took 34 minutes on four cores.
+
+- Training uses seeds 1000 to 1999, the curve 2000 to 2059, the final test 3000 to 3199.
+- `training/curve.json` has the wins after every round, and `training/checkpoints/` the numbers. The curve jumps
+  early, from 9 to 34 of 60 after one round, and is noisy later on.
+- The shipped `params.json` is the checkpoint with the most wins on the curve's seeds, the later one of equals: round
+  15, with 58 of 60. Round 16 fell back to 55.
+- Ten rounds of whole games were planned. We stopped after four, because each took up to ten minutes.
+- `training/comparison.json` has the table above, the same for the curve's seeds, and what each bot died of.
+
+On seed 4242, recorded in `environment/films/`, the untrained bot loses to the worm. The checkpoint after one round
+wins in 1,757 steps, and the shipped one in 2,215: better over many worlds does not mean faster in each.
 
 ```bash
 uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/run.py --seeds 1-8
+uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/evaluate.py --seeds curve
+uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/train.py --quick
 ```
 
-**Spoiler:** this folder holds a solution to the tasks that ask for a bot. No task container contains it.
+**Spoiler:** this folder holds a solution to the tasks that ask for a bot. No agent's container contains it, except
+for the damaged copy in [Fix the bot](../derived_tasks/fix_the_bot).

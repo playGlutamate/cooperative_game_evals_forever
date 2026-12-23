@@ -5,8 +5,14 @@ title = "Deeproot"
 description = "A block-survival game: gather, craft, live through the nights, dig to the Rootworld and make the dying tree bloom."
 author = "playGlutamate"
 entrypoint = "deeproot.env:DeeprootEnv"
-controls = ["api"]
+controls = ["keyboard", "api"]
 code_license = "Apache-2.0"
+
+[film]
+schema = "deeproot-film/1"
+player = "web/film_page.py"
+first = "films/first_win.json"
+note = "The reference bot, with numbers set by hand, before any training."
 
 [[probe]]
 name = "choices with arguments"
