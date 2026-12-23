@@ -1,7 +1,7 @@
 // Film-wide finishing, in one WebGL pass over the finished 2D frame: bloom, chromatic aberration, shake, cut
 // transitions, vignette and grain. Everything is a function of film time. Away from a hit each pixel maps to
 // itself, so small text stays sharp.
-import { BEAT, DURATION, HEIGHT, SCENES, WIDTH } from "../timeline.js";
+import { HEIGHT, SCENES, WIDTH } from "../timeline.js";
 import { noise, ramp } from "./ease.js";
 
 const CUT_IN = 0.08;
@@ -74,15 +74,10 @@ void main() {
   color = vec4(c, 1.0);
 }`;
 
-/** `hits` are `{ time, power }` in film seconds. Beats inside a `calm` range `[from, to]` are left out. */
-function schedule(extra, calm) {
-  const isCalm = (time) => calm.some(([from, to]) => time >= from - 1e-6 && time < to);
-  const hits = SCENES.slice(1).map(({ start }) => ({ time: start, power: 1 }));
-  for (let i = 1; i * BEAT < DURATION - 1e-6; i++) {
-    const time = i * BEAT;
-    if (!isCalm(time) && !hits.some((h) => Math.abs(h.time - time) < 1e-6)) hits.push({ time, power: i % 4 ? 0.12 : 0.35 });
-  }
-  return [...hits, ...extra].sort((a, b) => a.time - b.time);
+/** Only cuts and the hits that scenes ask for move the picture. `extra` holds `{ time, power }` in film seconds. */
+function schedule(extra) {
+  const cuts = SCENES.slice(1).map(({ start }) => ({ time: start, power: 0.6 }));
+  return [...cuts, ...extra].sort((a, b) => a.time - b.time);
 }
 
 /** The effect settings at one moment. Kept apart from the drawing so it can be read and tested on its own. */
@@ -120,19 +115,19 @@ export function settings(time, hits) {
     punch: 1 + 0.022 * Math.min(kick, 1.4) + (whips ? 0 : 0.16 * smear),
     zoom: whips ? 0 : 0.3 * smear,
     whip: [whips ? 0.22 * smear * (index % 4 ? side : -side) : 0, 0],
-    split: 0.009 * Math.min(kick, 1.4) + 0.008 * smear,
-    bloom: 0.42 + 0.5 * Math.min(glow, 1.2),
-    flash: side < 0 ? 0.42 * smear : 0,
-    grain: 0.03,
+    split: 0.005 * Math.min(kick, 1.4) + 0.004 * smear,
+    bloom: 0.3 + 0.4 * Math.min(glow, 1.2),
+    flash: side < 0 ? 0.1 * smear : 0,
+    grain: 0.02,
     seed: Math.floor(time * 30 + 1e-6) % 997,
   };
 }
 
 /** Returns `apply(source, time)`, which draws the finished frame of `source` into `canvas`. */
-export function createPost(canvas, { hits: extra = [], calm = [] } = {}) {
+export function createPost(canvas, { hits: extra = [] } = {}) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error("WebGL 2 is needed for post.js");
-  const hits = schedule(extra, calm);
+  const hits = schedule(extra);
 
   const program = (fragment) => {
     const made = gl.createProgram();

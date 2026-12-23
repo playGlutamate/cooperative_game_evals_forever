@@ -29,12 +29,10 @@ carrots and sheep with squash, tilt and shadows, and gives smooth positions betw
 
 ## Finishing
 
-`src/lib/post.js` runs over every finished frame: bloom, a shake and a colour split on hits, a short whip or punch
-across each cut, vignette and grain. Cuts, bars and beats trigger it without any work in the scene. A scene can add
-two optional exports, both in seconds from its own start:
+`src/lib/post.js` runs over every finished frame: a soft bloom, a short whip or punch across each cut, vignette and
+grain. Nothing moves on the beat by itself. A scene marks an event in the story with one optional export, in seconds
+from its own start: `hits: [[0.94, 0.8]]` is a shake and glow at 0.94 s with power 0.8. A cut has power 0.6.
 
-- `hits: [[0.94, 0.8]]`: an extra hit at 0.94 s with power 0.8. A cut has power 1, a bar 0.35 and a beat 0.12, which
-  only glows.
-- `calm: [[3.7, 5.7]]`: a range where bars and beats leave the picture alone, for text that must hold still.
+`src/lib/chapter.js` holds what the four tests share: the "TEST 1" title, the PASSED / FAILED stamp and the pen's outline.
 
 Game art is by PlayGlutamate under CC BY-NC 4.0. Code is Apache-2.0.
