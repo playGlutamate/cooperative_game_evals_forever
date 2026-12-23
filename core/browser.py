@@ -23,11 +23,13 @@ from dataclasses import dataclass
 from http.server import HTTPServer
 from pathlib import Path
 
+from core.errors import UsageError
 from core.site_page import bridge
 from core.tasks import ENVIRONMENTS, REPO
 
 PAGE = Path(__file__).resolve().parent / "site_page"
-PYODIDE = "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz"
+VERSION = "314.0.8"
+PYODIDE = f"https://registry.npmjs.org/pyodide/-/pyodide-{VERSION}.tgz"
 PYODIDE_SHA512 = (
     "ef85aad645ce0be08213301fc6e4403bbd359c070230b8dff0daf0bd6a6ef12e"
     "35755317c1798b434e5d601f85e1ee3a01d9c6a34a2aed81d2554a47b286ab2d"
@@ -36,6 +38,24 @@ RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.
 COUNTED = ("pyodide.asm.wasm", "python_stdlib.zip")
 LEFT_OUT = {"tests", "films", "__pycache__"}
 CHARSET = '<meta charset="utf-8">'
+
+LICENSES = """\
+What this folder hands out, and under which license.
+
+Pyodide {version}, in runtime/pyodide/. Unchanged.
+  License: Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/
+  Source:  https://github.com/pyodide/pyodide/tree/{version}
+
+CPython {python}, inside pyodide.asm.wasm and python_stdlib.zip. Built and changed by the Pyodide project.
+  License: Python Software Foundation License 2, https://docs.python.org/3/license.html
+  Source:  https://github.com/python/cpython/tree/v{python}
+  Pyodide's source, above, has its changes and says which libraries are built in.
+
+The games.
+  License: the code is under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+           Art has its own license in each game. Carrot Count Sheep's is CC BY-NC 4.0: no commercial use.
+  Source:  https://github.com/playGlutamate/cooperative_game_evals_forever
+"""
 
 START = """\
 import sys
@@ -137,23 +157,31 @@ def pages(game: BrowserGame) -> dict[str, bytes]:
 
 
 def _pyodide() -> dict[str, bytes]:
-    with urllib.request.urlopen(PYODIDE, timeout=120) as response:
-        packed = response.read()
+    without = "leave the games out with --no-games"
+    try:
+        with urllib.request.urlopen(PYODIDE, timeout=120) as response:
+            packed = response.read()
+    except OSError as error:
+        why = f"The games need Python for browsers from {PYODIDE}, which did not arrive ({error})"
+        raise UsageError(f"{why}. Check the network and try again, or {without}") from error
     if hashlib.sha512(packed).hexdigest() != PYODIDE_SHA512:
-        raise ValueError(f"{PYODIDE} is not the file that we know")
+        raise UsageError(f"{PYODIDE} is not the file that we know, so it was not used. You can {without}")
     with tarfile.open(fileobj=io.BytesIO(packed)) as archive:
-        members = {name: archive.extractfile(f"package/{name}") for name in (*RUNTIME, "README.md")}
+        members = {name: archive.extractfile(f"package/{name}") for name in RUNTIME}
         return {name: member.read() for name, member in members.items() if member}
 
 
 def write(folder: Path) -> dict[str, str]:
     """Writes the games and what they share into `folder`. Returns each game's page, relative to it."""
+    python = _pyodide()  # first, so that nothing is left behind when there is no network
     runtime = folder / "runtime"
     (runtime / "pyodide").mkdir(parents=True, exist_ok=True)
-    python = _pyodide()
     for name, content in python.items():
         (runtime / "pyodide" / name).write_bytes(content)
     (runtime / "sizes.json").write_text(json.dumps({n: len(python[n]) for n in COUNTED}), encoding="utf-8")
+    number = json.loads(python["pyodide-lock.json"])["info"]["python"]
+    notice = LICENSES.format(version=VERSION, python=number)
+    (folder / "LICENSES.txt").write_text(notice, encoding="utf-8")
     for name in ("shim.js", "worker.js"):
         shutil.copy(PAGE / name, runtime)
     with ProcessPoolExecutor(
@@ -171,7 +199,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m core.browser", description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
     folder = parser.parse_args().folder
-    for page in write(folder).values():
+    try:
+        written = write(folder)
+    except UsageError as error:
+        sys.exit(f"error: {error}")
+    for page in written.values():
         print(f"wrote {folder / page}")
     print(f"To try them: {Path(sys.executable).name} -m http.server --bind 127.0.0.1 --directory {folder}")
 

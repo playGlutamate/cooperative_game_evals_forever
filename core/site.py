@@ -52,6 +52,8 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
     about = f'It is open source: <a href="{REPOSITORY}">add your own game, or run it all yourself</a>.'
+    if playable:
+        about += ' <a href="play/LICENSES.txt">Licenses</a>.'
     if LOCAL_WORDS not in page:
         raise ValueError(f"the gallery page no longer says {LOCAL_WORDS!r}")
     files["index.html"] = lambda: page.replace(LOCAL_WORDS, about).encode()

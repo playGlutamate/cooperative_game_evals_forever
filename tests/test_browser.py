@@ -10,6 +10,7 @@ import pytest
 
 from core import browser
 from core.browser import GAMES, BrowserGame
+from core.errors import UsageError
 
 PLAY = """
 import json, sys
@@ -33,8 +34,27 @@ def site(tmp_path_factory):
     """Everything but Pyodide, which would need a network."""
     folder = tmp_path_factory.mktemp("site")
     with pytest.MonkeyPatch.context() as changes:
-        changes.setattr(browser, "_pyodide", lambda: dict.fromkeys(browser.RUNTIME, b"python"))
+        python = dict.fromkeys(browser.RUNTIME, b"python")
+        python["pyodide-lock.json"] = b'{"info": {"python": "3.14.2"}}'
+        changes.setattr(browser, "_pyodide", lambda: python)
         return folder, browser.write(folder)
+
+
+@pytest.mark.parametrize("arrives", [None, b"something else"])
+def test_a_failed_download_leaves_nothing_behind(tmp_path, monkeypatch, arrives):
+    file = tmp_path / "pyodide.tgz"
+    if arrives:
+        file.write_bytes(arrives)
+    monkeypatch.setattr(browser, "PYODIDE", file.as_uri())
+    with pytest.raises(UsageError, match="--no-games"):
+        browser.write(tmp_path / "site")
+    assert not (tmp_path / "site").exists()
+
+
+def test_the_licenses_are_told(site):
+    text = (site[0] / "LICENSES.txt").read_text(encoding="utf-8")
+    assert f"Pyodide {browser.VERSION}" in text and "Mozilla Public License 2.0" in text
+    assert "CPython 3.14.2" in text and "Python Software Foundation License" in text
 
 
 def test_every_game_gets_a_page(site):
