@@ -124,6 +124,28 @@ def test_ctrl_c_stops_it_cleanly(tmp_path):
     assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
 
 
+def test_a_second_ctrl_c_does_not_break_off_the_clean_end(tmp_path, monkeypatch):
+    """`core.cli train` sends one more after three seconds, which a slow computer may still need."""
+
+    def stopped(self):
+        raise KeyboardInterrupt
+
+    add, before = train_live.Training.add, signal.getsignal(signal.SIGINT)
+
+    def slowly(self, line):
+        if line["kind"] == "stop":
+            signal.raise_signal(signal.SIGINT)
+        add(self, line)
+
+    monkeypatch.setattr(train_live.Trainer, "first_look", stopped)
+    monkeypatch.setattr(train_live.Training, "add", slowly)
+    try:
+        assert not train_live.train(tmp_path / "bot", 1, train_live.QUICK)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
+
+
 def test_a_new_start_keeps_the_earlier_training(tmp_path):
     old = tmp_path / "bot"
     old.mkdir()

@@ -66,7 +66,7 @@ def _wait(process: subprocess.Popen[bytes]) -> tuple[int, bool]:
             except subprocess.TimeoutExpired:  # only this process was told
                 if sys.platform != "win32":
                     process.send_signal(signal.SIGINT)
-                return process.wait(timeout=20), True
+                return process.wait(timeout=60), True
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             process.kill()
             return process.wait(), True
