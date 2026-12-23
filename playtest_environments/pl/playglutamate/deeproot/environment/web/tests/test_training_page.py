@@ -2,6 +2,7 @@ import gzip
 import json
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -137,3 +138,26 @@ def test_one_file_holds_every_line_and_the_first_and_the_last_film(folder):
     assert told["lines"] == lines
     assert set(told["films"]) == {"0", "2"}
     assert "connect-src" not in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+@pytest.mark.parametrize(
+    ("planned", "lines", "over"),
+    [
+        (1, [], True),
+        (3, [], False),
+        (3, [{"kind": "member", "round": 2, "member": 0}], False),
+        (3, [{"kind": "member", "round": 2, "member": 0}, {"kind": "stop"}], False),
+        (2, [a_round(2), {"kind": "test", "round": 2}], True),
+    ],
+    ids=["ended", "goes on", "plays the next round", "stopped again", "ended again"],
+)
+def test_the_last_test_counts_only_until_somebody_trains_further(planned, lines, over):
+    source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
+    story = source[source.index("class Story") : source.index("const isFight")]
+    told = [{"kind": "start", "rounds": planned}, {"kind": "member", "round": 1, "member": 0}]
+    told += [a_round(1), {"kind": "test", "round": 1}, *lines]
+    script = f"{story}; const s = new Story(), told = {json.dumps(told)};"
+    script += "for (const line of told) s.take(line); console.log(Boolean(s.test));"
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == str(over).lower()

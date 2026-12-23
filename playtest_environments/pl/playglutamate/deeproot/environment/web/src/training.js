@@ -15,6 +15,8 @@ class Story {
     if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members = [...this.members.filter((m) => m.member !== line.member), line]; }
     if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;
+    // Somebody trains further: the test is not the last word any more.
+    if (this.test && (this.test.round < this.start.rounds || this.members[0]?.round > this.test.round)) this.test = null;
     this.stopped = line.kind === "stop";
   }
   get last() { return this.rounds.at(-1); }
