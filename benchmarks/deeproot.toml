@@ -1,0 +1,8 @@
+schema = "cge-benchmark/1"
+title = "Deeproot"
+version = "1.0.0"
+description = "One original block-survival game, played from the first log to the bloom."
+tasks = [
+  "playglutamate/deeproot/build_the_bot",
+  "playglutamate/deeproot/fix_the_bot",
+]

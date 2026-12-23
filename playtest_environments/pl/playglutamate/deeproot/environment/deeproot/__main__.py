@@ -52,8 +52,8 @@ def bench(steps: int = 40_000) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="deeproot", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    replay = commands.add_parser("replay", help="play a JSON list of actions; `-` reads it from stdin")
-    replay.add_argument("actions")
+    replay = commands.add_parser("replay", help="play a list of actions, or the run in a replay.json")
+    replay.add_argument("actions", help="a JSON file; `-` reads it from stdin")
     replay.add_argument("--seed", type=int, default=0)
     replay.add_argument("--film", type=Path, help="write a deeproot-film/1 file")
     replay.add_argument("--png", type=Path, help="write a picture of the last state")
@@ -64,7 +64,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     text = sys.stdin.read() if args.actions == "-" else Path(args.actions).read_text(encoding="utf-8")
     try:
-        game, recorder = play(args.seed, json.loads(text))
+        data, seed = json.loads(text), args.seed
+        if isinstance(data, dict):  # a replay from a task that graded a bot
+            data, seed = data["meta"]["run"]["actions"], data["meta"]["run"]["seed"]
+        game, recorder = play(seed, data)
     except (ValueError, KeyError, TypeError) as error:
         parser.error(f"bad actions: {error}")
     if args.film:

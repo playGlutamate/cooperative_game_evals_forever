@@ -7,7 +7,9 @@ that always works on the first unfinished need. The numbers in `DEFAULTS` are wh
 from __future__ import annotations
 
 import heapq
+import json
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any
 
 type Observation = dict[str, Any]
@@ -32,12 +34,16 @@ DEFAULTS: dict[str, float] = {
     "fight_range": 5,  # stop working when an enemy is this close
     "mine_depth": 20,  # the level at which to search for iron
     "torch_every": 14,  # steps underground between torches
-    "dodge": 2,  # blocks to sidestep when the worm charges
     "boss_health": 17,  # health wanted before the lair
     "unknown_cost": 4,  # how much the path search fears what it has not felt
     "greed": 2.0,  # above 1 the path search is faster and its paths a little longer
     "dig_weight": 1.0,  # how much it fears digging, against walking
 }
+
+# How the bot judges a place to stand in the fight, in each phase of the worm. At 0 it knows nothing.
+PHASES = ("circle", "charge", "stunned")
+FEATURES = ("head", "body", "contact", "marked", "aside", "still", "ember", "room")
+DEFAULTS.update({f"{phase}.{name}": 0.0 for phase in PHASES for name in FEATURES})
 
 HARDNESS = {
     "s": (8, "pick", 1), "d": (2, "", 0), "g": (2, "", 0), "a": (2, "", 0), "L": (6, "axe", 0),
@@ -79,9 +85,15 @@ def climb(a: Cell, b: Cell) -> int:
     return far(a, b) + (2 * rise if rise > 0 else 0)
 
 
+def trained() -> dict[str, float]:
+    """The numbers that training found, if they lie beside this file."""
+    file = Path(__file__).with_name("params.json")
+    return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+
 class Bot:
     def __init__(self, params: dict[str, float] | None = None) -> None:
-        self.p = {**DEFAULTS, **(params or {})}
+        self.p = {**DEFAULTS, **(trained() if params is None else params)}
         self.map = bytearray(b"?" * (SIZE * SIZE * TALL))
         self.path: list[Cell] = []
         self.goal_name = ""
@@ -100,7 +112,7 @@ class Bot:
         self.tried: dict[tuple[int, int, int], int] = {}  # places explored or given up
         self.failed: dict[str, int] = {}  # searches that found nothing, and when to try again
         self.charge = ""  # what the worm did a step ago
-        self.dodged = 0
+        self.marked = (0, 0)
 
     # --- Senses -----------------------------------------------------------------------------------------
 
@@ -206,19 +218,19 @@ class Bot:
                 feet, below = world[n], world[n - Y]
                 if cost[feet] < NEVER:
                     price = 1 + weight * (cost[feet] + head)
-                    if below not in OPEN:
-                        if feet != EMBER:
-                            edges.append((n, price))
-                        if cost[below] < NEVER and feet != WATER and c > 3 * Y:
-                            down = n - Y
-                            if world[down - Y] not in OPEN:
-                                edges.append((down, price + weight * cost[below]))
-                    elif feet == WATER:  # swimmers rise to the surface
+                    if feet == WATER:  # swimmers rise to the surface
                         up = n
                         while world[up + Y] == WATER:
                             up += Y
                         if world[up + Y] in OPEN:
                             edges.append((up, price + 1 + (up - n) / Y))
+                    elif below not in OPEN:
+                        if feet != EMBER:
+                            edges.append((n, price))
+                        if cost[below] < NEVER and c > 3 * Y:
+                            down = n - Y
+                            if world[down - Y] not in OPEN:
+                                edges.append((down, price + weight * cost[below]))
                     else:
                         down, drop = n - Y, 1
                         while drop < 8 and down > 3 * Y and world[down] != WATER and world[down - Y] in OPEN:
@@ -270,6 +282,8 @@ class Bot:
         if flat not in DIRECTION:
             return None
         n = me + flat
+        if rise > 0 and self.map[n] == WATER:  # step in, and the water does the rest
+            return self.clear(n + Y) or {"name": "move", "args": {"dir": DIRECTION[flat]}}
         if rise > 1:
             return None
         if rise == 1:
@@ -429,6 +443,9 @@ class Bot:
 
     def survive(self) -> Act | None:
         food, health = self.o["food"], self.o["health"]
+        if self.map[self.me] == EMBER:
+            self.path = []
+            return self.out_of_ember()
         meals = [n for n in MEALS if self.count(n)]
         for name in meals:
             if food <= self.p["eat_at"] or (health < 12 and food < 14):
@@ -468,6 +485,16 @@ class Bot:
                     return self.back_off(x, z)
         return None
 
+    def out_of_ember(self) -> Act:
+        """Straight to the nearest edge."""
+        for steps in range(1, 8):
+            for side in SIDES:
+                edge = self.me + side * steps
+                up = edge if self.is_open(edge) else edge + Y
+                if self.map[edge] != EMBER and self.is_open(up) and self.is_open(up + Y):
+                    return {"name": "move", "args": {"dir": DIRECTION[side]}}
+        return self.shake()
+
     def back_off(self, x: int, z: int) -> Act | None:
         options = []
         for side, name in DIRECTION.items():
@@ -490,8 +517,12 @@ class Bot:
             act = self.gather("o", 1, 13)
             if act:
                 return act
-        herd = [m for m in self.o["mobs"] if m["kind"] == "puffling"]
-        if herd:
+        if self.goal_name == "gather b" and self.path:  # finish what was begun
+            act = self.gather("b")
+            if act:
+                return act
+        herd = [m for m in self.o["mobs"] if m["kind"] == "puffling" and abs(m["pos"][1] - self.y) <= 6]
+        if herd and self.failed.get("hunt", 0) <= self.step:
             m = min(herd, key=lambda m: far(cell(*m["pos"]), self.me))
             at = cell(*m["pos"])
             x, y, z = m["pos"]
@@ -503,8 +534,9 @@ class Bot:
             if self.goal_name != "hunt" or len(self.path) <= 2:
                 self.path = []
             act = self.go("hunt", lambda c: far(c, at) <= 2, lambda c: max(0, far(c, at) - 2))
-            if act:
+            if act and (not self.path or far(self.path[-1], at) <= 2):
                 return act
+            self.failed["hunt"] = self.step + 100  # out of reach: look for something else for a while
         return self.gather("b") or self.explore(None)
 
     # --- The plan ---------------------------------------------------------------------------------------
@@ -517,7 +549,18 @@ class Bot:
         act = self.survive()
         if act is None:
             act = self.plan()
+        if self.stuck >= 30 and self.doing != "bloom" and not self.hiding:
+            return self.shake()
         return act or {"name": "wait"}
+
+    def shake(self) -> Act:
+        """Nothing has changed for a long time: drop the plan and force a way out, a new side each time."""
+        self.path, self.waypoint = [], None
+        side = SIDES[self.step // 12 % 4]
+        for c in (self.me + side + Y, self.me + side, self.me + 2 * Y):
+            if self.map[c] not in OPEN and self.costs[self.map[c]] < NEVER:
+                return {"name": "mine", "args": {"at": place(c)}}
+        return {"name": "move", "args": {"dir": DIRECTION[side]}}
 
     def plan(self) -> Act | None:
         have = self.count
@@ -569,34 +612,63 @@ class Bot:
         return self.go(f"root {tip}", lambda c: far(c, tip) <= 3, lambda c: max(0, far(c, tip) - 3))
 
     def fight(self) -> Act | None:
-        """Stay clear of its circle, step aside from its charge, and strike the head while it is stunned."""
+        """Strike what is in reach, the head first. Otherwise take the step the learned weights prefer."""
         if self.y >= 14:
             return self.explore(5)
-        head = next(m for m in self.o["mobs"] if m["kind"] == "gnaw")
-        at = cell(*head["pos"])
-        x, y, z = (a - b for a, b in zip(head["pos"], self.o["pos"], strict=True))
-        if head["act"] == "charge" and self.charge != "charge":
-            self.dodged = 0
-        self.charge = head["act"]
-        if x * x + z * z + (y - 1) ** 2 <= 7 and self.step - self.last_strike >= 3:
-            self.last_strike = self.step
-            return {"name": "attack", "args": {"id": head["id"]}}
-        if head["act"] == "stunned":
-            self.path = [] if len(self.path) < 2 else self.path
-            return self.go(f"head {at}", lambda c: far(c, at) <= 2, lambda c: max(0, far(c, at) - 2))
-        if head["act"] == "charge" and self.dodged < self.p["dodge"]:
-            for side in (Z, -Z, X, -X) if abs(x) > abs(z) else (X, -X, Z, -Z):
-                n = self.me + side
-                if self.is_open(n) and self.is_open(n + Y) and self.map[n - Y] not in OPEN:
-                    self.dodged += 1
-                    return {"name": "move", "args": {"dir": DIRECTION[side]}}
-        for m in self.o["mobs"]:
-            if m["kind"] == "gnaw_segment" and self.step - self.last_strike >= 3:
+        x, _, z = self.o["pos"]
+        worm = [m for m in self.o["mobs"] if m["kind"] in WORM]
+        head = next(m for m in worm if m["kind"] == "gnaw")
+        phase = head["act"] if head["act"] in PHASES else "circle"
+        if phase == "charge" and self.charge != "charge":
+            self.marked = (x, z)  # the worm charges at where we stand now
+        self.charge = phase
+        if self.step - self.last_strike >= 3:
+            for m in [head, *worm]:
                 a, b, c = (p - q for p, q in zip(m["pos"], self.o["pos"], strict=True))
                 if a * a + c * c + (b - 1) ** 2 <= 7:
                     self.last_strike = self.step
                     return {"name": "attack", "args": {"id": m["id"]}}
-        return {"name": "wait"}
+        weights = [self.p[f"{phase}.{name}"] for name in FEATURES]
+        best, choice = self.value(self.me, weights, head, worm, still=1), None
+        for side in SIDES:
+            to = self.landing(self.me + side)
+            if to is None:
+                continue
+            value = self.value(to, weights, head, worm, still=0)
+            if value > best:
+                best, choice = value, side
+        return {"name": "wait"} if choice is None else {"name": "move", "args": {"dir": DIRECTION[choice]}}
+
+    def landing(self, n: Cell) -> Cell | None:
+        """Where a step onto the next column ends, or None if it cannot be taken or ends in ember."""
+        if not self.is_open(n):
+            n += Y
+            if not self.is_open(self.me + 2 * Y):
+                return None
+        if not (self.is_open(n) and self.is_open(n + Y)):
+            return None
+        for _ in range(3):
+            if not self.is_open(n - Y):
+                break
+            n -= Y
+        return None if self.map[n] == EMBER or self.is_open(n - Y) else n
+
+    def value(self, c: Cell, weights: list[float], head: Any, worm: list[Any], still: int) -> float:
+        x, _, z = place(c)
+        hx, _, hz = head["pos"]
+        near = min(abs(m["pos"][0] - x) + abs(m["pos"][2] - z) for m in worm)
+        beside = [c + s for s in SIDES]
+        features = (
+            (abs(hx - x) + abs(hz - z)) / 10,
+            min(near, 6) / 6,
+            float(near <= 1),
+            (abs(self.marked[0] - x) + abs(self.marked[1] - z)) / 5,
+            min(abs(hx - x), abs(hz - z)) / 5,
+            float(still),
+            sum(self.map[b] == EMBER or self.map[b - Y] == EMBER for b in beside) / 4,
+            sum(self.is_open(b) and self.is_open(b + Y) for b in beside) / 4,
+        )
+        return sum(w * f for w, f in zip(weights, features, strict=True))
 
     def home(self) -> Act | None:
         x, y, z = (a - b for a, b in zip(self.o["sapling"], self.o["pos"], strict=True))
