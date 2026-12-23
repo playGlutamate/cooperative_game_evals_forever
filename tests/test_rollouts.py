@@ -21,8 +21,17 @@ def run_command(*words):
     return args.run(args)
 
 
-def test_a_good_rollout_passes(repo, capsys):
+def test_only_problems_are_shown_unless_asked(repo, capsys):
     assert run_command("validate")
+    assert capsys.readouterr().out == "1 checked, 0 failed\n"
+    write_json(repo.rollout / "rollout.json", make_record(repo.task, has_replay=False))
+    assert not run_command("validate")
+    out = capsys.readouterr().out
+    assert "FAIL has_replay is accurate" in out and "ok  " not in out and RUN_ID in out
+
+
+def test_a_good_rollout_passes(repo, capsys):
+    assert run_command("validate", "--all")
     out = capsys.readouterr().out
     assert "replay plays back identically 5 steps" in out
     assert "1 checked, 0 failed" in out
@@ -88,7 +97,7 @@ def test_playback_can_start_anywhere_or_be_skipped(repo, capsys):
     assert failures() == []
     modified = dataclasses.replace(later, outcome=Status.WON, meta={"resimulate": False})
     write_json(repo.rollout / "replay.json", modified)
-    assert run_command("validate")
+    assert run_command("validate", "--all")
     assert "SKIPPED" in capsys.readouterr().out
 
 

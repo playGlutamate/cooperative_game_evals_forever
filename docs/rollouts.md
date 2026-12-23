@@ -51,7 +51,7 @@ A game that is better watched in another way can bring its own page. `replay <ga
 uv run python -m core.cli validate
 ```
 
-Every posted rollout must:
+It prints only what is wrong, then one line with the count. `--all` shows every check. Every posted rollout must:
 
 - have a readable `rollout.json` that agrees with its folder names and its task;
 - match the current hash of `task/`. After a task changes, its old rollouts fail and must be replaced;
@@ -67,7 +67,7 @@ write replays:
 - An unfinished game may have the outcome `lost`, for a task that sets its own move limit.
 - `restart` returns to the environment's own level. A replay that starts elsewhere and restarts cannot be checked.
 - Set `"resimulate": false` in the replay's `meta` when the game was modified or the replay cannot be checked.
-  The report then says `SKIPPED`.
+  With `--all`, the report then says `SKIPPED`.
 
 ## Find rollouts
 

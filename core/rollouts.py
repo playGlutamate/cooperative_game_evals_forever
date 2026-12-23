@@ -440,8 +440,10 @@ def cmd_validate(args: argparse.Namespace) -> bool:
     for name, checks in validate():
         total += 1
         failed += not all(c.passed for c in checks)
-        print(name)
-        for item in checks:
+        shown = checks if args.all else [c for c in checks if not c.passed]
+        if shown:
+            print(name)
+        for item in shown:
             print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
     print(f"{total} checked, {failed} failed")
     return failed == 0
@@ -466,6 +468,7 @@ def cmd_catalog(args: argparse.Namespace) -> bool:
 
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     checking = commands.add_parser("validate", help="check every posted rollout")
+    checking.add_argument("--all", action="store_true", help="show the checks that passed too")
     checking.set_defaults(run=cmd_validate)
 
     catalog = commands.add_parser("catalog", help="a leaderboard, or an index of everything with --json")
