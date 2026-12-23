@@ -323,6 +323,7 @@ class Live extends Player {
     this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
     this.company?.news(this.news);
     if (status !== "playing" && this.end.hidden) {
+      this.help.hidden = true;
       const death = this.film.events.findLast((e) => e.kind === "death"), by = death?.name;
       const [title, meaning] = this.film.partner ? this.company.ending(status, death) : [status === "won" ? "The tree blooms" : "The keeper falls", ""];
       this.end.children[0].textContent = title;

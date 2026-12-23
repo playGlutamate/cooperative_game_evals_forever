@@ -60,8 +60,9 @@ class Company {
   // Hands on the root say who holds it, if you have not said so before.
   grip() { const say = this.last === "mine" ? {} : { say: "mine" }; this.last = "mine"; this.mark(); return ["hold", say]; }
 
-  news({ partner }) {
+  news({ partner, status }) {
     if (!partner) return;
+    this.talk.hidden = status !== "playing";
     this.doing.textContent = partner.doing;
     // In the fight, only what would change something: to swap, and to call while the bot is at the root.
     const fight = partner.phase === "fight", holds = ["yours", "now"].includes(this.last), useless = holds ? "yours" : "mine";
