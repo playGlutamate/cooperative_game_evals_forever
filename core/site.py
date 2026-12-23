@@ -28,7 +28,6 @@ ADD = f"{REPOSITORY}/blob/main/docs/first-task.md"
 YOURS = f"""<article class="tile yours">
 <a href="{ADD}"><span class="plus" aria-hidden="true">+</span><strong>Your game here</strong></a>
 <p>Small steps, starting from a game that already works.</p></article>"""
-FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
 SOCIAL_SIZE = (1280, 640)
 TITLE = re.compile(r"<title>.*?</title>")
@@ -51,7 +50,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         name: dataclasses.replace(
             game, fix="", web=f"play/{playable[game.name]}" if game.name in playable else ""
         )
-        for name, game in sorted(shown.games.items(), key=lambda item: _rank(item[1], playable))
+        for name, game in sorted(shown.games.items(), key=lambda item: item[1].name not in playable)
     }
     shown.last_tile = YOURS
     shown.source = f"{REPOSITORY}/tree/main"
@@ -66,7 +65,10 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
     words = PLAY if playable else WATCH
-    for part, new in ((OPENING, _opening(words)), (TITLE, _head(words, address))):
+    for part, new in (
+        (OPENING, _opening(words, records='id="records"' in page)),
+        (TITLE, _head(words, address)),
+    ):
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
@@ -89,16 +91,13 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     return sum(file.is_file() for file in folder.rglob("*"))
 
 
-def _rank(game: gallery.GameCard, playable: dict[str, str]) -> tuple[bool, bool]:
-    """Games that can be played right there come first, and the rest keeps its order."""
-    return game.name not in playable, game.name != FIRST
-
-
-def _opening(words: str) -> str:
+def _opening(words: str, *, records: bool) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
+    beat = '<a href="#records">Beat a record</a>' if records else ""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
 <p>{words}</p>
-<p class="ways"><a href="{ADD}">Add your own game</a> <a href="{REPOSITORY}">Source on GitHub</a></p>
+<p class="ways"><a href="{ADD}">Add your game</a> {beat}
+<a href="{REPOSITORY}">GitHub</a></p>
 """
 
 

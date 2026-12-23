@@ -103,8 +103,15 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends emscripten
-      - run: $EMULATOR/build.sh
+      - id: emulator
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.EMULATOR }}/build
+          key: emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/*.*', env.EMULATOR)) }}
+      - if: steps.emulator.outputs.cache-hit != 'true'
+        run: $EMULATOR/build.sh
       - run: $GAME/browser/build.sh "$DENDROLOGY_BROWSER"
+      # With the folder named, whatever is missing is a failure and not a skipped test.
       - run: uv run pytest "$GAME/browser"
   slow-tests:
     needs: plan

@@ -10,8 +10,10 @@ folder=${1:?name a new folder}
 commit=$(sed -n 's/^commit=\([0-9a-f]*\).*/\1/p' "$host/build.sh")
 source=$(sed -n 's/^source=//p' "$host/build.sh")
 
-mkdir "$folder"
-folder=$(cd "$folder" && pwd)
+if [ -e "$folder" ]; then
+	echo "build.sh: $folder exists already, name a new folder" >&2
+	exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -23,37 +25,18 @@ if [ "$(git -C "$work/mgba" rev-parse HEAD)" != "$commit" ]; then
 	exit 1
 fi
 
-# CMake's checks find functions that Emscripten only pretends to have, so those are answered here. No threads:
-# a page may only use them when its server sends special headers, and GitHub Pages cannot.
-flags="-D_GNU_SOURCE -DDISABLE_THREADING"
-missing="-DHAVE_PTHREAD=OFF -DHAVE_PTHREAD_CREATE=OFF -DHAVE_STRLCPY=OFF -DHAVE_POPCOUNT32=OFF"
-missing="$missing -DHAVE_SNPRINTF_L=OFF -DHAVE_CRC32=OFF"
-functions=$(sed -n 's/^GBA_API .*[ *]\(gba_[a-z_]*\)(.*/_\1/p' "$host/gba_host.h" | paste -sd, -)
-{
-	# shellcheck disable=SC2086
-	emcmake cmake -S "$host" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-		-DMGBA_SOURCE="$work/mgba" -DMGBA_COMMIT="$commit" -DCMAKE_C_FLAGS="$flags" $missing &&
-		cmake --build "$work/build" --target mgba --parallel &&
-		# The host must see the same definitions as the library: they change the layout of its structs.
-		definitions=$(python3 -c '
-import json, shlex, sys
-for entry in json.load(open(sys.argv[1])):
-    if entry["file"].endswith("gba_host.c"):
-        words = shlex.split(entry["command"])
-        print("\n".join(word for word in words if word.startswith("-D")))
-' "$work/build/compile_commands.json") &&
-		printf '%s\n' "$definitions" | sed 's/["\\]/\\&/g' >"$work/definitions" &&
-		emcc -O3 "@$work/definitions" -I"$work/mgba/include" "$host/gba_host.c" "$work/build/mgba/libmgba.a" \
-			-o "$folder/gba_host.mjs" -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker -sFILESYSTEM=0 \
-			-sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS="$functions,_malloc,_free" \
-			-sEXPORTED_RUNTIME_METHODS=HEAPU8
-} >"$work/log" 2>&1 || {
+emcmake cmake -S "$here" -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
+	-DMGBA_SOURCE="$work/mgba" -DMGBA_COMMIT="$commit" >"$work/log" 2>&1 &&
+	cmake --build "$work/build" --target gba_host --parallel >>"$work/log" 2>&1 || {
 	tail -n 40 "$work/log" >&2
 	exit 1
 }
 
-cp "$environment"/web/* "$here"/*.js "$here"/*.css "$environment/rom/dendrology_battle.gba" "$folder/"
-python3 - "$folder/index.html" <<'PYTHON'
+page=$work/page
+mkdir "$page"
+cp "$work"/build/gba_host.* "$page/"
+cp "$environment"/web/* "$here"/*.js "$here"/*.css "$environment/rom/dendrology_battle.gba" "$page/"
+python3 - "$page/index.html" <<'PYTHON'
 import sys
 from pathlib import Path
 
@@ -82,5 +65,6 @@ version=$(tr -d '"' <"$emscripten/emscripten-version.txt")
 	done
 	printf '\n\n===== musl, the C library in Emscripten =====\n\n'
 	cat "$emscripten/system/lib/libc/musl/COPYRIGHT"
-} >"$folder/LICENSES.txt"
+} >"$page/LICENSES.txt"
+mv "$page" "$folder"
 echo "built $folder"

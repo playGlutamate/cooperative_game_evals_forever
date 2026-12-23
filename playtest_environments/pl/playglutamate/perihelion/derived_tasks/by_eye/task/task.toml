@@ -1,6 +1,6 @@
 schema = "cge-task/1"
 id = "playglutamate/perihelion/by_eye"
-version = "1.0.0"
+version = "1.1.0"
 title = "Thread every ring with one comet, by eye"
 kind = "session"
 capabilities = ["physical_intuition"]

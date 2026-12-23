@@ -1,5 +1,6 @@
 // Plays the game in a canvas. The server flies every comet; this page aims, shows the flight and makes the sound.
 import * as clip from "./clip.js";
+import { keep, link, load, share, shareText, streak, today, untilNext } from "./daily.js";
 import { nearMiss, place, preview } from "./fall.js";
 import { chime, crash, isOn, launch as whoosh, toggle } from "./sound.js";
 
@@ -11,14 +12,12 @@ const ENDS = {
   faded: "The comet burned out. Try again.",
   cleared: "Every ring threaded!",
 };
-// Said after a few misses on one level, unless only one ring is left: then the aim is nearly right.
+// After this many misses on one level, a miss comes with a hint. It is true of that very throw.
 const STUCK = 4;
-const HINTS = {
-  1: "Hint: throw gently, with a power under 10. Even away from the planet works.",
-  2: "Hint: aim wide, past the first planet, with a power between 10 and 25.",
-  3: "Hint: this one needs speed. Try a power between 50 and 70.",
+const WON = {
+  daily: "You cleared every level! There is a new one each day: tap Daily.",
+  plain: "You cleared every level! Restart to beat your launch count.",
 };
-const NEARLY = "One ring short! Keep the angle, and change the power a little.";
 const TAP = 30; // Shorter drags than this are taps.
 const $ = (id) => document.getElementById(id);
 const canvas = $("game");
@@ -27,6 +26,8 @@ const upright = matchMedia("(max-aspect-ratio: 1/1)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let view, sky, planets = {};
+let day = null; // While the daily level is open: { date, number, played }.
+let hasDaily = false; // The plain game's own server has no daily levels.
 let aim = { angle: 0, power: 50 };
 let flight = null; // { path, rings, end, step, stop, near }
 let old = []; // Paths of earlier launches on this level.
@@ -62,9 +63,10 @@ async function ask(path, body) {
   return data;
 }
 
-function open(next) {
+function open(next, daily = null) {
   clip.drop();
   taken = null;
+  day = daily;
   view = next;
   // The level can be played at once. Its pictures appear as they arrive.
   if (sky?.level !== next.state.level) {
@@ -93,17 +95,61 @@ function best() {
   return Math.max(0, ...launches.filter((l) => l.level === level).map((l) => l.rings.length));
 }
 
+// The daily level in the same form as the server's own state. Its sky is one of the three that are drawn already.
+function dayState({ number, played }) {
+  const level = 1 + number % 3;
+  const launches = played.launches.map((count) => ({ level, rings: Array(count).fill(0), end: "" }));
+  return { level, launches, cleared: played.won !== null, status: "playing" };
+}
+
+async function openDaily() {
+  $("message").textContent = "Loading today's level";
+  const { date, number, level, first } = await ask(`/api/daily?date=${today()}`);
+  const daily = { date, number, played: load(date) };
+  open({ state: { ...dayState(daily), ...first }, level, first: null }, daily);
+  $("message").textContent = `Everybody gets this level today. Thread all ${level.rings.length} rings!`;
+  words();
+  if (!daily.played.won) return;
+  // Solved already: show the winning flight again.
+  const flown = await ask("/api/daily", { date, ...daily.played.won });
+  if (day !== daily) return;
+  const stop = flown.path.length - 1;
+  aim = daily.played.won;
+  flight = { ...flown, step: stop, stop, near: null };
+  threaded = new Map(flown.rings.map(([ring]) => [ring, -Infinity]));
+  $("message").textContent = solved();
+  words();
+}
+
+async function throwDaily(thrown) {
+  const { date, played } = day, flown = await ask("/api/daily", { date, ...thrown });
+  played.launches.push(flown.rings.length);
+  if (flown.end === "cleared") played.won = thrown;
+  keep(date, played);
+  return { flight: flown, state: dayState(day), level: view.level };
+}
+
+function solved() {
+  const count = day.played.launches.length, days = streak(day.date);
+  const row = days > 1 ? ` ${days} days in a row.` : "";
+  return `Solved in ${count} ${count === 1 ? "launch" : "launches"}!${row} Next level in ${untilNext()}.`;
+}
+
 function words() {
   const { state, level } = view;
   const count = state.launches.filter((l) => l.level === state.level).length;
   const signed = aim.angle > 180 ? aim.angle - 360 : aim.angle;
-  $("title").textContent = level.title;
+  $("title").textContent = day ? `Daily ${day.number}` : level.title;
   const shown = count && !flying() ? `, best ${best()}` : "";
-  $("progress").textContent = `Level ${state.level}/${level.count}, launch ${count}${shown}`;
+  $("progress").textContent = `${day ? "Launch" : `Level ${state.level}/${level.count}, launch`} ${count}${shown}`;
   $("rings").textContent = `${threaded.size} / ${level.rings.length} rings`;
   $("aim").textContent = `${signed.toFixed(1)}° at power ${aim.power.toFixed(1)}`;
   $("clip").hidden = taken === null || flying();
-  $("next").hidden = !(state.cleared && !flying() && state.level < level.count);
+  $("next").hidden = Boolean(day) || !(state.cleared && !flying() && state.level < level.count);
+  $("share").hidden = !day || !state.cleared || flying();
+  $("restart").hidden = Boolean(day);
+  $("daily").hidden = !hasDaily;
+  $("daily").textContent = day ? "Levels" : "Daily";
 }
 
 const flying = () => flight !== null && flight.step < flight.stop;
@@ -124,8 +170,11 @@ async function launch() {
   waiting = true;
   try {
     await answered;
+    const playing = view.level;
     if (ready) begin(first, thrown);
-    const asked = ask("/api/step", { name: "launch", args: thrown }).then((result) => {
+    const request = day ? throwDaily(thrown) : ask("/api/step", { name: "launch", args: thrown });
+    const asked = request.then((result) => {
+      if (view.level !== playing) return; // Another level was opened in the meantime.
       if (!ready) begin(result.flight, thrown);
       view = { state: result.state, level: result.level };
       words();
@@ -193,12 +242,18 @@ function advance(seconds) {
       shake = calm ? 0 : 1;
     }
     const misses = view.state.launches.filter((l) => l.level === view.state.level && l.end !== "cleared").length;
-    const hint = view.level.rings.length - best() === 1 ? NEARLY : HINTS[view.state.level];
-    const ending = misses >= STUCK && flight.end !== "cleared" ? hint : verdict(whole);
-    const last = view.state.status === "won" ? "You cleared every level! Restart to beat your launch count." : ending;
+    const ending = day && flight.end === "cleared" ? solved() : verdict(whole);
+    if (hasDaily && misses >= STUCK && flight.end !== "cleared") giveHint().catch(say);
+    const last = view.state.status === "won" ? WON[hasDaily ? "daily" : "plain"] : ending;
     $("message").textContent = last;
     words();
   }
+}
+
+async function giveHint() {
+  const missed = flight, { angle, power } = flight, where = day ? { date: day.date } : { level: view.state.level };
+  const { hint } = await ask("/api/hint", { angle, power, ...where });
+  if (flight === missed && !dragging) $("message").textContent = hint;
 }
 
 function verdict(whole) {
@@ -277,6 +332,19 @@ function drawPlanets(seconds) {
   }
 }
 
+// Above or below the comet as you see it, whichever is further from rings and planets, and inside the picture.
+function labelSide() {
+  const [x, y] = view.level.start, turned = upright.matches;
+  const things = [...view.level.rings, ...view.level.bodies.map((b) => [...place(b, 0), b.radius])];
+  const room = (offset) => {
+    const spots = [-120, 0, 120].map((along) => (turned ? [x - offset, y + along] : [x + along, y + offset]));
+    if (spots.some(([a, b]) => a < 20 || a > 1580 || b < 20 || b > 880)) return -Infinity;
+    return Math.min(...spots.flatMap(([a, b]) => things.map(([c, d, r]) => Math.hypot(a - c, b - d) - r)));
+  };
+  const [below, above] = turned ? [100, -75] : [95, -70];
+  return room(below) >= room(above) ? below : above;
+}
+
 function drawAim(time) {
   const path = preview(view.level, aim, 1.5), gap = 11;
   const drift = calm ? 0 : Math.floor((time / 60) % gap);
@@ -301,7 +369,7 @@ function drawAim(time) {
   pen.font = `600 ${upright.matches ? 46 : 30}px "Avenir Next", "Segoe UI", system-ui, sans-serif`;
   pen.textAlign = "center";
   pen.fillStyle = "#ffce6e";
-  pen.fillText("Tap to throw", 0, upright.matches ? 100 : -70);
+  pen.fillText("Tap to throw", 0, labelSide());
   pen.restore();
 }
 
@@ -375,7 +443,7 @@ function frame(time) {
       s.y += s.vy * seconds;
       glow(s.x, s.y, 7 * s.life + 1, s.colour, s.life);
     }
-    clip.frame(canvas, `Perihelion: ${view.level.title}`, [$("rings").textContent, $("aim").textContent]);
+    clip.frame(canvas, `Perihelion: ${$("title").textContent}`, [$("rings").textContent, $("aim").textContent]);
   }
   requestAnimationFrame(frame);
 }
@@ -432,18 +500,29 @@ canvas.addEventListener("pointerup", (event) => {
 canvas.addEventListener("pointercancel", () => { from = null; fast = dragging = false; });
 
 async function next() {
-  if (!view.state.cleared || flying()) return;
+  if (day || !view.state.cleared || flying()) return;
   open(await ask("/api/step", { name: "next" }));
 }
 async function restart() {
+  if (day) return;
   open(await ask("/api/reset", {}));
 }
 $("next").addEventListener("click", next);
 $("clip").addEventListener("click", () => { if (taken) clip.save(taken.video, taken.name); });
 $("restart").addEventListener("click", restart);
+$("daily").addEventListener("click", () => (day ? ask("/api/state").then((next) => open(next)) : openDaily()).catch(say));
+$("share").addEventListener("click", async () => {
+  const { number, date, played } = day, rings = view.level.rings.length;
+  const text = shareText({ number, rings, launches: played.launches, streak: streak(date), url: link() });
+  $("message").textContent = (await share(text)) || solved();
+});
+// Somebody who left the page open gets the new level when they come back to it.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && day && day.date !== today() && !flying()) openDaily().catch(say);
+});
 $("sound").addEventListener("click", () => {
   toggle();
-  $("sound").textContent = isOn() ? "Sound on" : "Sound off";
+  $("sound").textContent = isOn() ? "Sound" : "Muted";
   $("sound").setAttribute("aria-pressed", String(isOn()));
 });
 
@@ -470,5 +549,17 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => { if (event.key === " ") fast = false; });
 
-ask("/api/state").then(open).catch(say);
+// A shared link ends in #daily. On the site the game sits in a frame, so the page around it has the link.
+function wantsDaily() {
+  try {
+    return location.hash === "#daily" || parent.location.hash === "#daily";
+  } catch {
+    return false; // Another site's page is around this one, and its address is none of our business.
+  }
+}
+ask("/api/state").then((next) => {
+  hasDaily = next.daily === true;
+  open(next);
+  return hasDaily && wantsDaily() ? openDaily() : undefined;
+}).catch(say);
 requestAnimationFrame(frame);

@@ -24,12 +24,11 @@ BATTLES = {
     "solo": (False, "LRAUDLRSBBLA" + "BRADDA" * 4 + "BRAA" * 60),
     "versus": (True, "AA12AS5A45LA3" + "AA1" * 100),
 }
+# Whoever asks for the comparison, and CI, gets a failure when something is missing, never a skipped test.
+MUST_RUN = bool(BUILT or os.environ.get("CI"))
 pytestmark = [
-    pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js"),
-    # CI must build it, so there a missing one is a failure.
-    pytest.mark.skipif(
-        not (library_path().is_file() or os.environ.get("CI")), reason="build the emulator first"
-    ),
+    pytest.mark.skipif(not MUST_RUN and shutil.which("node") is None, reason="needs Node.js"),
+    pytest.mark.skipif(not MUST_RUN and not library_path().is_file(), reason="build the emulator first"),
 ]
 
 REPLAY = """
