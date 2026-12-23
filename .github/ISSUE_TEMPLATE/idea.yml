@@ -1,0 +1,38 @@
+name: Propose a game or a task
+description: Check an idea before you build it. A few sentences are enough.
+title: "Idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What does the player or agent do?
+    validations:
+      required: true
+  - type: textarea
+    id: hard
+    attributes:
+      label: Why is it interesting?
+      description: For a game, what makes it fun. For a task, what a good agent must work out that a weak one will miss.
+    validations:
+      required: true
+  - type: textarea
+    id: grade
+    attributes:
+      label: For a task, how could a program tell whether it was solved?
+  - type: dropdown
+    id: build
+    attributes:
+      label: Do you want to build it?
+      options:
+        - Yes
+        - Yes, with some help
+        - No, anyone may take it
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: Any game, art, sound or name in this idea is mine, or its license allows this use.
+          required: true
