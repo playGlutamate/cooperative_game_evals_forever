@@ -161,18 +161,20 @@ def told(page):
 def test_watch_it_learn_shows_what_happened_and_not_more():
     page = recorded_page()
     data = told(page)
-    runs = data["runs"]
-    # Both lose in this wood, which was fixed before anybody had seen it played.
-    assert [runs[who]["result"] for who in WHO] == ["lost", "lost"]
+    # Both woods were fixed before anybody had seen them played: both lose in the first and win in the second.
+    results = [(wood["seed"], *(wood["runs"][who]["result"] for who in WHO)) for wood in data["woods"]]
+    assert results == [(4242, "lost", "lost"), (4243, "won", "won")]
+    runs = data["woods"][0]["runs"]
     assert [len(runs[who]["floors"]) - 1 for who in WHO] == [17, 20]
     assert runs["trained"]["last_foes"] == [{"name": "The Feller", "bark": 79, "max_bark": 165}]
     curve, comparison = numbers()
     assert data["comparison"] == comparison
     assert [row["wins"] for row in data["curve"]] == [row["won_of_400"] for row in curve]
-    # Bark is 0 at the end of both, and what is told of the bundles adds up.
-    for who in WHO:
-        states = runs[who]["states"]
-        assert (states[0]["changed"], states[-1]["bark"]) == ({}, 0)
+    # Bark is 0 at the end of whoever lost, and what is told of the bundles adds up.
+    for run in (wood["runs"][who] for wood in data["woods"] for who in WHO):
+        states = run["states"]
+        assert states[0]["changed"] == {}
+        assert (states[-1]["bark"] == 0) == (run["result"] == "lost")
         assert all(s["cards"] == states[0]["cards"] + sum(s["changed"].values()) for s in states)
     training = (WEB.parents[1] / "derived_tasks/build_the_walker/training/train.py").read_text()
     assert "900_000 + n) for n in range(400)" in training and data["curve_seeds"] == [900_000, 900_399]
@@ -183,7 +185,7 @@ def test_runs_through_different_woods_are_not_put_side_by_side():
     films = Path(WEB.parent / "films")
     pair = {"untrained": WALK.read_bytes(), "trained": (films / "seed4242_trained.json.gz").read_bytes()}
     with pytest.raises(ValueError, match="same wood"):
-        build_learn_page(pair, 1, *numbers())
+        build_learn_page({1: pair}, *numbers())
 
 
 def test_the_learning_page_can_be_made_on_its_own(tmp_path):
@@ -192,4 +194,5 @@ def test_the_learning_page_can_be_made_on_its_own(tmp_path):
     page = tmp_path / "page.html"
     command = [sys.executable, str(WEB / "learn_page.py"), str(page), *films, "--seed", "4242"]
     subprocess.run(command, cwd=tmp_path, check=True, capture_output=True)
-    assert page.read_text(encoding="utf-8") == recorded_page()
+    data = told(page.read_text(encoding="utf-8"))
+    assert data["woods"] == told(recorded_page())["woods"][:1]

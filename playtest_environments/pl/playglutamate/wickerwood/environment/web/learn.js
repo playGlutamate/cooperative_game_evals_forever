@@ -4,12 +4,12 @@
 
 const byId = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
-const told = JSON.parse(byId("told").textContent), WHO = ["untrained", "trained"];
+const told = JSON.parse(byId("told").textContent), chosen = told.woods.find(({ seed }) => location.hash === `#${seed}`) ?? told.woods[0], WHO = ["untrained", "trained"];
 const NAMES = { untrained: "Before training", trained: "After training" };
 
 class Run {
   constructor(who, changed) {
-    Object.assign(this, { who, ...told.runs[who], changed, waiting: null, last: null });
+    Object.assign(this, { who, ...chosen.runs[who], changed, waiting: null, last: null });
     this.frame = make("iframe", { title: `${NAMES[who]}: the walk`, tabIndex: -1 });
     this.words = make("p", { className: "now" });
     this.stage = make("div", { className: "stage" }, this.frame);
@@ -18,7 +18,7 @@ class Run {
     addEventListener("message", (e) => { if (e.source === this.frame.contentWindow) this.hear(e.data); });
     new ResizeObserver(() => { this.frame.style.transform = `scale(${this.stage.clientWidth / 900})`; }).observe(this.stage);
     // Bytes first, because a page can hold more than Latin letters.
-    this.frame.srcdoc = new TextDecoder().decode(Uint8Array.from(atob(byId(`page-${who}`).textContent), (c) => c.charCodeAt(0)));
+    this.frame.srcdoc = new TextDecoder().decode(Uint8Array.from(atob(byId(`page-${chosen.seed}-${who}`).textContent), (c) => c.charCodeAt(0)));
   }
 
   hear(news) {
@@ -58,13 +58,13 @@ class Pair {
     byId("play").addEventListener("click", () => (this.playing ? this.stop() : this.play()));
     byId("pace").addEventListener("click", () => { this.speed = { 1: 2, 2: 4, 4: 1 }[this.speed]; byId("pace").textContent = `${this.speed}×`; if (this.playing) { this.stop(); this.play(); } });
     addEventListener("keydown", (e) => { if (e.key === " " && !(e.target instanceof HTMLButtonElement) && e.target.tagName !== "SUMMARY") { e.preventDefault(); byId("play").click(); } });
-    const [before] = this.runs, moments = [["The start", 0], [`Floor ${before.floors.length - 1}, the first falls`, before.floors.length - 1], ["Floor 20, the Feller", 20]];
+    const [before] = this.runs, moments = [["The start", 0], ...(before.result === "lost" ? [[`Floor ${before.floors.length - 1}, the first falls`, before.floors.length - 1]] : []), ["Floor 20, the Feller", 20]];
     byId("marks").replaceChildren(...moments.filter(([, floor]) => floor < this.end).map(([name, floor]) => { const b = make("button", { type: "button", textContent: name }); b.addEventListener("click", () => { this.go(floor); this.play(); }); return b; }));
   }
 
   show() {
     byId("scrub").value = this.floor;
-    byId("floor").textContent = this.floor >= this.end ? "The end" : this.floor ? `Floor ${this.floor} of ${told.last_floor}` : "The start";
+    byId("floor").textContent = this.floor >= this.end ? "The end" : this.floor ? `Floor ${this.floor} of ${chosen.last_floor}` : "The start";
     for (const run of this.runs) run.hold(this.floor);
     this.mark?.(this.floor);
   }
@@ -153,10 +153,16 @@ function curveChart(rows, games = 400) {
 }
 
 async function begin() {
-  const { bots } = told.comparison, { untrained, trained } = told.runs, both = untrained.result === "lost" && trained.result === "lost";
+  const { bots } = told.comparison, results = told.woods.map(({ seed, runs }) => {
+    const won = WHO.filter((who) => runs[who].result === "won");
+    return `on seed ${seed} ${won.length === 2 ? "both bots win" : won.length ? `only the ${won[0]} one wins` : `both bots lose, on floors ${runs.untrained.floors.length - 1} and ${runs.trained.floors.length - 1}`}`;
+  });
   byId("title").innerHTML = title();
-  byId("lead").textContent = `The same bot before and after training, in the same wood, seed ${told.seed}. It was fixed before anybody had seen it played${both ? ", and both lose in it. The trained one gets further" : ""}. One wood says little in a game of chance: on 200 other woods, training took the bot from ${bots.untrained.wins} wins to ${bots.trained.wins}.`;
-  byId("alike").textContent = told.alike ? `The first ${told.alike} picks of both are the same.` : "They differ from the first pick on.";
+  byId("lead").textContent = `The same bot before and after training, in the same wood: ${results.join(", and ")}. The seeds were fixed before anybody had seen them played. In a game of chance so few woods do not show which bot is better. On 200 other woods, training took the bot from ${bots.untrained.wins} wins to ${bots.trained.wins}.`;
+  // A fresh page for the other wood: each has two games to run.
+  byId("woods").hidden = told.woods.length < 2;
+  byId("woods").replaceChildren(...told.woods.map((other) => { const b = make("button", { type: "button", textContent: `Wood ${other.seed}` }); b.setAttribute("aria-pressed", String(other === chosen)); b.addEventListener("click", () => { if (other === chosen) return; location.hash = other.seed; location.reload(); }); return b; }));
+  byId("alike").textContent = chosen.alike ? `The first ${chosen.alike} picks of both are the same.` : "They differ from the first pick on.";
   byId("test").replaceChildren(...testBars(told.comparison)); byId("curve").replaceChildren(...curveChart(told.curve));
   const pair = new Pair();
   window.pair = pair;

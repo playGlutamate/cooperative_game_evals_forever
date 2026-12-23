@@ -169,10 +169,11 @@ run on its tasks yet.
 ![Two bots in the same wood. One falls on floor 17, the other reaches the Feller on floor 20 and falls there](docs/media/wickerwood_learning.webp)
 
 *Our bot before and after training, in one wood that was fixed before anybody had seen it played. Both lose here, the trained
-one three floors later. One wood says little: on 200 others, training took it from 55 wins to 170.*
+one three floors later. The command below also has a second wood, fixed in the same way, where both win. Two woods say
+little: on 200 others, training took the bot from 55 wins to 170.*
 
 ```bash
-uv run python -m core.cli replay wickerwood --learn    # the same two, floor by floor, and how the bot learned
+uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
 ```
 
 | Task | What the agent must do | |

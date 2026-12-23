@@ -22,7 +22,7 @@ from walk_page import POLICY, book, build_page, read_walk  # noqa: E402
 
 FILMS = WEB.parent / "films"
 TRAINING = WEB.parents[1] / "derived_tasks" / "build_the_walker" / "training"
-SEED = 4242
+SEEDS = (4242, 4243)  # both fixed before anybody had seen them played
 CURVE_SEEDS = (900_000, 900_399)  # as in `train.py`
 WHO = ("untrained", "trained")
 
@@ -79,15 +79,22 @@ def alike(first: Json, second: Json) -> int:
     return count
 
 
-def build_learn_page(films: dict[str, bytes], seed: int, curve: list[Json], comparison: Json) -> str:
+def wood_of(films: dict[str, bytes], seed: int) -> Json:
     walks = {who: read_walk(films[who]) for who in WHO}
     if walks["untrained"]["views"][0] != walks["trained"]["views"][0]:
         raise ValueError("both runs must begin in the same wood")
-    told = {
+    return {
         "seed": seed,
         "runs": {who: story_of(walk) for who, walk in walks.items()},
         "alike": alike(*walks.values()),
         "last_floor": walks["trained"]["views"][0]["floors"],
+    }
+
+
+def build_learn_page(woods: dict[int, dict[str, bytes]], curve: list[Json], comparison: Json) -> str:
+    """`woods` has both films for each seed. The page opens with the first."""
+    told = {
+        "woods": [wood_of(films, seed) for seed, films in woods.items()],
         "curve": [{"round": row["round"], "wins": row["won_of_400"]} for row in curve],
         "curve_seeds": CURVE_SEEDS,
         "comparison": comparison,
@@ -95,9 +102,10 @@ def build_learn_page(films: dict[str, bytes], seed: int, curve: list[Json], comp
     parts = [
         '<script type="application/json" id="told">' + json.dumps(told).replace("<", "\\u003c") + "</script>"
     ]
-    for who in WHO:
-        inside = base64.b64encode(build_page(films[who], embedded=True).encode()).decode()
-        parts.append(f'<script type="text/plain" id="page-{who}">{inside}</script>')
+    for seed, films in woods.items():
+        for who in WHO:
+            inside = base64.b64encode(build_page(films[who], embedded=True).encode()).decode()
+            parts.append(f'<script type="text/plain" id="page-{seed}-{who}">{inside}</script>')
 
     def read(name: str) -> str:
         return (WEB / name).read_text(encoding="utf-8")
@@ -116,8 +124,8 @@ def numbers() -> tuple[list[Json], Json]:
 
 
 def recorded_page() -> str:
-    films = {who: (FILMS / f"seed{SEED}_{who}.json.gz").read_bytes() for who in WHO}
-    return build_learn_page(films, SEED, *numbers())
+    woods = {seed: {who: (FILMS / f"seed{seed}_{who}.json.gz").read_bytes() for who in WHO} for seed in SEEDS}
+    return build_learn_page(woods, *numbers())
 
 
 def main() -> None:
@@ -130,7 +138,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, required=True, help="the seed of the wood, which no film tells")
     args = parser.parse_args()
     films = {who: getattr(args, who).read_bytes() for who in WHO}
-    args.page.write_text(build_learn_page(films, args.seed, *numbers()), encoding="utf-8")
+    args.page.write_text(build_learn_page({args.seed: films}, *numbers()), encoding="utf-8")
     print(f"wrote {args.page}")
 
 
