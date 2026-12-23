@@ -24,7 +24,7 @@ from core import seal, tasks
 from core.errors import UsageError, suggest
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
-from core.submissions import SUBMISSION, contents, is_as_packed
+from core.submissions import SUBMISSION, TOO_LARGE, contents, is_as_packed
 from core.tasks import Task
 from interfaces import (
     CLAUDE_HARNESS,
@@ -46,6 +46,11 @@ ENVIRONMENT_ID = re.compile(r"[\w-]+/[\w-]+")
 RUN_STATUSES: tuple[str, ...] = get_args(RunStatus.__value__)
 # How the detail of a check starts when this machine cannot run the game. It says nothing about the rollout.
 NOT_PLAYED = "NOT PLAYED BACK"
+SKIPPED = "SKIPPED"
+PLAYBACK = "replay plays back identically"
+# These were posted before attempts kept what the agent handed in, so nobody can grade them again. Each
+# has the hash of its folder instead, which must never change, and no attempt is ever added.
+FIRST_ATTEMPTS = Path(__file__).with_name("first_attempts.txt")
 # What reading a hand-edited or damaged JSON file can raise.
 BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError)
 
@@ -389,19 +394,24 @@ def check_replay(file: Path, environment_id: str) -> list[Check]:
     checks = [
         Check("replay environment matches", replay.environment == environment_id, replay.environment),
     ]
-    name = "replay plays back identically"
     directory = environment_directory(environment_id)
     if replay.meta.get("resimulate") is False:
-        return [*checks, Check(name, passed=True, detail="SKIPPED: the replay sets meta.resimulate = false")]
+        return [
+            *checks,
+            Check(PLAYBACK, passed=True, detail=f"{SKIPPED}: the replay sets meta.resimulate = false"),
+        ]
     if not (directory / "environment.toml").is_file():
-        return [*checks, Check(name, passed=True, detail="SKIPPED: this environment cannot be loaded here")]
+        return [
+            *checks,
+            Check(PLAYBACK, passed=True, detail=f"{SKIPPED}: this environment cannot be loaded here"),
+        ]
     try:
         problem = resimulate(load_environment(directory), replay)
     except UnavailableError as error:
-        return [*checks, Check(name, passed=False, detail=f"{NOT_PLAYED}: {error}")]
+        return [*checks, Check(PLAYBACK, passed=False, detail=f"{NOT_PLAYED}: {error}")]
     except BAD_DATA as error:
         problem = f"playback stopped with {error!r}"
-    return [*checks, Check(name, problem is None, problem or f"{len(replay.steps)} steps")]
+    return [*checks, Check(PLAYBACK, problem is None, problem or f"{len(replay.steps)} steps")]
 
 
 def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Check:
@@ -417,6 +427,27 @@ def check_outcome(replay: Replay, verdict: Verdict, *, competitive: bool) -> Che
         fits, claim = won, "passed"
     detail = "" if fits else f"the verdict says {claim}, but the replay ends as {replay.outcome.value}"
     return Check("verdict agrees with the replay", fits, detail)
+
+
+def check_submission(folder: Path, task: Task) -> Check:
+    """Whether what the agent handed in is here, or a good reason why not."""
+    lines = (line.split() for line in FIRST_ATTEMPTS.read_text(encoding="utf-8").splitlines())
+    first = {path: digest for digest, path in lines}
+    if known := first.get(_relative(folder)):
+        same = tasks.folder_hash(folder) == known
+        detail = (
+            "" if same else f"it is one of the first attempts, in core/{FIRST_ATTEMPTS.name}. Undo the change"
+        )
+        return Check("the attempt is as it was posted", same, detail)
+    name = "what the agent handed in is here"
+    if (folder / SUBMISSION).is_file():
+        return Check(name, passed=True)
+    if not (folder / TOO_LARGE).is_file():
+        return Check(name, passed=False, detail=f"{SUBMISSION} is missing. `run` made it: post that too")
+    if task.kind == "session":
+        # That is a log of moves, and no agent can say so much.
+        return Check(name, passed=False, detail=f"{TOO_LARGE} is only for tasks where agents make files")
+    return Check(name, passed=True, detail=f"{TOO_LARGE} stands in for it")
 
 
 def check_rollout(folder: Path, task: Task) -> list[Check]:
@@ -443,6 +474,7 @@ def check_rollout(folder: Path, task: Task) -> list[Check]:
             f"ran against v{record.task_version}, now v{task.version}",
         ),
     ]
+    checks.append(check_submission(folder, task))
     now = task.environment_version()
     checks.append(
         Check(
@@ -490,6 +522,10 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
                 _relative(root),
                 [Check("files are in <model>/<run_id>/", passed=False, detail=", ".join(strays))],
             )
+        above = [p for p in root.parents if tasks.ENVIRONMENTS in p.parents]
+        if links := [_relative(p) for p in (*above, root, *sorted(root.rglob("*"))) if p.is_symlink()]:
+            # Git names a link and not what is behind it, so a pull request could post an attempt unseen.
+            yield _relative(root), [Check("there are no links", passed=False, detail=", ".join(links))]
         try:
             task = tasks.load_task(root.parent)
         except BAD_DATA as error:
@@ -505,10 +541,14 @@ def validate() -> Iterator[tuple[str, list[Check]]]:
 
 def cmd_validate(args: argparse.Namespace) -> bool:
     """Fails also when a game could not run, because a check that did not happen must not look like one."""
-    total = failed = 0
+    total = failed = played = skipped = 0
     not_played: Counter[str] = Counter()
     for name, checks in validate():
         total += 1
+        for check in checks:
+            if check.name == PLAYBACK and not check.detail.startswith(NOT_PLAYED):
+                skipped += check.detail.startswith(SKIPPED)
+                played += not check.detail.startswith(SKIPPED)
         waiting = [c for c in checks if c.detail.startswith(NOT_PLAYED)]
         if waiting and not args.all:
             not_played[Path(name).parts[3]] += 1
@@ -519,7 +559,9 @@ def cmd_validate(args: argparse.Namespace) -> bool:
             print(name)
         for item in shown:
             print(f"  {'ok  ' if item.passed else 'FAIL'} {item.name} {item.detail}".rstrip())
-    print(f"{total} checked, {failed} failed")
+    print(f"{total} checked, {failed} failed. {played} replays were played again, move by move")
+    if skipped:
+        print(f"{skipped} replays cannot be played again, so their moves were not compared")
     for game, count in not_played.items():
         print(f"{count} replays of {game} were not played back: this machine cannot run that game yet.")
     if not_played:

@@ -19,6 +19,7 @@ from core import (
     listing,
     outside,
     play,
+    records,
     replay,
     results,
     rollouts,
@@ -28,11 +29,12 @@ from core import (
     tasks,
     training,
 )
-from core.affected import affected, changed_files
+from core.affected import affected, changed_attempts, changed_files
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
 from core.runner import check, describe_outcome, differences, finish_rollout, record_rollout, regrade
+from core.submissions import SUBMISSION
 from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check
 
@@ -42,6 +44,7 @@ START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} play      play that game yourself
   {doctor.CLI} list      every task, and what each one needs
   {doctor.CLI} gallery   see every game and start it from one page
+  {doctor.CLI} record    beat a record, yourself or with your own agent
 """
 
 
@@ -142,7 +145,49 @@ def cmd_run(args: argparse.Namespace) -> bool:
         return all(list(pool.map(one, chosen)))
 
 
+def _ask_to_look(folder: Path, why: str) -> None:
+    """On GitHub, shown on the pull request itself, because nobody opens the log of a job that passed."""
+    text = f"{folder.parent.name}/{folder.name}: {why}"
+    if os.environ.get("GITHUB_ACTIONS"):
+        for letter in "%\r\n":
+            text = text.replace(letter, f"%{ord(letter):02X}")
+        print(f"::warning::{text}")
+    else:
+        print(f"look {text}")
+
+
+def _grade_changed(since: str) -> bool:
+    """Whether the graders confirm every posted attempt that changed since then."""
+    folders = changed_attempts(changed_files(since))
+    kept = [folder for folder in folders if (folder / SUBMISSION).is_file()]
+    print(f"{len(folders)} posted attempts changed, and {len(kept)} of them can be graded again")
+    if kept:
+        doctor.require("check")
+    refused = 0
+    for folder in folders:
+        if folder not in kept:
+            _ask_to_look(folder, "it cannot be graded again, because what the agent handed in is not here")
+            continue
+        found = differences(folder)
+        # A grader that runs the agent's program can differ from one time to the next, so a person must look.
+        varies = find_task(rollouts.load_record(folder).task).kind == "workspace"
+        word = "ok  " if not found else "look" if varies else "FAIL"
+        print(f"{word} {folder.parent.name}/{folder.name}")
+        for line in found:
+            print(f"     {line}")
+        if word == "look":
+            _ask_to_look(folder, f"the grader disagrees with the record: {found[0]}")
+        refused += word == "FAIL"
+    return not refused
+
+
 def cmd_regrade(args: argparse.Namespace) -> bool:
+    if args.changed_since:
+        if args.run_folder or not args.compare:
+            raise UsageError("--changed-since goes with --compare, and without a folder")
+        return _grade_changed(args.changed_since)
+    if not args.run_folder:
+        raise UsageError("which run? Give its folder")
     if args.compare:
         posted = next(
             (f for f in (args.run_folder, args.run_folder / "rollout") if (f / "rollout.json").is_file()),
@@ -253,11 +298,18 @@ def main() -> int:
     scaffold.add_commands(commands)
 
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
-    regrading.add_argument("run_folder", type=Path, help="a folder in runs/, or with --compare a posted one")
+    regrading.add_argument(
+        "run_folder", type=Path, nargs="?", help="a folder in runs/, or with --compare a posted one"
+    )
     regrading.add_argument(
         "--compare",
         action="store_true",
         help="change nothing, and say where the record claims something else",
+    )
+    regrading.add_argument(
+        "--changed-since",
+        metavar="COMMIT",
+        help="with --compare: every posted attempt that changed since then, for example `main`",
     )
     regrading.set_defaults(run=cmd_regrade)
 
@@ -266,6 +318,7 @@ def main() -> int:
     charting.add_argument("--model", action="append", required=True, help="once per model, at most three")
     charting.set_defaults(run=cmd_chart)
 
+    records.add_commands(commands)
     replay.add_commands(commands)
     cards.add_commands(commands)
     rollouts.add_commands(commands)
