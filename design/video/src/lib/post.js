@@ -1,8 +1,8 @@
-// Film-wide finishing, in one WebGL pass over the finished 2D frame: bloom, chromatic aberration, shake, cut
-// transitions, vignette and grain. Everything is a function of film time. Away from a hit each pixel maps to
+// Film-wide finishing, in one WebGL pass over the finished 2D frame: a soft push through each cut and a trace of
+// grain. Bloom, shake and colour split are switched off: the look is calm and bright. Everything is a function of film time. Away from a hit each pixel maps to
 // itself, so small text stays sharp.
 import { HEIGHT, WIDTH } from "../timeline.js";
-import { noise, ramp } from "./ease.js";
+import { ramp } from "./ease.js";
 
 const CUT_IN = 0.08;
 const CUT_OUT = 0.12;
@@ -68,8 +68,6 @@ void main() {
   }
   c += (texture(near, p).rgb * 0.45 + texture(far, p).rgb * 0.75) * bloom * (1.0 - c);
   c += flash * vec3(1.0, 0.86, 0.72);
-  vec2 v = uv - 0.5;
-  c *= 1.0 - 0.34 * smoothstep(0.42, 0.86, length(v * vec2(1.12, 1.0)));
   c += (hash(gl_FragCoord.xy + seed) - 0.5) * grain;
   color = vec4(c, 1.0);
 }`;
@@ -83,42 +81,28 @@ function schedule(scenes, extra) {
 /** The effect settings at one moment. Kept apart from the drawing so it can be read and tested on its own. */
 export function settings(time, hits, scenes) {
   let kick = 0;
-  let glow = 0;
-  let x = 0;
-  let y = 0;
   for (const hit of hits) {
     const dt = time - hit.time;
     if (dt < -1e-6 || dt > MAX_HITS) continue;
     const fade = hit.power * Math.exp(-dt / 0.075) * (1 - dt / MAX_HITS);
-    glow += hit.power * Math.exp(-dt / 0.14) * (1 - dt / MAX_HITS);
-    if (hit.power < 0.3) continue;
-    kick += fade;
-    const angle = noise(hit.time) * Math.PI * 2;
-    const swing = fade * 16 * Math.cos(dt * 88);
-    x += Math.cos(angle) * swing;
-    y += Math.sin(angle + dt * 21) * swing;
+    if (hit.power >= 0.3) kick += fade;
   }
   let smear = 0;
-  let index = 0;
-  let side = 1;
   for (let i = 1; i < scenes.length; i++) {
     const dt = time - scenes[i].start;
     if (dt < -CUT_IN || dt > CUT_OUT) continue;
-    index = i;
-    side = dt < -1e-6 ? 1 : -1;
     smear = dt < -1e-6 ? ramp(dt, -CUT_IN, 0) ** 2 : (1 - ramp(dt, 0, CUT_OUT)) ** 2;
   }
-  const whips = index % 2 === 0;
-  if (kick < 0.02) kick = x = y = 0;
+  if (kick < 0.02) kick = 0;
   return {
-    shake: [Math.round(x) / WIDTH, Math.round(y) / HEIGHT],
-    punch: 1 + 0.022 * Math.min(kick, 1.4) + (whips ? 0 : 0.16 * smear),
-    zoom: whips ? 0 : 0.3 * smear,
-    whip: [whips ? 0.22 * smear * (index % 4 ? side : -side) : 0, 0],
-    split: 0.005 * Math.min(kick, 1.4) + 0.004 * smear,
-    bloom: 0.3 + 0.4 * Math.min(glow, 1.2),
-    flash: side < 0 ? 0.1 * smear : 0,
-    grain: 0.02,
+    shake: [0, 0],
+    punch: 1 + 0.006 * Math.min(kick, 1.4),
+    zoom: 0.05 * smear,
+    whip: [0, 0],
+    split: 0,
+    bloom: 0,
+    flash: 0,
+    grain: 0.012, // Just enough to keep the gradient from banding.
     seed: Math.floor(time * 30 + 1e-6) % 997,
   };
 }

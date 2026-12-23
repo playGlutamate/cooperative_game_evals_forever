@@ -1,8 +1,9 @@
 // The "Cooperative Game Evals Forever" logo: an endless track that the four carrots and the three sheep run round,
 // over the name. It is type, shapes and the game's own sprites, all drawn in code.
 import { drawCarrot, drawSheep } from "./actors.js";
-import { clamp, inOut, out, ramp } from "./ease.js";
-import { COLOR, FONT } from "./theme.js";
+import { inOut, ramp } from "./ease.js";
+import { COLOR } from "./theme.js";
+import { measure, say } from "./type.js";
 
 export const LOGO = { width: 1200, height: 1000 };
 const LOOP = { rx: 470, ry: 245 };
@@ -35,7 +36,7 @@ export function drawLoop(ctx, { sprites, spin = 0, built = 1, width = 74, size =
   paint.addColorStop(1, COLOR.players[3]);
   const strand = (from, to, cap) => {
     ctx.lineCap = cap;
-    for (const [style, extra] of [[COLOR.ink, 26], [paint, 0]]) {
+    for (const [style, extra] of [[paint, 0]]) {
       trace(ctx, from, to, rx, ry);
       ctx.strokeStyle = style;
       ctx.lineWidth = width + extra * (width / 74);
@@ -70,27 +71,6 @@ export function drawLoop(ctx, { sprites, spin = 0, built = 1, width = 74, size =
   ctx.restore();
 }
 
-/** Bungee text scaled to `width`, with a hard drop so it stands off the page. Returns its cap height. */
-export function slab(ctx, text, x, y, width, { fill = COLOR.paper, drop = 0.07, side = "#3a1206", outline = COLOR.ink, align = "center" } = {}) {
-  ctx.save();
-  ctx.font = `100px "${FONT.display}"`;
-  const size = (100 * width) / ctx.measureText(text).width;
-  ctx.font = `${size}px "${FONT.display}"`;
-  ctx.textAlign = align;
-  ctx.lineJoin = "round";
-  const depth = size * drop;
-  ctx.lineWidth = size * 0.12;
-  ctx.strokeStyle = outline;
-  ctx.strokeText(text, x, y + depth);
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = side;
-  for (let d = depth; d > 0; d -= 2) ctx.fillText(text, x, y + d);
-  ctx.fillStyle = fill;
-  ctx.fillText(text, x, y);
-  ctx.restore();
-  return size * 0.72;
-}
-
 /**
  * Draw the logo centred on `x, y`. At scale 1 it is about LOGO.width by LOGO.height.
  * `progress` 0..1 builds it: the name rises in line by line while the track draws itself. 1 is the finished logo.
@@ -104,19 +84,23 @@ export function drawLogo(ctx, { x, y, scale = 1, progress = 1, sprites, spin = 0
   ctx.translate(0, -210);
   drawLoop(ctx, { sprites, spin, built: inOut(ramp(progress, 0, 1)) });
   ctx.restore();
-  const lines = [
-    ["COOPERATIVE", 130, 760, COLOR.paper, "#4a4c58"],
-    ["GAME EVALS", 284, 1080, COLOR.paper, "#4a4c58"],
-    ["FOREVER", 420, 720, COLOR.hot, "#7d1f04"],
-  ];
-  lines.forEach(([text, baseline, width, fill, side], i) => {
-    const k = out(ramp(progress, i * 0.12, i * 0.12 + 0.4));
-    if (k <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = clamp(k * 2);
-    ctx.translate(0, baseline + 46 * (1 - k));
-    slab(ctx, text, 0, 0, width, { fill, side });
-    ctx.restore();
-  });
+  say(ctx, progress * 0.9 - 0.1, ["Cooperative Game Evals", "*Forever*"], { x: 0, y: 250, size: 118 });
   ctx.restore();
+}
+
+/** The logo as one line for a corner: the loop, then the name. `x, y` is its left end and its middle. */
+export function drawLockup(ctx, { x, y, height = 64, spin = 0.03 }) {
+  ctx.save();
+  ctx.translate(x + height * 0.95, y);
+  ctx.scale(height / 490, height / 490);
+  drawLoop(ctx, { spin, width: 96 });
+  ctx.restore();
+  say(ctx, 9, ["Cooperative Game Evals *Forever*"], { x: x + height * 2.15, y: y + height * 0.2, size: height * 0.56, align: "left" });
+}
+
+/** Stand-in for the old block lettering, so scenes not yet moved to `say` still load. Delete it with its last caller. */
+export function slab(ctx, text, x, y, width, { fill = COLOR.ink, align = "center" } = {}) {
+  const size = (100 * width) / measure(ctx, text, 100);
+  say(ctx, 9, [text], { x, y, size, align, color: fill === COLOR.paper ? COLOR.ink : fill });
+  return size * 0.72;
 }
