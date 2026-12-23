@@ -111,6 +111,29 @@ The light from the heartroot to the worm, the rocky underside, the faint light a
 blades of grass, the flowers that open after the bloom, the scarf and all particles are added by the player. They are
 not in the film and mean nothing in the game.
 
+## The film
+
+A run is one JSON file, so the player needs no rules and no world generation:
+
+```jsonc
+{
+  "schema": "deeproot-film/1",
+  "seed": 7,
+  "size": [64, 48, 64],                 // x, y (up), z
+  "palette": ["air", "dirt", "grass"],  // block names; index = id
+  "blocks": [[0, 5120], [1, 300]],      // start world, run-length [id, count], order: y, then z, then x fastest
+  "frames": [{
+    "step": 0, "day": 0.25,             // day: 0 midnight, 0.5 noon
+    "player": {"pos": [x, y, z], "yaw": 0, "pitch": 0, "health": 20, "food": 20, "held": "wood_axe", "act": "mine"},
+    "mobs": [{"id": 3, "kind": "husk", "pos": [x, y, z], "yaw": 0, "health": 8, "act": "walk"}],
+    "set": [[x, y, z, id]],             // blocks changed since the frame before
+    "inventory": {"log": 3},            // only when it changed
+    "events": [{"kind": "milestone", "name": "wood"}]
+  }],
+  "result": {"status": "won", "steps": 5120, "milestones": ["wood"]}
+}
+```
+
 ## Files
 
 - `synthetic_film.py`: writes the scripted film. Its `"synthetic": true` puts a badge on the page, which stays visible.
