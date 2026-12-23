@@ -44,6 +44,12 @@ def test_the_trainer_of_the_game_gets_the_folder_and_the_options(game, tmp_path)
     assert told == ["--out", str(folder), "--seed", "7", "--rounds", "3", "--quick"]
 
 
+def test_afterwards_signals_mean_what_they_did_before(game, tmp_path):
+    before = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
+    run("counter", "--out", tmp_path / "bot")
+    assert (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)) == before
+
+
 def test_a_trainer_that_fails_is_not_a_success(game, tmp_path):
     assert not run("counter", "--new", "--out", tmp_path / "bot")
 
