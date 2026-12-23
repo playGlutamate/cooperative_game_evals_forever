@@ -10,6 +10,7 @@ from carrot_count_sheep.engine import parse_level
 from carrot_count_sheep.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION, CarrotCountSheepEnv
 
 from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict
+from interfaces.serialization import JsonObject
 
 JUDGE = Path(__file__).resolve().parent / "judge"
 PASS_MOVES, FULL_MARKS_MOVES = 300, 600
@@ -37,14 +38,26 @@ def solve(level: Path, judge: Path = JUDGE) -> tuple[str, int, str]:
     return answer.get("solution", ""), answer.get("positions", 0), answer.get("problem", "")
 
 
+def comment(before: JsonObject, after: JsonObject, moves: int) -> str:
+    """What a viewer should know at this moment. The agent made the level, but these are not its moves."""
+    if after["moves"] == 1:
+        return f"The judge plays the shortest win of the agent's level: {moves} moves."
+    if len(after["penned"]) > len(before["penned"]):
+        return f"Sheep {after['penned'][-1]} goes into the pen after {after['moves']} moves."
+    if len(after["sheep"]) < len(before["sheep"]):
+        return "Two sheep merge."
+    return ""
+
+
 def play(level: Path, solution: str) -> Replay:
     env = CarrotCountSheepEnv(level)
     initial = env.view()
     steps = []
     for letter in solution:
-        action = Action(MOVES[letter])
+        action, before = Action(MOVES[letter]), env.view()
         env.step(action)
-        steps.append(ReplayStep(action, env.view()))
+        after = env.view()
+        steps.append(ReplayStep(action, after, comment(before, after, len(solution))))
     return Replay(ENVIRONMENT_ID, ENVIRONMENT_VERSION, initial, tuple(steps), env.status())
 
 
