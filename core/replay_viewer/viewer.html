@@ -120,6 +120,7 @@ const { replay, record, seats, artwork, names } = JSON.parse(document.getElement
 const $ = (id) => document.getElementById(id);
 const TILE = 96;
 const IDLE_FRAME_MS = 300;
+const HOLD = 0.6;  // the part of a step in which a click shows on the board as it was when the agent clicked
 const READING = { least: 700, perLetter: 14, most: 3200 };  // extra ms at 1x, for a step with a message
 const ARROWS = { up: "↑", down: "↓", left: "←", right: "→" };
 const COLOURS = ["#a9a4bd", "#5a8cff", "#ff69b4", "#be6eff", "#2fb479", "#d9b400"];
@@ -134,6 +135,7 @@ const winner = record?.verdict.winner ?? null;
 const outcome = winner === null ? replay.outcome : `won by ${seats[winner] ?? `player ${winner + 1}`}`;
 let at = 0;
 let timer = null;
+let until = 0;  // when the board may show what the click did
 
 // `loadSprites(baseUrl)` asks for files below baseUrl. This page has no server, so answer from inlined copies.
 function serveInlineAssets(assets) {
@@ -247,7 +249,7 @@ function logEntry({ action, message }, step) {
   item.dataset.step = step;
   button.tabIndex = -1;  // the slider reaches every step from the keyboard
   if (message && shared) button.append(named(action.player), " ");
-  const move = element("span", !message && shared ? "who" : "", name);
+  const move = element("span", !message && shared ? "who" : "", byMouse ? `${step}. ${name}` : name);
   move.style.setProperty("--player", colour(action.player));
   button.append(...(message ? [element("small", "", `${step}. ${name} ${extra}`), element("span", "text", message)] : [move]));
   if (!message && extra) button.append(element("small", "", ` ${extra}`));
@@ -310,7 +312,10 @@ function show(step) {
   if (timer === null) $("play").textContent = at === replay.steps.length ? "Watch again" : "Play";
   mark();
   caption();
+  const hold = clicked(at) && !idle(at) ? HOLD * Math.min(1000, Number($("speed").value)) : 0;
+  until = performance.now() + hold;
   draw(at, frameNow());
+  if (hold) setTimeout(() => draw(at, frameNow()), hold + 5);
 }
 
 function pause() {
@@ -456,7 +461,7 @@ describe();
 show(0);
 try {
   const paint = await (artwork.module ? liveArtist(artwork) : frameArtist(artwork));
-  draw = (step, ...how) => { paint(step, ...how); ring(step); };
+  draw = (step, ...how) => { paint(performance.now() < until ? step - 1 : step, ...how); ring(step); };
   show(at);
   if (artwork.module) setInterval(() => draw(at, frameNow()), IDLE_FRAME_MS);
 } catch (error) {

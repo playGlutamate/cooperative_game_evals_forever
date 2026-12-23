@@ -18,7 +18,7 @@ step = 17
 [[pick]]
 run = "20261223T055730Z-play_visual-claude-haiku-5-5"
 title = "One tile from the rule"
-words = "The same task. One click, beside the bug, moves it. The agent then tries the bug itself, a tile too far and a diagonal, and stops after 25 of its 200 clicks."
+words = "The same task. The rule: click a tile right beside the bug, and it steps there. One click does that by luck. Then the agent tries the bug itself, two tiles away and a diagonal, and stops after 25 of its 200 clicks."
 step = 17
 
 [[pick]]

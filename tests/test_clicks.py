@@ -88,6 +88,13 @@ def test_the_ring_is_where_the_click_was_and_buttons_have_none():
     assert clicks.ring(blank, [95, 816], "undo", 8) == blank
 
 
+def test_a_gif_shows_a_click_that_worked_before_what_it_did():
+    [attempt] = [a for a in load_catalog().rollouts if "play_visual-claude-haiku" in a.record.run_id]
+    recorded, _ = replay.open_replay(attempt.path)
+    with Image.open(io.BytesIO(replay.build_gif(recorded))) as image:
+        assert image.n_frames == 1 + 25 + 1
+
+
 def test_our_mouse_replays_show_as_many_clicks_as_the_grader_counted():
     played = [a for a in load_catalog().rollouts if a.record.task.endswith("/play_visual")]
     assert played

@@ -32,6 +32,10 @@ def with_every_click(replay: Replay, log: Path) -> Replay:
     return replace(replay, steps=steps)
 
 
+def did_something(step: ReplayStep) -> bool:
+    return "click" in step.action.args and not step.action.name.endswith(NOTHING)
+
+
 def ring(png: bytes, place: list[int], name: str, columns: int) -> bytes:
     """A ring where the agent clicked: gold if that did something, broken and white if not.
 

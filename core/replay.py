@@ -112,13 +112,19 @@ def render_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes
         yield environment.render_png()
 
 
+def _ringed(replay: Replay, step: int, png: bytes) -> bytes:
+    """The picture with a ring where the agent clicked in this step. The page draws its own rings."""
+    action = replay.steps[step - 1].action if step else None
+    tiles = replay.initial_state.get("grid")
+    if action is None or "click" not in action.args or not tiles:
+        return png
+    return clicks.ring(png, action.args["click"], action.name, len(tiles[0]))
+
+
 def shown_states(replay: Replay, frames: Sequence[Path] = ()) -> Iterator[bytes]:
-    """The same pictures, with a ring where the agent clicked. The page draws its own rings."""
-    places = [None, *(step.action.args.get("click") for step in replay.steps)]
-    names = ["", *(step.action.name for step in replay.steps)]
-    for png, place, name in zip(render_states(replay, frames), places, names, strict=True):
-        tiles = replay.initial_state.get("grid")
-        yield clicks.ring(png, place, name, len(tiles[0])) if place and tiles else png
+    """A PNG of every state, with a ring where the agent clicked."""
+    for step, png in enumerate(render_states(replay, frames)):
+        yield _ringed(replay, step, png)
 
 
 def seat_labels(replay: Replay, record: RolloutRecord | None) -> list[str]:
@@ -239,10 +245,15 @@ def build_gif(
         frames.append(picture.quantize(colors=128, dither=Image.Dither.NONE))
         durations.append(duration)
 
-    for index, png in enumerate(shown_states(replay, saved)):
+    before = b""
+    for index, png in enumerate(render_states(replay, saved)):
+        if index and clicks.did_something(replay.steps[index - 1]):
+            # First the board as it was, or the ring would seem to be around what moved there.
+            add(_ringed(replay, index, before), STEP_MS)
+        before = png
         for clip in clip_frames(saved[index]) if saved else ():
             add(clip.read_bytes(), CLIP_MS)
-        add(png, STEP_MS)
+        add(_ringed(replay, index, png), STEP_MS)
     durations[-1] = LAST_STEP_MS
     out = io.BytesIO()
     frames[0].save(
