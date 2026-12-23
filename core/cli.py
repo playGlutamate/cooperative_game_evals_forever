@@ -12,6 +12,7 @@ from pathlib import Path
 from socketserver import TCPServer
 
 from core import (
+    cards,
     chart,
     doctor,
     gallery,
@@ -88,7 +89,8 @@ def cmd_check(args: argparse.Namespace) -> bool:
         ]
 
     ok = True
-    chosen = _select(args.task)
+    left_out = {find_task(name).id for name in args.without}
+    chosen = [task for task in _select(args.task) if task.id not in left_out]
     doctor.require("check")
     _say("Building and running containers. The first time can take several minutes.")
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
@@ -181,6 +183,9 @@ def main() -> int:
     )
     checking.add_argument("task", help="a task, a benchmark or `all`")
     checking.add_argument("--parallel", type=int, default=1, help="tasks at the same time; each uses one CPU")
+    checking.add_argument(
+        "--without", action="append", default=[], metavar="TASK", help="leave this task out"
+    )
     checking.set_defaults(run=cmd_check)
 
     run = commands.add_parser("run", help="have a model attempt a task")
@@ -215,6 +220,7 @@ def main() -> int:
     charting.set_defaults(run=cmd_chart)
 
     replay.add_commands(commands)
+    cards.add_commands(commands)
     rollouts.add_commands(commands)
 
     args = parser.parse_args()

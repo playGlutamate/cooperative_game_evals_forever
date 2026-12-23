@@ -61,7 +61,7 @@ Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
 <tr>
 <td width="50%" valign="top">
 <img src="docs/media/mouse_only.gif" width="100%" alt="Claude Opus 5.6 wins Carrot Count Sheep from screenshots, with only a mouse">
-<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">7 evals</a>
+<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">8 evals</a>
 <br>A sheep-pushing puzzle. Agents win it without the rules, by mouse alone, or as a team of four. Then they add a new
 mechanic to it.
 </td>
@@ -87,7 +87,13 @@ in a fight, or write a program that does.
 </td>
 </tr>
 <tr>
-<td colspan="2" align="center">
+<td width="50%" valign="top">
+<img src="docs/media/hush.webp" width="100%" alt="A small submarine slips past a long red sea beast in a dark cave, while its crew talks">
+<br><b><a href="playtest_environments/pl/playglutamate/hush/environment/README.md">HUSH</a></b> · <a href="docs/results.md#hush">1 eval</a>
+<br>Four agents crew one submarine past a beast that hunts by sound. Each sees a different screen, so they have to talk.
+Above is a scripted crew: no model has tried it yet.
+</td>
+<td width="50%" align="center">
 <b><a href="docs/first-game.md">Your game here</a></b>
 <br>One level is enough.
 </td>
@@ -119,8 +125,9 @@ project began as a prompt: read it in the [constitution](CONSTITUTION.md).
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-One attempt per model on every task run so far, so this shows that the tasks work, not how the models rank. Every attempt is here with
-its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
+One attempt per model on every task run so far, Opus at high effort and Haiku at its default. So this shows that the tasks
+work, not how the models rank. Every attempt is here with its full log, wins and failures alike:
+[what each task asks, and how each attempt went](docs/results.md), and [how to use the data in research](docs/research.md).
 
 ```bash
 uv run python -m core.cli list                                          # every task: how long, what it needs, who tried it
