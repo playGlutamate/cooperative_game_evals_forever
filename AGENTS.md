@@ -28,6 +28,7 @@ https://docs.astral.sh/uv/ first.
 | Choose a task, or know whether one works | Step 5 |
 | Have a model attempt a task | Step 6 |
 | Have Codex or another agent attempt a task | [docs/models.md](docs/models.md), "Bring your own agent" |
+| Write a bot for a game | [docs/first-bot.md](docs/first-bot.md), seven small steps. No Docker, key or account |
 | Change or add something | Step 7 |
 
 ## 3. Watch a recorded game (no Docker, key or account)
@@ -38,6 +39,9 @@ uv run python -m core.cli replay --gif four_carrots.local.gif
 
 Success: the last line is `wrote four_carrots.local.gif`. Show that file to the person. Without `--gif`, the command opens
 a page in the browser and **keeps running until it is stopped**, so start it in the background.
+
+`uv run python -m core.cli gallery` opens one page with every game, to watch and play them. It also **keeps running until it
+is stopped**.
 
 To watch another one, give a task name, and part of a model name if you like:
 `uv run python -m core.cli replay play_visual --model haiku --gif visual.local.gif`
