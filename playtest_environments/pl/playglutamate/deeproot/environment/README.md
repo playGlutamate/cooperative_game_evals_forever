@@ -25,6 +25,7 @@ worlds included, and about 40,000 observations a second. A bot's own thinking co
 The recorded actions lie beside it, and a test plays them again and compares the film.
 
 `films/seed4242_checkpoint*.actions.json` are the untrained, an early and the shipped checkpoint on one world, which
-was chosen before anyone had seen it played. Turn one into a film with `replay FILE --seed 4242 --film film.json`.
+was chosen before anyone had seen it played. `films/seed4242_hand_fight.actions.json` is the untrained bot with the
+hand-written fight on the same world. Turn one into a film with `replay FILE --seed 4242 --film film.json`.
 
 Code is Apache-2.0.
