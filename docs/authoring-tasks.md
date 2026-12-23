@@ -147,15 +147,16 @@ affect. CI does the same for a pull request, and checks all tasks once it is on 
 
 ## Give people something to beat
 
-A task with a number that can always get better, such as moves, frames or a distance, can keep records. The gallery and
-the site then show the best one, with a way to beat it. Add three things:
+A task with a number that can always get better, such as moves, frames or a distance, can keep a board of records. The
+gallery and the site then show the best entry, and `core.cli record` leads people through beating it. Add:
 
-- `records/`, with one file for each entry: `<number>_<GitHub name>.<ending>`, such as `0341_ada.txt`;
-- `records/about.toml`, which says what the number counts and whether more or less is better. Copy
-  [this one](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/records/about.toml);
+- `record.toml` beside `task/`, which names the program that measures a file, and says what the number counts. Copy
+  [this one](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/record.toml). List your own
+  search programs under `programs`, so that nobody takes them for people;
+- `records/`, with at least one entry: `<number>_<GitHub name>.<ending>`, such as `0341_ada.txt`;
 - a section called "Beat the record" in the task's README, and a test that measures every entry again.
 
-List your own search programs under `programs`, so that nobody takes them for people.
+See [records.md](records.md) for what a person then sees.
 
 ## After it is released
 

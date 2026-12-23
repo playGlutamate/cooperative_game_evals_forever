@@ -280,30 +280,32 @@ def _use(task: Task, source: str) -> str:
     return f"<details><summary>Give it to a model{unseen}</summary>\n{run}{check}</details>"
 
 
-def _record(record: records.Record, source: str) -> str:
-    """One record to beat. Its button leads to the task's own instructions."""
-    task = record.task
-    guide = f"{task.path.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}/README.md"
-    holder = f"by {escape(record.holder)}"
-    if record.by_program:
+def _record(board: records.Board, best: records.Entry, source: str) -> str:
+    """One record to beat, and the way to beat it: a link on the site, the command on this machine."""
+    task = board.folder.relative_to(tasks.ENVIRONMENTS).parts
+    picture = f"{task[1]}/{task[2]}/{board.name}"
+    number, _, unit = board.said(best.value).partition(" ")
+    holder = f"by {escape(best.author)}"
+    if best.author in board.programs:
         holder = "Set by a search program of ours. No person has beaten it yet."
-    beat = _button("beat", "Beat it", record.title, f"{source}/{guide}#beat-the-record", here=True)
-    if not source:
-        beat = f'<p class="note">To beat it, see <code>{escape(guide)}</code></p>'
+    beat = _command("Beat it: this writes a first try.", f"{doctor.CLI} record {board.name}")
+    if source:
+        beat = _button("beat", "Beat it", board.title, f"{source}/docs/records.md", here=True)
     return f"""<article class="record">
-<img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
-<h3>{escape(record.title)}</h3>
-<p class="number"><b>{escape(record.number)}</b> {escape(record.unit)}</p>
-<p>{escape(record.goal)}</p>
+<img src="/picture/{escape(picture)}" alt="" width="480" height="300" loading="lazy">
+<h3>{escape(board.title)}</h3>
+<p class="number"><b>{escape(number)}</b> {escape(unit)}</p>
+<p>{escape(board.goal)}</p>
 <p class="holder">{holder}</p>
 {beat}
 </article>"""
 
 
-def _hall(found: list[records.Record], source: str) -> str:
+def _hall(source: str) -> str:
+    found = [(board, entries[0]) for board in records.boards().values() if (entries := board.entries())]
     if not found:
         return ""
-    cards = "".join(_record(record, source) for record in found)
+    cards = "".join(_record(board, best, source) for board, best in found)
     return f"""<section class="hall" id="records" aria-labelledby="hall">
 <h2 id="hall">Records to beat</h2>
 <p>People, programs and models may all enter. One file in a pull request is an entry, and a test
@@ -457,7 +459,7 @@ class Gallery:
 
     def _hall(self) -> str:
         try:
-            return _hall(records.hall(self.tasks.values()), self.source)
+            return _hall(self.source)
         except BAD_DATA:  # A record that somebody is still writing does not hide the games.
             return ""
 

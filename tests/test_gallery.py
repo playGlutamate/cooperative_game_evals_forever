@@ -253,3 +253,40 @@ def test_the_first_screen_gets_small_pictures(repo, ask):
     with Image.open(io.BytesIO(gallery.thumb(gallery.Gallery().games[COUNTER]))) as small:
         assert small.size == (gallery.THUMB_WIDTH, gallery.THUMB_WIDTH * 5 // 8)
     assert ask("GET", f"/thumb/{COUNTER}")[2].getheader("Content-Type") == "image/jpeg"
+
+
+BOARD = """schema = "cge-record/1"
+title = "The biggest pebble"
+goal = "Its weight."
+make = "a pebble"
+unit = "grams"
+better = "more"
+mark = 10.0
+digits = "04.0f"
+suffix = ".txt"
+measure = "measure.py"
+key = "size"
+start = "3"
+programs = ["digger"]
+"""
+
+
+def test_records_are_shown_with_who_holds_them(repo):
+    assert "Records to beat" not in gallery.Gallery().html()
+    folder = repo.task.path / "records"
+    folder.mkdir()
+    (repo.task.path / "record.toml").write_text(BOARD, encoding="utf-8")
+    assert "Records to beat" not in gallery.Gallery().html(), "nobody has entered yet"
+    (folder / "0050_digger.txt").write_text("", encoding="utf-8")
+    page = gallery.Gallery().html()
+    assert "<b>50</b> grams" in page and "core.cli record count_up" in page
+    assert "No person has beaten it yet" in page and "by digger" not in page
+    (folder / "0051_ann.txt").write_text("", encoding="utf-8")
+    page = gallery.Gallery().html()
+    assert "<b>51</b> grams" in page and "by ann" in page and "No person" not in page
+
+
+def test_a_half_written_board_does_not_hide_the_games(repo):
+    (repo.task.path / "record.toml").write_text("title = ", encoding="utf-8")
+    page = gallery.Gallery().html()
+    assert "Counter" in page and "Records to beat" not in page
