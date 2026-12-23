@@ -6,12 +6,14 @@ A game with such a trainer names it in its `environment.toml`:
     script = "../reference_bot/train_live.py"  # writes into --out, and goes on when it is started again
     page = "web/train_page.py"                 # optional: `page.py FOLDER --port N` serves a page
 
-Both are programs of their own, so Ctrl+C reaches them as it does in the terminal.
+Both are programs of their own, so Ctrl+C reaches them as it does in the terminal. An agent that
+runs this in the background stops it with a signal to this process alone, which then ends both.
 """
 
 from __future__ import annotations
 
 import argparse
+import signal
 import subprocess
 import sys
 import threading
@@ -33,13 +35,29 @@ def trainers() -> dict[str, tuple[Path, Path | None]]:
     return found
 
 
+def _hear_every_stop() -> None:
+    """A shell script starts background programs deaf to Ctrl+C, and `kill` alone would leave the page."""
+
+    def stop(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, stop)
+        signal.signal(signal.SIGTERM, stop)
+
+
 def _wait(process: subprocess.Popen[bytes]) -> tuple[int, bool]:
-    """Its exit code, and whether Ctrl+C came. The process heard that too, and gets time to end well."""
+    """Its exit code, and whether a stop came. The process gets time to end well."""
     try:
         return process.wait(), False
     except KeyboardInterrupt:
         try:
-            return process.wait(timeout=20), True
+            try:
+                return process.wait(timeout=3), True
+            except subprocess.TimeoutExpired:  # only this process was told
+                if sys.platform != "win32":
+                    process.send_signal(signal.SIGINT)
+                return process.wait(timeout=20), True
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             process.kill()
             return process.wait(), True
@@ -55,6 +73,7 @@ def cmd_train(args: argparse.Namespace) -> bool:
     options = ["--out", str(folder), "--seed", str(args.seed)]
     options += ["--rounds", str(args.rounds)] if args.rounds is not None else []
     options += [f"--{word}" for word in ("quick", "new") if getattr(args, word)]
+    _hear_every_stop()
     shown = None
     if page is not None and not args.no_page:
         port = args.port or play.free_port()
