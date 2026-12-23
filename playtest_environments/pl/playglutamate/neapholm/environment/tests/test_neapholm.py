@@ -538,6 +538,16 @@ def test_the_morning_says_why_people_left_hungry(url):
     assert message.endswith("2 left hungry. Nobody was idle to tend 2 of the 3 fields.")
 
 
+def test_a_field_comes_before_a_bed_if_the_fields_feed_too_few():
+    def goal(food):
+        return next_goal(hungry_island(7, 2, houses=2, hands=7, food=food))
+
+    assert goal(5).endswith(
+        "With the others: another field. All of them together feed 6 of the 7 people. A field costs 1 timber."
+    )
+    assert "a bed for the next settler" in goal(30)
+
+
 def test_the_hint_names_the_holes_in_a_ring():
     island = flat(height=1, nights=((1, ""), (3, "")), food=90, stages=3)
     ring = ("D4", "D5", "E4", "E6", "F4", "F5")
@@ -547,6 +557,8 @@ def test_the_hint_names_the_holes_in_a_ring():
     put(island, "E4", built=Built.DYKE, height=2)
     put(island, "F5", built=Built.DYKE, height=1)
     assert next_goal(island).endswith("the hall at E5. The water comes in at F5 and E4.")
+    put(island, "D4", built=Built.DYKE, height=2)
+    assert next_goal(island).endswith("comes in at F5, D4 and E4.")
     for name in ring:
         put(island, name, height=1)
     assert next_goal(island).endswith("the hall at E5. A ring of dykes does it.")

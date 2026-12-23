@@ -198,7 +198,8 @@ def _plan(island: Island) -> str:
     danger, at_risk = _first_danger(island)
     # A field is cheap to sow again, so a wall for it may not be worth the work.
     if holes := _holes(island, danger) if at_risk else []:
-        way = f"The water comes in at {' and '.join(map(name_of, holes))}."
+        *others, last = map(name_of, holes)
+        way = f"The water comes in at {', '.join(others)}{' and ' if others else ''}{last}."
     elif at_risk.startswith("the field") and " more" not in at_risk:
         way = "Raise dykes around it, or let it go."
     else:
@@ -236,6 +237,8 @@ def _plan(island: Island) -> str:
         if not _has_safe_grass(island):
             land = "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
             return f"{land} Or put a second floor on a house."
+    if income < island.hands and island.food + 2 * FOOD_DAYS * (income - island.hands) < 0:
+        return f"another field. All of them together feed {income} of the {island.hands} people. {field}"
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
