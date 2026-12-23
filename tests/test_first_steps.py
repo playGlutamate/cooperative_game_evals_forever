@@ -260,7 +260,7 @@ def test_git_keeps_the_line_ends_that_task_hashes_are_made_of():
 
 
 def test_posted_attempts_match_their_tasks_on_this_machine():
-    """They do not if Git has changed the line ends of the tasks, as it does on Windows without our settings."""
+    """They do not if Git changed the line ends of the tasks, as on Windows without our settings."""
     catalog = load_catalog()
     versions = {t.id: t.version for t in catalog.tasks}
     same = [r for r in catalog.rollouts if r.record.task_version == versions[r.record.task]]
