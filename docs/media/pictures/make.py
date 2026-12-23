@@ -173,6 +173,29 @@ def draw_the_world(folder: Path) -> Image.Image:
                  files / "world_a" / "picture_4.png", files / "world_b" / "picture_3.png"], 2)  # fmt: skip
 
 
+def down_to_the_roots(folder: Path) -> Image.Image:
+    """The reference solution in the fight: the worm lies stunned, and the keeper strikes."""
+    task = ROOT / "derived_tasks" / "down_to_the_roots"
+    rules = module(task / "task" / "shared", "roots_rules")
+    session = module(task / "task" / "session", "roots_session").RootsSession()
+    from interfaces import ToolCall
+
+    for entry in calls(task):
+        session.call(ToolCall.from_json(entry))
+    steps = [*rules.FIRST_DAY, *session.export()["steps"]]
+    _, recorder = module(ROOT / "environment", "deeproot.__main__").play(
+        rules.SEED, [{"name": name, "args": args} for name, args in steps]
+    )
+    film = recorder.film()
+    blows = [
+        n
+        for n, frame in enumerate(film["frames"])
+        if frame["player"]["act"] == "attack"
+        and any(mob["kind"] == "gnaw" and mob["act"] == "stunned" for mob in frame["mobs"])
+    ]
+    return Image.open(moment(film, blows[len(blows) // 2], folder))
+
+
 def two_bots_one_world(folder: Path) -> Image.Image:
     """The shared fight on seed 4242, won by our pair that talks: one holds the root, the other strikes."""
     film = module(ROOT / "environment" / "web", "recorded_runs").play_again("pair_agreeing", folder)
@@ -328,7 +351,7 @@ def two_walkers(folder: Path) -> Image.Image:
 
 
 TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
-         two_bots_one_world, twelve_wells,
+         down_to_the_roots, two_bots_one_world, twelve_wells,
          through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
 
 
