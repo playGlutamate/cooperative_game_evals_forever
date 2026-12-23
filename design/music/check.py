@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import sys
 import wave
 from pathlib import Path
@@ -39,14 +40,22 @@ def spectrum(x: Audio) -> list[float]:
 
 
 def onset_error(x: Audio, time: float) -> float:
-    """Milliseconds from `time` to a third of the way up the attack, above whatever was already sounding."""
+    """Milliseconds from `time` to a third of the way up the attack, above whatever was already sounding.
+
+    Taken above 300 Hz, clear of the ripple of the bass, and above 2.5 kHz, clear of ringing notes.
+    """
     at, reach = samples(time), samples(0.025)
     lead = max(0, at - reach)
-    # Above 300 Hz the attack shows without the ripple of the bass.
-    level = np.abs(highpass(x[max(0, lead - reach) : at + reach], 300)).max(axis=1)[-(at + reach - lead) :]
-    before = level[: at - lead].max() if at > lead else 0.0
-    after = level[at - lead :]
-    return int(np.argmax(after > before + max(after.max() - before, 0) / 3)) / SR * 1000
+    found = []
+    for freq in (300, 2500):
+        level = np.abs(highpass(x[max(0, lead - reach) : at + reach], freq)).max(axis=1)[
+            -(at + reach - lead) :
+        ]
+        before = level[: at - lead].max() if at > lead else 0.0
+        after = level[at - lead :]
+        if after.max() > before:
+            found.append(int(np.argmax(after > before + (after.max() - before) / 3)) / SR * 1000)
+    return min(found, default=1000 * reach / SR)
 
 
 def report(path: Path, film: Film, hits: list[float], tolerance: float) -> list[str]:
@@ -78,11 +87,12 @@ def report(path: Path, film: Film, hits: list[float], tolerance: float) -> list[
     phone = highpass(x, 300, 4)
     print(f"through a phone speaker (300 Hz up): {loudness(phone):.1f} LUFS")
     print("LUFS by beat")
-    for bar in range(round(film.score.length / samples(BAR))):
+    for bar in range(math.ceil(film.score.length / samples(BAR))):
         beats = []
         for beat in range(4):
             at = samples(bar * BAR + beat * BEAT)
-            beats.append(loudness(x[at : at + samples(BEAT)]))
+            if at < film.score.length:  # A film may end on half a bar.
+                beats.append(loudness(x[at : at + samples(BEAT)]))
         whole = loudness(x[samples(bar * BAR) : samples((bar + 1) * BAR)])
         print(f"  {bar + 1:2} {whole:6.1f} | " + " ".join(f"{v:6.1f}" for v in beats))
     errors = {time: onset_error(x, time) for time in hits}
@@ -100,6 +110,13 @@ def report(path: Path, film: Film, hits: list[float], tolerance: float) -> list[
     for bar in film.breaths:
         gap = x[samples(bar * BAR - STEP * 0.6) : samples(bar * BAR - 0.004)]
         print(f"breath before bar {bar}: {db((gap**2).mean()):.0f} dBFS")
+    level = np.sqrt(ndimage.uniform_filter1d((x**2).mean(axis=1), samples(0.25)))
+    for first, last in film.flows:
+        part = level[samples((first + 0.1) * BAR) : samples((last - 0.1) * BAR)]
+        dip = 20 * np.log10(part.min() / np.median(part))
+        print(f"quietest quarter second of bars {first} to {last}: {dip:.1f} dB against the median")
+        if dip < -6:
+            faults.append(f"the groove stops between bars {first} and {last}")
     # A splice is a burst of 16 kHz+ far above its surroundings, away from the drums on the 1/32 grid.
     fizz = np.abs(highpass(x, 16_000, 6)).max(axis=1)
     usual = np.sqrt(np.maximum(ndimage.uniform_filter1d(fizz**2, samples(0.01)), 0)) + 1e-3
