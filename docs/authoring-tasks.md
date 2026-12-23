@@ -116,7 +116,7 @@ An agent that is stuck will try whatever works. Before you publish, try to win y
 |---|---|---|
 | Claim a win | The grader replays the actions and ignores what anyone says | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/task/verifier/verify_play.py) |
 | Find the answer lying around | The reference is in `verifier/` only, and the workspace image gets only what the agent may see | [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) |
-| Read a hidden rule in a message | A test searches everything the agent sees for words that give it away | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/tests/test_task.py) |
+| Read a hidden rule in a message | A test searches the prompt, the tools and the replies of a winning game for words that give it away | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/tests/test_task.py) |
 | Hand in code that attacks the grader | It runs as another user, in a folder without the reference or the verdict | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic/task/verifier/jail.py) |
 | Learn what the opponent chose | Both players get the same answer, whoever chose first | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head/task/session/duel_session.py) |
 | Win by luck | Let random moves play it a few hundred times. If they often win, make the level harder or the budget smaller | |
