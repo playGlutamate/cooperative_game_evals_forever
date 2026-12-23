@@ -33,6 +33,8 @@ ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["ANN", "FBT"]
+# A game may come as it is: a stranger's working rules need no type hints.
+"playtest_environments/**/environment/**" = ["ANN", "FBT"]
 "tests/**" = ["ANN", "FBT"]
 
 [tool.mypy]
