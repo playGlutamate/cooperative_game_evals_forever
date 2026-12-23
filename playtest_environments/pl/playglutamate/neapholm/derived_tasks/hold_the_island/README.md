@@ -20,7 +20,7 @@ On the task's island, seed 6, from [`measure.py`](../../baselines/measure.py):
 | Player | Won | People at the end, on average | At most |
 |---|---|---|---|
 | Any possible job, at random | 0 of 200 | 0.0 | 0 |
-| [`keeper`](../../baselines/keeper.py), which knows the rules and builds rings of dykes, with random settings | 56 of 600 | 7.1 | 51 |
+| [`keeper`](../../baselines/keeper.py), which knows the rules and builds rings of dykes, with random settings | 58 of 600 | 6.8 | 51 |
 
 The reference solution is the best game of eight searches of 150 tries each by the keeper's `search`, with 47 people. We do not know the most
 that is possible. No model has run this task yet.

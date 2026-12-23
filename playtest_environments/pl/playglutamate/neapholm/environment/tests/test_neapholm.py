@@ -412,11 +412,11 @@ def test_the_great_ship_comes_to_the_beacon_ready_or_not():
     with pytest.raises(OrderError, match="ready"):
         order(island, Job.BEACON)
     order(island, Job.SLEEP)
-    assert island.hands == island.beds == 7 and island.food == 90 - 7
-    hungry = at_day_twenty(food=4)
-    order(hungry, Job.BEACON)
-    order(hungry, Job.SLEEP)
-    assert hungry.hands == 4 and hungry.food == 0
+    assert island.hands == island.beds == 7 and island.food == 90 + 12 - 7
+    crowded = at_day_twenty(food=0, hands=7, idle=7)
+    order(crowded, Job.BEACON)
+    order(crowded, Job.SLEEP)
+    assert crowded.hands == 7 and crowded.food == 12 - 7
     dark = at_day_twenty()
     order(dark, Job.SLEEP)
     assert dark.hands == 3
@@ -456,3 +456,34 @@ def test_the_words_name_the_fields_and_the_beacon():
     assert " 1 fields" in describe(island) and "The beacon is lit" not in describe(island)
     order(island, Job.BEACON)
     assert "The beacon is lit" in describe(island)
+
+
+def test_a_second_floor_doubles_the_beds():
+    island = flat(timber=30)
+    put(island, "D5", built=Built.HOUSE)
+    order(island, Job.HOUSE, NAMES["D5"])
+    assert island.beds == 3 + 4 and island.timber == 10
+    with pytest.raises(OrderError, match="not empty grass"):
+        order(island, Job.HOUSE, NAMES["D5"])
+    island.known = (Craft.CARPENTER,)
+    assert island.beds == 3 + 8
+    poor = flat(timber=19)
+    put(poor, "D5", built=Built.HOUSE)
+    with pytest.raises(OrderError, match="costs 20 timber"):
+        order(poor, Job.HOUSE, NAMES["D5"])
+    drowned = flat(timber=30, nights=((3, ""),))
+    put(drowned, "D5", built=Built.BIG_HOUSE)
+    order(drowned, Job.SLEEP)
+    assert "the big house at D5" in " ".join(drowned.news)
+
+
+def test_only_a_single_field_may_be_let_go():
+    def warning(*fields):
+        island = flat(height=2, nights=((1, ""), (3, "")), stages=0, food=90)
+        put(island, "E5", height=3)
+        for name in fields:
+            put(island, name, built=Built.FIELD)
+        return next_goal(island)
+
+    assert "or let it go" in warning("D4")
+    assert "A ring of dykes does it." in warning("D4", "D5")

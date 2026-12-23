@@ -21,15 +21,16 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed i
   the shallows, and what it closes in falls dry.
 - **Everybody has one job a day, and a field needs somebody idle to tend it.** So a dyke raised today may cost
   tomorrow's breakfast. Gales wear the dykes down again, and from night 18 there is one every night.
-- **The great ship** passes on night 20. A beacon of 60 timber calls in 12 people at once. They need beds and food, so it
-  can carry a well-kept island over the goal or starve a careless one. On 16 islands our search program came out about
-  even with it and without it.
+- **The great ship** passes on night 20. A beacon of 60 timber calls in 12 people at once. They need beds and food, and
+  only bring enough for a day. For our search program, a beacon made 10 of 31 good games better and 13 worse.
+- **Land runs out before timber does.** Push the ring out into the sea, or put a second floor on a house.
 - **The lighthouse is how the island grows.** One job on the first day lights it. Ships need the lamp, the lamp needs
   timber, and settlers need beds and food.
 - **Dyker or farmer?** Three times a master comes ashore and teaches the island one of two crafts for good. You know
   from the first day who will come. The third brings back what you refused, so the question is what comes first, and
   what you do without. For our search program,
-  dyker and farmer first keep about 30 people, carpenter and forester about 26, and any craft won on some islands
+  dyker,
+  farmer and carpenter are close as a first choice and forester is weaker, but each came out ahead on some islands
   (`measure.py --crafts`, 10 islands for each pair, so the numbers move from run to run). Both agents who have played it so far took forester first.
 
 The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/text.py`. The numbers are at the top of

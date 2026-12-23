@@ -153,8 +153,9 @@ function showMenu() {
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
   open.forEach(([job, why]) => {
-    const button = make("button", `${KEYS.indexOf(job) + 1}  ${JOBS[job][0]}`);
-    button.append(make("small", JOBS[job][1](view.yields)));
+    const floor = job === "house" && built === "house";
+    const button = make("button", `${KEYS.indexOf(job) + 1}  ${floor ? "Second floor" : JOBS[job][0]}`);
+    button.append(make("small", floor ? `${view.floor.timber} timber, ${view.floor.beds} more beds` : JOBS[job][1](view.yields)));
     button.disabled = Boolean(why);
     button.onclick = () => give(job, chosen);
     menu.append(button);
@@ -204,7 +205,7 @@ $("beacon").onclick = () => give("beacon");
 function showShip() {
   const { today, lit, people, timber, refused, beds_free: free } = view.ship;
   $("ship").hidden = busy || !today || lit || passed === view.state.night || !$("master").hidden;
-  $("ship").querySelector("p").textContent = `${people} people would come ashore at once. ` +
+  $("ship").querySelector("p").textContent = `${people} people would come ashore at once, with ${view.ship.food} food. ` +
     `${free > 0 ? `${free} beds are free` : "No bed is free"}, and there is food for ${view.state.food}.`;
   $("beacon").querySelector("small").textContent = refused || `${timber} timber and one job`;
   $("beacon").disabled = Boolean(refused);
@@ -259,8 +260,9 @@ function refresh() {
   $("rest").querySelector("small").textContent = `${view.rest} quiet nights`;
   $("undo").disabled = busy || !view.can_undo;
   $("new").disabled = busy;
+  const idleFields = Math.max(0, fields - state.idle);
   const risk = over ? 0 : view.covered[state.night].length;
-  $("tonight").textContent = over ? "" : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
+  $("tonight").textContent = over ? "" : idleFields ? `${idleFields} field${idleFields > 1 ? "s" : ""} untended` : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
   showTides();
   resize();
   showMenu();

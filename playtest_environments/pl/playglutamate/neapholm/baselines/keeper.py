@@ -19,12 +19,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "environment"))
 
 from neapholm.engine import (
+    FLOOR_TIMBER,
     GREAT_NIGHT,
     GREAT_PEOPLE,
     HEXES,
     MAX_STAGES,
     NEIGHBOURS,
     STAGES_PER_SHIP,
+    Built,
     Craft,
     Ground,
     Hex,
@@ -164,6 +166,11 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
             if island.timber < 4:
                 return timber()
             return Job.HOUSE, max(spots, key=lambda at: (tiles[at].height, at))
+        floors = [at for at in HEXES if tiles[at].built is Built.HOUSE and at not in danger]
+        if floors:
+            if island.timber < FLOOR_TIMBER:
+                return timber()
+            return Job.HOUSE, floors[0]
     if island.stages >= 3 and island.timber < 3:
         return timber()
     low = [at for at in wall if tiles[at].height < max(n.tide for n in island.nights[island.night :])]

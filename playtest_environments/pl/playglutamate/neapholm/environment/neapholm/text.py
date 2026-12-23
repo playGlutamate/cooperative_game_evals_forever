@@ -6,7 +6,14 @@ from . import engine as e
 from .engine import Built, Craft, Ground, Hex, Island
 
 LETTERS = {Ground.GRASS: "g", Ground.WOOD: "w", Ground.ROCK: "r", Ground.SHALLOWS: "~"}
-BUILT_LETTERS = {Built.HALL: "H", Built.HOUSE: "h", Built.FIELD: "f", Built.DYKE: "d", Built.TOWER: "T"}
+BUILT_LETTERS = {
+    Built.HALL: "H",
+    Built.HOUSE: "h",
+    Built.BIG_HOUSE: "b",
+    Built.FIELD: "f",
+    Built.DYKE: "d",
+    Built.TOWER: "T",
+}
 
 CRAFTS = {
     Craft.DYKER: f"a day's work raises a dyke by {e.CRAFT_DYKE} instead of 1",
@@ -33,7 +40,8 @@ BY DAY every person does one job:
   quarry TILE  +{e.QUARRY_STONE} stone from bare rock, which gets 1 lower. Rock of height 1 gives no more
   comb         +{e.COMB_TIMBER} timber from the beach
   field TILE   on empty grass without salt, for {e.FIELD_TIMBER} timber. If tended, {e.FIELD_FOOD} food a day
-  house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}
+  house TILE   on empty grass, for {e.HOUSE_TIMBER} timber. {e.HOUSE_BEDS} beds. The hall has {e.HALL_BEDS}.
+               On a house: a second floor for {e.FLOOR_TIMBER} timber, which doubles its beds
   dyke TILE    raise a tile by 1, up to {e.TOP}, for nothing but the work. It must have no wood and
                no building. Nothing else can be built on a dyke, and a rock with a dyke
                on it gives no more stone. You can start a dyke in the shallows
@@ -51,8 +59,8 @@ The third brings back the two crafts that you refused. So you can know three of 
 what you decide is the order, and which one to do without.
 
 THE GREAT SHIP passes on night {e.GREAT_NIGHT}. If the beacon was lit that day,
-{e.GREAT_PEOPLE} people come ashore before breakfast, whether you are ready or not. They need beds and
-food like everybody else.
+{e.GREAT_PEOPLE} people come ashore before breakfast with {e.GREAT_FOOD} food, whether you are ready or not.
+They need beds and food like everybody else.
 
 BY NIGHT, in this order:
   1. The tide comes in from the edge of the map. It covers a tile if the tile is lower than the tide AND the
@@ -90,8 +98,8 @@ def draw_map(island: Island) -> str:
 
 
 LEGEND = (
-    "number = height, g grass, w wood, r rock, ~ shallows, H hall, h house, f field, d dyke, T lighthouse, "
-    "* salty. Each row starts at 1 in the west."
+    "number = height, g grass, w wood, r rock, ~ shallows, H hall, h house, b big house, f field, d dyke, "
+    "T lighthouse, * salty. Each row starts at 1 in the west."
 )
 
 

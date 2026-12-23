@@ -29,10 +29,10 @@ On islands 1000 to 1047, which are not the hidden ones, from
 | Planner | People, on average | Worst and best island |
 |---|---|---|
 | Any possible job, at random | 0.0 | |
-| The [keeper](../../baselines/keeper.py), which builds rings of dykes, with random settings | 2.4 | 0 and 19 |
-| The best of 0.5 seconds of such games | 16.9 | 0 and 37 |
-| The best of 2 seconds | 24.6 | 3 and 48 |
-| The best of 7 seconds | 30.8 | 11 and 48 |
+| The [keeper](../../baselines/keeper.py), which builds rings of dykes, with random settings | 2.7 | 0 and 20 |
+| The best of 0.5 seconds of such games | 19.1 | 0 and 39 |
+| The best of 2 seconds | 26.6 | 10 and 40 |
+| The best of 7 seconds | 33.6 | 17 and 51 |
 
 The reference solution is the last of these, and kept 29.6 on average on the hidden islands. The mark is well below
 that, so that a slow computer does not fail a good program. We do not know the most that is

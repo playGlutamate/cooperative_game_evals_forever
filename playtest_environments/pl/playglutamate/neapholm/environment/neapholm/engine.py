@@ -18,6 +18,7 @@ COMB_TIMBER = 1
 FIELD_FOOD = 3
 FIELD_TIMBER = 1
 HOUSE_TIMBER = 4
+FLOOR_TIMBER = 20
 STAGE_TIMBER = 1
 STAGE_STONE = 2
 STAGES_PER_SHIP = 3
@@ -33,6 +34,7 @@ GALES_FROM, GALES_OFTEN_FROM, GALES_ALWAYS_FROM = 7, 12, 18
 GREAT_NIGHT = 20
 GREAT_PEOPLE = 12
 BEACON_TIMBER = 60
+GREAT_FOOD = 12
 
 START_HANDS = 3
 START_FOOD = 8
@@ -71,6 +73,7 @@ class Built(StrEnum):
     NOTHING = ""
     HALL = "hall"
     HOUSE = "house"
+    BIG_HOUSE = "big house"
     FIELD = "field"
     DYKE = "dyke"
     TOWER = "tower"
@@ -178,7 +181,11 @@ class Island:
 
     @property
     def beds(self) -> int:
-        beds = {Built.HALL: HALL_BEDS, Built.HOUSE: self.house_beds}
+        beds = {
+            Built.HALL: HALL_BEDS,
+            Built.HOUSE: self.house_beds,
+            Built.BIG_HOUSE: 2 * self.house_beds,
+        }
         return sum(beds.get(t.built, 0) for t in self.tiles.values())
 
     @property
@@ -243,7 +250,9 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
     if at is None or at not in island.tiles:
         return f"{job} needs a tile from A1 to {name_of(HEXES[-1])}."
     tile, name = island.tiles[at], name_of(at)
-    needs_timber = {Job.FIELD: FIELD_TIMBER, Job.HOUSE: HOUSE_TIMBER, Job.TOWER: STAGE_TIMBER}.get(job, 0)
+    floor = job is Job.HOUSE and tile.built is Built.HOUSE
+    prices = {Job.FIELD: FIELD_TIMBER, Job.HOUSE: HOUSE_TIMBER, Job.TOWER: STAGE_TIMBER}
+    needs_timber = FLOOR_TIMBER if floor else prices.get(job, 0)
     needs_stone = STAGE_STONE if job is Job.TOWER else 0
     free_grass = tile.ground is Ground.GRASS and tile.built is Built.NOTHING
     problem = ""
@@ -254,7 +263,7 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
             problem = f"{name} is not bare rock."
         case Job.QUARRY if tile.height <= 1:
             problem = f"The rock at {name} is worn down to height 1."
-        case Job.FIELD | Job.HOUSE if not free_grass:
+        case Job.FIELD | Job.HOUSE if not free_grass and not floor:
             problem = f"{name} is not empty grass."
         case Job.FIELD if tile.salt:
             problem = f"{name} is still salty."
@@ -327,8 +336,9 @@ def order(island: Island, job: Job, at: Hex | None = None) -> None:
             island.timber -= FIELD_TIMBER
             tiles[at] = replace(tile, built=Built.FIELD)
         case Job.HOUSE:
-            island.timber -= HOUSE_TIMBER
-            tiles[at] = replace(tile, built=Built.HOUSE)
+            floor = tile.built is Built.HOUSE
+            island.timber -= FLOOR_TIMBER if floor else HOUSE_TIMBER
+            tiles[at] = replace(tile, built=Built.BIG_HOUSE if floor else Built.HOUSE)
         case Job.DYKE:
             tiles[at] = Tile(min(TOP, tile.height + island.dyke_rise), Ground.GRASS, Built.DYKE)
         case Job.TOWER:
@@ -353,7 +363,7 @@ def _sleep(island: Island) -> None:
                 news.append("The sea took a stage of the lighthouse.")
                 if island.stages == 0:
                     tile = replace(tile, built=Built.NOTHING)
-            case Built.HALL | Built.HOUSE | Built.FIELD:
+            case Built.HALL | Built.HOUSE | Built.BIG_HOUSE | Built.FIELD:
                 lost.append(f"the {tile.built} at {name_of(at)}")
                 tile = replace(tile, built=Built.NOTHING)
             case _:
@@ -416,6 +426,7 @@ def _sleep(island: Island) -> None:
     island.food += island.field_food * island.tended
     if island.beacon and island.night + 1 == GREAT_NIGHT:
         island.hands += GREAT_PEOPLE
+        island.food += GREAT_FOOD
         news.append(f"The great ship saw the beacon, and {GREAT_PEOPLE} people came ashore.")
     beds = island.beds
     if beds < island.hands:

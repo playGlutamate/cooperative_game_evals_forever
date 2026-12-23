@@ -16,7 +16,9 @@ from interfaces.serialization import JsonObject
 from .engine import (
     BEACON_TIMBER,
     FIELD_TIMBER,
+    FLOOR_TIMBER,
     GOAL,
+    GREAT_FOOD,
     GREAT_NIGHT,
     GREAT_PEOPLE,
     HEXES,
@@ -79,7 +81,9 @@ def ahead(island: Island) -> str:
     order(after, Job.SLEEP)
     lost = [line for line in after.news if line.startswith("The sea took")]
     if island.tended < island.fields:
-        lost.append(f"{island.fields - island.tended} of {island.fields} fields are not tended.")
+        wasted = island.fields - island.tended
+        food = wasted * island.field_food
+        lost.append(f"{wasted} of {island.fields} fields will not be tended, which costs {food} food.")
     if after.hands < island.hands:
         return " ".join([*lost, *(line for line in after.news if " left " in line)])
     if after.hands > island.hands:
@@ -114,7 +118,7 @@ def next_goal(island: Island) -> str:
     # A field is cheap to sow again, so a wall for it may not be worth the work.
     way = (
         "Raise dykes around it, or let it go."
-        if at_risk.startswith("the field")
+        if at_risk.startswith("the field") and " more" not in at_risk
         else "A ring of dykes does it."
     )
     warning = f"keep the tide of night {danger} away from {at_risk}. {way}"
@@ -145,7 +149,8 @@ def next_goal(island: Island) -> str:
         return f"keep all {island.hands} fed and dry until night {len(island.nights)}.{more}"
     if island.beds <= island.hands or income <= island.hands:
         if not _has_safe_grass(island):
-            return "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
+            land = "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
+            return f"{land} Or put a second floor on a house."
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
@@ -191,6 +196,7 @@ def _great_ship(island: Island) -> JsonObject:
     return {
         "night": GREAT_NIGHT,
         "people": GREAT_PEOPLE,
+        "food": GREAT_FOOD,
         "timber": BEACON_TIMBER,
         "today": island.night + 1 == GREAT_NIGHT and not island.over,
         "refused": refuse(island, Job.BEACON, None),
@@ -240,6 +246,7 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "ahead": ahead(island),
         "food": island.tended * island.field_food,
         "ship": _great_ship(island),
+        "floor": {"timber": FLOOR_TIMBER, "beds": island.house_beds},
         # Only for an island that has what it needs. Before that, resting would be bad advice.
         "rest": rest(island.copy()) if island.hands >= GOAL else 0,
         "marks": list(MARKS.items()),
