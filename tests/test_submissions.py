@@ -18,7 +18,8 @@ def test_only_plain_files_and_folders_are_left(tmp_path):
     (root / "answer.txt").symlink_to(secret)
     (root / "folder").symlink_to(tmp_path)
     (closed / "answer.txt").symlink_to(secret)
-    os.mkfifo(root / "pipe")
+    if hasattr(os, "mkfifo"):  # Windows has no such pipes
+        os.mkfifo(root / "pipe")
     closed.chmod(0)
     assert keep_plain_files(root)
     left = sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
@@ -37,7 +38,9 @@ def test_very_deep_folders_do_not_stop_the_cleaning(tmp_path):
     root = tmp_path / "submission"
     here = root
     here.mkdir()
-    for _ in range(1200):
+    # Deeper than Python can recurse, unless the system does not allow such a long path, as macOS.
+    longest = os.pathconf("/", "PC_PATH_MAX") if hasattr(os, "pathconf") else 32_000
+    for _ in range(min(1200, (longest - len(str(root)) - len("/link/")) // 2)):
         here = here / "a"
         here.mkdir()
     (here / "link").symlink_to("/etc/passwd")
