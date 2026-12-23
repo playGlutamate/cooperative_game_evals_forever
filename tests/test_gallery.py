@@ -287,6 +287,17 @@ def test_records_are_shown_with_who_holds_them(repo):
 
 
 def test_a_half_written_board_does_not_hide_the_games(repo):
-    (repo.task.path / "record.toml").write_text("title = ", encoding="utf-8")
-    page = gallery.Gallery().html()
-    assert "Counter" in page and "Records to beat" not in page
+    whole, broken = repo.task.path, repo.task.path.parent / "count_together"
+    (whole / "records").mkdir()
+    (whole / "records" / "0050_ann.txt").write_text("", encoding="utf-8")
+    shutil.copytree(whole / "records", broken / "records")
+    (whole / "record.toml").write_text(BOARD, encoding="utf-8")
+    for words in ("title = ", BOARD.replace('"Its weight."', "7"), BOARD + "extra = 1"):
+        (broken / "record.toml").write_text(words, encoding="utf-8")
+        page = gallery.Gallery().html()
+        assert "Counter" in page and page.count("The biggest pebble") == 1, words
+    shutil.rmtree(broken / "records")
+    (broken / "record.toml").write_text(BOARD, encoding="utf-8")
+    assert gallery.Gallery().html().count("The biggest pebble") == 1, "no folder of entries yet"
+    shutil.rmtree(whole / "task")  # A board without its task has no picture to show.
+    assert "Records to beat" not in gallery.Gallery().html()

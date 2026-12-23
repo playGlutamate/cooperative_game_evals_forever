@@ -65,7 +65,10 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
     words = PLAY if playable else WATCH
-    for part, new in ((OPENING, _opening(words)), (TITLE, _head(words, address))):
+    for part, new in (
+        (OPENING, _opening(words, records='id="records"' in page)),
+        (TITLE, _head(words, address)),
+    ):
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
@@ -88,11 +91,12 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     return sum(file.is_file() for file in folder.rglob("*"))
 
 
-def _opening(words: str) -> str:
+def _opening(words: str, *, records: bool) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
+    beat = '<a href="#records">Beat a record</a>' if records else ""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
 <p>{words}</p>
-<p class="ways"><a href="{ADD}">Add your game</a> <a href="#records">Beat a record</a>
+<p class="ways"><a href="{ADD}">Add your game</a> {beat}
 <a href="{REPOSITORY}">GitHub</a></p>
 """
 
