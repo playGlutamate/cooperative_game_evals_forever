@@ -64,6 +64,27 @@ def test_a_film_has_no_gif(game, tmp_path):
         run("counter", "--gif", tmp_path / "a.gif")
 
 
+MAKER = """
+import cge_test_counter
+
+
+def film_of(replay):
+    assert replay["environment"] == "someone/counter" and cge_test_counter.Counter
+    return b"x" * len(replay["steps"])
+"""
+
+
+def test_a_recorded_run_opens_in_the_games_own_player(game, tmp_path):
+    (game.environment / "walk.py").write_text(MAKER, encoding="utf-8")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('from_replay = "walk.py"\n')
+    page = tmp_path / "page.html"
+    assert run("count_up", "--html", page)
+    assert page.read_text(encoding="utf-8") == "<p>5 bytes, claude-test-1: counted to three</p>"
+    # A GIF still comes from the pictures that the game draws.
+    assert run("count_up", "--gif", tmp_path / "a.gif")
+
+
 def test_every_film_named_in_the_repository_opens():
     for player in films.players().values():
         assert player.note

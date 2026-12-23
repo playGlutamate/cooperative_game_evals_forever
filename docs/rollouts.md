@@ -43,7 +43,7 @@ uses pictures from the environment's `render_png()`. GIFs always do.
 ### Games with a player of their own
 
 A game that is better watched in another way can bring its own page. `replay <game>` then opens its first film, and
-`replay <film file>` any other one. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
+`replay <film file>` any other one. With `from_replay`, the recorded runs of its tasks open there too. It says so in a `[film]` table in `environment.toml`: see `core/films.py`.
 
 ## Check rollouts before posting
 
