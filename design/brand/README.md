@@ -13,12 +13,12 @@ All three come from [`make.py`](make.py). To draw them again:
 uv run --with fonttools --with brotli python design/brand/make.py
 ```
 
-The card needs Google Chrome. If yours has another name, put its path in `CHROME`.
+The card and Wickerwood's walker need Google Chrome. If yours has another name, put its path in `CHROME`.
 
 ## Put your game on the track
 
 The heroes of our games run round the loop. If you add a game, add its hero to `runners()` in `make.py` and draw the
-pictures again.
+pictures again. Keep the number of runners odd, or two of them always meet at the crossing.
 
 ## Colours
 
