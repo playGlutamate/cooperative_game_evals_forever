@@ -28,7 +28,7 @@ STILLS = {
 }
 SIZE = (720, 480)
 CROP = (75, 40, 1125, 740)
-QUALITY = 76
+QUALITY = 72
 
 
 def shoot(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: int = 0) -> Image.Image:
