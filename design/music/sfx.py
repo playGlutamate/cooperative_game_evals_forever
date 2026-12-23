@@ -6,6 +6,7 @@ They live in the same room as the song: wood, felt, warm chimes. Nothing is mean
 import wave
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -55,10 +56,19 @@ def impact(pitch: float) -> Audio:
     return out + 0.2 * reverb(out, 0.8)
 
 
-def slam(pitch: float) -> Audio:
+def arrive(pitch: float) -> Audio:
+    """`impact` for a bright film: a felt mallet, kept small, under a warm bell."""
+    out = _canvas(1.2)
+    add(out, thump(32 + pitch, 0.6), 0, 0.5)
+    add(out, mallet(68 + pitch, 0.5), 0, 0.3)
+    add(out, chime(80 + pitch, 1.0), 0, 0.3)
+    return out + 0.2 * reverb(out, 0.8)
+
+
+def slam(pitch: float, *, bright: bool = False) -> Audio:
     """The logo landing: the same drum under a spread of chimes."""
     out = _canvas(1.6)
-    add(out, impact(pitch), 0, 1.0)
+    add(out, arrive(pitch) if bright else impact(pitch), 0, 1.0)
     for i, note in enumerate((65, 72, 75, 80)):
         add(out, chime(note + pitch, 1.3), 0.03 * i, 0.22)
     return out
@@ -173,11 +183,20 @@ def fail(pitch: float) -> Audio:
     return out
 
 
-def passed(pitch: float) -> Audio:
+def fall_short(pitch: float) -> Audio:
+    """`fail` for a bright film: two soft notes, falling, over a groove that keeps going."""
+    out = _canvas(0.8)
+    for at, note, gain in ((0, 63, 1.0), (0.14, 58, 0.8)):
+        add(out, mallet(note + pitch, 0.45), at, 0.7 * gain)
+        add(out, wood(_ratio(pitch) * 420, 0.1), at, 0.3 * gain)
+    return out + 0.2 * reverb(out, 0.6)
+
+
+def passed(pitch: float, *, bright: bool = False) -> Audio:
     """The chord the theme keeps promising, rolled by hand, with a chime on top."""
     out = _canvas(1.6)
     for i, note in enumerate((44, *CHORDS["Ab69"], 68)):
-        add(out, keys(note + pitch, 1.4, touch=0.8), 0.012 * i, 0.3)
+        add(out, keys(note + pitch, 1.4, touch=0.8, bright=bright), 0.012 * i, 0.3)
     add(out, thump(32 + pitch, 0.6), 0, 0.5)
     add(out, hat(0.2, 0.06), 0, 0.3)
     for i, note in enumerate((75, 80)):
@@ -242,6 +261,15 @@ EFFECTS = {
 }
 
 
+BRIGHT_EFFECTS = EFFECTS | {
+    "impact": Effect(arrive, 0.5),
+    "slam": Effect(partial(slam, bright=True), 0.55),
+    "fail": Effect(fall_short, 0.6, duck=0.2, hold=0.1),
+    "passed": Effect(partial(passed, bright=True), 0.6, duck=0.25, hold=0.2),
+}
+"""The same names in a lighter hand, for a score that is `bright`."""
+
+
 def sound_of(cue: Cue, effect: Effect) -> Audio:
     pitch, pan = float(cue.get("pitch", 0)), float(cue.get("pan", 0))
     length = float(cue.get("length", 0))
@@ -255,14 +283,15 @@ def sound_of(cue: Cue, effect: Effect) -> Audio:
     return sound * np.array([min(1, 1 - pan), min(1, 1 + pan)])
 
 
-def place(cues: list[Cue], length: int) -> tuple[Audio, Audio]:
+def place(cues: list[Cue], length: int, *, bright: bool = False) -> tuple[Audio, Audio]:
     """The effects track, and the gain curve the music should follow under it."""
+    effects = BRIGHT_EFFECTS if bright else EFFECTS
     track, bed = np.zeros((length, 2)), np.ones(length)
     for cue in cues:
         name, time = str(cue["sound"]), float(cue["time"])
-        if name not in EFFECTS:
-            raise ValueError(f"Unknown sound {name!r} at {time} s. Pick one of {', '.join(EFFECTS)}.")
-        effect = EFFECTS[name]
+        if name not in effects:
+            raise ValueError(f"Unknown sound {name!r} at {time} s. Pick one of {', '.join(effects)}.")
+        effect = effects[name]
         add(track, sound_of(cue, effect), time - effect.lead_in, effect.level * float(cue.get("gain", 1)))
         depth = float(cue.get("duck", effect.duck))
         if depth:

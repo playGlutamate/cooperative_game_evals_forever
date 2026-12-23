@@ -59,11 +59,17 @@ def shape_width(x: Audio, freq: float = 130) -> Audio:
     return np.concatenate([mid + side, mid - side], axis=1)
 
 
-def master(x: Audio) -> Audio:
+def master(x: Audio, *, bright: bool = False) -> Audio:
     x = shape_width(highpass(x, 30))
-    # Less wool in the low middle, a little air on top, nothing above 15 kHz.
-    x = x - 0.18 * (lowpass(x, 480, 1) - lowpass(x, 220, 1)) + 0.45 * highpass(x, 2600, 1)
-    x = lowpass(x, 15_000)
+    if bright:
+        # Less wool in the low middle, and air from above the range where it would bite.
+        wool = lowpass(x, 480, 1) - lowpass(x, 180, 1)
+        x = x - 0.3 * wool + 0.15 * highpass(x, 2600, 1) + 1.2 * highpass(x, 7500, 1)
+        x = lowpass(x, 17_000)
+    else:
+        # Less wool in the low middle, a little air on top, nothing above 15 kHz.
+        x = x - 0.18 * (lowpass(x, 480, 1) - lowpass(x, 220, 1)) + 0.45 * highpass(x, 2600, 1)
+        x = lowpass(x, 15_000)
     x = glue(x / np.sqrt((x**2).mean()) * 0.2, 0.26, 1.7)
     x[-samples(0.12) :] *= np.linspace(1, 0, samples(0.12))[:, None] ** 2
     gain = 10 ** ((TARGET_LUFS - loudness(x)) / 20)

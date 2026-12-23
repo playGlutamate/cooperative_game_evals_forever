@@ -25,6 +25,8 @@ class Film:
     """Bars in which every beat has a hit."""
     breaths: tuple[float, ...]
     """Bars that a short silence leads into."""
+    flows: tuple[tuple[float, float], ...] = ()
+    """Stretches of bars in which the band must never stop."""
 
 
 FILMS = {
@@ -36,15 +38,16 @@ FILMS = {
         parts={
             "all": (0, 16),
             "hook": (0, 2),
-            "play": (2.5, 3.5),
-            "view": (5, 7.5),
-            "team": (7.5, 9.5),
-            "holes": (10.5, 13),
-            "finale": (13, 15),
+            "play": (2.5, 5.5),
+            "view": (5.5, 8),
+            "team": (8, 10),
+            "holes": (11, 13.5),
+            "finale": (13.5, 15),
         },
-        downbeats=(0, 2, 2.125, 2.5, 4.5, 5, 7, 7.5, 10.5, 12.5, 13, 15),
-        steady=(13, 14),
-        breaths=(2.5, 13),
+        downbeats=(0, 1.875, 2.5, 5, 5.5, 7.5, 8, 11, 13, 13.5, 14.5, 14.75, 15),
+        steady=(13.5,),
+        breaths=(13.5,),
+        flows=((2.5, 5.5),),
     ),
     "dendrology": Film(
         timeline=VIDEO / "dendrology" / "timeline.js",

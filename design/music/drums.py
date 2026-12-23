@@ -11,11 +11,14 @@ def kick(seconds: float = 0.34) -> Audio:
     return stereo(np.tanh(1.7 * body) * 0.9 + 0.5 * beater)
 
 
-def snare(seconds: float = 0.24, *, seed: int = 3) -> Audio:
-    """A dusty backbeat: a short drum head, loose wires with the top rolled off, and a rim knock."""
+def snare(seconds: float = 0.24, *, seed: int = 3, bright: bool = False) -> Audio:
+    """A dusty backbeat: a short drum head, loose wires with the top rolled off, and a rim knock.
+
+    In a bright mix the wires stop lower, because the mix lifts the top again.
+    """
     t = clock(seconds)
     head = glide(178 + 60 * np.exp(-t / 0.012)) * decay(seconds, 0.05)
-    wires = bandpass(noise(seconds, seed), 700, 3800) * decay(seconds, 0.055)[:, None]
+    wires = bandpass(noise(seconds, seed), 700, 3000 if bright else 3800) * decay(seconds, 0.055)[:, None]
     rim = np.sin(2 * np.pi * 840 * t) * np.exp(-t / 0.007)
     return np.tanh(1.2 * (stereo(0.8 * head + 0.35 * rim) + 1.1 * wires))
 

@@ -39,9 +39,10 @@ def main() -> None:
         raise ValueError(f"The songs are written for 128 BPM, the timeline says {plan['BPM']}")
     music = song.render([(str(s["id"]), float(s["bars"])) for s in plan["SCENES"]], film.score)
     cues = json.loads(film.cues.read_text())
-    effects, bed = sfx.place(cues, len(music))
-    save(film.theme, master(music))
-    save(f"{name}.wav", master(music * bed[:, None] + effects))
+    bright = film.score.bright
+    effects, bed = sfx.place(cues, len(music), bright=bright)
+    save(film.theme, master(music, bright=bright))
+    save(f"{name}.wav", master(music * bed[:, None] + effects, bright=bright))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 # Trailer music
 
 The main theme and sound effects are synthesised from scratch in Python: no samples, no other people's tracks.
-Late-night lofi with a two-step under it: electric piano, a round walking bass, dusty swung drums, a muted mallet
-for the tune, a little console sparkle, tape and vinyl. F minor, 128 BPM, 16 bars, exactly 30.0 seconds, following
+Bright lofi with a two-step under it: electric piano, a round walking bass, light swung drums, a muted mallet for
+the tune, a little console sparkle, tape and vinyl. A flat major, 128 BPM, 16 bars, exactly 30.0 seconds, following
 `../video/src/timeline.js`. The energy comes from the groove and from the places where it stops, not from loudness.
 
 ```bash
@@ -53,6 +53,10 @@ seconds, which stretches `fall`, `rise` and `typing` and fades any other sound o
 | `fall` | A slide whistle that dives, then a soft landing `length` after the cue (0.94 s by default) |
 
 The full stops, such as the one after "Sorry team", belong to the music: they are `SILENCES` in `song.py`.
+
+A score with `bright=True`, as this film's has, gets a lighter band, more air in the mastering, and gentler versions of
+four effects (`BRIGHT_EFFECTS` in `sfx.py`): `impact` and `slam` become a small bell, `fail` two soft notes, and the
+music hardly ducks under `fail` and `passed`. Without it a film sounds exactly as it did before the switch existed.
 
 Changing the length or order of scenes in the timeline needs a new arrangement in `song.py`, which will say so.
 

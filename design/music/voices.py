@@ -4,12 +4,13 @@ import numpy as np
 from synth import SR, Audio, adsr, bandpass, clock, decay, hz, lowpass, noise, pulse, rng, saw, stereo
 
 
-def keys(midi: float, seconds: float, *, touch: float = 0.7) -> Audio:
+def keys(midi: float, seconds: float, *, touch: float = 0.7, bright: bool = False) -> Audio:
     """An electric piano: a sine bent by another sine, brighter the harder it is struck. Slow tremolo."""
     t = clock(seconds)
     freq = hz(midi)
     bark = 1.5 * touch * np.exp(-t / 0.35) + 0.25
-    tine = 0.34 * touch * np.exp(-t / 0.05) * np.sin(2 * np.pi * min(freq * 7, 3600) * t)
+    level, ring = (0.42, 0.07) if bright else (0.34, 0.05)
+    tine = level * touch * np.exp(-t / ring) * np.sin(2 * np.pi * min(freq * 7, 3600) * t)
     tone = np.sin(2 * np.pi * freq * t + bark * np.sin(2 * np.pi * freq * t)) + tine
     env = adsr(seconds, 0.003, 1.1, 0.12, min(0.09, seconds / 3))
     sway = 0.16 * np.sin(2 * np.pi * 4.3 * t)
