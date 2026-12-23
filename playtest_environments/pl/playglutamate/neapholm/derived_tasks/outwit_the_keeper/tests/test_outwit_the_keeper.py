@@ -204,6 +204,7 @@ def test_a_keeper_that_breaks_down_has_not_lost(task, tmp_path, monkeypatch):
         (with_tile(0, 0, "0g"), "height 0 are shallows"),
         (with_tile(0, 0, "2~"), "height 0 are shallows"),
         (with_tile(0, 0, "2r"), "rock is only found"),
+        (with_tile(0, 0, "3w"), "woods only grow below height 3"),
         (with_tile(0, 0, "4H"), "the hall (H) stands at E5"),
         (with_tile(4, 4, "4g"), "the hall (H) stands at E5"),
         (with_tile(4, 4, "5H"), "the hall stands at height 4"),

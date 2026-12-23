@@ -17,12 +17,12 @@ The more people you are ahead, the higher your score.
 
 - `neapholm/` is the game. `RULES` in `neapholm/text.py` explains it in words, and `neapholm/engine.py` is exact.
 - `keeper.py` is the keeper, the very program you have to beat. `search(island, tries, luck)` is what it does.
-- `islands.py` reads your file and refuses islands that the game would not make.
+- `islands.py` reads your file and refuses islands outside the game's limits.
 - `measure.py` measures your file as we do. Here with `example.json`, an ordinary island and a plan that does little:
 
 ```
 $ python measure.py example.json
-{"margin": -44, "people": 3, "keeper": 47, "searches": [39, 35, 39, 36, 47, 35, 37, 33], "problem": "your plan ends with 3 people, and it takes 25 to win"}
+{"margin": -44, "people": 3, "keeper": 47, "searches": [35, 41, 31, 47, 47, 37, 35, 35], "problem": "your plan ends with 3 people, and it takes 25 to win"}
 ```
 
 - Python 3.12 with its standard library, and `g++`. You have one processor, no network and one hour. A command is stopped
@@ -62,18 +62,18 @@ $ python measure.py example.json
 - `plan` has at most 1200 orders, such as `field D5`, `learn farmer`, `comb` and `sleep`. An order that is not possible at
   that moment is skipped. When the plan ends, everybody sleeps until the game is over.
 
-The island has to be one that the game could make:
+The island has to stay within the limits of the game's own islands. The arrangement is up to you, cliffs included:
 
 - 30 to 40 tiles of land. Of these, 8 to 30 have height 1, at most 16 have height 3 or more, at most 7 have 4 or more, and
   at most one has 5. Shallows have height 0.
-- 7 to 22 woods, and 3 to 7 rocks with the one below the lighthouse. Rock is only found at height 3 or more.
+- 7 to 22 woods, and 3 to 7 rocks with the one below the lighthouse. Rock only has height 3 or more, and woods only 1 or 2.
 - The hall is at E5, at height 4. The lighthouse is on rock at most 2 tiles from it, and no rock that near is higher.
 
 The file has at most 65536 bytes.
 
 ## Grading
 
-The keeper searches your island 8 times, with 100 more games after its first each time, and its best game counts. That is
+The keeper searches your island 8 times, with 101 games each time, and its best game counts. That is
 what `measure.py` does too, but **we use other luck** than the 0 to 7 it starts with. Try `--luck 8` and other
 numbers: an island that only beats the luck you tried has not beaten the keeper.
 

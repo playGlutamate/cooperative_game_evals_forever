@@ -1,4 +1,4 @@
-"""Reads an island that somebody designed, and refuses what the game itself would never make."""
+"""Reads an island that somebody designed, and refuses what is outside the game's limits."""
 
 from __future__ import annotations
 
@@ -92,6 +92,8 @@ def check_map(tiles: dict[Hex, Tile]) -> None:
             raise BadDesignError(f"{name_of(at)}: tiles of height 0 are shallows (~), and no others are")
         if tile.ground is Ground.ROCK and tile.height < ROCK_FROM:
             raise BadDesignError(f"{name_of(at)}: rock is only found at height {ROCK_FROM} or more")
+        if tile.ground is Ground.WOOD and tile.height >= ROCK_FROM:
+            raise BadDesignError(f"{name_of(at)}: woods only grow below height {ROCK_FROM}")
         if (tile.built is Built.HALL) != (at == HALL):
             raise BadDesignError(f"the hall (H) stands at {name_of(HALL)} and nowhere else")
     if tiles[HALL].height != HALL_HEIGHT:

@@ -29,7 +29,7 @@ def judge(found: Measured) -> Verdict:
         reward=round(reward, 3),
         summary=f"{found.people} people with the agent's plan, and {keeper} with the keeper's",
         checks=(
-            Check("the island is one the game could make", passed=True),
+            Check("the island is within the game's limits", passed=True),
             Check(f"the plan ends with {GOAL} people or more", wins, f"{found.people} people"),
             Check(f"the keeper stays below {GOAL}", stumps, f"best of {SEARCHES} x {GAMES} games: {keeper}"),
             Check(f"the plan is {MARK} people or more ahead", clear, f"{found.margin} ahead"),
@@ -53,7 +53,7 @@ def main(source: Path = Path("/submission/island.json"), output: Path = Path("/v
         design = read_design(source)
         verdict = judge(measure(design, LUCK))
     except BadDesignError as error:
-        check = Check("the island is one the game could make", passed=False, detail=str(error))
+        check = Check("the island is within the game's limits", passed=False, detail=str(error))
         verdict = Verdict(passed=False, reward=0.0, summary=str(error), checks=(check,))
     else:
         text = json.dumps(recording(design).to_json())

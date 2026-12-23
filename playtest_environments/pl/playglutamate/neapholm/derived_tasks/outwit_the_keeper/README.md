@@ -5,25 +5,48 @@ player loses**, and hands in the plan that saves it. The plan is the proof that 
 
 ![The same island twice: the designer's plan on the left, the keeper on the right](../../../../../../docs/media/outwit_the_keeper.webp)
 
-*The island to beat. Our plan ends with 48 people. The keeper lights the lamp and builds a small ring, runs out of dry
-fields, and ends with nobody, in each of its 8 searches. A search program found this, not a model.*
+*The island to beat is an atoll, with the hall in its lagoon. Our plan builds dykes around the south, farms the floor of the
+lagoon and ends with 33 people. The keeper ends with 3. A search program found this, not a model. Of 111 searches for
+another plan from nothing, 2 reached 25 people.*
 
 The verifier plays the plan with the game's own rules. Then the keeper, a program that plays 808 games in its head and
 keeps the best, tries the same island. Both numbers of people count: to pass, the plan needs 25 or more, the keeper has to
 stay below 25, and the plan has to be at least 20 ahead. The agent has the keeper's source, so it can read what the
 keeper does not see. `replay.json` shows the plan being carried out.
 
-- **An island must be one that the game could make.** Land, heights, woods, rocks, tides and gales are held to what
-  the first 20,000 islands of `make_island` show. Only the arrangement is free.
+- **An island stays within the game's limits.** Land, heights, woods, rocks, tides and gales are held to what
+  the first 20,000 islands of `make_island` show. The arrangement is free, so there can be cliffs that the game, which
+  smooths its land, would not make.
 - **Luck does not help.** The keeper's searches use other random numbers in the verifier than in the agent's copy.
 - **A keeper that breaks down has not lost.** Such an island is refused.
 
-Why 20 people? On ordinary islands, luck gets you less. The keeper wins 38 of the 48 islands with the seeds 3000 to 3047.
-On the 400 from seed 3000 on, a fast copy of it that we wrote in C++ loses 59. A search for plans saves 13 of
-these, and at most by 14 people more than the keeper.
+Why 20 people? On ordinary islands, luck gets you less. Of 600 of them the keeper loses 52. A search for plans saves 11 of
+these, and at most by 18 people more than the keeper.
 
 "Can be held" is all that the plan proves. It does not say that an island is fair to a person who meets it for the first
 time. The keeper is a good player and not a perfect one: it was written for ordinary islands.
+
+## The keeper
+
+It grew out of [`baselines/keeper.py`](../../baselines/keeper.py), which had two blind spots that made the design too easy: it only
+settled around the hall, and it only built houses inside its ring. One sort was enough to beat it: put the
+water next to the hall. This one also settles around other hills. How many islands each
+of them loses, with 8 searches of 101 games:
+
+| The tiles of ordinary islands, moved so that around the hall lies | Baseline | This one |
+|---|---|---|
+| nothing moved (200 islands) | 11% | 9% |
+| anything | 16% | 20% |
+| the water | 52% | 32% |
+| the lowest land | 72% | 63% |
+| the highest land | 10% | 8% |
+| the woods | 21% | 22% |
+| the grass | 8% | 10% |
+
+The other rows are 80 islands each, so a few percent mean nothing. An island that the keeper loses is not yet a pass, because
+somebody has to hold it: with the water or the lowest land at the hall, a search for plans got 20 people ahead on 2
+of 80 islands each. These numbers, and the 600 islands above, come from a fast copy of the keeper that we wrote in C++. Its
+rules gave the same result as the game's in 300 of 300 games.
 
 ## Beat the record
 
@@ -39,7 +62,7 @@ prompt for your agent.
 **You can play every island on the board**, in the browser, and try to save it yourself:
 
 ```bash
-uv run python <this folder>/play_island.py <this folder>/records/48_search.json
+uv run python <this folder>/play_island.py <this folder>/records/30_search.json
 ```
 
 With a file name such as `duel.local.webp` behind it, the same program films the plan next to the keeper's, as above.

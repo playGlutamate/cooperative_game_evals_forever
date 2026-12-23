@@ -1,9 +1,8 @@
 """The keeper: the best player of Neapholm that we have. Your island has to beat this one.
 
-It picks a patch of land around the hall to wall off, and works by the tide table. Which patch, and how fast
-to grow, is a `Style`. `search` plays many games with other styles on one island and keeps the best.
-A frozen copy of `baselines/keeper.py`, so that a score stays what it was. It knows one thing more: a house
-may stand on high ground outside the ring.
+It picks a patch of land to wall off, most often around the hall, and works by the tide table. Which patch, and
+how fast to grow, is a `Style`. `search` plays many games with other styles on one island and keeps the best.
+It grew out of `baselines/keeper.py` and is frozen, so that a score stays what it was.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ from neapholm.engine import (
     Hex,
     Island,
     Job,
-    flood,
+    Tile,
     learn,
     name_of,
     order,
@@ -35,6 +34,9 @@ from neapholm.engine import (
 
 # With so much timber, a hand is better in the fields than on the beach.
 PLENTY = 70
+HALL = (0, 0)
+# How often it settles around another hill than the one with the hall.
+ELSEWHERE = 0.4
 
 type Order = tuple[Job, Hex | Craft | None]
 
@@ -61,12 +63,28 @@ class Game:
     orders: tuple[Order, ...]
 
 
+COAST = frozenset(at for at in HEXES if any(n not in HEXES for n in NEIGHBOURS[at]))
+NEAR = {at: frozenset(NEIGHBOURS[at]) for at in HEXES}
+
+
+def flood(tiles: dict[Hex, Tile], tide: int) -> set[Hex]:
+    """What the engine's own `flood` finds, but faster."""
+    low = {at for at, tile in tiles.items() if tile.height < tide}
+    wet = low & COAST
+    front = list(wet)
+    while front:
+        new = (NEAR[front.pop()] & low) - wet
+        wet |= new
+        front.extend(new)
+    return wet
+
+
 def edge_of(patch: frozenset[Hex]) -> list[Hex]:
     return sorted({n for at in patch for n in NEIGHBOURS[at]} - patch)
 
 
-def choose_patch(start: Island, rng: random.Random, size: int) -> frozenset[Hex]:
-    """A patch of about this size around the hall that is cheap to wall off up to the highest tide."""
+def choose_patch(start: Island, rng: random.Random, centre: Hex, size: int) -> frozenset[Hex]:
+    """A patch of about this size that is cheap to wall off up to the highest tide."""
     high = max(night.tide for night in start.nights)
 
     def cost(patch: frozenset[Hex]) -> float:
@@ -75,11 +93,11 @@ def choose_patch(start: Island, rng: random.Random, size: int) -> frozenset[Hex]
             return 1e9
         return sum(max(0, high - start.tiles[at].height) for at in edge) + 4 * abs(len(patch) - size)
 
-    patch = best = frozenset({(0, 0)})
+    patch = best = frozenset({centre})
     now = least = cost(patch)
     for turn in range(500):
         at = rng.choice(HEXES)
-        if at == (0, 0) or not any(n in patch for n in NEIGHBOURS[at]):
+        if at == centre or not any(n in patch for n in NEIGHBOURS[at]):
             continue
         trial = patch ^ {at}
         found = cost(trial)
@@ -125,7 +143,7 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
     fields = island.fields
     peak = max(night.tide for night in ahead)
     danger = flood(tiles, peak)
-    grass = [at for at in HEXES if can(Job.FIELD, at) or "costs" in refuse(island, Job.FIELD, at)]
+    grass = [at for at, t in tiles.items() if t.ground is Ground.GRASS and not t.built and not t.salt]
     grass = [at for at in grass if at != style.site and at not in danger]
     outer = [at for at in grass if at not in style.patch and at not in wall]
     inner = [at for at in grass if at in style.patch]
@@ -143,7 +161,8 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
     if fields >= style.lamp_after and island.stages < min(style.stages, MAX_STAGES) and left > 3:
         if can(Job.TOWER, style.site):
             return Job.TOWER, style.site
-        rocks = [at for at in HEXES if can(Job.QUARRY, at) and at != style.site]
+        rocks = [at for at, t in tiles.items() if t.ground is Ground.ROCK and at != style.site]
+        rocks = [at for at in rocks if can(Job.QUARRY, at)]
         if island.timber < 1:
             return timber()
         if island.stone < 2 and rocks:
@@ -219,10 +238,16 @@ def score(game: Game) -> tuple[int, int, int]:
 
 
 def random_style(start: Island, rng: random.Random) -> Style:
-    patch = choose_patch(start, rng, rng.randrange(8, 32))
-    sites = [at for at in patch if at != (0, 0)] or [(1, 0)]
-    site = start.tower() or max(sites, key=lambda at: (start.tiles[at].ground is Ground.ROCK, rng.random()))
-    return vary(Style(patch | {site}, site), rng)
+    """Most often around the hall. But the hall stands above every tide, so another hill will do as well."""
+    centre, with_tower = HALL, True
+    if rng.random() < ELSEWHERE:
+        inland = [at for at in HEXES if all(n in start.tiles for n in NEIGHBOURS[at])]
+        centre = max(rng.sample(inland, 4), key=lambda at: start.tiles[at].height)
+        with_tower = rng.random() < 0.5
+    patch = choose_patch(start, rng, centre, rng.randrange(8, 32))
+    site = start.tower()
+    assert site is not None
+    return vary(Style(patch | {site} if with_tower else patch, site), rng)
 
 
 def vary(style: Style, rng: random.Random) -> Style:
