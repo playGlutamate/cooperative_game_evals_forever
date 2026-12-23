@@ -142,10 +142,10 @@ def hook(tr: Tracks, bar: float) -> None:
     for i, pitch in enumerate((67, 70, 75, 79)):
         tr.put("chip", chip(pitch, STEP * 1.5), bar + 1, 8 + i * 2, 0.3)
     # Everything stops for the question. Two dry chords, and the second is left hanging.
-    for beat, chord in enumerate(("Fm11", "C7alt")):
-        comp(tr, bar + 2, chord, [(beat * 4, 2.6)], 0.75)
-        tr.put("bass", bass(ROOTS[chord], 2 * STEP), bar + 2, beat * 4, 0.35)
-        tr.put("wood", wood(620), bar + 2, beat * 4, 0.35)
+    for step, length, chord in ((0, 1.6, "Fm11"), (2, 3.5, "C7alt")):
+        comp(tr, bar + 2, chord, [(step, length)], 0.75)
+        tr.put("bass", bass(ROOTS[chord], length * STEP), bar + 2, step, 0.35)
+        tr.put("wood", wood(620), bar + 2, step, 0.35)
 
 
 LOSES, THINKS, RAMPS, WINS = 13, 17, 28, 31
