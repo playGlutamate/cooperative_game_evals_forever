@@ -1,6 +1,7 @@
 # Choosing a model
 
 ```bash
+uv sync --all-extras                                                    # once: adds the Claude runner, about 160 MB
 uv run python -m core.cli doctor run                                    # what is ready on this machine
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # Claude, on your own login
 uv run python -m core.cli run basic_play_test --model openai:<name>     # any OpenAI-compatible server

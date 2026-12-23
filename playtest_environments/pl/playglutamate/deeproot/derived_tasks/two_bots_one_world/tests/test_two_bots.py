@@ -176,3 +176,11 @@ def test_the_solution_wins_worlds_and_the_starting_bot_none(tmp_path):
     pair.write_text(pair.read_text().replace("\nfrom bot import ", "\nfrom alone import "))
     assert wins(start, seeds) == 0
     assert wins(solved, seeds) >= 3
+
+
+def test_the_table_of_pairs_is_what_was_measured():
+    measured = json.loads((GAME / "reference_bot/training/pair/comparison.json").read_text())
+    rows = [line.replace("*", "").split("|") for line in (TASK / "README.md").read_text().splitlines()]
+    told = [(int(r[2]), int(r[3])) for r in rows if len(r) == 5 and r[2].strip().isdigit()]
+    names = ("knowing", "guessing", "silent", "agreeing")
+    assert told == [(measured["untrained"][n]["wins"], measured["pairs"][n]["wins"]) for n in names]
