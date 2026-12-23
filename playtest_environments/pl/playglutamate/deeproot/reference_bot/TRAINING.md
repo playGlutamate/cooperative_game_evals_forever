@@ -96,6 +96,6 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 |---|---|
 | `round` | The round whose numbers were tested. It is always the last one, never the best-looking one |
 | `seeds`, `games`, `wins`, `mean_milestones` | On worlds that neither training nor the checks use |
-| `low`, `high` | Where the share of wins would lie over many more worlds, right 95 times in 100 |
+| `low`, `high` | Where the share of wins would lie over many more worlds, right 95 times in 100. Two decimals |
 | `others` | Wins of three other bots on the same worlds: `untrained`, `by_hand`, `shipped`. Empty if they were not measured on these |
 | `times_tested` | Above 1, somebody has trained on after seeing a test. Whoever picks the best of several tests flatters the bot |

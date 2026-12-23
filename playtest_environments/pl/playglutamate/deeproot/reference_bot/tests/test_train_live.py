@@ -134,7 +134,7 @@ def test_a_new_start_keeps_the_earlier_training(tmp_path):
 
 
 def test_the_share_of_wins_is_given_with_its_uncertainty():
-    assert train_live.between(169, 200) == (0.788, 0.889)
+    assert train_live.between(169, 200) == (0.79, 0.89)
     assert train_live.between(0, 8)[0] == 0
     assert train_live.others(range(3000, 3200)) == {"untrained": 50, "by_hand": 111, "shipped": 188}
     assert train_live.others(range(3000, 3008)) == {}

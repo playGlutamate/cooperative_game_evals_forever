@@ -358,7 +358,7 @@ def between(wins: int, games: int) -> tuple[float, float]:
     middle = share + z * z / (2 * games)
     room = z * math.sqrt(share * (1 - share) / games + z * z / (4 * games * games))
     below = 1 + z * z / games
-    return round((middle - room) / below, 3), round((middle + room) / below, 3)
+    return round((middle - room) / below, 2), round((middle + room) / below, 2)
 
 
 def others(seeds: Sequence[int]) -> dict[str, int]:
