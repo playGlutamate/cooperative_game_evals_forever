@@ -1,3 +1,4 @@
+import gzip
 import itertools
 import json
 import random
@@ -16,9 +17,11 @@ from wickerwood.cards import CARDS, CHARMS, DEEP, EARLY, ELITE, FOES, LATE, SEAS
 from wickerwood.engine import FLOORS, HAND, MAX_HAND, Fight, FoeState, Game  # noqa: E402
 from wickerwood.env import Wickerwood  # noqa: E402
 from wickerwood.text import card_words, describe, foe_move_words  # noqa: E402
+from wickerwood.walk import film_of, pack, played  # noqa: E402
+from wickerwood.walk import walk as make_walk  # noqa: E402
 
 from core.probes import probe_environment  # noqa: E402
-from interfaces import Action, Status  # noqa: E402
+from interfaces import Action, Replay, ReplayStep, Status  # noqa: E402
 
 
 def walk(seed, player="random"):
@@ -250,6 +253,44 @@ def test_the_port_starts_the_page_with_the_seed_only_if_one_is_given(monkeypatch
     command.main(["--port", "8000"])
     command.main(["--port", "8001", "--seed", "7"])
     assert served == [(8000, None), (8001, 7)]
+
+
+def test_a_film_shows_each_position_and_none_of_its_secrets():
+    positions = list(walk(3, "greedy"))
+    picks, before = [], positions[0]
+    for after in positions[1:]:
+        numbers = range(1, len(before.options()) + 1)
+        picks.append(next(n for n in numbers if picked(before, n) == after.to_json()))
+        before = after
+    film = json.loads(gzip.decompress(pack(played(3, picks))))
+    assert (film["schema"], film["result"], film["picks"]) == ("wickerwood-walk/1", "lost", picks)
+    assert len(film["views"]) == len(picks) + 1 and film["views"][-1]["phase"] == "lost"
+    assert set(film) == {"schema", "views", "picks", "result"}
+    for shown, game in zip(film["views"], positions, strict=True):
+        assert (shown["bark"], len(shown["options"])) == (game.bark, len(game.options()))
+        assert not {"seed", "rolls"} & set(shown)
+        if game.fight:
+            assert [c for c, _ in shown["fight"]["draw"]] == sorted(
+                set(game.fight.draw), key=lambda c: CARDS[c].name
+            )
+
+
+def picked(game, number):
+    after = game.copy()
+    after.pick(after.options()[number - 1])
+    return after.to_json()
+
+
+def test_a_film_from_a_replay_is_the_film_of_its_picks():
+    env, steps = Wickerwood(), []
+    start = env.reset(5)
+    for number in (1, 1, 2, 1):
+        action = Action("pick", args={"number": number})
+        steps.append(ReplayStep(action, env.step(action).state))
+    replay = Replay("playglutamate/wickerwood", "0.1.0", start, tuple(steps), env.status())
+    assert film_of(json.loads(json.dumps(replay.to_json()))) == pack(played(5, [1, 1, 2, 1]))
+    with pytest.raises(ValueError, match="not 1"):
+        make_walk([Game(1)], [1])
 
 
 def test_status_follows_the_game():

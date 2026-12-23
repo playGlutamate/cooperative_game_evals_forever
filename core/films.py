@@ -6,6 +6,7 @@ Such a game says how in its `environment.toml`:
     schema = "deeproot-film/1"           # the `schema` in its film files
     player = "web/film_page.py"          # build_page(film: bytes, note: str) returns one whole page
     first = "films/first_win.json"       # what `replay <game>` opens
+    from_replay = "my_game/walk.py"      # optional: film_of(replay: dict) -> bytes, from a replay.json
     note = "Who played it, and how."     # shown with that film
 """
 
@@ -19,6 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core import tasks
+from core.probes import load_environment
+from core.rollouts import environment_directory
+from interfaces import Replay
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,10 +32,22 @@ class Player:
     script: Path
     first: Path
     note: str
+    from_replay: Path | None = None
 
     def page(self, film: Path) -> str:
         note = self.note if film.resolve() == self.first.resolve() else ""
-        return str(runpy.run_path(str(self.script))["build_page"](film.read_bytes(), note))
+        return self.build(film.read_bytes(), note)
+
+    def build(self, film: bytes, note: str) -> str:
+        return str(runpy.run_path(str(self.script))["build_page"](film, note))
+
+    def replay_page(self, replay: Replay, note: str) -> str:
+        """The page of a run that a grader recorded. Only for games that name `from_replay`."""
+        if self.from_replay is None:
+            raise ValueError(f"{self.game} makes no films from replays")
+        # The script imports the game that it belongs to.
+        load_environment(environment_directory(replay.environment))
+        return self.build(runpy.run_path(str(self.from_replay))["film_of"](replay.to_json()), note)
 
 
 def players() -> dict[str, Player]:
@@ -42,8 +58,9 @@ def players() -> dict[str, Player]:
         if film:
             name, home = file.parent.parent.name, file.parent
             first = home / str(film["first"])
+            maker = home / str(film["from_replay"]) if "from_replay" in film else None
             found[name] = Player(
-                name, str(film["schema"]), home / str(film["player"]), first, str(film["note"])
+                name, str(film["schema"]), home / str(film["player"]), first, str(film["note"]), maker
             )
     return found
 
