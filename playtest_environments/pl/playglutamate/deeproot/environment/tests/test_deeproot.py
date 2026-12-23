@@ -451,7 +451,7 @@ def test_hands_slip_and_must_rest_until_the_strain_is_gone():
 
 
 def test_two_who_hold_at_once_are_both_thrown_off():
-    game, head = pair_at_the_root()
+    game, _head = pair_at_the_root()
     game.players[1].x = 22
     game.step("hold", {}, 0)
     assert not game.step("hold", {}, 1)
