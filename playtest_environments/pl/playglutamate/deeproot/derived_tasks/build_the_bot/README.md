@@ -12,8 +12,8 @@ lost.
 |---|---|
 | Tools | `bash` in a container with the game's source and Python 3.12 |
 | Collected | The folder `bot/` |
-| Pass | The bot reaches `bloom` in at least 5 of 10 hidden worlds |
-| Reward | The share of all milestones reached across the 10 worlds |
+| Pass | The bot reaches `bloom` in at least 10 of 20 hidden worlds |
+| Reward | The share of all milestones reached across the 20 worlds |
 | Metrics | Wins, median steps of the wins, and every game's milestones, steps and problems |
 
 ## How it is graded safely
@@ -24,7 +24,7 @@ the game's source and the seeds are not there. The seeds have 45 to 48 bits, so 
 world generator cannot find them by trying.
 
 **Weak spot:** the seeds are fixed and this repository is public. An agent with access to the network could prepare
-for these ten worlds; the workspace has none.
+for these twenty worlds; the workspace has none.
 
 ## Watch the best game
 

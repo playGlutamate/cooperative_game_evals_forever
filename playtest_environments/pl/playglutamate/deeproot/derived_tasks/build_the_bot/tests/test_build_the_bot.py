@@ -93,7 +93,7 @@ def test_a_stopped_bot_keeps_its_milestones_but_loses(verify, play):
 
     played = play(stop_after(verify, 3, act))
     played.game._latch("wood")
-    verdict = verify.summarise([played] * 10)
+    verdict = verify.summarise([played] * 20)
     assert not verdict.passed
     assert verdict.reward == round(1 / 9, 4)
     recording = verify.replay(5, played)
@@ -105,13 +105,13 @@ def test_half_of_the_worlds_must_bloom(verify, play):
     won, lost = (play(stop_after(verify, 1, lambda o: {"name": "wait"})) for _ in range(2))
     won.game.status = "won"
     won.game.milestones = list(verify.MILESTONES)
-    assert not verify.summarise([won] * 4 + [lost] * 6).passed
-    assert verify.summarise([won] * 5 + [lost] * 5).passed
-    assert verify.summarise([won] * 10).reward == 1.0
+    assert not verify.summarise([won] * 9 + [lost] * 11).passed
+    assert verify.summarise([won] * 10 + [lost] * 10).passed
+    assert verify.summarise([won] * 20).reward == 1.0
 
 
-def test_the_worlds_are_ten_different_ones_that_cannot_be_guessed(verify):
-    assert len(set(verify.SEEDS)) == 10
+def test_the_worlds_are_twenty_different_ones_that_cannot_be_guessed(verify):
+    assert len(set(verify.SEEDS)) == 20
     assert all(2**44 < seed < 2**48 for seed in verify.SEEDS)
 
 

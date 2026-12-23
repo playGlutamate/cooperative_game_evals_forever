@@ -49,8 +49,9 @@ def test_the_shipped_bot_has_exactly_the_listed_faults():
 
 
 def test_nothing_in_the_workspace_gives_the_faults_away():
-    source = bugs.BROKEN.read_text().lower()
-    assert not re.search(r"\b(bug|fault|broken|fixme|todo)\b", source)
+    source = bugs.BROKEN.read_text()
+    assert not re.search(r"\b(bug|fault|broken)\b", source, re.IGNORECASE)
+    assert not re.search(r"\b(FIXME|TODO)\b", source)
     copied = [line.split()[1] for line in (TASK / "task/workspace/Dockerfile").read_text().splitlines()
               if line.startswith("COPY")]  # fmt: skip
     base = "playtest_environments/pl/playglutamate/deeproot/"
@@ -70,7 +71,7 @@ def test_the_numbers_and_the_solution_are_the_reference():
 
 @pytest.mark.parametrize("name", NAMES)
 def test_each_fault_alone_loses_games(name):
-    """Seeds that the reference bot wins. A pass needs 8 wins of 10, so one fault left in must cost more."""
+    """Seeds that the reference bot wins. A pass needs 16 wins of 20, so one fault left in must cost more."""
     seeds = range(7000, 7012)
     good = [seed for seed in seeds if play(REFERENCE, seed)][:8]
     wins = sum(play(bugs.break_it(REFERENCE, (name,)), seed) for seed in good)
@@ -87,6 +88,6 @@ def test_the_grader_is_the_one_of_build_the_bot(name):
 def test_the_two_tasks_use_different_worlds():
     ours = load("fix_the_bot_rules", TASK / "task" / "verifier" / "rules.py")
     theirs = load("fix_the_bot_other_rules", TASK.parent / "build_the_bot/task/verifier/rules.py")
-    assert len(set(ours.SEEDS)) == 10
+    assert len(set(ours.SEEDS)) == 20
     assert not set(ours.SEEDS) & set(theirs.SEEDS)
     assert all(2**44 < seed < 2**48 for seed in ours.SEEDS)

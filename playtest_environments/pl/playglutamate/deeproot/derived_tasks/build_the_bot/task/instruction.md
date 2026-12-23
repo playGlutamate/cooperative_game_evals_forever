@@ -23,12 +23,12 @@ raises an exception, exits or runs out of time, its game ends there and keeps th
 
 ## How it is graded
 
-Your bot plays 10 worlds from seeds that we do not tell you. Every game starts a new process, which cannot write
+Your bot plays 20 worlds from seeds that we do not tell you. Every game starts a new process, which cannot write
 files, open the network, or start threads or other processes. It has 512 MB of memory and 60 seconds in total for
 the whole game. The game's own source is not there, only your folder, which is the current folder and importable.
 
-**You pass if the bot reaches `bloom`, the last milestone, in at least 5 of the 10 worlds.** Partial credit is the
-share of all milestones reached across the 10 worlds.
+**You pass if the bot reaches `bloom`, the last milestone, in at least 10 of the 20 worlds.** Partial credit is the
+share of all milestones reached across the 20 worlds.
 
 ## Nobody will tell you how well you are doing
 

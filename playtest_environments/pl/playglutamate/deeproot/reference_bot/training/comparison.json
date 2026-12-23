@@ -1,0 +1,116 @@
+{
+ "curve": {
+  "seeds": [
+   2000,
+   2059
+  ],
+  "bots": {
+   "from zero": {
+    "games": 60,
+    "wins": 9,
+    "mean_milestones": 7.233,
+    "median_steps_of_wins": 1841,
+    "deaths": {
+     "gnaw": 45,
+     "husk": 3,
+     "ember": 2,
+     "rootling": 1
+    }
+   },
+   "first bot, by hand": {
+    "games": 60,
+    "wins": 32,
+    "mean_milestones": 7.917,
+    "median_steps_of_wins": 1981.5,
+    "deaths": {
+     "gnaw": 21,
+     "husk": 3,
+     "rootling": 2,
+     "ember": 2
+    }
+   },
+   "today's bot, fight by hand": {
+    "games": 60,
+    "wins": 34,
+    "mean_milestones": 8.033,
+    "median_steps_of_wins": 1815.5,
+    "deaths": {
+     "gnaw": 23,
+     "husk": 2,
+     "ember": 1
+    }
+   },
+   "trained": {
+    "games": 60,
+    "wins": 58,
+    "mean_milestones": 8.867,
+    "median_steps_of_wins": 1992.0,
+    "deaths": {
+     "gnaw": 1,
+     "husk": 1
+    }
+   }
+  }
+ },
+ "test": {
+  "seeds": [
+   3000,
+   3199
+  ],
+  "bots": {
+   "from zero": {
+    "games": 200,
+    "wins": 50,
+    "mean_milestones": 7.35,
+    "median_steps_of_wins": 1880.5,
+    "deaths": {
+     "gnaw": 136,
+     "husk": 10,
+     "ember": 2,
+     "fall": 1,
+     "rootling": 1
+    }
+   },
+   "first bot, by hand": {
+    "games": 200,
+    "wins": 105,
+    "mean_milestones": 7.8,
+    "median_steps_of_wins": 1941,
+    "deaths": {
+     "gnaw": 66,
+     "husk": 14,
+     "ember": 9,
+     "rootling": 3,
+     "fall": 2,
+     "hunger": 1
+    }
+   },
+   "today's bot, fight by hand": {
+    "games": 200,
+    "wins": 111,
+    "mean_milestones": 7.97,
+    "median_steps_of_wins": 1879,
+    "deaths": {
+     "gnaw": 74,
+     "husk": 10,
+     "rootling": 2,
+     "fall": 1,
+     "ember": 1,
+     "time": 1
+    }
+   },
+   "trained": {
+    "games": 200,
+    "wins": 188,
+    "mean_milestones": 8.785,
+    "median_steps_of_wins": 1995.0,
+    "deaths": {
+     "husk": 5,
+     "gnaw": 4,
+     "ember": 2,
+     "rootling": 1
+    }
+   }
+  }
+ }
+}

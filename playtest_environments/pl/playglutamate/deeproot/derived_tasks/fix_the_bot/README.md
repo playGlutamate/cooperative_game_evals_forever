@@ -12,12 +12,12 @@ right.
 |---|---|
 | Tools | `bash` in a container with the game's source, the damaged bot and Python 3.12 |
 | Collected | The folder `bot/` |
-| Pass | The bot reaches `bloom` in at least 8 of 10 hidden worlds |
-| Reward | The share of the 10 worlds that it wins |
+| Pass | The bot reaches `bloom` in at least 16 of 20 hidden worlds |
+| Reward | The share of the 20 worlds that it wins |
 | Metrics | Wins, median steps of the wins, and every game's milestones, steps and problems |
 
-Rewriting the bot is allowed. [Build the bot](../build_the_bot) starts from nothing and asks for 5 wins; this one
-starts from a good design and asks for 8, so a single fault left in is enough to fail.
+Rewriting the bot is allowed. [Build the bot](../build_the_bot) starts from nothing and asks for 10 wins; this one
+starts from a good design and asks for 16, so a single fault left in is enough to fail.
 
 The grader is the one of Build the bot, with its own worlds: see there for how submitted code is kept apart, for the
 weak spot, and for how to make a film of the best game.
