@@ -450,6 +450,16 @@ def test_hands_slip_and_must_rest_until_the_strain_is_gone():
     assert 25 <= rested <= 31
 
 
+def test_two_who_hold_at_once_are_both_thrown_off():
+    game, head = pair_at_the_root()
+    game.players[1].x = 22
+    game.step("hold", {}, 0)
+    assert not game.step("hold", {}, 1)
+    assert [p.slipped for p in game.players] == [True, True]
+    assert not game.shell_open
+    assert sum(e["kind"] == "grip_lost" for e in game.events) == 2
+
+
 def test_words_reach_the_partner_and_nothing_else_does():
     game, _ = pair_at_the_root()
     game.step("wait", {"say": "now"}, 0)

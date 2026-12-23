@@ -129,6 +129,13 @@ class Guessing(Knowing):
         return toss < 0.5 and not self.o["slipped"]
 
 
+class Silent(Knowing):
+    """A convention and no words: player 1 always holds and player 2 always strikes."""
+
+    def holding(self) -> bool:
+        return bool(self.o["player"] == 0)
+
+
 class Agreeing(Knowing):
     """Meets at the heartroot before the last gall is cut. One holds, and only when the other calls "now"."""
 
@@ -196,7 +203,12 @@ def untrained() -> dict[str, float]:
     )
 
 
-STRATEGIES: dict[str, type[Knowing]] = {"knowing": Knowing, "guessing": Guessing, "agreeing": Agreeing}
+STRATEGIES: dict[str, type[Knowing]] = {
+    "knowing": Knowing,
+    "guessing": Guessing,
+    "silent": Silent,
+    "agreeing": Agreeing,
+}
 
 
 def pair(strategy: str, numbers: dict[str, float] | None = None) -> list[Bot]:

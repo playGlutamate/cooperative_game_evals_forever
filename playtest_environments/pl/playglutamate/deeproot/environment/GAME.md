@@ -69,6 +69,8 @@ All numbers, recipes and blocks are in `deeproot/blocks.py`, and all rules in `d
 - **The worm's shell is closed.** It opens only while a player holds the **heartroot**, the glowing part of the root
   in the lair, and only to the sword of the *other* player. Blows through the open shell count double. `hold` works
   from 2 blocks away, lasts one step, and leaves the shell open for that step and the next.
+- **One pair of hands.** If both hold in the same step, the root throws both off: the shell stays shut, and both have
+  slipped.
 - **Hands slip** after 30 steps of holding. They can hold again when `strain` is back at 0; it falls by 1 for each
   step without holding.
 - **Talking.** Any action can carry `"say"`, a text of up to 60 characters. The partner reads it in its next

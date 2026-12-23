@@ -435,6 +435,12 @@ class Game:
         p.held, p.act, p.gripped = "", "hold", self.step_count
         p.grip = spot[0] + ROW * spot[2] + LAYER * spot[1]
         p.strain += 1
+        rivals = [q for q in self.players if q is not p and q.gripped == self.step_count]
+        if rivals:  # the root bears one pair of hands: it throws off everybody, and the shell stays shut
+            for q in (p, *rivals):
+                q.strain, q.slipped, q.gripped = GRIP_LIMIT, True, -10
+                self._event("grip_lost", **self._who(q))
+            return self._refuse("two of you pulled at once, and the root threw you both off")
         if p.strain >= GRIP_LIMIT:
             p.slipped = True
             self._event("grip_lost", **self._who(p))
