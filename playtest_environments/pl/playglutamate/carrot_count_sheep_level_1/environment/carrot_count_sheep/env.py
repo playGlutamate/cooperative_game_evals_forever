@@ -42,6 +42,7 @@ def board_from_json(data: JsonObject) -> Board:
 
 class CarrotCountSheepEnv(GameEnvironment):
     def __init__(self, level: Path = LEVEL_1) -> None:
+        self.level = level
         self._start = load_level(level)
         self._board = self._start
         self._history: list[Board] = []
