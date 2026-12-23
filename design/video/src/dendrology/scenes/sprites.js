@@ -1,66 +1,73 @@
-import { chapter, stamp } from "../lib/chapter.js";
-import { arrive, backdrop, caption } from "../lib/cursor.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { lerp, out, ramp } from "../../lib/ease.js";
 import { BEAT } from "../../timeline.js";
 import { SPRITES, rom, sprite } from "../game.js";
+import { backdrop, card, chapter, COLOR, fade, FONT, say, stamp } from "../look.js";
+import { DENDROLOGY } from "../timeline.js";
 
-const FROM = 0.7;
-const RIGHT = 4 * BEAT;
+const { start: START } = DENDROLOGY.SCENES.find((scene) => scene.id === "sprites");
+const OPEN = 0.8;
+const TURN = 1.5;
+const RIGHT = 5.5 * BEAT;
 const SCALE = 6;
 const TILE = 8 * SCALE;
 const SIZE = 8 * TILE;
-const TOP = 210;
+const TOP = 342;
+const NAMES = ["Pine, front", "Pine, back", "Ginkgo, front", "Ginkgo, back"];
 
 /** When tile `i` of sprite `n` becomes picture. */
-const turn = (n, i) => FROM + (RIGHT - 0.12 - FROM) * ((i + n * 20) / 124);
+const turn = (n, i) => lerp(TURN, RIGHT - 0.1, (i + n * 20) / 123);
 
 export default {
   id: "sprites",
-  hits: [[RIGHT, 0.4]],
 
   async load() {
     const bytes = await rom();
     this.sprites = SPRITES.map((one) => ({ ...one, art: sprite(bytes, one), bytes: bytes.subarray(one.tiles, one.tiles + 2048) }));
   },
 
-  /** Each 8x8 tile shows its first byte in the ROM until its turn comes to become picture. */
   draw(ctx, t) {
-    backdrop(ctx, 960, 420);
-    const done = t >= RIGHT - 1e-6;
-    this.sprites.forEach(({ name, tiles, art, bytes }, n) => {
-      const x = 120 + n * (SIZE + 48);
-      ctx.fillStyle = "#1c212c";
-      ctx.strokeStyle = done ? COLOR.win : "#39415a";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.roundRect(x - 12, TOP - 12, SIZE + 24, SIZE + 24, 18);
-      ctx.fill();
-      ctx.stroke();
-      ctx.imageSmoothingEnabled = false;
-      ctx.textAlign = "center";
-      for (let i = 0; i < 64; i++) {
-        const [column, row] = [i % 8, i >> 3];
-        const [left, top] = [x + column * TILE, TOP + row * TILE];
-        if (t >= turn(n, i)) {
-          ctx.drawImage(art, column * 8, row * 8, 8, 8, left, top, TILE, TILE);
-          continue;
-        }
-        ctx.fillStyle = "#8fd0ff";
-        ctx.font = `700 26px "${FONT.mono}"`;
-        ctx.fillText(bytes[i * 32 + 14].toString(16).padStart(2, "0"), left + TILE / 2, top + 33);
-      }
-      ctx.textAlign = "left";
-      caption(ctx, [[name, COLOR.paper]], x, TOP + SIZE + 72, 38);
-      ctx.fillStyle = "#a9adba";
-      ctx.font = `700 34px "${FONT.mono}"`;
-      ctx.fillText(`ROM 0x${tiles.toString(16)}`, x, TOP + SIZE + 120);
+    backdrop(ctx, START + t);
+    this.sprites.forEach((one, n) => {
+      const start = OPEN + n * 0.05;
+      fade(ctx, ramp(t, start, start + 0.25), (layer) => {
+        layer.translate(0, 40 * (1 - out(ramp(t, start, start + 0.5))));
+        this.show(layer, t, one, n);
+      });
     });
-    ctx.save();
-    arrive(ctx, t, 0.75);
+    say(ctx, t - OPEN, ["The ROM's own bytes *become pictures*"], { x: 96, y: 280, size: 76, align: "left", stagger: 0.04 });
     const whole = this.sprites.filter((_, n) => t >= turn(n, 63)).length;
-    caption(ctx, [[`${whole} OF 4 `, done ? COLOR.win : COLOR.hot], [done ? "EXACT." : "SPRITES", COLOR.paper]], 120, 910, 120);
-    ctx.restore();
-    stamp(ctx, t - RIGHT, { x: 1440, y: 880, passed: true, note: "BOTH MODELS", scale: 0.95 });
-    chapter(ctx, t, 5, "DIG OUT THE SPRITES");
+    const text = `${whole} of 4 sprites${t >= RIGHT - 1e-6 ? ", all exact" : ""}`;
+    fade(ctx, ramp(t, OPEN + 0.2, OPEN + 0.45), (layer) => say(layer, 9, [text], { x: 96, y: 966, size: 76, align: "left" }));
+    stamp(ctx, t - RIGHT, { x: 1640, y: 934, passed: true, note: "Both models", scale: 0.55 });
+    chapter(ctx, t, 5, "Extract game sprites without an emulator");
+  },
+
+  /** Each 8x8 tile shows one of its bytes in the ROM until its turn comes to become picture. */
+  show(ctx, t, { tiles, art, bytes }, n) {
+    const x = 108 + n * (SIZE + 56);
+    card(ctx, x - 12, TOP - 12, SIZE + 24, SIZE + 24, null, { radius: 24 });
+    ctx.fillStyle = COLOR.shelf;
+    ctx.fillRect(x, TOP, SIZE, SIZE);
+    ctx.imageSmoothingEnabled = false;
+    ctx.textAlign = "center";
+    ctx.font = `400 26px "${FONT.mono}"`;
+    for (let i = 0; i < 64; i++) {
+      const [column, row] = [i % 8, i >> 3];
+      const [left, top] = [x + column * TILE, TOP + row * TILE];
+      if (t >= turn(n, i)) {
+        ctx.drawImage(art, column * 8, row * 8, 8, 8, left, top, TILE, TILE);
+        continue;
+      }
+      const byte = bytes[i * 32 + 14];
+      ctx.fillStyle = byte ? COLOR.code : COLOR.faint;
+      ctx.fillText(byte.toString(16).padStart(2, "0"), left + TILE / 2, top + 33);
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLOR.text;
+    ctx.font = `600 42px "${FONT.display}"`;
+    ctx.fillText(NAMES[n], x, TOP + SIZE + 64);
+    ctx.fillStyle = COLOR.quiet;
+    ctx.font = `600 32px "${FONT.body}"`;
+    ctx.fillText(`ROM address 0x${tiles.toString(16)}`, x, TOP + SIZE + 108);
   },
 };

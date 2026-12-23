@@ -13,4 +13,4 @@ and music both follow it.
 | Film | Shot list | Timeline | `--film` |
 |---|---|---|---|
 | Carrot Count Sheep, 30 s | [STORYBOARD.md](STORYBOARD.md) | [`timeline.js`](video/src/timeline.js) | `trailer`, the default |
-| Dendrology Battle, 42.2 s | [STORYBOARD_DENDROLOGY.md](STORYBOARD_DENDROLOGY.md) | [`dendrology/timeline.js`](video/src/dendrology/timeline.js) | `dendrology` |
+| Dendrology Battle, 47.8 s | [STORYBOARD_DENDROLOGY.md](STORYBOARD_DENDROLOGY.md) | [`dendrology/timeline.js`](video/src/dendrology/timeline.js) | `dendrology` |

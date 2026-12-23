@@ -42,15 +42,15 @@ export function chapter(ctx, t, number, title) {
   ctx.restore();
 }
 
-/** The result of a challenge, `t` seconds after it lands, centred on `x, y`. `note` is a small second line such as "41 inputs". */
-export function stamp(ctx, t, { x, y, passed, note, scale = 1 }) {
+/** The result of a challenge, `t` seconds after it lands from `from` times its size, centred on `x, y`. `note` is a small second line such as "41 inputs". */
+export function stamp(ctx, t, { x, y, passed, note, scale = 1, from = 1.7 }) {
   if (t < 0) return;
   const color = passed ? COLOR.win : COLOR.fail;
   const text = passed ? "Passed" : "Failed";
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(passed ? -0.06 : 0.06);
-  const size = scale * lerp(1.7, 1, outBack(ramp(t, 0, 0.16)));
+  const size = scale * lerp(from, 1, outBack(ramp(t, 0, 0.16)));
   ctx.scale(size, size);
   ctx.globalAlpha *= clamp(t / 0.05 + 0.3);
   face(ctx, 124);
