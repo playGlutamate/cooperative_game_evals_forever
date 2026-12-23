@@ -8,7 +8,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -19,7 +19,7 @@ jobs:
         with:
           enable-cache: false
           version: "0.11.32"
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends emscripten
+      - run: .github/install_emscripten.sh
       - run: uv sync --locked --no-dev
       - run: uv run --no-sync python -m core.cli site site.local --every-game --url "https://${OWNER,,}.github.io/${REPOSITORY#*/}"
         env:
