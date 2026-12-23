@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import Image
 
-from core import cards, doctor, films, play, replay, tasks
+from core import cards, doctor, films, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
 from core.probes import UnavailableError
@@ -47,6 +47,8 @@ HOST = "127.0.0.1"
 MAX_BODY = 1024
 START_SEC = 30
 TRIES = 3
+# What a stranger should meet first: fun within one tap, then the quickest way to make something.
+LEAD = ("perihelion", "carrot_count_sheep_level_1")
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
@@ -102,8 +104,13 @@ def games() -> list[GameCard]:
                 problems.get(home.name, ""), players.get(home.name),
             )
         )  # fmt: skip
-    # Games with a film to watch come first, then those with the most tasks.
-    return sorted(found, key=lambda g: (g.player is None, -len(list(g.home.glob("derived_tasks/*/task")))))
+    return sorted(found, key=_place)
+
+
+def _place(game: GameCard) -> tuple[int, bool, int]:
+    """The best first games lead. Then come games with a film to watch, and those with the most tasks."""
+    lead = LEAD.index(game.name) if game.name in LEAD else len(LEAD)
+    return lead, game.player is None, -len(list(game.home.glob("derived_tasks/*/task")))
 
 
 # --- pictures ---
@@ -258,19 +265,97 @@ def _known(known: Facts | None) -> str:
     return f'<p class="facts">{first}{escape(words[:1].upper() + words[1:])}.</p>'
 
 
+def _online(folder: Path, source: str) -> str:
+    return f"{source}/{folder.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}"
+
+
 def _use(task: Task, source: str) -> str:
     """How to give the task to a model: the commands, or on a published site the place that explains them."""
     name = task.path.name
     unseen = f'<span class="unseen">: {escape(name)}</span>'
     if source:
-        folder = f"{source}/{task.path.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}"
-        return f'<p class="use"><a href="{escape(folder)}">See the task on GitHub{unseen}</a></p>'
+        where = escape(_online(task.path, source))
+        return f'<p class="use"><a href="{where}">See the task on GitHub{unseen}</a></p>'
     run = _command(
         "Have a model attempt it. This uses your own plan, credits or server.",
         f"{doctor.CLI} run {name} --model <model>",
     )
     check = _command("Test the task itself, without a model.", f"{doctor.CLI} check {name}")
     return f"<details><summary>Give it to a model{unseen}</summary>\n{run}{check}</details>"
+
+
+def _pick(pick: picks.Pick, attempt: PostedRollout) -> str:
+    run = escape(pick.run)
+    return f"""<article class="pick">
+<a href="/attempt/{run}" target="_blank" rel="noopener">
+<img src="/moment/{run}" alt="" width="480" height="300" loading="lazy">
+<h3>{escape(pick.title)}</h3></a>
+<p>{escape(pick.words)}</p>
+<p class="result">{escape(replay.attempt_note(attempt.record))}</p>
+{_button("watch", "Watch", pick.title, f"/attempt/{pick.run}")}
+</article>"""
+
+
+def _picks(cards: str, source: str) -> str:
+    if not cards:
+        return ""
+    every = "Every attempt, won or lost"
+    if source:
+        every = f'<a href="{source}/docs/results.md">{every}</a>'
+    return f"""<section class="hall" id="start" aria-labelledby="start-here">
+<h2 id="start-here">Start with these</h2>
+<p>Picked because they are worth watching. {every}, is listed under its task.</p>
+<div class="records picks">{cards}</div>
+</section>"""
+
+
+def _record(task: Task, source: str) -> str:
+    """The record to beat, and the way to beat it: a link on the site, the command on this machine."""
+    file = task.path / "record.toml"
+    if not file.exists():
+        return ""
+    try:
+        board = records.load(file)
+        entries = board.entries()
+        return _holder(task, board, entries[0], source) if entries else ""
+    except BAD_DATA:  # One that somebody is still writing hides nothing else.
+        return ""
+
+
+def _holder(task: Task, board: records.Board, best: records.Entry, source: str) -> str:
+    number, _, unit = board.said(best.value).partition(" ")
+    holder = f"by {escape(best.author)}"
+    if best.author in board.programs:
+        holder = "Set by a search program of ours. No person has beaten it yet."
+    beat = _command("Beat it: this writes a first try.", f"{doctor.CLI} record {board.name}")
+    if source:
+        beat = _button(
+            "beat",
+            "Beat it",
+            board.title,
+            f"{_online(task.path, source)}/README.md#beat-the-record",
+            here=True,
+        )
+    return f"""<article class="record">
+<img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
+<h3>{escape(board.title)}</h3>
+<p class="number"><b>{escape(number)}</b> {escape(unit)}</p>
+<p>{escape(board.goal)}</p>
+<p class="holder">{holder}</p>
+{beat}
+</article>"""
+
+
+def _hall(cards: str, source: str) -> str:
+    if not cards:
+        return ""
+    needs = " You need the repository on your computer, and no key." if source else ""
+    return f"""<section class="hall" id="records" aria-labelledby="hall">
+<h2 id="hall">Records to beat</h2>
+<p>People, programs and models may all enter. One file in a pull request is an entry, and a test
+measures it again.{needs}</p>
+<div class="records">{cards}</div>
+</section>"""
 
 
 def _task(task: Task, known: Facts | None, attempts: list[PostedRollout], source: str) -> str:
@@ -286,11 +371,11 @@ def _task(task: Task, known: Facts | None, attempts: list[PostedRollout], source
 
 
 def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
-    """The recorded attempt to show for a game without a film: one that passed."""
+    """The recorded attempt to show for a game without a film: the first pick, or else one that passed."""
+    order = [pick.run for pick in picks.load()]
     good = [a for a in attempts if a.record.has_replay and a.record.verdict.passed]
-    return max(
-        good, key=lambda a: (a.record.task.endswith(f"/{replay.FIRST_WATCH}"), a.record.run_id), default=None
-    )
+    picked = sorted((a for a in good if a.record.run_id in order), key=lambda a: order.index(a.record.run_id))
+    return next(iter(picked), None) or max(good, key=lambda a: a.record.run_id, default=None)
 
 
 def _play(game: GameCard) -> str:
@@ -358,7 +443,7 @@ def _more_levels(game: GameCard, source: str) -> str:
     who = f" by {makers} players" if makers > 1 else ""
     yours = "Yours can be next: see <code>community_levels</code>."
     if source:
-        folder = f"{source}/{game.home.relative_to(tasks.ENVIRONMENTS.parent).as_posix()}/community_levels"
+        folder = f"{_online(game.home, source)}/community_levels"
         yours = f'<a href="{escape(folder)}">Design the next one</a>.'
     return f'<p class="note"><b>{count}{who}</b> to play. {yours}</p>'
 
@@ -393,6 +478,7 @@ class Gallery:
         self.last_tile = ""  # What follows the games on the first screen
         self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
+        self.picks: dict[str, picks.Pick] = {}
         self.first: frozenset[str] | None = None
         try:
             self.catalog = catalog = load_catalog()
@@ -403,6 +489,7 @@ class Gallery:
             return
         self.tasks = {task.id: task for task in catalog.tasks}
         self.attempts = {attempt.record.run_id: attempt for attempt in catalog.rollouts}
+        self.picks = picks.among(self.attempts)
 
     def of(self, task: Task) -> list[PostedRollout]:
         return [a for a in self.attempts.values() if a.record.task == task.id]
@@ -417,7 +504,7 @@ class Gallery:
             return None
 
     def html(self) -> str:
-        sections, tiles = [], []
+        sections, tiles, held = [], [], []
         for game in self.games.values():
             mine = [task for task in self.tasks.values() if task.id.rpartition("/")[0] == game.id]
             attempts = [attempt for task in mine for attempt in self.of(task)]
@@ -427,10 +514,13 @@ class Gallery:
             cards = [_task(task, known[task.id], self.of(task), self.source) for task in mine]
             sections.append(_game(game, attempts, cards, self.source))
             tiles.append(_tile(game, attempts))
+            held += [_record(task, self.source) for task in mine]
+        first = "".join(_pick(pick, self.attempts[run]) for run, pick in self.picks.items())
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
         return template.replace("<!--TILES-->", "".join(tiles) + self.last_tile).replace(
-            "<!--GAMES-->", problem + "".join(sections)
+            "<!--GAMES-->",
+            problem + _picks(first, self.source) + _hall("".join(held), self.source) + "".join(sections),
         )
 
 
@@ -565,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "moment" and attempt and (pick := shown.picks.get(name)):
+            self._picture(pick.picture(attempt))
         elif what == "card" and attempt and attempt.record.has_replay:
             self._card(attempt)
         else:

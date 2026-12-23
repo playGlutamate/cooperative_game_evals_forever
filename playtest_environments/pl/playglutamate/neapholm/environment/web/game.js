@@ -8,7 +8,7 @@ const FRAME_MS = 62;
 const JOBS = {
   fell: ["Fell the wood", (y) => `+${y.fell} timber`],
   quarry: ["Quarry", () => "+3 stone, 1 lower"],
-  field: ["Field", (y) => `1 timber, ${y.field} food a day`],
+  field: ["Field", (y) => `1 timber, ${y.field} food if tended`],
   house: ["House", (y) => `4 timber, ${y.house} beds`],
   dyke: ["Raise a dyke", (y) => `${y.dyke} higher, never built on`],
   tower: ["Lighthouse stage", () => "1 timber, 2 stone"],
@@ -115,17 +115,22 @@ function draw(time) {
   }
   ctx.globalCompositeOperation = "source-over";
   if (busy) return;
-  const meant = view.next.match(/ at ([A-I]\d)/);
-  if (meant && !chosen && peek === null) mark(meant[1], null, "#ff8a66");
+  const danger = view.next.match(/ at ([A-I]\d)/);
+  const meant = holes().length ? holes() : danger ? [danger[1]] : [];
+  if (!chosen && peek === null) for (const name of meant) mark(name, null, "#ff8a66");
   if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
   if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
   if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
 }
 
+// The hint names what is in danger, and then, if it can, the tiles where the water comes in.
+const holes = () => view.next.split(" comes in at ")[1]?.match(/[A-I]\d/g) ?? [];
+
 function tileAt(clientX, clientY) {
   const x = (clientX - fit.x) / fit.scale, y = (clientY - fit.y) / fit.scale;
-  // Tiles further south are in front, so ask them first.
-  for (const name of Object.keys(scene.tops).reverse()) {
+  // Tiles further south are in front, so ask them first. A tall dyke may hide a hole, but not its outline.
+  const outlined = chosen ? [] : holes();
+  for (const name of [...outlined, ...Object.keys(scene.tops).reverse()]) {
     const [cx, cy] = scene.tops[name];
     const dx = Math.abs(x - cx) / SIZE, dy = Math.abs(y - cy) / (SIZE * SQUASH);
     if (dx <= Math.sqrt(3) / 2 && dy <= 1 - dx / Math.sqrt(3)) return name;
@@ -150,11 +155,17 @@ function showMenu() {
   menu.replaceChildren(title);
   const reached = view.covered.findIndex((names, n) => n >= view.state.night && names.includes(chosen));
   if (reached >= 0) menu.append(make("p", `The tide of night ${reached + 1} covers it, as things stand.`, "wet"));
+  const highest = Math.max(...view.state.nights.slice(view.state.night).map(([tide]) => tide));
+  if (!view.jobs[chosen].dyke) {
+    const enough = view.state.tiles[chosen][0] >= highest;
+    menu.append(make("p", enough ? `No tide to come is above ${highest}: high enough.` : `The highest tide to come is ${highest}.`));
+  }
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
   open.forEach(([job, why]) => {
-    const button = make("button", `${KEYS.indexOf(job) + 1}  ${JOBS[job][0]}`);
-    button.append(make("small", JOBS[job][1](view.yields)));
+    const floor = job === "house" && built === "house";
+    const button = make("button", `${KEYS.indexOf(job) + 1}  ${floor ? "Second floor" : JOBS[job][0]}`);
+    button.append(make("small", floor ? `${view.floor.timber} timber, ${view.floor.beds} more beds` : JOBS[job][1](view.yields)));
     button.disabled = Boolean(why);
     button.onclick = () => give(job, chosen);
     menu.append(button);
@@ -175,8 +186,9 @@ function showMenu() {
 function showTides() {
   const { nights, night: tonight } = view.state;
   $("tides").replaceChildren(...nights.map(([tide, gale], n) => {
-    const cell = make("button", undefined, `night${n < tonight ? " past" : n === tonight ? " now" : ""}`);
-    cell.title = `Night ${n + 1}: tide ${tide}${gale ? `, gale from the ${gale}` : ""}`;
+    const cell = make("button", undefined, `night${n < tonight ? " past" : n === tonight ? " now" : ""}${n + 1 === view.ship.night ? " great" : ""}`);
+    cell.title = `Night ${n + 1}: tide ${tide}${gale ? `, gale from the ${gale}` : ""}` +
+      (n + 1 === view.ship.night ? ", and the great ship passes" : "");
     cell.setAttribute("aria-label", cell.title);
     if (gale) cell.append(make("span", ARROWS[gale], "gale"));
     cell.append(make("b", tide));
@@ -192,9 +204,23 @@ function showTides() {
 }
 
 let folded = false;
-let letWait = false;
+// Sleep asks once before it costs something that a player may not have seen.
+let sure = false;
 $("later").onclick = () => { folded = true; refresh(); };
 $("master").querySelector("h2").onclick = () => { folded = !folded; refresh(); };
+
+let passed = -1;
+$("pass").onclick = () => { passed = view.state.night; refresh(); };
+$("beacon").onclick = () => give("beacon");
+
+function showShip() {
+  const { today, lit, people, timber, refused, beds_free: free } = view.ship;
+  $("ship").hidden = busy || !today || lit || passed === view.state.night || !$("master").hidden;
+  $("ship").querySelector("p").textContent = `${people} people would come ashore at once, with ${view.ship.food} food. ` +
+    `${free > 0 ? `${free} beds are free` : "No bed is free"}, and there is food for ${view.state.food}.`;
+  $("beacon").querySelector("small").textContent = refused || `${timber} timber and one job`;
+  $("beacon").disabled = Boolean(refused);
+}
 
 function showMaster() {
   const { offer, status } = view.state;
@@ -213,6 +239,13 @@ function showMaster() {
   }));
 }
 
+function idleText(idle, fields) {
+  if (!idle) return fields ? "Nobody is idle to tend the fields" : "Everyone is busy";
+  if (!fields) return `${idle} idle`;
+  if (idle <= fields) return idle > 1 ? `${idle} idle, to tend the fields` : "1 idle, to tend a field";
+  return `${idle} idle: ${fields} to tend the field${fields > 1 ? "s" : ""}`;
+}
+
 function refresh() {
   const { state, beds, goal } = view;
   const over = state.status !== "playing";
@@ -221,7 +254,7 @@ function refresh() {
   $("next").textContent = view.next && `Next: ${view.next}`;
   const stores = [
     ["People", state.hands, `goal ${goal}, ${beds} beds`],
-    ["Food", state.food, `+${fields * view.yields.field} −${state.hands} a day`],
+    ["Food", state.food, `+${view.food} −${state.hands} a day`],
     ["Timber", state.timber, ""],
     ["Stone", state.stone, ""],
     ["Lighthouse", state.stages, `stages, ${Math.floor(state.stages / 3)} a night`],
@@ -231,12 +264,14 @@ function refresh() {
   $("stores").replaceChildren(...stores.flatMap(([label, value, note]) => {
     const dd = make("dd", `${value} `);
     dd.append(make("small", note));
+    if (value === "") dd.className = "words";
     return [make("dt", label), dd];
   }));
-  $("idle").textContent = over ? "" : state.idle ? `${state.idle} of ${state.hands} still idle` : "Everyone is busy";
+  $("idle").textContent = over ? "" : idleText(state.idle, fields);
   $("ahead").textContent = view.ahead && `If you sleep now: ${view.ahead}`;
   $("comb").querySelector("small").textContent = `+${view.yields.comb} timber`;
   showMaster();
+  showShip();
   $("comb").disabled = busy || over || !state.idle;
   $("sleep").disabled = busy || over;
   $("rest").hidden = over || view.rest < 2;
@@ -244,8 +279,9 @@ function refresh() {
   $("rest").querySelector("small").textContent = `${view.rest} quiet nights`;
   $("undo").disabled = busy || !view.can_undo;
   $("new").disabled = busy;
+  const idleFields = Math.max(0, fields - state.idle);
   const risk = over ? 0 : view.covered[state.night].length;
-  $("tonight").textContent = over ? "" : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
+  $("tonight").textContent = over ? "" : idleFields ? `${idleFields} field${idleFields > 1 ? "s" : ""} untended` : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
   showTides();
   resize();
   showMenu();
@@ -266,14 +302,15 @@ function tell(text, stay = 6000) {
 
 async function give(name, tile, craft) {
   if (busy) return;
-  if (name === "sleep" && view.state.offer.length && !letWait) {
-    letWait = true;
-    folded = false;
+  const waiting = view.state.offer.length ? "A master is waiting for your choice." : "";
+  if (name === "sleep" && (waiting || view.loss) && !sure) {
+    sure = true;
+    if (waiting) folded = false;
     refresh();
-    tell("A master is waiting for your choice. Sleep again to let them wait.");
+    tell(`${[waiting, view.loss].filter(Boolean).join(" ")} Sleep again if that is what you want.`);
     return;
   }
-  letWait = false;
+  sure = false;
   busy = true;
   skip = false;
   refresh();
@@ -307,10 +344,10 @@ function finish() {
   const [title, text] = [$("end").querySelector("h2"), $("end").querySelector("p")];
   const mark = view.marks.filter(([needed]) => needed <= state.hands).at(-1);
   const further = view.marks.find(([needed]) => needed > state.hands);
-  title.textContent = won ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
+  title.textContent = mark ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
   text.textContent = `${state.hands} people woke up on the last morning. You needed ${goal}. ` +
     `${state.ships} ships came home by your light.` +
-    (won && further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
+    (further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
   $("end").returnValue = "";
   $("end").showModal();
 }

@@ -25,6 +25,41 @@ def test_posted_level_can_be_won_and_is_in_its_authors_folder(file):
     assert replay.outcome.value == "won"
 
 
+def test_no_level_lies_where_the_game_does_not_find_it():
+    assert not tool.strays()
+
+
+@pytest.mark.parametrize(
+    ("place", "right"),
+    [
+        ("someone/mine.txt", "so/someone/mine.txt"),
+        ("mine.txt", "so/someone/mine.txt"),
+        ("so/someone/Mine.TXT", "so/someone/Mine.txt"),
+        ("so/someone/mine", "so/someone/mine.txt"),
+        ("so/someone/deep/mine.txt", "so/someone/mine.txt"),
+        ("ot/other/mine.txt", "so/someone/mine.txt"),
+    ],
+)
+def test_a_level_in_the_wrong_place_is_told_the_right_one(place, right, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "HERE", tmp_path)
+    file = tmp_path / place
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(EASY, encoding="utf-8")
+    assert list(tool.strays()) == [file]
+    assert tool.main(["check", str(file)]) == 1
+    assert f"Move it to {right}" in capsys.readouterr().out
+    assert tool.main(["check"]) == 1
+    assert capsys.readouterr().out.count("Move it to") == 1
+
+
+def test_a_level_in_the_right_place_and_a_film_are_no_strays(tmp_path, monkeypatch):
+    monkeypatch.setattr(tool, "HERE", tmp_path)
+    (tmp_path / "so" / "someone").mkdir(parents=True)
+    (tmp_path / "so" / "someone" / "mine.txt").write_text(EASY, encoding="utf-8")
+    (tmp_path / "my_level.gif").write_bytes(b"GIF89a")
+    assert not tool.strays()
+
+
 def test_solver_agrees_with_the_known_shortest_win_of_the_first_level():
     text = (tool.ENVIRONMENT / "levels" / "level_01.txt").read_text(encoding="utf-8")
     assert len(tool.solve(tool.parse_level(text)).path) == 21

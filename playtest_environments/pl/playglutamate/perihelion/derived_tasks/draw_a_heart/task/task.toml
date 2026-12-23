@@ -1,6 +1,6 @@
 schema = "cge-task/1"
 id = "playglutamate/perihelion/draw_a_heart"
-version = "1.0.0"
+version = "1.1.0"
 title = "Design a solar system whose gravity draws a heart"
 kind = "workspace"
 capabilities = ["open_ended_level_design"]

@@ -6,6 +6,8 @@
     <title>HUSH</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="aboard.css">
+    <link rel="stylesheet" href="ending.css">
     <script type="module" src="game.js"></script>
   </head>
   <body>
@@ -24,8 +26,9 @@
         <div id="intro">
           <p>Three divers are stranded in a dark cave. The beast in the middle is asleep, for now.</p>
           <div>
-            <button id="intro-watch" type="button">Watch a crew escape</button>
-            <button id="intro-dive" type="button">Take the submarine yourself</button>
+            <button id="intro-mates" type="button">Join a crew</button>
+            <button id="intro-watch" type="button">Watch one first</button>
+            <button id="intro-dive" type="button">Play all four stations</button>
           </div>
           <small>With friends, each on their own phone? Start the game with <code>--crew</code>.</small>
         </div>
@@ -75,5 +78,70 @@
         each sound will carry: keep the beast out of it, or put it into a decoy's. Quiet rounds let you hear where it is. Fallen rock is not on the chart until you ping it or stand next to it.
       </p>
     </main>
+
+    <section id="aboard" hidden>
+      <div id="pick">
+        <h2>Join a crew</h2>
+        <p>
+          You take one station, and three scripted mates the others. Each sees one screen and calls out what is
+          on it. They steer, load and listen as you ask. What to do about the beast is up to you.
+        </p>
+        <h3>1. The cave</h3>
+        <div id="caves" role="group" aria-label="Cave">
+          <button type="button" data-cave="the_cave" aria-pressed="true"><b>The Cave</b><span>Three decoys, and a beast asleep in the middle.</span></button>
+          <button type="button" data-cave="the_kettle" aria-pressed="false"><b>The Kettle</b><span>No decoys. But the vents roar, and the beast goes to look.</span></button>
+        </div>
+        <h3>2. Your station</h3>
+        <div id="posts">
+          <button type="button" data-station="helm"><b>Helm</b><span>You steer, and see one cell around you.</span><small>A good first station</small></button>
+          <button type="button" data-station="sonar"><b>Sonar</b><span>You hear the beast, when the engine lets you.</span></button>
+          <button type="button" data-station="chart"><b>Chart</b><span>You have the old map, and call the way.</span></button>
+          <button type="button" data-station="engine"><b>Engine</b><span>You set how fast, and how loud.</span></button>
+        </div>
+        <details>
+          <summary>The rules in short</summary>
+          <ul>
+            <li>Fetch three divers, then reach the way out, before 22 rounds of air are gone.</li>
+            <li>The beast is blind and hunts by sound. The second bite sinks you.</li>
+            <li>A diver coming aboard is very loud. A decoy is just as loud, somewhere else, for two rounds.</li>
+            <li>After a round without the engine, Sonar hears exactly where the beast is. A ping tells it too, but it is loud.</li>
+            <li>In The Kettle two vents roar about every fifth round, as loud as a decoy. The beast goes to the one nearer to it.</li>
+            <li>The chart is old. Some of its tunnels have collapsed.</li>
+          </ul>
+        </details>
+        <button type="button" class="back">Back</button>
+      </div>
+
+      <div id="bridge" hidden>
+        <div id="top">
+          <p id="status"></p>
+          <button type="button" id="hush" aria-pressed="false">Mute</button>
+          <button type="button" class="back">Leave</button>
+        </div>
+        <p id="felt" role="status"></p>
+        <div id="post">
+          <h2></h2>
+          <canvas></canvas>
+          <div id="gauges"></div>
+          <p id="hint"></p>
+          <div id="own"></div>
+          <button id="run" type="button"></button>
+        </div>
+        <div id="mates"></div>
+      </div>
+
+      <div id="after" hidden>
+        <div class="ending"></div>
+        <canvas role="img" aria-label="The dive, with everything visible"></canvas>
+        <div id="said"></div>
+        <div class="row">
+          <button type="button" id="once-more">Dive again</button>
+          <button type="button" id="replay">Watch again</button>
+          <button type="button" id="other">Another station</button>
+          <button type="button" class="back">Back</button>
+        </div>
+      </div>
+      <p id="trouble" role="alert"></p>
+    </section>
   </body>
 </html>

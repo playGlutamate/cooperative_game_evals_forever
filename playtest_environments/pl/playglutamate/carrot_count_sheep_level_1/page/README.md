@@ -1,6 +1,7 @@
 # The page of Carrot Count Sheep
 
-This is what `uv run python -m core.cli play` opens. The rules are in [`environment/`](../environment), and this folder holds only what
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then, from its root,
+`uv run python -m core.cli play` opens this page. The rules are in [`environment/`](../environment), and this folder holds only what
 is for people:
 
 - **After a win**, the page ranks your moves beside the shortest solution and every model with a posted win of

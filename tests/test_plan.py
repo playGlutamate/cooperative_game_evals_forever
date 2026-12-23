@@ -7,14 +7,14 @@ import sys
 import pytest
 
 from core import tasks
-from core.plan import PORTABLE_GAMES, SLOW_GAME, SLOW_TASKS, Plan, make_plan
+from core.plan import BROWSER_PARTS, PORTABLE_GAMES, SLOW_GAME, SLOW_TASKS, Plan, make_plan
 from core.tasks import REPO
 
 HOME = "playtest_environments/pl/playglutamate"
 CARROT, GBA = f"{HOME}/carrot_count_sheep_level_1", f"{HOME}/{SLOW_GAME}"
 WORKFLOW = (REPO / ".github" / "workflows" / "ci.yml").read_text("utf-8")
 EVERYTHING = Plan()
-ONLY_PAGES = Plan(tests="tests", games=False, slow=False, tasks=False, systems=False)
+ONLY_PAGES = Plan(tests="tests", games=False, slow=False, tasks=False, systems=False, browser=False)
 
 
 @pytest.mark.parametrize(
@@ -44,7 +44,14 @@ def test_no_change_and_no_commit_run_everything():
     done = subprocess.run(
         [sys.executable, "-m", "core.plan"], cwd=REPO, capture_output=True, text=True, check=True
     )
-    assert done.stdout.splitlines() == ["tests=", "games=true", "slow=true", "tasks=true", "systems=true"]
+    assert done.stdout.splitlines() == [
+        "tests=",
+        "games=true",
+        "slow=true",
+        "tasks=true",
+        "systems=true",
+        "browser=true",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -56,9 +63,13 @@ def test_pages_and_pictures_run_only_the_shared_tests(file):
 
 def test_a_game_runs_its_own_tests_and_the_tasks_that_copy_the_file():
     plan = make_plan([f"{HOME}/neapholm/environment/neapholm/engine.py"])
-    assert plan == Plan(tests=f"tests {HOME}/neapholm", games=True, slow=False, tasks=True, systems=False)
+    assert plan == Plan(
+        tests=f"tests {HOME}/neapholm", games=True, slow=False, tasks=True, systems=False, browser=False
+    )
     page = make_plan([f"{HOME}/neapholm/environment/web/game.js"])
-    assert page == Plan(tests=f"tests {HOME}/neapholm", games=True, slow=False, tasks=False, systems=False)
+    assert page == Plan(
+        tests=f"tests {HOME}/neapholm", games=True, slow=False, tasks=False, systems=False, browser=False
+    )
 
 
 def test_a_game_that_uses_files_of_another_is_tested_with_it():
@@ -76,7 +87,16 @@ def test_games_that_other_systems_play_run_there(game):
 
 
 def test_what_only_shows_things_is_tested_everywhere_but_checks_no_task():
-    assert make_plan(["core/gallery.py"]) == Plan(tests="", games=True, slow=False, tasks=False, systems=True)
+    assert make_plan(["core/gallery.py"]) == Plan(
+        tests="", games=True, slow=False, tasks=False, systems=True, browser=False
+    )
+
+
+def test_the_battle_is_built_for_the_browser_only_when_a_part_of_it_changes():
+    assert all((REPO / part).is_dir() for part in BROWSER_PARTS)
+    for file in ("browser/build.sh", "environment/emulator/gba_host.c", "environment/web/game.js"):
+        assert make_plan([f"{GBA}/{file}"]).browser
+    assert not make_plan([f"{GBA}/derived_tasks/speedrun/README.md", f"{CARROT}/page/web/game.js"]).browser
 
 
 def test_the_slow_grader_tests_do_not_use_the_parts_that_only_show_things():
@@ -105,3 +125,16 @@ def test_the_workflow_asks_for_what_the_plan_says():
     used = set(re.findall(r"needs\.plan\.outputs\.(\w+)", WORKFLOW))
     offered = set(re.findall(r"steps\.plan\.outputs\.(\w+)", WORKFLOW))
     assert used == offered == set(Plan.__dataclass_fields__)
+
+
+def test_a_linked_game_is_fetched_where_it_is_checked():
+    """Without its files, the plan would find no task in it, and the other two jobs nothing to test."""
+    jobs = dict(re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\s*\n|  #.*\n)+)", WORKFLOW, re.MULTILINE))
+    for name in ("plan", "quick", "tasks"):
+        assert ".github/fetch_linked_games.sh" in jobs[name] and "fetch-depth: 2" in jobs[name], name
+
+
+def test_the_site_checks_no_task():
+    for file in ("core/site.py", "core/site_page/shim.js", "core/browser.py", ".github/workflows/site.yml"):
+        plan = make_plan([file])
+        assert not (plan.tasks or plan.slow or plan.browser), file

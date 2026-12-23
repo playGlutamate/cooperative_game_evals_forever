@@ -28,7 +28,6 @@ ADD = f"{REPOSITORY}/blob/main/docs/first-task.md"
 YOURS = f"""<article class="tile yours">
 <a href="{ADD}"><span class="plus" aria-hidden="true">+</span><strong>Your game here</strong></a>
 <p>Small steps, starting from a game that already works.</p></article>"""
-FIRST = "carrot_count_sheep_level_1"  # the quickest to grasp, so it leads
 OPENING = re.compile(r"<h1>.*?(?=<div class=\"tiles\">)", re.DOTALL)
 SOCIAL_SIZE = (1280, 640)
 TITLE = re.compile(r"<title>.*?</title>")
@@ -51,7 +50,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         name: dataclasses.replace(
             game, fix="", web=f"play/{playable[game.name]}" if game.name in playable else ""
         )
-        for name, game in sorted(shown.games.items(), key=lambda item: _rank(item[1], playable))
+        for name, game in sorted(shown.games.items(), key=lambda item: item[1].name not in playable)
     }
     shown.last_tile = YOURS
     shown.source = f"{REPOSITORY}/tree/main"
@@ -66,7 +65,10 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     page = LINK.sub(place, page)
     page = page.replace('"/style.css"', '"style.css"').replace('"/page.js"', '"page.js"')
     words = PLAY if playable else WATCH
-    for part, new in ((OPENING, _opening(words)), (TITLE, _head(words, address))):
+    for part, new in (
+        (OPENING, _opening(words, records='id="records"' in page)),
+        (TITLE, _head(words, address)),
+    ):
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
@@ -89,16 +91,13 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     return sum(file.is_file() for file in folder.rglob("*"))
 
 
-def _rank(game: gallery.GameCard, playable: dict[str, str]) -> tuple[bool, bool]:
-    """Games that can be played right there come first, and the rest keeps its order."""
-    return game.name not in playable, game.name != FIRST
-
-
-def _opening(words: str) -> str:
+def _opening(words: str, *, records: bool) -> str:
     """Who we are. A visitor of the site has not seen the repository."""
+    beat = '<a href="#records">Beat a record</a>' if records else ""
     return f"""<h1 class="brand"><img src="logo.svg" alt="" width="512" height="256">{NAME}</h1>
 <p>{words}</p>
-<p class="ways"><a href="{ADD}">Add your own game</a> <a href="{REPOSITORY}">Source on GitHub</a></p>
+<p class="ways"><a href="{ADD}">Add your game</a> {beat}
+<a href="{REPOSITORY}">GitHub</a></p>
 """
 
 
@@ -140,6 +139,9 @@ def _file(shown: Gallery, what: str, name: str, address: str) -> tuple[str, Call
         else:
             data = gallery.picture(shown.tasks[name], shown.of(shown.tasks[name]))
         return f"{what}s/{flat}{SUFFIXES[gallery.kind_of(data)]}", lambda: data
+    if what == "moment":
+        moment = shown.picks[name].picture(shown.attempts[name])
+        return f"moments/{flat}{SUFFIXES[gallery.kind_of(moment)]}", lambda: moment
     if what == "card":
         return f"cards/{flat}.png", lambda: cards.default_card(shown.attempts[name].path)
     if what == "attempt":
@@ -169,6 +171,12 @@ def _attempt(shown: Gallery, name: str, address: str) -> str:
 
 
 def cmd_site(args: argparse.Namespace) -> bool:
+    left_out = {} if args.no_games else browser.missing()
+    for name, needs in left_out.items():
+        note = f"{name} can only be watched on this site: to play it there, install {needs}"
+        if args.every_game:
+            raise UsageError(note)
+        print(note)
     count = write(args.folder, args.url or "", games=not args.no_games)
     size = sum(file.stat().st_size for file in args.folder.rglob("*") if file.is_file())
     print(f"wrote {count} files, {size / 1e6:.0f} MB: open {args.folder / 'index.html'}")
@@ -189,5 +197,6 @@ def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) 
     site = commands.add_parser("site", help="write the gallery as plain files, to publish or open from disk")
     site.add_argument("folder", type=Path, help="a new folder")
     site.add_argument("--url", type=_address, help="where it will be, for previews of links")
+    site.add_argument("--every-game", action="store_true", help="stop if a game cannot be made playable")
     site.add_argument("--no-games", action="store_true", help="only to watch; needs no network")
     site.set_defaults(run=cmd_site)

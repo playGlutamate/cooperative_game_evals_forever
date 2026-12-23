@@ -39,6 +39,7 @@ full resolution on a slow machine, `?bare` hides the controls.
 ```bash
 uv run python live.py --seed 3                                  # play it yourself
 uv run python live.py --seed 3 --bot ../../reference_bot/bot.py   # watch a bot
+uv run python live.py --seed 3 --together                         # play with our bot beside you
 ```
 
 Then open <http://127.0.0.1:8000>. Time stands still until you act: every action is one step. Press H for the keys;
@@ -51,9 +52,29 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 | Request | Answer |
 |---|---|
 | `GET /api/state` | The whole film so far, the rules the page needs, and the news |
+| `GET /api/film` | The page of the film so far, the same as `/film` |
 | `POST /api/step` with `{"name": "move", "args": {"dir": "east"}}` | The new frame, and the news |
 | `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
-| `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
+| `POST /api/new` with `{"seed": 3, "together": true}` | A new game; without a seed, any; without `together`, alone or in company as before |
+
+## Play with the bot
+
+"Play with the bot" on the first card starts a world for two. The second keeper gathers, digs and fights near you, and leaves
+the first of everything to you for a while. A line says what it is doing, and its short words appear as speech bubbles.
+
+| You say | Key | The bot |
+|---|---|---|
+| Come here | Z | Comes, and stays beside you |
+| Wait here | N | Stands still |
+| Go on | M | Works on its own plan again, and may take the firsts. At the heartroot: it cuts the last gall |
+| You hold, I strike | | Holds the heartroot in the fight, and you have the sword |
+| I hold, you strike | | Strikes, and you hold the root when it calls. This is how it starts, as it goes far better |
+
+**Hold the root** is G or the yellow button. **Let time pass** waits until you act, something happens or you are hurt: like all time here,
+the bot's stands still while you do nothing. If one of you falls, the game ends for both.
+
+The words travel in the game's own `say`, so they are in the film too. The bot is `../../reference_bot/partner.py`, and its README says how much
+it helps. Without that file the button is not there.
 
 ## Watch it learn while it trains
 
@@ -69,8 +90,10 @@ only reads, so open it before the training, in the middle or after it: `python3 
   the newest bot takes over at the step where the films are. Click a point of the curve for the film of that round.
 - **Worlds won** is the measure: the bot after each round, on worlds that training never plays. The last test, on other worlds, stands
   below it.
+- **The plan**, if the trainer writes one: what the newest bot wants, in its order. Wishes that changed places glide there. The curve then
+  shows the milestones reached, as such a bot wins late.
 - **The small keepers** are the versions of the bot that this round tries. Each runs in as soon as it is measured, to where it got:
-  fights won, or milestones reached on average. These are results in training. When all are there, the best get a golden leaf.
+  fights won, or milestones reached on average. Some are measured twice, and then move on. These are results in training. When all are there, the best get a golden leaf.
 
 The page draws at most 30 pictures a second. Without a graphics card, where drawing would take the processor from the training, it
 draws only as often as fits into a fifth of one core until the training has ended. With reduced motion, nothing moves until Play films.
@@ -96,8 +119,8 @@ refused. The page works out from the films until which step the bots do exactly 
 
 ## Watch an attempt
 
-`core.cli replay <folder of a rollout>` shows an attempt at `first_night`, `down_to_the_roots`, `build_the_bot`, `fix_the_bot` or
-`two_bots_one_world` in this player. Beside the film stand the result and each call with its answer, or how every game of the bot
+`core.cli replay <folder of a rollout>` shows an attempt at `first_night`, `down_to_the_roots`, `build_the_bot`, `fix_the_bot`,
+`night_bot` or `two_bots_one_world` in this player. Beside the film stand the result and each call with its answer, or how every game of the bot
 went. A click on a call goes to its first step; `N` and `P` go to the next and the previous call.
 
 `attempt_page.py` makes these pages for the tasks' `watch/page.py`. It plays the recorded actions again and makes every call of the

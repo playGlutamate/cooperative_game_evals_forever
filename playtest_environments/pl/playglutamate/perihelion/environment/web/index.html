@@ -10,6 +10,7 @@
   <header>
     <h1 id="title"></h1>
     <p id="progress"></p>
+    <p id="by" hidden></p>
   </header>
   <aside>
     <p id="rings"></p>
@@ -18,10 +19,19 @@
   <p id="message" role="status">Loading</p>
   <nav>
     <button id="next" hidden>Next level</button>
+    <button id="share" hidden>Share result</button>
     <button id="clip" hidden>Save clip</button>
     <button id="restart">Restart</button>
-    <button id="sound" aria-pressed="true">Sound on</button>
+    <button id="sound" aria-pressed="true">Sound</button>
+    <button id="daily" hidden>Daily</button>
+    <button id="levels" hidden>Levels</button>
   </nav>
+  <dialog id="shelf" aria-label="Levels">
+    <form method="dialog"><button aria-label="Close">✕</button></form>
+    <div id="own"></div>
+    <h2>Levels by players</h2>
+    <ul></ul>
+  </dialog>
 </main>
 <script type="module" src="game.js"></script>
 </html>

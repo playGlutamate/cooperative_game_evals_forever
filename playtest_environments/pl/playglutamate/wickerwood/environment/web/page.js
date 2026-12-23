@@ -29,7 +29,7 @@ async function ask(path, body) {
   if (!answer.ok) throw new Error(data.error);
   return data;
 }
-function tell(text) { $("say").textContent = text; $("say").classList.add("on"); clearTimeout(tell.timer); tell.timer = setTimeout(() => $("say").classList.remove("on"), 2600); }
+function tell(text, long = 2600) { $("say").textContent = text; $("say").classList.add("on"); clearTimeout(tell.timer); tell.timer = setTimeout(() => $("say").classList.remove("on"), long); }
 
 async function pick(option) {
   if (watching || busy || !option) return;
@@ -44,7 +44,7 @@ async function pick(option) {
 }
 async function again() {
   if (now.phase !== "won" && now.phase !== "lost" && now.floor > 0 && !confirm("Leave this wood? The walk so far is lost.")) return;
-  now = await ask("/api/new", {}); chosen = null; draw();
+  now = await ask("/api/new", {}); chosen = taught = null; draw();
 }
 
 // --- small pieces ---
@@ -108,12 +108,17 @@ function foe(f) {
   e.addEventListener("click", () => (chosen ? aim(f.place) : tell(`After this, ${f.name} will ${f.later.join("; then ")}`)));
   return e;
 }
+let taught = null; // the floor whose fight has told the lesson about seasons
 function fightScene() {
   const f = now.fight, end = optionsFor((o) => o.does === "end")[0];
   const stage = el("section", { className: `stage ${f.foes.length > 1 ? "many" : ""}` }, art(wood(f.season, f.night), "wood"),
     el("div", { className: "walker" }, art(body("walker"), "body"), barkBar(now.bark, now.max_bark, f.guard), el("ul", { className: "chips" }, ...["vigour", "roots", "thorns", "damp", "cracked"].map((m) => chip(m, f[m])))),
     el("div", { className: "wheel", role: "img", ariaLabel: `It is ${f.season}. Next is ${nextSeason(f.season)}.` }, art(wheel()), el("p", {}, el("strong", { textContent: f.season }), el("small", { textContent: `then ${nextSeason(f.season)}` }))),
     el("div", { className: "foes" }, ...f.foes.map(foe)));
+  // A new walker's cards have no season, so nothing would explain the wheel. A small screen has no room for a line.
+  const plain = !watching && [...f.hand, ...f.draw, ...f.aside].every(([key]) => !book.cards[key].season);
+  const lesson = `Cards that bloom in ${f.season} do more now. You have none yet`;
+  if (plain && narrow.matches && f.turn === 1 && taught !== now.floor) { taught = now.floor; tell(lesson, 6000); }
   const hand = f.hand.flatMap(([key, n]) => Array.from({ length: n }, () => key));
   const sap = el("div", { className: "sap", role: "img", ariaLabel: `${f.sap} sap` }, ...Array.from({ length: Math.max(3, f.sap) }, (_, i) => art(sign("sap"), i < f.sap ? "" : "spent")));
   const row = el("div", { className: "hand", style: `--n:${hand.length}` }, ...hand.map((key, i) => {
@@ -124,7 +129,7 @@ function fightScene() {
   }));
   const over = el("button", { type: "button", className: "main", textContent: "End turn" });
   over.addEventListener("click", () => pick(end));
-  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${hand.length} in hand` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
+  return [stage, el("section", { className: "table" }, el("div", { className: "tray" }, sap, el("span", { className: "turn", textContent: `Turn ${f.turn}${f.night ? ", night has fallen" : ""}. ${plain && !narrow.matches ? lesson : `${hand.length} in hand`}` }), pileButton("to draw", f.draw, "Nobody knows their order. They are listed by name."), pileButton("aside", f.aside, "These come back when no cards are left to draw."), over), row)];
 }
 const nextSeason = (s) => book.seasons[(book.seasons.indexOf(s) + 1) % 4];
 
