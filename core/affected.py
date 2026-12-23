@@ -40,7 +40,6 @@ SHOWING = (
     "picks",
     "play",
     "records",
-    "records",
     "replay",
     "replay_viewer",
     "results",

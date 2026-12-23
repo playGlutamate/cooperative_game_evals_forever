@@ -7,6 +7,7 @@
     <title>HUSH, together</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ending.css">
     <script type="module" src="crew.js"></script>
   </head>
   <body>
@@ -33,7 +34,7 @@
           <h2>Take your stations</h2>
           <p class="quiet">All four must be taken. With fewer than four people, some take two.</p>
           <div id="seats"></div>
-          <label id="which">Cave <select id="cave">
+          <label id="which">Cave <select id="which-cave">
             <option value="the_cave">The Cave: three decoys, and a beast asleep in the middle</option>
             <option value="the_kettle">The Kettle: no decoys, but vents that roar</option>
           </select></label>
@@ -89,7 +90,7 @@
       </section>
 
       <section id="over" hidden>
-        <p id="verdict"></p>
+        <div class="ending"></div>
         <canvas id="cave" role="img" aria-label="The dive, with everything visible"></canvas>
         <p id="said"></p>
         <div class="controls">

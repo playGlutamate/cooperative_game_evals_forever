@@ -5,11 +5,13 @@ get out before the air is gone.
 
 ![A scripted crew slips past the beast](../../../../../docs/media/hush.webp)
 
+New here? [Get the repository](../../../../../README.md#try-it) first: three commands. Then run this from its root:
+
 ```bash
 uv run python playtest_environments/pl/playglutamate/hush/environment/play.py
 ```
 
-Run it from the repository root, then open <http://127.0.0.1:8000>. **Watch one first** plays a scripted dive with
+Open <http://127.0.0.1:8000>. **Watch one first** plays a scripted dive with
 everything visible. **Play all four stations** gives you every screen and hides what a crew cannot know. When the dive
 is over, the page can show it again with the beast.
 
@@ -146,6 +148,7 @@ Without `--crew`, the server listens on 127.0.0.1 only. `GET /api/state`, `POST 
 - `web/sound.js` makes every sound in the browser. There are no sound files.
 - `crew/`: the game for several people. `room.py` decides who may know what, and `server.py` who may come aboard.
   `mate.py` seats an agent. `scripted.py` holds the three mates of a dive alone, `alone.py` runs it and `page.py` serves it.
+- `crew/ending.py`: how a dive ended, and what gave the crew away, read from its log.
 - `crew/cave.py` and `crew/caves/`: the caves for a crew, and the rule about vents.
 - `levels/the_cave.txt`: the level. `web/demo.json`: the scripted dive.
 
