@@ -1,0 +1,14 @@
+What this folder hands out, and under which license. The full texts are below.
+
+dendrology_battle.gba, the game. No commercial use, and name Cooperative Game Evals Forever.
+  License: CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
+
+gba_host.wasm and gba_host.mjs: mGBA 0.10.5 by Jeffrey Pfau and contributors, unchanged, with our gba_host.c.
+  License: mGBA is under the Mozilla Public License 2.0; blip_buf in it by Shay Green under the LGPL 2.1 or
+           later; inih in it by Ben Hoyt under a BSD license; gba_host.c under the Apache License 2.0.
+           Emscripten's own parts are under the MIT license.
+  Source:  https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2
+           dendrology_battle/browser/build.sh in our repository builds these two files again, from any changed copy.
+
+Everything else: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+  Source:  https://github.com/playGlutamate/cooperative_game_evals_forever
