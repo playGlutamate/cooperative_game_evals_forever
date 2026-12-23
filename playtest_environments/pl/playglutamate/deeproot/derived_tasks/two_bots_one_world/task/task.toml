@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/two_bots_one_world"
+version = "1.0.0"
+title = "Make two copies of a bot win a game that neither can win alone"
+kind = "workspace"
+capabilities = ["multi_agent_coordination", "long_horizon_bot_building"]
+
+[agent]
+players = 1
+max_turns = 200
+timeout_sec = 7200
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 3600

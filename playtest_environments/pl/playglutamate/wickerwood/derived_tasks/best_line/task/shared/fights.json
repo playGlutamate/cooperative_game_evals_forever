@@ -1,0 +1,244 @@
+{
+  "cards": {
+    "Bark Up": {
+      "sap": 1,
+      "does": [["guard", 5]],
+      "season": null,
+      "bloom": [],
+      "aimed": false,
+      "once": false
+    },
+    "Conkers": {
+      "sap": 1,
+      "does": [["hit", 4, 2]],
+      "season": "autumn",
+      "bloom": [["hit", 4]],
+      "aimed": true,
+      "once": false
+    },
+    "Deep Roots": {
+      "sap": 2,
+      "does": [["roots", 3]],
+      "season": "winter",
+      "bloom": [["roots", 2]],
+      "aimed": false,
+      "once": true
+    },
+    "Fresh Shoots": {
+      "sap": 0,
+      "does": [["draw", 2]],
+      "season": "spring",
+      "bloom": [["sap", 1]],
+      "aimed": false,
+      "once": true
+    },
+    "Frostbite": {
+      "sap": 1,
+      "does": [["hit", 3], ["chill", 1]],
+      "season": "winter",
+      "bloom": [["chill", 1]],
+      "aimed": true,
+      "once": false
+    },
+    "Green Tangle": {
+      "sap": 1,
+      "does": [["hit", 4], ["brittle", 1]],
+      "season": "spring",
+      "bloom": [["brittle", 1]],
+      "aimed": true,
+      "once": false
+    },
+    "Husk": {
+      "sap": 1,
+      "does": [["guard", 6], ["thorns", 2]],
+      "season": "autumn",
+      "bloom": [["guard", 4]],
+      "aimed": false,
+      "once": false
+    },
+    "Icicle": {
+      "sap": 1,
+      "does": [["hit", 8]],
+      "season": "winter",
+      "bloom": [["hit", 5]],
+      "aimed": true,
+      "once": false
+    },
+    "Leafstorm": {
+      "sap": 2,
+      "does": [["hit", 3, 4]],
+      "season": "autumn",
+      "bloom": [["hit", 3, 2]],
+      "aimed": true,
+      "once": false
+    },
+    "Lean In": {
+      "sap": 2,
+      "does": [["hit_with_guard", 100]],
+      "season": null,
+      "bloom": [],
+      "aimed": true,
+      "once": false
+    },
+    "Long Day": {
+      "sap": 1,
+      "does": [["vigour", 2]],
+      "season": "summer",
+      "bloom": [["vigour", 1]],
+      "aimed": false,
+      "once": true
+    },
+    "Nest": {
+      "sap": 1,
+      "does": [["guard", 7]],
+      "season": "spring",
+      "bloom": [["guard", 4]],
+      "aimed": false,
+      "once": false
+    },
+    "Old Growth": {
+      "sap": 3,
+      "does": [["hit", 28]],
+      "season": null,
+      "bloom": [],
+      "aimed": true,
+      "once": false
+    },
+    "Pull the Burrs": {
+      "sap": 1,
+      "does": [["pull_burrs", 2]],
+      "season": null,
+      "bloom": [],
+      "aimed": true,
+      "once": false
+    },
+    "Sapling Shove": {
+      "sap": 1,
+      "does": [["hit", 5], ["guard", 4]],
+      "season": "spring",
+      "bloom": [["draw", 1]],
+      "aimed": true,
+      "once": false
+    },
+    "Smoulder": {
+      "sap": 1,
+      "does": [["hit_all", 5]],
+      "season": "summer",
+      "bloom": [["hit_all", 5]],
+      "aimed": false,
+      "once": false
+    },
+    "Snowdrift": {
+      "sap": 2,
+      "does": [["guard", 13]],
+      "season": "winter",
+      "bloom": [["guard", 6]],
+      "aimed": false,
+      "once": false
+    },
+    "Sunlash": {
+      "sap": 2,
+      "does": [["hit", 13]],
+      "season": "summer",
+      "bloom": [["hit", 9]],
+      "aimed": true,
+      "once": false
+    },
+    "Swarm": {
+      "sap": 1,
+      "does": [["burrs", 4]],
+      "season": "summer",
+      "bloom": [["burrs", 3]],
+      "aimed": true,
+      "once": false
+    },
+    "Turn the Leaf": {
+      "sap": 1,
+      "does": [["turn", 1], ["draw", 1]],
+      "season": null,
+      "bloom": [],
+      "aimed": false,
+      "once": false
+    },
+    "Twig Jab": {
+      "sap": 1,
+      "does": [["hit", 6]],
+      "season": null,
+      "bloom": [],
+      "aimed": true,
+      "once": false
+    },
+    "Whole Year": {
+      "sap": 2,
+      "does": [["hit", 9], ["guard", 9], ["burrs", 3]],
+      "season": null,
+      "bloom": [],
+      "aimed": true,
+      "once": false
+    },
+    "Windfall": {
+      "sap": 1,
+      "does": [["heal", 4]],
+      "season": "autumn",
+      "bloom": [["heal", 3]],
+      "aimed": false,
+      "once": true
+    }
+  },
+  "fights": [
+    {
+      "id": "1",
+      "turns": 2,
+      "season": "spring",
+      "bark": 26,
+      "most_bark": 60,
+      "foes": [{"name": "Fog Weasel", "bark": 35, "plan": [[["hit", 12]], [["hit", 6, 2]], [["cracked", 2]]]}],
+      "cards": ["Fresh Shoots", "Old Growth", "Snowdrift", "Swarm", "Bark Up", "Long Day", "Whole Year", "Twig Jab", "Conkers", "Husk", "Nest", "Husk", "Bark Up", "Twig Jab"]
+    },
+    {
+      "id": "2",
+      "turns": 2,
+      "season": "winter",
+      "bark": 31,
+      "most_bark": 60,
+      "foes": [{"name": "Fog Weasel", "bark": 30, "plan": [[["hit", 12]], [["hit", 6, 2]], [["cracked", 2]]]}],
+      "cards": ["Sapling Shove", "Sapling Shove", "Deep Roots", "Fresh Shoots", "Windfall", "Green Tangle", "Long Day", "Bark Up", "Sunlash", "Icicle", "Pull the Burrs", "Turn the Leaf", "Husk", "Leafstorm"]
+    },
+    {
+      "id": "3",
+      "turns": 3,
+      "season": "autumn",
+      "bark": 31,
+      "most_bark": 60,
+      "foes": [{"name": "Wasp Lantern", "bark": 26, "plan": [[["damp", 1], ["hit", 6]], [["hit", 4, 3]]]}],
+      "cards": ["Twig Jab", "Bark Up", "Smoulder", "Pull the Burrs", "Pull the Burrs", "Conkers", "Snowdrift", "Turn the Leaf", "Whole Year", "Lean In", "Windfall", "Swarm", "Whole Year", "Frostbite", "Icicle", "Fresh Shoots", "Windfall", "Pull the Burrs", "Turn the Leaf"]
+    },
+    {
+      "id": "4",
+      "turns": 3,
+      "season": "autumn",
+      "bark": 23,
+      "most_bark": 60,
+      "foes": [{"name": "Bogling", "bark": 23, "plan": [[["hit", 7]], [["hit", 5], ["guard", 5]], [["vigour", 2]]]}, {"name": "Gloomcap", "bark": 24, "plan": [[["hit", 8]], [["hit", 8]], [["damp", 2]]]}],
+      "cards": ["Leafstorm", "Whole Year", "Nest", "Deep Roots", "Conkers", "Whole Year", "Sunlash", "Twig Jab", "Swarm", "Bark Up", "Deep Roots", "Windfall", "Bark Up", "Sapling Shove", "Green Tangle", "Nest", "Twig Jab", "Twig Jab", "Whole Year"]
+    },
+    {
+      "id": "5",
+      "turns": 4,
+      "season": "spring",
+      "bark": 33,
+      "most_bark": 60,
+      "foes": [{"name": "Bramble Hog", "bark": 42, "plan": [[["guard", 10], ["vigour", 2]], [["hit", 11]], [["hit", 5, 3]]]}],
+      "cards": ["Twig Jab", "Sunlash", "Bark Up", "Twig Jab", "Twig Jab", "Twig Jab", "Snowdrift", "Nest", "Lean In", "Fresh Shoots", "Leafstorm", "Whole Year", "Deep Roots", "Green Tangle", "Swarm", "Bark Up", "Pull the Burrs", "Snowdrift", "Twig Jab", "Smoulder", "Sapling Shove", "Old Growth", "Conkers", "Swarm"]
+    },
+    {
+      "id": "6",
+      "turns": 4,
+      "season": "summer",
+      "bark": 32,
+      "most_bark": 60,
+      "foes": [{"name": "Hollow Stag", "bark": 72, "plan": [[["vigour", 3]], [["hit", 7, 2]], [["hit", 15]]]}],
+      "cards": ["Bark Up", "Husk", "Old Growth", "Frostbite", "Lean In", "Frostbite", "Nest", "Icicle", "Icicle", "Sapling Shove", "Sunlash", "Green Tangle", "Nest", "Fresh Shoots", "Turn the Leaf", "Deep Roots", "Sunlash", "Leafstorm", "Old Growth", "Twig Jab", "Icicle", "Old Growth", "Whole Year", "Long Day"]
+    }
+  ]
+}

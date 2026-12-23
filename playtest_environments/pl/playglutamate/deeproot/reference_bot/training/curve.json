@@ -1,0 +1,163 @@
+{
+ "method": "cross-entropy method",
+ "curve_seeds": [
+  2000,
+  2059
+ ],
+ "rows": [
+  {
+   "checkpoint": 0,
+   "stage": "start",
+   "minutes": 0.3,
+   "games": 60,
+   "wins": 9,
+   "mean_milestones": 7.233,
+   "median_steps_of_wins": 1841
+  },
+  {
+   "checkpoint": 1,
+   "stage": "fight",
+   "minutes": 1.7,
+   "games": 60,
+   "wins": 34,
+   "mean_milestones": 8.067,
+   "median_steps_of_wins": 1776.0
+  },
+  {
+   "checkpoint": 2,
+   "stage": "fight",
+   "minutes": 2.4,
+   "games": 60,
+   "wins": 36,
+   "mean_milestones": 8.1,
+   "median_steps_of_wins": 1890.5
+  },
+  {
+   "checkpoint": 3,
+   "stage": "fight",
+   "minutes": 3.5,
+   "games": 60,
+   "wins": 50,
+   "mean_milestones": 8.583,
+   "median_steps_of_wins": 2126.5
+  },
+  {
+   "checkpoint": 4,
+   "stage": "fight",
+   "minutes": 4.4,
+   "games": 60,
+   "wins": 52,
+   "mean_milestones": 8.633,
+   "median_steps_of_wins": 2039.0
+  },
+  {
+   "checkpoint": 5,
+   "stage": "fight",
+   "minutes": 5.3,
+   "games": 60,
+   "wins": 51,
+   "mean_milestones": 8.6,
+   "median_steps_of_wins": 2024
+  },
+  {
+   "checkpoint": 6,
+   "stage": "fight",
+   "minutes": 6.0,
+   "games": 60,
+   "wins": 52,
+   "mean_milestones": 8.667,
+   "median_steps_of_wins": 1981.5
+  },
+  {
+   "checkpoint": 7,
+   "stage": "fight",
+   "minutes": 6.7,
+   "games": 60,
+   "wins": 55,
+   "mean_milestones": 8.733,
+   "median_steps_of_wins": 1970
+  },
+  {
+   "checkpoint": 8,
+   "stage": "fight",
+   "minutes": 7.6,
+   "games": 60,
+   "wins": 54,
+   "mean_milestones": 8.717,
+   "median_steps_of_wins": 1957.0
+  },
+  {
+   "checkpoint": 9,
+   "stage": "fight",
+   "minutes": 8.3,
+   "games": 60,
+   "wins": 55,
+   "mean_milestones": 8.733,
+   "median_steps_of_wins": 1954
+  },
+  {
+   "checkpoint": 10,
+   "stage": "fight",
+   "minutes": 9.0,
+   "games": 60,
+   "wins": 52,
+   "mean_milestones": 8.667,
+   "median_steps_of_wins": 1970.5
+  },
+  {
+   "checkpoint": 11,
+   "stage": "fight",
+   "minutes": 9.7,
+   "games": 60,
+   "wins": 55,
+   "mean_milestones": 8.733,
+   "median_steps_of_wins": 1936
+  },
+  {
+   "checkpoint": 12,
+   "stage": "fight",
+   "minutes": 10.4,
+   "games": 60,
+   "wins": 52,
+   "mean_milestones": 8.65,
+   "median_steps_of_wins": 2020.5
+  },
+  {
+   "checkpoint": 13,
+   "stage": "whole game",
+   "minutes": 20.5,
+   "games": 60,
+   "wins": 58,
+   "mean_milestones": 8.867,
+   "median_steps_of_wins": 2094.5
+  },
+  {
+   "checkpoint": 14,
+   "stage": "whole game",
+   "minutes": 29.4,
+   "games": 60,
+   "wins": 58,
+   "mean_milestones": 8.883,
+   "median_steps_of_wins": 1969.0
+  },
+  {
+   "checkpoint": 15,
+   "stage": "whole game",
+   "minutes": 31.5,
+   "games": 60,
+   "wins": 58,
+   "mean_milestones": 8.867,
+   "median_steps_of_wins": 1992.0
+  },
+  {
+   "checkpoint": 16,
+   "stage": "whole game",
+   "minutes": 33.7,
+   "games": 60,
+   "wins": 55,
+   "mean_milestones": 8.633,
+   "median_steps_of_wins": 2059
+  }
+ ],
+ "shipped_checkpoint": 15
+}
