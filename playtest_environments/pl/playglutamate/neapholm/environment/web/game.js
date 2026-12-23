@@ -38,12 +38,16 @@ function resize() {
   const ratio = devicePixelRatio || 1;
   canvas.width = innerWidth * ratio;
   canvas.height = innerHeight * ratio;
+  const panel = document.querySelector("footer").getBoundingClientRect();
+  // The panel lies below the island, or beside it on a phone held sideways.
+  const beside = panel.top < 60;
   const small = innerWidth <= 860;
-  const top = small ? 110 : 30;
-  const room = innerHeight - top - (small ? 170 : 128);
-  const wide = small ? innerWidth : innerWidth - 60;
+  const top = beside ? 44 : small ? 110 : 30;
+  const wide = beside ? panel.left : small ? innerWidth : innerWidth - 60;
+  const room = (beside ? innerHeight : panel.top) - top - 8;
   const scale = Math.min(wide / WORLD.island[0], room / WORLD.island[1]);
-  fit = { scale, ratio, x: innerWidth / 2 - WORLD.middle[0] * scale, y: top + room / 2 - WORLD.middle[1] * scale };
+  const middle = beside ? wide / 2 : innerWidth / 2;
+  fit = { scale, ratio, x: middle - WORLD.middle[0] * scale, y: top + room / 2 - WORLD.middle[1] * scale };
 }
 
 function sway(x, y, time) {
@@ -156,7 +160,9 @@ function showMenu() {
   const under = innerWidth <= 860;
   if (under) menu.style.left = `${Math.max(8, Math.min(fit.x + x * fit.scale - 118, innerWidth - 244))}px`;
   const row = fit.y + y * fit.scale + (under ? SIZE * fit.scale : -30);
-  menu.style.top = `${Math.max(8, Math.min(row, innerHeight - menu.offsetHeight - 150))}px`;
+  const panel = document.querySelector("footer").getBoundingClientRect();
+  const floor = panel.top < 60 ? innerHeight : panel.top;
+  menu.style.top = `${Math.max(8, Math.min(row, floor - menu.offsetHeight - 8))}px`;
 }
 
 function showTides() {
@@ -204,6 +210,7 @@ function refresh() {
   const risk = over ? 0 : view.covered[state.night].length;
   $("tonight").textContent = over ? "" : risk ? `tide covers ${risk} land tile${risk > 1 ? "s" : ""}` : "all land stays dry";
   showTides();
+  resize();
   showMenu();
 }
 

@@ -1,5 +1,6 @@
 :root { --ink: #1c2c38; --paper: #f7f1e2; --faint: #67757a; --sea: #56a0aa; --warn: #d0543e; --gold: #e8c25c; }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+h2:focus { outline: none; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #184e68; color: var(--ink); font: 15px/1.4 Inter, system-ui, sans-serif; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; cursor: pointer; touch-action: manipulation; }
 h1, h2 { font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; font-weight: 600; margin: 0; }
@@ -57,4 +58,14 @@ dialog button:first-child:hover { background: #2a4557 !important; }
   nav { top: 10px; right: 12px; gap: 5px; } nav button { padding: 6px 9px; font-size: 13px; }
   footer { flex-direction: column; align-items: stretch; left: 8px; right: 8px; bottom: 8px; gap: 10px; padding: 10px; }
   #tides { height: 66px; flex: none; gap: 2px; } #acts { flex-wrap: wrap; justify-content: space-between; } #idle { flex: 1 1 100%; } #acts button { flex: 1; } #news { bottom: 210px; width: 90vw; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  header { top: 8px; left: 12px; } h1 { font-size: 22px; display: inline; } #goal { display: inline; margin: 0 0 0 10px; }
+  #stores { grid-template-columns: auto auto; gap: 1px 8px; margin-top: 6px; font-size: 12px; } #stores dd { font-size: 13px; }
+  nav { top: 8px; right: 8px; width: 236px; gap: 4px; } nav button { flex: 1; padding: 6px 4px; font-size: 12px; white-space: nowrap; }
+  footer { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 8px; left: auto; right: 8px; top: 44px; bottom: 8px; width: 236px; padding: 10px; }
+  #tides { flex: 0 1 90px; min-height: 60px; gap: 1px; } .night { font-size: 9px; } .night b { font-size: 10px; } .gale { font-size: 10px; }
+  #acts { flex-wrap: wrap; gap: 6px; } #idle { flex: 1 1 100%; font-size: 13px; } #acts button { flex: 1; padding: 7px 8px; font-size: 13px; white-space: normal; }
+  #news { left: 12px; right: 256px; bottom: 8px; width: auto; max-width: none; transform: none; font-size: 13px; }
+  dialog { padding: 16px 20px; max-height: 94vh; } dialog h2 { font-size: 20px; }
 }
