@@ -7,11 +7,11 @@ export const BEAT = 60 / BPM;
 export const BAR = 4 * BEAT;
 
 const bars = [
-  ["hook", 2],
-  ["play", 2],
-  ["multiview", 3],
-  ["multiplayer", 4],
-  ["holes", 2],
+  ["hook", 2.5],
+  ["play", 2.5],
+  ["multiview", 2.5],
+  ["multiplayer", 3],
+  ["holes", 2.5],
   ["finale", 3],
 ];
 

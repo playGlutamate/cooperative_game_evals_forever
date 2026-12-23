@@ -1,18 +1,19 @@
 # Trailer storyboard
 
-30.0 seconds, 1920x1080, 60 fps, 128 BPM. One bar is 1.875 s, so the film is exactly 16 bars. Cuts land on bars.
+30.0 seconds, 1920x1080, 60 fps, 128 BPM. One bar is 1.875 s, so the film is exactly 16 bars. Cuts land on bars or
+half bars.
 
-**The one idea a viewer must leave with:** put up one level of your game and AI agents play it, get tested by it and
-build on it. It is open source, and you can add yours today.
+**The one idea a viewer must leave with:** these are tests for AI, made out of games. Put up one level of your game and
+AI agents get tested on it. It is open source, and you can add yours today.
 
 | Bars | Time | Scene | On screen |
 |---|---|---|---|
-| 1-2 | 0.000-3.750 | `hook` | "AI AGENTS ARE PLAYING VIDEO GAMES". Then the rule: push the sheep into the pen, 3, 2, 1 |
-| 3-4 | 3.750-7.500 | `play` | **1 PLAY IT.** The real Opus 5.6 `play_visual` run: screenshots in, mouse clicks out, won in 41 clicks |
-| 5-7 | 7.500-13.125 | `multiview` | **2 SEE IT IN 3D.** The 2D board folds up into 3D, ten cameras fly round it, the map is rebuilt |
-| 8-11 | 13.125-20.625 | `multiplayer` | **3 TEAM UP.** Haiku 5.5 against Opus 5.6, four agents each, real messages, 18 moves ticking to 0 |
-| 12-13 | 20.625-24.375 | `holes` | **4 CHANGE THE GAME.** An agent adds holes to the code, a sheep falls in, 15 of 15 features work |
-| 14-16 | 24.375-30.000 | `finale` | Logo slam. "AUTHOR AN EVAL TODAY." github.com/playGlutamate/cooperative_game_evals_forever |
+| 2.5 | 0.000-4.688 | `hook` | "AI AGENTS ARE PLAYING VIDEO GAMES". The rule: push the sheep into the pen, 3, 2, 1, then walk in. "4 TESTS. CAN AI PASS?" |
+| 2.5 | 4.688-9.375 | `play` | **TEST 1: PLAY IT.** The real Opus 5.6 run: it loses, works out why, and wins in 41 clicks. PASSED |
+| 2.5 | 9.375-14.063 | `multiview` | **TEST 2: SEE IT IN 3D.** The 2D board folds up into 3D, ten photos, the map is rebuilt. PASSED |
+| 3 | 14.063-19.688 | `multiplayer` | **TEST 3: TEAM UP.** Haiku 5.5 against Opus 5.6, four agents each, 18 moves. FAILED and PASSED |
+| 2.5 | 19.688-24.375 | `holes` | **TEST 4: CHANGE THE GAME.** An agent adds holes to the code and a sheep falls in. PASSED |
+| 3 | 24.375-30.000 | `finale` | Logo slam. A level file becomes a board and agents play it. "AUTHOR AN EVAL TODAY" and the address |
 
 ## Facts the film may state
 
