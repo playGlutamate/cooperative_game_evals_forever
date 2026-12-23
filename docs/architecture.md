@@ -31,7 +31,8 @@ Other folders, such as `baselines/`, hold the author's own tools. No task copies
 
 ## Who plays
 
-A **harness** is what runs the model. Every rollout names its harness, and results from different ones are never added up.
+A **harness** is what runs the model. New rollouts name their harness; the first 26 do not, and count as
+`claude-agent-sdk`. Results from different harnesses are never added up.
 
 | Harness | Runs | Isolated |
 |---|---|---|
@@ -47,7 +48,8 @@ A **harness** is what runs the model. Every rollout names its harness, and resul
 2. The game, or a workspace with a shell, runs in a container with no network.
 3. Afterwards a grader in a fresh container gets the list of moves or the files, never the model's word for it. If a game was
    played, it plays the moves again from the start.
-4. If the harness itself fails, there is no result: that is an `INFRA` error, not a loss.
+4. If the harness itself fails, there is no result: that is an `INFRA` error, not a loss. A workspace that stops is graded,
+   because the agent can stop it.
 
 Logins and keys never enter a container. `core.cli probe` checks that these limits hold, and plays every game twice to see
 that the same moves give the same game.
@@ -63,7 +65,7 @@ that the same moves give the same game.
    If only the grader changed, `regrade runs/<run_id>` grades the saved work again, and the record says so.
 4. **Retired:** drop it from `benchmarks/`. The folder stays, so old results can be reproduced.
 
-Nothing watches the files that tasks copy from `interfaces/` and `core/`, so be careful there.
+Nothing watches the files that a task copies from `interfaces/`, `core/`, another game or another task, so be careful there.
 
 Tasks here are public, so future models may have seen them in training. Compare models released close together, and
 keep private levels of your game for held-out tests.
@@ -76,7 +78,8 @@ Keep a game in its own GitHub repository and link it as a git submodule, pinned 
 git submodule add https://github.com/<user>/<repo> playtest_environments/<shard>/<user>/<environment>
 ```
 
-The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically.
+The linked repository uses the same `environment/` and `derived_tasks/` layout and is found automatically on your
+machine. Our CI does not fetch submodules yet, so it does not check those tasks: run `check` and `validate` yourself.
 
 ## Games that cannot be shared
 
