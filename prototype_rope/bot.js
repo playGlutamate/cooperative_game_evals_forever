@@ -1,4 +1,4 @@
-import { copy as clone, level, step, LONG, SHORT, REACH, DT } from "./sim.js";
+import { copy as clone, level, step, LONG, REACH, now } from "./sim.js";
 const H = level.holds;
 // The hold that this pair should take next, seen from the one who holds: the highest in reach that is above.
 export function goal(s, holder) {
@@ -12,10 +12,10 @@ export function goal(s, holder) {
 }
 // Would we land on a new lantern if both let go right now?
 export function leap(s, i) {
-  if (Math.abs(s.p[1 - i].vx) + Math.abs(s.p[1 - i].vy) < 500) return false;
+  if (Math.abs(s.p[1 - i].vx) + Math.abs(s.p[1 - i].vy) < 500 * now.q) return false;
   const t = clone(s), lit = s.lit, falls = s.falls, act = [{ hold: true, lean: 0, reel: 0 }, { hold: true, lean: 0, reel: 0 }];
   act[i].hold = false; step(t, act); act[i].hold = true;
-  for (let n = 0; n < 150; n++) { step(t, act); if (t.lit > lit) return true; if (t.falls > falls || t.p.some((q) => q.on !== null)) return false; }
+  for (let n = 0; n < 200; n++) { step(t, act); if (t.lit > lit) return true; if (t.falls > falls || t.p.some((q) => q.on !== null)) return false; }
   return false;
 }
 export function bot(s, i) {
@@ -33,8 +33,8 @@ export function bot(s, i) {
     if (k === null && s.p[i].on !== level.top && leap(s, i)) act.hold = false;
     const want = t ? Math.min(LONG, Math.hypot(t.x - me.x, t.y - me.y) + 6) : LONG;
     if (me.on === level.top) { act.reel = 1; return act; } // Nothing left to climb: bring them in.
-    if (low && Math.abs(round) > 60) act.reel = 1;
-    else if (s.rope < want && (Math.abs(round) < 240 || dy > 0.2 * d)) act.reel = -1;
+    if (low && Math.abs(round) > 60 * now.q) act.reel = 1;
+    else if (s.rope < want && (Math.abs(round) < 240 * now.q || dy > 0.2 * d)) act.reel = -1;
     return act;
   }
   // Flying: lean the way I swing, and take a hold only if it is a step up.

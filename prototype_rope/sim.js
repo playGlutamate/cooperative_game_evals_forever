@@ -1,23 +1,27 @@
 // Two climbers on one rope. y grows upwards. Only + - * / and sqrt, so Python can do the very same sums.
-export const DT = 1 / 120, G = 1300, LONG = 210, SHORT = 70, HAND = 100, ARMS = 8000, REEL = 330, LEAN = 260, REACH = 30, CRUMBLE = 2.6, REGROW = 3;
+// `now` can be changed while we look for the right speed. Speeds follow the square root of the gravity.
+export const DT = 1 / 120, LONG = 210, SHORT = 70, HAND = 100, REACH = 36, CRUMBLE = 7, REGROW = 3;
+export const now = {};
+export function tune(G, arms = 9) { const q = Math.sqrt(G / 1300); Object.assign(now, { G, REEL: 330 * q, LEAN: 200 * q * q, ARMS: arms * G, q }); }
+tune(900);
 export const level = {
   // kind: "lantern" is safe and is where you come back to, "crack" crumbles while somebody hangs on it.
   holds: [
-    [390, 120, "lantern"], [510, 120, "lantern"],
-    [330, 250, "rock"], [470, 350, "rock"], [330, 450, "rock"], [210, 560, "rock"],
-    [370, 640, "lantern"],
-    [530, 720, "crack"], [650, 830, "rock"], [500, 930, "crack"], [350, 1020, "rock"],
-    [480, 1130, "lantern"],
-    [800, 1150, "lantern"],
+    [450, 120, "lantern"],
+    [330, 205, "rock"], [455, 290, "rock"], [335, 380, "rock"], [215, 465, "rock"],
+    [330, 555, "lantern"],
+    [460, 630, "crack"], [585, 715, "rock"], [465, 800, "crack"], [340, 885, "rock"],
+    [450, 975, "lantern"],
+    [760, 990, "lantern"],
   ].map(([x, y, kind]) => ({ x, y, kind })),
-  top: 12,
+  top: 11,
 };
 export function start(from = 0) {
-  const h = level.holds, side = from === 0 ? 1 : from;
+  const h = level.holds, side = from;
   return {
-    time: 0, rope: 150, lit: from, falls: 0, won: false,
+    time: 0, rope: 150, taut: false, pull: 0, lit: from, falls: 0, won: false,
     wear: h.map(() => 0), gone: h.map(() => 0),
-    p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from }, { x: h[side].x, y: h[side].y - (side === from ? 0 : 0), vx: 0, vy: 0, on: side }],
+    p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from, best: from, left: 0 }, { x: h[side].x, y: h[side].y, vx: 0, vy: 0, on: side, best: side, left: 0 }],
   };
 }
 export const copy = (s) => ({ ...s, wear: [...s.wear], gone: [...s.gone], p: s.p.map((q) => ({ ...q })) });
@@ -36,19 +40,21 @@ export function step(s, input) {
   let reel = 0;
   s.p.forEach((q, i) => { if (q.on !== null) reel += input[i].reel; });
   reel = Math.max(-1, Math.min(1, reel));
-  // Arms are only so strong: nobody can pull in a partner who whirls around them.
+  // Arms are only so strong. When a partner whirls too fast, the rope slips out by itself.
   const pivot = a.on !== null ? a : b, away = pivot === a ? b : a;
-  if (reel > 0 && away.on === null && (away.vx * away.vx + away.vy * away.vy) / s.rope > ARMS) reel = 0;
+  s.pull = away.on === null && s.taut ? (away.vx * away.vx + away.vy * away.vy) / s.rope : 0;
+  if (s.pull > now.ARMS) reel = -1;
   const before = s.rope;
-  s.rope = Math.max(Math.min(SHORT, s.rope), Math.min(LONG, s.rope - reel * REEL * DT));
+  s.rope = Math.max(Math.min(SHORT, s.rope), Math.min(LONG, s.rope - reel * now.REEL * DT));
   s.p.forEach((q, i) => {
     if (q.on !== null) { q.vx = q.vy = 0; return; }
-    q.vy -= G * DT;
-    q.vx += input[i].lean * LEAN * DT;
+    q.vy -= now.G * DT;
+    q.vx += input[i].lean * now.LEAN * DT;
   });
   for (const q of s.p) if (q.on === null) { q.x += q.vx * DT; q.y += q.vy * DT; }
   const dx = b.x - a.x, dy = b.y - a.y, far = Math.sqrt(dx * dx + dy * dy);
   const wa = a.on === null ? 1 : 0, wb = b.on === null ? 1 : 0;
+  s.taut = far >= s.rope - 0.5;
   if (wa + wb === 0) s.rope = Math.max(s.rope, Math.min(LONG, far)); // It cannot be shorter than the gap.
   else if (far > s.rope) {
     // Back onto the rope, and no speed left along it, except the speed of the hands that pull.
@@ -65,15 +71,18 @@ export function step(s, input) {
       const o = s.p[1 - i];
       if (o.on !== null && Math.sqrt((o.x - h.x) ** 2 + (o.y - h.y) ** 2) > LONG + 6) continue; // The rope is too short.
       if (s.gone[k] > 0 || s.p[1 - i].on === k && h.kind !== "lantern") continue;
-      if (q.not === k && (q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (REACH * 1.6) ** 2) continue;
+      // Not what you have just left, and not back to the partner whom you have just left.
+      // While your partner holds, only what is above them: a lower hold would just stop your swing.
+      if (o.on !== null && o.on !== k && h.y < holds[o.on].y + 5) continue;
+      if (q.not === k && s.time - q.left < 1 || o.on === k && k <= q.best) continue;
       if ((q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (o.on === k ? HAND * HAND : REACH * REACH)) {
-        q.on = k; q.x = h.x; q.y = h.y; q.vx = q.vy = 0; q.not = null;
+        q.on = k; q.x = h.x; q.y = h.y; q.vx = q.vy = 0; if (h.kind === "lantern") q.best = k;
         if (h.kind === "lantern" && k > s.lit) s.lit = k;
         break;
       }
     }
   });
-  s.p.forEach((q) => { if (q.on !== null) q.not = q.on; });
+  s.p.forEach((q) => { if (q.on !== null) { q.not = q.on; q.left = s.time; } });
   if (s.p.every((q) => q.on === level.top)) s.won = true;
   const floor = holds[s.lit].y - 520;
   if (a.on === null && b.on === null && a.y < floor + 120 && b.y < floor + 120) { const f = s.falls + 1, t = s.time, lit = s.lit; Object.assign(s, start(lit)); s.falls = f; s.time = t; }

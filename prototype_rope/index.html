@@ -1,46 +1,230 @@
-<!doctype html><meta charset="utf-8"><title>Two on a rope, prototype</title>
-<style>body{margin:0;background:#111;color:#ccc;font:15px/1.4 system-ui;display:grid;place-items:center;height:100vh;overflow:hidden}canvas{height:100vh;max-width:100vw;background:#1b1d22}#t{position:fixed;left:12px;top:10px;white-space:pre-line}</style>
-<canvas id="c" width="900" height="900"></canvas><div id="t"></div>
-<script type="module">
-import { start, step, level, DT, LONG, CRUMBLE } from "./sim.js"; import { bot } from "./bot.js";
-const c = document.getElementById("c"), g = c.getContext("2d"), text = document.getElementById("t"), keys = new Set();
-const COLOUR = ["#ffb35c", "#6cc8ff"], KEYS = [{ l: "KeyA", r: "KeyD", in: "KeyW", out: "KeyS", go: "Space" }, { l: "ArrowLeft", r: "ArrowRight", in: "ArrowUp", out: "ArrowDown", go: "Enter" }];
-// auto: which ends a script plays. `act` set by hand wins over keys. window.rope is for playing by program.
-const rope = window.rope = { s: start(), auto: [false, true], act: [null, null], paused: false, level,
-  run(seconds, acts) { rope.paused = true; for (let n = Math.round(seconds / DT); n > 0; n--) step(rope.s, [0, 1].map((i) => acts?.[i] ?? (rope.auto[i] ? bot(rope.s, i) : idle()))); return look(); } };
-const idle = () => ({ hold: true, lean: 0, reel: 0 });
-const look = () => ({ time: +rope.s.time.toFixed(2), rope: Math.round(rope.s.rope), falls: rope.s.falls, lit: rope.s.lit, won: rope.s.won, p: rope.s.p.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y), vx: Math.round(q.vx), vy: Math.round(q.vy), on: q.on })) });
-rope.look = look;
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Two on a Rope, rough test</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161b; color: #d9dce3; font: 16px/1.45 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; margin: auto; touch-action: none; display: block; }
+  #menu { position: fixed; inset: 0; display: grid; place-content: center; gap: 0.9rem; padding: 1.2rem; background: #14161be6; text-align: center; }
+  #menu[hidden] { display: none; }
+  h1 { margin: 0; font-size: 1.7rem; }
+  p { margin: 0 auto; max-width: 27rem; }
+  button { padding: 0.75rem 1.2rem; border: 0; border-radius: 0.6rem; background: #ffb35c; color: #201400; font: 600 1.05rem system-ui; }
+  #menu button { width: min(21rem, 86vw); margin: 0 auto; }
+  button.two { background: #6cc8ff; color: #04202f; }
+  small { color: #9aa0ad; }
+  #bar { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+  #bar button { pointer-events: auto; background: #2b2f38; color: #d9dce3; padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+</style>
+<canvas id="c"></canvas>
+<div id="bar"><span id="say"></span><button id="back">Menu</button></div>
+<div id="menu">
+  <h1 id="head">Two on a Rope</h1>
+  <p id="how">Climb to the top lantern together. One holds on, the other swings and catches the next hold.<br><b>Holding?</b> Pull the rope in when it glows, and pay it out where your partner turns.<br><b>Your turn to fly?</b> Let go.</p>
+  <button id="one">One player, with a script</button>
+  <button id="two" class="two">Two players, one screen</button>
+  <small id="keys"></small>
+</div>
+<script>
+// Two climbers on one rope. y grows upwards. Only + - * / and sqrt, so Python can do the very same sums.
+// `now` can be changed while we look for the right speed. Speeds follow the square root of the gravity.
+const DT = 1 / 120, LONG = 210, SHORT = 70, HAND = 100, REACH = 36, CRUMBLE = 7, REGROW = 3;
+const now = {};
+function tune(G, arms = 9) { const q = Math.sqrt(G / 1300); Object.assign(now, { G, REEL: 330 * q, LEAN: 200 * q * q, ARMS: arms * G, q }); }
+tune(900);
+const level = {
+  // kind: "lantern" is safe and is where you come back to, "crack" crumbles while somebody hangs on it.
+  holds: [
+    [450, 120, "lantern"],
+    [330, 205, "rock"], [455, 290, "rock"], [335, 380, "rock"], [215, 465, "rock"],
+    [330, 555, "lantern"],
+    [460, 630, "crack"], [585, 715, "rock"], [465, 800, "crack"], [340, 885, "rock"],
+    [450, 975, "lantern"],
+    [760, 990, "lantern"],
+  ].map(([x, y, kind]) => ({ x, y, kind })),
+  top: 11,
+};
+function start(from = 0) {
+  const h = level.holds, side = from;
+  return {
+    time: 0, rope: 150, taut: false, pull: 0, lit: from, falls: 0, won: false,
+    wear: h.map(() => 0), gone: h.map(() => 0),
+    p: [{ x: h[from].x, y: h[from].y, vx: 0, vy: 0, on: from, best: from, left: 0 }, { x: h[side].x, y: h[side].y, vx: 0, vy: 0, on: side, best: side, left: 0 }],
+  };
+}
+const copy = (s) => ({ ...s, wear: [...s.wear], gone: [...s.gone], p: s.p.map((q) => ({ ...q })) });
+// input: [{ hold: bool, lean: -1..1, reel: -1 out, 0, 1 in }, ...]
+function step(s, input) {
+  if (s.won) return;
+  s.time += DT;
+  const holds = level.holds, [a, b] = s.p;
+  s.p.forEach((q, i) => {
+    if (q.on !== null && !input[i].hold) q.on = null;
+    if (q.on !== null && holds[q.on].kind === "crack" && (s.wear[q.on] += DT) > CRUMBLE) { s.gone[q.on] = REGROW; s.wear[q.on] = 0; q.on = null; }
+  });
+  s.gone.forEach((t, i) => { if (t > 0) s.gone[i] = Math.max(0, t - DT); });
+  s.wear.forEach((t, i) => { if (t > 0 && a.on !== i && b.on !== i) s.wear[i] = Math.max(0, t - DT); });
+  // Whoever holds works the rope.
+  let reel = 0;
+  s.p.forEach((q, i) => { if (q.on !== null) reel += input[i].reel; });
+  reel = Math.max(-1, Math.min(1, reel));
+  // Arms are only so strong. When a partner whirls too fast, the rope slips out by itself.
+  const pivot = a.on !== null ? a : b, away = pivot === a ? b : a;
+  s.pull = away.on === null && s.taut ? (away.vx * away.vx + away.vy * away.vy) / s.rope : 0;
+  if (s.pull > now.ARMS) reel = -1;
+  const before = s.rope;
+  s.rope = Math.max(Math.min(SHORT, s.rope), Math.min(LONG, s.rope - reel * now.REEL * DT));
+  s.p.forEach((q, i) => {
+    if (q.on !== null) { q.vx = q.vy = 0; return; }
+    q.vy -= now.G * DT;
+    q.vx += input[i].lean * now.LEAN * DT;
+  });
+  for (const q of s.p) if (q.on === null) { q.x += q.vx * DT; q.y += q.vy * DT; }
+  const dx = b.x - a.x, dy = b.y - a.y, far = Math.sqrt(dx * dx + dy * dy);
+  const wa = a.on === null ? 1 : 0, wb = b.on === null ? 1 : 0;
+  s.taut = far >= s.rope - 0.5;
+  if (wa + wb === 0) s.rope = Math.max(s.rope, Math.min(LONG, far)); // It cannot be shorter than the gap.
+  else if (far > s.rope) {
+    // Back onto the rope, and no speed left along it, except the speed of the hands that pull.
+    const nx = dx / far, ny = dy / far, over = (far - s.rope) / (wa + wb);
+    a.x += over * nx * wa; a.y += over * ny * wa; b.x -= over * nx * wb; b.y -= over * ny * wb;
+    const out = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, want = (s.rope - before) / DT;
+    if (out > want) { const j = (out - want) / (wa + wb); a.vx += j * nx * wa; a.vy += j * ny * wa; b.vx -= j * nx * wb; b.vy -= j * ny * wb; }
+  }
+  s.p.forEach((q, i) => {
+    if (q.on !== null) return;
+    if (!input[i].hold) { q.open = true; return; }
+    for (let k = 0; k < holds.length; k++) {
+      const h = holds[k];
+      const o = s.p[1 - i];
+      if (o.on !== null && Math.sqrt((o.x - h.x) ** 2 + (o.y - h.y) ** 2) > LONG + 6) continue; // The rope is too short.
+      if (s.gone[k] > 0 || s.p[1 - i].on === k && h.kind !== "lantern") continue;
+      // Not what you have just left, and not back to the partner whom you have just left.
+      // While your partner holds, only what is above them: a lower hold would just stop your swing.
+      if (o.on !== null && o.on !== k && h.y < holds[o.on].y + 5) continue;
+      if (q.not === k && s.time - q.left < 1 || o.on === k && k <= q.best) continue;
+      if ((q.x - h.x) ** 2 + (q.y - h.y) ** 2 < (o.on === k ? HAND * HAND : REACH * REACH)) {
+        q.on = k; q.x = h.x; q.y = h.y; q.vx = q.vy = 0; if (h.kind === "lantern") q.best = k;
+        if (h.kind === "lantern" && k > s.lit) s.lit = k;
+        break;
+      }
+    }
+  });
+  s.p.forEach((q) => { if (q.on !== null) { q.not = q.on; q.left = s.time; } });
+  if (s.p.every((q) => q.on === level.top)) s.won = true;
+  const floor = holds[s.lit].y - 520;
+  if (a.on === null && b.on === null && a.y < floor + 120 && b.y < floor + 120) { const f = s.falls + 1, t = s.time, lit = s.lit; Object.assign(s, start(lit)); s.falls = f; s.time = t; }
+}
+
+const H = level.holds;
+// The hold that this pair should take next, seen from the one who holds: the highest in reach that is above.
+function goal(s, holder) {
+  const me = H[holder.on]; let best = null;
+  H.forEach((h, k) => {
+    if (s.gone[k] > 0 || k === holder.on) return;
+    const d = Math.hypot(h.x - me.x, h.y - me.y);
+    if (h.y > me.y + 20 && d < LONG + 4 && (best === null || h.y > H[best].y)) best = k;
+  });
+  return best;
+}
+// Would we land on a new lantern if both let go right now?
+function leap(s, i) {
+  if (Math.abs(s.p[1 - i].vx) + Math.abs(s.p[1 - i].vy) < 500 * now.q) return false;
+  const t = copy(s), lit = s.lit, falls = s.falls, act = [{ hold: true, lean: 0, reel: 0 }, { hold: true, lean: 0, reel: 0 }];
+  act[i].hold = false; step(t, act); act[i].hold = true;
+  for (let n = 0; n < 200; n++) { step(t, act); if (t.lit > lit) return true; if (t.falls > falls || t.p.some((q) => q.on !== null)) return false; }
+  return false;
+}
+function bot(s, i) {
+  const me = s.p[i], other = s.p[1 - i], act = { hold: true, lean: 0, reel: 0 };
+  if (me.on !== null && other.on !== null) {
+    // The lower one flies. On the same height the second one does.
+    const lower = me.y < other.y - 5 || (Math.abs(me.y - other.y) <= 5 && i === 1);
+    if (lower && s.p.some((q) => q.on !== level.top)) act.hold = false;
+    act.reel = 0;
+    return act;
+  }
+  if (me.on !== null) { // Pull while they pass below, pay out at the ends.
+    const dx = other.x - me.x, dy = other.y - me.y, d = Math.hypot(dx, dy) || 1, k = goal(s, me), t = k === null ? null : H[k];
+    const round = (other.vx * -dy + other.vy * dx) / d, low = dy < -0.6 * d;
+    if (k === null && s.p[i].on !== level.top && leap(s, i)) act.hold = false;
+    const want = t ? Math.min(LONG, Math.hypot(t.x - me.x, t.y - me.y) + 6) : LONG;
+    if (me.on === level.top) { act.reel = 1; return act; } // Nothing left to climb: bring them in.
+    if (low && Math.abs(round) > 60 * now.q) act.reel = 1;
+    else if (s.rope < want && (Math.abs(round) < 240 * now.q || dy > 0.2 * d)) act.reel = -1;
+    return act;
+  }
+  // Flying: lean the way I swing, and take a hold only if it is a step up.
+  act.lean = me.vx > 0 ? 1 : -1;
+  if (other.on === null) return act; // Both in the air: take whatever comes.
+  if (other.on === level.top) return act; // They give me a hand.
+  if (other.on !== null) {
+    const k = goal(s, other), near = H.findIndex((h, n) => Math.hypot(h.x - me.x, h.y - me.y) < REACH + 14);
+    act.hold = near >= 0 && (near === k || near === level.top || H[near].y > other.y + 20);
+  }
+  return act;
+}
+
+const $ = (id) => document.getElementById(id), c = $("c"), g = c.getContext("2d"), keys = new Set();
+const COLOUR = ["#ffb35c", "#6cc8ff"], NAME = ["Orange", "Blue"];
+const KEYS = [{ l: "KeyA", r: "KeyD", in: "KeyW", out: "KeyS", go: "Space" }, { l: "ArrowLeft", r: "ArrowRight", in: "ArrowUp", out: "ArrowDown", go: "Enter" }];
+const touch = matchMedia("(pointer: coarse)").matches;
+$("keys").textContent = touch
+  ? "Drag up to pull, down to pay out, sideways to swing. Tap to let go. Two players: each on your own half of the screen."
+  : "Orange: W pull, S pay out, A D swing, Space lets go. Blue: arrows, and Enter lets go. Alone, both sets of keys are yours.";
+const rope = window.rope = { s: start(), auto: [false, true], act: [null, null], paused: true, level, bot, step, look: () => JSON.parse(JSON.stringify(rope.s)),
+  run(seconds, acts) { rope.paused = true; for (let n = Math.round(seconds / DT); n > 0; n--) step(rope.s, [0, 1].map((i) => acts?.[i] ?? (rope.auto[i] ? bot(rope.s, i) : { hold: true, lean: 0, reel: 0 }))); return rope.look(); } };
+const pads = new Map(), let_go = [0, 0];
+const half = (x) => (rope.auto[1] ? 0 : x < innerWidth / 2 ? 0 : 1);
+c.addEventListener("pointerdown", (e) => { pads.set(e.pointerId, { i: half(e.clientX), x: e.clientX, y: e.clientY, dx: 0, dy: 0, at: performance.now() }); c.setPointerCapture(e.pointerId); });
+c.addEventListener("pointermove", (e) => { const p = pads.get(e.pointerId); if (p) { p.dx = e.clientX - p.x; p.dy = e.clientY - p.y; } });
+const up = (e) => { const p = pads.get(e.pointerId); pads.delete(e.pointerId); if (p && e.type === "pointerup" && Math.hypot(p.dx, p.dy) < 14 && performance.now() - p.at < 300) let_go[p.i] = 3; };
+c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
 function input(i) {
   if (rope.auto[i]) return bot(rope.s, i);
   if (rope.act[i]) return rope.act[i];
-  const k = KEYS[i], on = (n) => keys.has(k[n]) ? 1 : 0;
-  return { hold: !on("go"), lean: on("r") - on("l"), reel: on("in") - on("out") };
+  const mine = rope.auto[1 - i] ? KEYS : [KEYS[i]], on = (n) => mine.some((k) => keys.has(k[n])) ? 1 : 0;
+  let lean = on("r") - on("l"), reel = on("in") - on("out"), hold = !on("go");
+  for (const p of pads.values()) if (p.i === i) { if (Math.abs(p.dx) > 18) lean = Math.sign(p.dx); if (Math.abs(p.dy) > 18) reel = -Math.sign(p.dy); }
+  if (let_go[i] > 0) { let_go[i]--; hold = false; }
+  return { hold, lean, reel };
 }
-addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "Digit1") rope.auto[0] = !rope.auto[0]; if (e.code === "Digit2") rope.auto[1] = !rope.auto[1]; if (e.code === "KeyR") rope.s = start(); if (/Arrow|Space|Enter/.test(e.code)) e.preventDefault(); });
+function play(auto) { rope.s = start(); rope.auto = auto; rope.paused = false; $("menu").hidden = true; document.activeElement.blur(); }
+$("one").onclick = () => play([false, true]); $("two").onclick = () => play([false, false]);
+$("back").onclick = () => { rope.paused = true; $("head").textContent = "Two on a Rope"; $("menu").hidden = false; };
+addEventListener("keydown", (e) => { keys.add(e.code); if (/Arrow|Space|Enter/.test(e.code) && $("menu").hidden) e.preventDefault(); });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-let past = performance.now(), rest = 0, eye = 400;
-function frame(now) {
-  rest = Math.min(0.05, rest + (now - past) / 1000); past = now;
+let past = performance.now(), rest = 0, eye = 300, tall = 900, unit = 1;
+function fit() { const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1); unit = Math.min(w / 900, h / 620); tall = h / unit; c.style.width = 900 * unit + "px"; c.style.height = h + "px"; c.width = 900 * unit * d; c.height = h * d; g.setTransform(unit * d, 0, 0, unit * d, 0, 0); }
+addEventListener("resize", fit); fit();
+let hot = 0, sparks = [];
+function frame(t) {
+  rest = Math.min(0.05, rest + (t - past) / 1000); past = t;
   while (rest >= DT) { rest -= DT; if (!rope.paused) step(rope.s, [input(0), input(1)]); }
-  const s = rope.s, [a, b] = s.p; eye += ((a.y + b.y) / 2 + 60 - eye) * 0.06;
-  const Y = (y) => 450 - (y - eye);
-  g.fillStyle = "#1b1d22"; g.fillRect(0, 0, 900, 900);
+  const s = rope.s, [a, b] = s.p; eye += ((a.y + b.y) / 2 + 50 - eye) * 0.07;
+  const Y = (y) => tall / 2 - (y - eye);
+  g.fillStyle = "#1d2027"; g.fillRect(0, 0, 900, tall);
   level.holds.forEach((h, k) => {
-    const shake = h.kind === "crack" && s.wear[k] > 0 ? (Math.random() - 0.5) * 8 * s.wear[k] : 0;
-    g.globalAlpha = s.gone[k] > 0 ? 0.15 : 1; g.fillStyle = h.kind === "lantern" ? (k <= s.lit ? "#ffe9a0" : "#776f50") : h.kind === "crack" ? "#a0705c" : "#80848c";
-    g.beginPath(); g.arc(h.x + shake, Y(h.y), h.kind === "lantern" ? 17 : 12, 0, 7); g.fill();
-    if (s.wear[k] > 0) { g.strokeStyle = "#ff7050"; g.lineWidth = 4; g.beginPath(); g.arc(h.x, Y(h.y), 22, -1.57, -1.57 + 6.28 * (1 - s.wear[k] / CRUMBLE)); g.stroke(); }
+    const shake = s.wear[k] > 0 ? (Math.random() - 0.5) * 2.5 * s.wear[k] : 0;
+    g.globalAlpha = s.gone[k] > 0 ? 0.15 : 1; g.fillStyle = h.kind === "lantern" ? (k <= s.lit ? "#ffe9a0" : "#7d7450") : h.kind === "crack" ? "#a8644a" : "#858b96";
+    g.beginPath(); g.arc(h.x + shake, Y(h.y), h.kind === "lantern" ? 20 : 14, 0, 7); g.fill();
+    if (s.wear[k] > 0) { g.strokeStyle = "#ff7050"; g.lineWidth = 5; g.beginPath(); g.arc(h.x, Y(h.y), 27, -1.57, -1.57 + 6.28 * (1 - s.wear[k] / CRUMBLE)); g.stroke(); }
     g.globalAlpha = 1;
   });
+  // The rope is bright while a pull adds speed: taut, and the partner passing fast.
+  const want = Math.max(0, Math.min(1, (s.pull / now.G - 0.5) / 2)); hot += (want - hot) * 0.35;
   const far = Math.hypot(a.x - b.x, a.y - b.y), slack = Math.sqrt(Math.max(0, s.rope ** 2 - far ** 2)) * 0.8;
-  g.strokeStyle = "#ddd"; g.lineWidth = 4; g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke();
-  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(q.x, Y(q.y), q.on === null ? 15 : 19, 0, 7); g.fill(); });
-  text.textContent = `${s.won ? "YOU MADE IT!  " : ""}${s.time.toFixed(0)} s, falls ${s.falls}
-Orange${rope.auto[0] ? " (script)" : ""}: Space lets go, A D swing, W pull rope, S pay out
-Blue${rope.auto[1] ? " (script)" : ""}: Enter lets go, arrows the same
-Pull as your partner passes below you, pay out where they turn. You catch what you touch by yourself. 1 and 2: script on or off. R: again`;
+  const line = () => { g.beginPath(); g.moveTo(a.x, Y(a.y)); g.quadraticCurveTo((a.x + b.x) / 2, Y((a.y + b.y) / 2) + slack, b.x, Y(b.y)); g.stroke(); };
+  if (hot > 0.05) { g.strokeStyle = `rgba(255,214,90,${hot * 0.35})`; g.lineWidth = 10 + 16 * hot; line(); }
+  g.strokeStyle = `rgb(${110 + 145 * hot},${114 + 110 * hot},${124 - 10 * hot})`; g.lineWidth = 4 + 3 * hot; line();
+  s.p.forEach((q, i) => { g.fillStyle = COLOUR[i]; g.beginPath(); g.arc(q.x, Y(q.y), q.on === null ? 17 : 22, 0, 7); g.fill(); });
+  // Both hold: a ring around the lower one, whose turn it is.
+  if (a.on !== null && b.on !== null && a.on !== b.on && !s.won) { const i = a.y < b.y ? 0 : 1, q = s.p[i]; g.strokeStyle = COLOUR[i]; g.lineWidth = 3; g.globalAlpha = 0.5 + 0.5 * Math.sin(t / 160); g.beginPath(); g.arc(q.x, Y(q.y), 34, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  $("say").textContent = `${s.time.toFixed(0)} s, falls ${s.falls}`;
+  if (s.won && !rope.paused) { rope.paused = true; $("head").textContent = `Up in ${s.time.toFixed(0)} seconds, ${s.falls} ${s.falls === 1 ? "fall" : "falls"}!`; $("menu").hidden = false; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 </script>
+</html>
