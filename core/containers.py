@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import stat
 import subprocess
 import threading
@@ -173,7 +174,10 @@ class Workspace:
             docker("cp", f"{self._name}:{source}", str(target))
         except InfraError:
             require_docker()
-            subprocess.run(["rm", "-rf", str(target)], check=True)
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target)
+            else:
+                target.unlink(missing_ok=True)
             return False
         return keep_plain_files(target)
 

@@ -117,10 +117,8 @@ def python(code):
 
 
 def test_ordinary_output_is_kept_whole():
-    done = run_bounded(
-        python("import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"), 20, 100
-    )
-    assert done == Output(3, b"out\n", b"err\n", 0)
+    code = "import sys; sys.stdout.buffer.write(b'out'); sys.stderr.buffer.write(b'err'); sys.exit(3)"
+    assert run_bounded(python(code), 20, 100) == Output(3, b"out", b"err", 0)
 
 
 def test_a_flood_keeps_only_its_two_ends():
