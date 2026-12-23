@@ -53,8 +53,8 @@ def changed_files(since: str) -> list[str]:
 def _touches(source: str, file: str) -> bool:
     """Whether a Dockerfile that copies `source` may copy something else after `file` changed.
 
-    Either `file` lies in what is copied, or the other way round: git names a submodule, or a folder that became
-    a link, by the folder alone.
+    Either `file` lies in what is copied, or the other way round: git names a submodule, or a folder that
+    became a link, by the folder alone.
     """
     if "**" in source:
         return True
