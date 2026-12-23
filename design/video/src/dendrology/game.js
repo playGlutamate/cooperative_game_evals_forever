@@ -1,8 +1,8 @@
 // The battle as the trailer shows it: the frames that record.py kept, and art read straight out of the ROM.
 import { image } from "../lib/assets.js";
 import { lerp, ramp } from "../lib/ease.js";
-import { COLOR } from "./lib/theme.js";
 import { FPS } from "../timeline.js";
+import { COLOR, card } from "./look.js";
 
 export const BATTLE = "/playtest_environments/pl/playglutamate/dendrology_battle";
 export const TASKS = `${BATTLE}/derived_tasks`;
@@ -64,17 +64,13 @@ export function rush(one, [first, last], [from, to], count) {
 
 let big;
 
-/** One picture of the game with hard pixels, framed. The height follows from the width. */
-export function screen(ctx, picture, x, y, width, { edge = "#39415a", dim = 0 } = {}) {
+/**
+ * One picture of the game with hard pixels, framed. The height follows from the width. `dim` from 0 to 1 darkens it.
+ */
+export function screen(ctx, picture, x, y, width, { dim = 0, rim = 12 } = {}) {
   const height = (width * HIGH) / WIDE;
+  card(ctx, x - rim, y - rim, width + 2 * rim, height + 2 * rim, null);
   ctx.save();
-  ctx.fillStyle = "#14171f";
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.roundRect(x - 12, y - 12, width + 24, height + 24, 18);
-  ctx.fill();
-  ctx.stroke();
   ctx.imageSmoothingEnabled = false;
   if (width % WIDE) {
     // Enlarged eight times first, so that pixels stay square and equal at any size.
@@ -92,6 +88,26 @@ export function screen(ctx, picture, x, y, width, { edge = "#39415a", dim = 0 } 
     ctx.fillRect(x, y, width, height);
   }
   ctx.restore();
+}
+
+const FONT_AT = 0x9a04;
+
+/** `text` in the game's own lettering, as a canvas with one pixel per game pixel. Draw it with smoothing off. */
+export function lettering(bytes, text, colour = COLOR.text) {
+  // Thirty bytes a character: how far to move on, then 14 rows of 16 pixels, one bit each, leftmost pixel on top.
+  const word = (at) => bytes[at] | (bytes[at + 1] << 8);
+  const letters = [...text].map((letter) => FONT_AT + 30 * letter.charCodeAt(0));
+  const width = letters.reduce((sum, at) => sum + word(at), 0);
+  const canvas = Object.assign(document.createElement("canvas"), { width, height: 14 });
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = colour;
+  let x = 0;
+  for (const at of letters) {
+    for (let row = 0; row < 14; row++)
+      for (let i = 0; i < 16; i++) if ((word(at + 2 + 2 * row) >> (15 - i)) & 1) ctx.fillRect(x + i, row, 1, 1);
+    x += word(at);
+  }
+  return canvas;
 }
 
 export const rom = async () => new Uint8Array(await (await get(`${BATTLE}/environment/rom/dendrology_battle.gba`)).arrayBuffer());
