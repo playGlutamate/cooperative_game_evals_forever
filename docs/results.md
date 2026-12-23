@@ -12,7 +12,8 @@ uv run python -m core.cli replay play_visual --model haiku              # watch 
 uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
 ```
 
-Making your own needs Docker and a model, and uses your own plan, credits or server: see [choosing a model](models.md).
+Making your own needs Docker, a model, and one more install, `uv sync --all-extras`. It uses your own plan, credits or
+server: see [choosing a model](models.md).
 
 ## Carrot Count Sheep, level 1
 
