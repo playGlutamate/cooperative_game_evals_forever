@@ -24,6 +24,7 @@ DENDROLOGY = GAMES / "dendrology_battle"
 CARROT = GAMES / "carrot_count_sheep_level_1"
 POSTER, PICTURE = (800, 500), (480, 300)
 INK, GOLD, SOFT = "#0b0d12", "#ffd23f", "#3d4452"
+BASIC_STEP = 49  # of 59: sheep 3 is in, and the other two are nearly there
 SCALE = 2  # drawn larger, then shrunk, so that lines are smooth
 
 
@@ -96,6 +97,17 @@ def cruel_level() -> Image.Image:
     return out
 
 
+def basic_play_test() -> Image.Image:
+    """A moment of the attempt that Opus won, without the walls above and below."""
+    sys.path[:0] = [str(REPOSITORY), str(CARROT / "environment")]
+    draw = importlib.import_module("carrot_count_sheep.render").draw
+    runs = CARROT / "derived_tasks" / "basic_play_test" / "rollouts" / "claude-opus-5-6"
+    replay = json.loads(next(runs.glob("*/replay.json")).read_text(encoding="utf-8"))
+    board = draw(replay["steps"][BASIC_STEP - 1]["state"]).convert("RGB")
+    tile = board.width // 8
+    return cut(board, (0, tile, 8 * tile, 6 * tile), PICTURE)
+
+
 def extract_audio() -> Image.Image:
     """The second of sound that the task asks for, as its loudest and quietest sample in each column."""
     task = DENDROLOGY / "derived_tasks" / "extract_audio" / "task"
@@ -157,6 +169,7 @@ PLACES: dict[str, tuple[Callable[[], Image.Image], Path]] = {
     "perihelion": (perihelion_poster, GAMES / "perihelion" / "poster.jpg"),
     "four_stations": (four_stations, GAMES / "hush" / "derived_tasks" / "four_stations" / "picture.jpg"),
     "by_eye": (by_eye, GAMES / "perihelion" / "derived_tasks" / "by_eye" / "picture.jpg"),
+    "basic_play_test": (basic_play_test, CARROT / "derived_tasks" / "basic_play_test" / "picture.jpg"),
     "cruel_level": (cruel_level, CARROT / "derived_tasks" / "cruel_level" / "picture.jpg"),
     "port_to_gba": (port_to_gba, CARROT / "derived_tasks" / "port_to_gba" / "picture.jpg"),
     "extract_audio": (extract_audio, DENDROLOGY / "derived_tasks" / "extract_audio" / "picture.jpg"),

@@ -18,6 +18,7 @@ from core.containers import Session, Workspace, build, verify
 from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
 from core.models import harness_label
+from core.submissions import MAX_BYTES, SUBMISSION, pack, unpack
 from core.tasks import REPO, Task, find_task
 from interfaces import (
     AgentUsage,
@@ -318,6 +319,7 @@ def record_rollout(
     shown = output / "verdict" / "shown"
     if shown.is_dir():
         shutil.copytree(shown, folder / "shown")
+    pack(output / "submission", folder / SUBMISSION)
     return record, folder
 
 
@@ -341,6 +343,11 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             "  NOTE: a model used no tool at all, so this may not be a real attempt. "
             "Its server may not support tool calls: see docs/models.md"
         )
+    if folder.is_dir() and not (folder / SUBMISSION).is_file():
+        lines.append(
+            f"  NOTE: what the agent handed in has over {MAX_BYTES // 1024**2} MB, so it is not part "
+            "of the rollout, and nobody else can grade it again"
+        )
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)
@@ -350,6 +357,43 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             lines.append(f"  NOTE: {error}")
         lines.append(f"  posted to {target.relative_to(REPO)}")
     return "\n".join(lines)
+
+
+def _grade_again(task: Task, submission: Path, output: Path) -> Verdict:
+    verify(build(task, "verifier"), submission, output, task.verifier_timeout_sec)
+    return Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
+
+
+def differences(posted: Path) -> list[str]:
+    """Grade a posted attempt again, and say where the record claims something else. Changes nothing."""
+    from core.rollouts import load_record
+
+    folder = posted.resolve()
+    record = load_record(folder)
+    task = find_task(record.task)
+    if not (folder / SUBMISSION).is_file():
+        raise UsageError(
+            f"there is no {SUBMISSION} in {posted}, so this attempt cannot be graded again. "
+            "Attempts from before it was kept do not have one"
+        )
+    if record.task_hash != task.hash():
+        raise UsageError(f"{task.id} has changed since this attempt, so its grader may not be the same")
+    with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
+        submission, output = Path(name).resolve() / "submission", Path(name).resolve() / "verdict"
+        unpack(folder / SUBMISSION, submission)
+        output.mkdir()
+        verdict = _grade_again(task, submission, output)
+        found = [
+            f"{field} is {ours!r}, but the record says {theirs!r}"
+            for field in ("passed", "reward", "winner", "summary")
+            if (ours := getattr(verdict, field)) != (theirs := getattr(record.verdict, field))
+        ]
+        ours, theirs = output / "replay.json", folder / "replay.json"
+        if ours.is_file() != theirs.is_file():
+            found.append("only one of the grader and the record has a replay")
+        elif ours.is_file() and json.loads(ours.read_bytes()) != json.loads(theirs.read_bytes()):
+            found.append("the replay is not the one that the grader makes")
+    return found
 
 
 def regrade(run: Path) -> RolloutRecord:
@@ -363,9 +407,7 @@ def regrade(run: Path) -> RolloutRecord:
     old = load_record(folder)
     task = find_task(old.task)
     with tempfile.TemporaryDirectory(prefix="cge-regrade-") as name:
-        output = Path(name).resolve()
-        verify(build(task, "verifier"), run.resolve() / "submission", output, task.verifier_timeout_sec)
-        verdict = Verdict.from_json(json.loads((output / "verdict.json").read_text(encoding="utf-8")))
+        verdict = _grade_again(task, run.resolve() / "submission", Path(name).resolve())
     record = replace(
         old,
         task_version=task.version,

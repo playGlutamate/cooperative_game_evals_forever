@@ -41,6 +41,8 @@ canvas { display: block; width: 100%; border-radius: 0.6rem; touch-action: manip
 /* Below the banner that says how it ended. */
 #intro.over { justify-content: flex-end; padding-bottom: 8%; background: none; }
 #intro p { margin: 0; max-width: 34rem; font-size: 1.3rem; text-wrap: balance; }
+#intro small { color: var(--quiet); }
+#intro.over small { display: none; }
 #intro div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 
 #news { min-height: 1.5em; margin: 0.6rem 0; font-weight: 600; text-align: center; }
@@ -92,7 +94,7 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
 .help { color: var(--quiet); text-align: center; text-wrap: balance; }
 
 /* Small screens: one line per station. What Chart and Engine say while you dive is also in the bar above the cave. */
-@media (max-width: 800px), (max-height: 500px) {
+@media (max-width: 800px), (max-height: 600px) {
   main { padding: 0.5rem; }
   header { flex-wrap: nowrap; align-items: center; margin-bottom: 0.4rem; }
   header p, kbd, .help { display: none; }
@@ -100,7 +102,7 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
   #intro { gap: 0.6rem; padding: 0.5rem; }
   #intro p { font-size: 1rem; }
   #news { margin: 0.3rem 0; font-size: 0.9rem; line-height: 1.3; }
-  .stage { max-width: none; }
+  .stage { max-width: max(12rem, calc((100dvh - 22.5rem) * 28 / 13)); }
   #stations { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
   article {
     display: grid;
@@ -125,11 +127,25 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
   button { padding: 0 0.7rem; }
 }
 
-/* A phone on its side: the cave on the left, the stations on the right. */
-@media (max-height: 500px) and (min-width: 600px) {
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 0 0.6rem; }
+/* Low and wide, such as a phone on its side: the cave on the left, the stations on the right. */
+@media (max-height: 600px) and (min-width: 700px), (max-height: 500px) and (min-width: 560px) {
+  main { display: grid; grid-template-columns: minmax(0, 1fr) min(21rem, 54vw); gap: 0 0.6rem; }
   header { grid-column: 1; }
-  .stage { grid-column: 1; width: 100%; }
+  .stage { grid-column: 1; width: 100%; max-width: none; }
   #news { grid-column: 1; }
   #stations { grid-column: 2; grid-row: 1 / span 4; align-content: start; }
+}
+
+/* The smallest phones, either way up. */
+@media (max-width: 340px), (max-height: 340px) {
+  main { padding: 0.3rem; }
+  button { min-height: 2.1rem; padding: 0 0.5rem; font-size: 0.85rem; }
+  article { grid-template-columns: 3.4rem minmax(0, 1fr) auto; padding: 0.15rem 0.35rem; }
+  .says { font-size: 0.75rem; line-height: 1.15; }
+  h2 { font-size: 0.65rem; }
+  #news { font-size: 0.75rem; }
+  #stations { gap: 0.25rem; }
+}
+@media (max-height: 340px) {
+  h1 { display: none; }
 }
