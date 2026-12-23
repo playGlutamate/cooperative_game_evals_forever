@@ -5,12 +5,15 @@ uv run python docs/media/pictures/make.py [name ...]    # needs Node with Playwr
 They go to `<task>/picture.jpg` and `<game>/poster.jpg`, where `core.cli gallery` finds them.
 
 Everything shown is real: the task's own data, its reference solution, or a run of the bot that it is about.
+Only the village of `twelve_wells` is a scene built from the rules of the task.
 """
 
 from __future__ import annotations
 
 import importlib
+import itertools
 import json
+import random
 import subprocess
 import sys
 import tempfile
@@ -170,6 +173,125 @@ def draw_the_world(folder: Path) -> Image.Image:
                  files / "world_a" / "picture_4.png", files / "world_b" / "picture_3.png"], 2)  # fmt: skip
 
 
+def down_to_the_roots(folder: Path) -> Image.Image:
+    """The reference solution in the fight: the worm lies stunned, and the keeper strikes."""
+    task = ROOT / "derived_tasks" / "down_to_the_roots"
+    rules = module(task / "task" / "shared", "roots_rules")
+    session = module(task / "task" / "session", "roots_session").RootsSession()
+    from interfaces import ToolCall
+
+    for entry in calls(task):
+        session.call(ToolCall.from_json(entry))
+    steps = [*rules.FIRST_DAY, *session.export()["steps"]]
+    _, recorder = module(ROOT / "environment", "deeproot.__main__").play(
+        rules.SEED, [{"name": name, "args": args} for name, args in steps]
+    )
+    film = recorder.film()
+    blows = [
+        n
+        for n, frame in enumerate(film["frames"])
+        if frame["player"]["act"] == "attack"
+        and any(mob["kind"] == "gnaw" and mob["act"] == "stunned" for mob in frame["mobs"])
+    ]
+    return Image.open(moment(film, blows[len(blows) // 2], folder))
+
+
+def two_bots_one_world(folder: Path) -> Image.Image:
+    """The shared fight on seed 4242, won by our pair that talks: one holds the root, the other strikes."""
+    film = module(ROOT / "environment" / "web", "recorded_runs").play_again("pair_agreeing", folder)
+    # One picture for both, not a half for each.
+    script = """(() => {
+      const { timeline } = deeproot;
+      timeline.together = () => true;
+      deeproot.seek(timeline.second(1422));
+      deeproot.draw(1);
+    })()"""
+    page = film_page(json.loads(film))
+    return Image.open(shoot(page, folder / "fight.png", "still&sharp&motion&bare", script))
+
+
+VILLAGE = """(others) => {
+  const player = deeproot, { film, actors } = player;
+  const looks = [
+    { ...OUTFITS[0], hood: [0.95, 0.72, 0.25], belt: [0.5, 0.32, 0.12] },
+    { ...OUTFITS[1], hood: [0.52, 0.42, 0.8], belt: [0.28, 0.2, 0.45] },
+  ];
+  const draw = actors.creature.bind(actors);
+  actors.creature = (mob, time) => {
+    if (mob.kind !== "keeper") return draw(mob, time);
+    actors.keeper({ ...mob, walked: 0, pitch: 0 }, time, 0.2, mob.look ? looks[mob.look - 1] : OUTFITS[1]);
+  };
+  film.mobsAt = () => others;
+  player.manual = {};
+  const eye = [25, 26, 48];
+  player.manualView = () => ({ eye, target: [28.5, 6, 29.5], fov: 0.75, shot: "village", free: true });
+  player.seek(4);
+  player.draw(1);
+}"""
+
+
+def twelve_wells(folder: Path) -> Image.Image:
+    """A scene built for this picture: fields and springs of village 1, at half size, with seven wells dug.
+
+    The village of the task is another one, and nothing here shows where its springs are.
+    """
+    task = ROOT / "derived_tasks" / "twelve_wells" / "task"
+    village = module(task / "shared", "twelve_wells_rules").Village(seed=1)
+    size, level = (62, 16, 56), 6
+    palette = ["air", "stone", "dirt", "grass", "sand", "water", "log", "leaves", "plank", "sapling",
+               "flower_red", "flower_blue", "tall_grass"]  # fmt: skip
+    world: dict[tuple[int, int, int], str] = {}
+    luck = random.Random(1)
+    for x in range(size[0]):
+        for z in range(size[2]):
+            edge = max(abs(x - 30.5) / 29, abs(z - 27) / 25) + luck.random() * 0.04
+            if edge > 1:
+                continue
+            for y in range(level):
+                world[x, y, z] = "stone" if y < 3 else "dirt"
+            world[x, level, z] = "grass"
+            if luck.random() < 0.12:
+                world[x, level + 1, z] = luck.choice(palette[-3:])
+    keepers = []
+    for place, (soil, (column, row)) in enumerate(zip(village.soil, village.springs, strict=True)):
+        left, top = 9 + place % 4 * 11, 11 + place // 4 * 11
+        for x in range(left, left + 10):
+            for z in range(top, top + 10):
+                world[x, level, z] = "sand" if soil == "sand" else "dirt"
+                world.pop((x, level + 1, z), None)
+        x = left + min(8, max(1, (column - 1) // 2))
+        z = top + min(8, max(1, (row - 1) // 2))
+        if place not in (1, 4, 7, 9, 10):
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    world[x + dx, level + 1, z + dz] = "stone" if dx or dz else "water"
+        if place in (1, 4, 7, 9):
+            keepers.append([left + 5.5, level + 1, top + 5.5])
+    for x, z in ((5, 7), (56, 9), (4, 30), (57, 34), (30, 5)):
+        for y in range(level + 1, level + 5):
+            world[x, y, z] = "log"
+        for dx, dy, dz in itertools.product((-2, -1, 0, 1, 2), (3, 4, 5), (-2, -1, 0, 1, 2)):
+            if abs(dx) + abs(dz) + (dy == 5) < 4:
+                world.setdefault((x + dx, level + dy, z + dz), "leaves")
+    ids = [
+        palette.index(world.get((x, y, z), "air"))
+        for y in range(size[1])
+        for z in range(size[2])
+        for x in range(size[0])
+    ]
+    player = {"pos": keepers[0], "yaw": 180, "pitch": 0, "health": 20, "food": 20, "held": "", "act": "idle"}
+    film = {"schema": "deeproot-film/1", "seed": 1, "synthetic": True, "size": size, "palette": palette,
+            "blocks": [[key, len(list(run))] for key, run in itertools.groupby(ids)],
+            "frames": [{"step": 0, "day": 0.4, "player": player, "mobs": [], "set": []}],
+            "result": {}}  # fmt: skip
+    others = [
+        {"id": n, "kind": "keeper", "pos": at, "yaw": yaw, "act": "idle", "look": n}
+        for n, (at, yaw) in enumerate(zip(keepers[1:], (40, -30, 20), strict=True))
+    ]
+    script = f"({VILLAGE})({json.dumps(others)})"
+    return Image.open(shoot(film_page(film), folder / "wells.png", "still&sharp&motion&bare", script))
+
+
 def wood_page(game: Any) -> str:
     film = {"schema": "wickerwood-walk/1", "views": [module(WOOD / "environment" / "web", "view").view(game)],
             "picks": [], "result": game.phase if game.phase in ("won", "lost") else "playing"}  # fmt: skip
@@ -229,6 +351,7 @@ def two_walkers(folder: Path) -> Image.Image:
 
 
 TASKS = [first_night, build_the_bot, fix_the_bot, where_was_this, what_went_wrong, draw_the_world,
+         down_to_the_roots, two_bots_one_world, twelve_wells,
          through_the_wood, best_line, two_walkers, build_the_walker]  # fmt: skip
 
 

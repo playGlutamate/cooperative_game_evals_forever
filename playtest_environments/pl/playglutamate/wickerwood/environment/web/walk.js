@@ -7,6 +7,28 @@ async function unpackWalk(text) {
   return JSON.parse(await new Response(plain).text());
 }
 
+// Inside `learn.js`, the page around this one has the controls. It says {go: pick}, {to: pick, speed} or {stop}, and hears
+// after each change where the walk is. `done` means that the pick asked for has been reached.
+function obey(walk) {
+  let goal = null;
+  const tell = (more = {}) => parent.postMessage({ at: walk.at, floor: now.floor, bark: now.bark, words: walk.option()?.words ?? "", ...more }, "*");
+  const say = walk.say.bind(walk);
+  walk.say = () => { say(); tell(); };
+  addEventListener("message", async ({ source, data }) => {
+    if (source !== parent) return;
+    const mine = {}; goal = mine;
+    if (data.stop) walk.running = false;
+    if (data.go !== undefined) walk.go(data.go);
+    if (data.to === undefined) return;
+    walk.speed = data.speed;
+    // A pick that was stopped half way starts again from its beginning.
+    if (walk.at < data.to) walk.go(walk.at);
+    while (goal === mine && walk.at < data.to && (await walk.forward()));
+    if (goal === mine) tell({ done: true });
+  });
+  parent.postMessage({ ready: true }, "*");
+}
+
 // How long a pick is held up to be read, in milliseconds, before it happens.
 const LOOK = { play: 520, end: 420, go: 800, take: 1300, buy: 1300, skip: 1000, heal: 1000, graft: 1200, prune: 1200, choose_graft: 700, choose_prune: 700, leave: 700 };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));

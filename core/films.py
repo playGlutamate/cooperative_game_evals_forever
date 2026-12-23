@@ -9,6 +9,7 @@ Such a game says how in its `environment.toml`:
     from_replay = "my_game/walk.py"      # optional: film_of(replay: dict) -> bytes, from a replay.json
     note = "Who played it, and how."     # shown with that film
     learn = "web/learn_page.py"          # optional: recorded_page() returns the page for `--learn`
+    pair = "web/pair_page.py"            # optional: recorded_page() returns the page for `--pair`
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ class Player:
     note: str
     from_replay: Path | None = None
     learn: Path | None = None
+    pair: Path | None = None
 
     def page(self, film: Path) -> str:
         note = self.note if film.resolve() == self.first.resolve() else ""
@@ -49,6 +51,12 @@ class Player:
         if self.learn is None:
             raise ValueError(f"{self.game} has no page about learning")
         return str(runpy.run_path(str(self.learn))["recorded_page"]())
+
+    def pair_page(self) -> str:
+        """Two bots that play together, from recorded runs. Only for games that name `pair`."""
+        if self.pair is None:
+            raise ValueError(f"{self.game} has no page about two bots")
+        return str(runpy.run_path(str(self.pair))["recorded_page"]())
 
     def replay_page(self, replay: Replay, note: str) -> str:
         """The page of a run that a grader recorded. Only for games that name `from_replay`."""
@@ -83,9 +91,9 @@ def players() -> dict[str, Player]:
             first = home / str(film["first"])
             maker = home / str(film["from_replay"]) if "from_replay" in film else None
             learn = home / str(film["learn"]) if "learn" in film else None
-            found[name] = Player(
-                name, str(film["schema"]), home / str(film["player"]), first, str(film["note"]), maker, learn
-            )
+            pair = home / str(film["pair"]) if "pair" in film else None
+            script, note = home / str(film["player"]), str(film["note"])
+            found[name] = Player(name, str(film["schema"]), script, first, note, maker, learn, pair)
     return found
 
 

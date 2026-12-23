@@ -21,8 +21,11 @@ class Timeline {
         else if (e.kind === "boss" && e.name === "wake") lift(e.frame - 3, e.frame + 20, 0.9);
         else if (e.kind === "boss" && e.name === "wounded") lift(e.frame - 2, e.frame + 2, 0.55);
         else if (e.kind === "gall") lift(e.frame - 8, e.frame + 6, 0.8);
-        else if (e.kind === "hurt" || e.kind === "kill") lift(e.frame - 7, e.frame + 5, 0.8);
+        // Two keepers fight for long. There, the moments of the open shell matter, and not every scratch.
+        else if ((e.kind === "hurt" || e.kind === "kill") && !(film.partner && e.frame > film.fight[0] + 20 && e.frame < film.fight[1])) lift(e.frame - 7, e.frame + 5, 0.8);
       }
+      for (const f of film.grabs ?? []) lift(f - 4, f + 6, 0.9);
+      film.frames?.forEach((frame, f) => { if (frame.shell === "open") lift(f - 5, f + 4, 0.9); });
       if (film.bloomFrame < Infinity) lift(film.bloomFrame, n, 0.8);
       let full = 0, dull = 0;
       for (const v of interest) if (v > 0.5) full += v / PACE; else dull++;
@@ -44,7 +47,27 @@ class Timeline {
     this.at[0] = INTRO;
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];
     this.length = this.at[n] + HOLD;
+    this.shared = film.partner ? this.#meetings() : [];
   }
+
+  // When two keepers are close enough for one picture: [from, to] in seconds. Never shorter than a proper shot.
+  #meetings() {
+    const { film } = this, spans = [], bloom = film.bloomFrame < Infinity ? this.second(film.bloomFrame) - 1.6 : this.at[film.count] - 0.3;
+    let close = true, from = 0;
+    for (let s = 0; s <= this.length; s += 0.1) {
+      const f = this.frame(s), far = len3(sub3(film.playerAt(f).pos, film.partner.playerAt(f).pos));
+      const now = s < INTRO + 0.5 || s >= bloom || far < (close ? 12 : 8);
+      if (now && !close) from = s;
+      if (!now && close) spans.push([from, s]);
+      close = now;
+    }
+    if (close) spans.push([from, Infinity]);
+    const joined = [];
+    for (const span of spans) if (joined.length && span[0] - joined.at(-1)[1] < 2.5) joined.at(-1)[1] = span[1]; else joined.push(span);
+    return joined.filter(([a, b]) => b - a > 2.5);
+  }
+
+  together(second) { return this.shared.some(([a, b]) => second >= a && second < b); }
 
   frame(second) {
     const { at } = this, n = this.film.count;
@@ -77,6 +100,10 @@ class Director {
       });
     };
     this.path = blur(3.5); this.slow = blur(14);
+    if (film.partner) {
+      raw.forEach((p, f) => { raw[f] = mix3(p, film.partner.frames?.[f].player.pos ?? p, 0.5); });
+      this.middle = blur(3.5); this.slowMiddle = blur(14);
+    }
     this.head = new Float32Array(n);
     let heading = (film.frames[0].player.yaw * Math.PI) / 180;
     for (let f = 0; f < n; f++) {
@@ -116,8 +143,17 @@ class Director {
       at = a.to;
     }
     if (timeline.length - at > 0.2) fill(at, timeline.length);
-    let turn = 0, last = 0;
+    // A change between one picture and two is always a cut.
+    for (const edge of timeline.shared.flat()) {
+      const i = shots.findIndex((s) => edge > s.from && edge < s.to), shot = shots[i];
+      if (!shot) continue;
+      if (i && edge - shot.from < 1) shots[i - 1].to = shot.from = edge;
+      else if (shots[i + 1] && shot.to - edge < 1) shots[i + 1].from = shot.to = edge;
+      else { shots.splice(i + 1, 0, { ...shot, from: edge }); shot.to = edge; }
+    }
+    let turn = film.who * 2, last = film.who * 2;
     for (const shot of shots) {
+      shot.pair = timeline.together((shot.from + shot.to) / 2);
       const mid = timeline.frame((shot.from + shot.to) / 2), fast = timeline.rate((shot.from + shot.to) / 2) > 20;
       const under = [0, 0.25, 0.5, 0.75, 1].some((u) => this.#buried(timeline.frame(mix(shot.from, shot.to, u))));
       if (mid >= film.fight[0] && mid <= film.fight[1] + 4) shot.kind = "duel";
@@ -173,6 +209,11 @@ class Director {
       if (shot.kind === "hero" || shot.kind === "cave") score += Math.cos(turn - yaw - 0.5) * 0.9;
       const foe = shot.kind === "duel" && this.#boss(shot);
       if (foe) score += Math.cos(turn - (foe.yaw * Math.PI) / 180 - 0.5) * 1.5;
+      if (shot.pair) {
+        // From the side, so that neither keeper stands in front of the other. The opening ends on them.
+        const f = this.timeline.frame(mix(shot.from, shot.to, shot.kind === "opening" ? 1 : 0.5)), line = sub3(this.film.partner.playerAt(f).pos, this.film.playerAt(f).pos);
+        score += Math.abs(Math.sin(turn - Math.atan2(line[0], line[2]))) * 3;
+      }
       if (score > best) { best = score; Object.assign(kept, { turn, sight, view, rise, near }); }
     }
     Object.assign(shot, kept);
@@ -244,9 +285,12 @@ class Director {
   }
 
   #aim(shot, u) {
-    const f = this.timeline.frame(mix(shot.from, shot.to, u)), p = this.#lerp(this.path, f), slow = this.#lerp(this.slow, f);
+    const f = this.timeline.frame(mix(shot.from, shot.to, u)), p = this.#lerp(shot.pair ? this.middle : this.path, f), slow = this.#lerp(shot.pair ? this.slowMiddle : this.slow, f);
     const head = this.head[Math.floor(f)], [X, , Z] = this.film.size, ground = this.film.heart[1], e = u * u * (3 - 2 * u), long = shot.to - shot.from;
     const around = (c, turn, r, h) => [c[0] + Math.sin(turn) * r, c[1] + h, c[2] + Math.cos(turn) * r];
+    // Two keepers in one picture need more room than one.
+    const room = shot.pair ? 1 + clamp(len3(sub3(this.film.playerAt(f).pos, this.film.partner.playerAt(f).pos)) - 2, 0, 12) / 9 : 1;
+    const by = (c, turn, r, h) => around(c, turn, r * room, h * room);
     const chest = add3(p, [0, 1.1, 0]);
     switch (shot.kind) {
       case "opening": {
@@ -265,20 +309,20 @@ class Director {
         const c = add3(heart, [0, mix(mix(1.2, 9, smooth(0.05, 0.4, u)), 5.5, smooth(0.5, 0.9, u)), 0]);
         return { eye: around(c, shot.turn + u * 1.5, mix(9, 37, t), mix(4.5, 13, smooth(0, 0.3, u)) + climb), target: c, fov: mix(0.85, 0.8, t), free: true };
       }
-      case "hero": return { eye: around(p, shot.turn + (u - 0.5) * 0.7, mix(6.6, 5, e), mix(2.2, 1.5, e)), target: add3(p, [0, 0.45, 0]), fov: 0.8 };
+      case "hero": return { eye: by(p, shot.turn + (u - 0.5) * 0.7, mix(6.6, 5, e), mix(2.2, 1.5, e)), target: add3(p, [0, 0.45, 0]), fov: 0.8 };
       case "duel": {
         const boss = this.film.mobsAt(f).find((m) => m.kind === "gnaw");
         // Between the two, but never far from the keeper: the worm may still be on its way.
         const gap = boss ? sub3(add3(boss.pos, [0, 1.4, 0]), chest) : [0, 0, 0], c = add3(chest, gap, 0.5 * Math.min(1, 7 / Math.max(1, len3(gap))));
         c[1] = Math.max(c[1], chest[1]);
-        return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e) * (shot.near ?? 1), mix(4.6, 3.4, e) + (shot.rise ?? 0)), target: c, fov: 0.95 };
+        return { eye: by(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e) * (shot.near ?? 1), mix(4.6, 3.4, e) + (shot.rise ?? 0)), target: c, fov: 0.95 };
       }
-      case "cave": return { eye: around(p, shot.turn + (u - 0.5) * 0.4, 4.6, 2.2), target: chest, fov: 1.0 };
-      case "shoulder": return { eye: around(p, head + Math.PI + 0.35, 3.8, 2.5), target: add3(p, [Math.sin(head) * 1.5, 1.1, Math.cos(head) * 1.5]), fov: 1.05 };
-      case "side": return { eye: around(slow, shot.turn + (u - 0.5) * 0.25, 9, 2.4), target: add3(slow, [0, 1.3, 0]), fov: 0.75 };
-      case "crane": return { eye: around(p, shot.turn + u * 0.35, mix(7, 17, e), mix(2.5, 13, e)), target: chest, fov: 0.8 };
-      case "orbit": return { eye: around(slow, shot.turn + (u - 0.5) * Math.min(1.1, long * 0.14), 9, 4.6), target: add3(slow, [0, 1.1, 0]), fov: 0.8 };
-      default: return { eye: around(slow, head + Math.PI + 0.25, 6.8, 3.6), target: add3(p, [Math.sin(head) * 1.2, 1.2, Math.cos(head) * 1.2]), fov: 0.88 };
+      case "cave": return { eye: by(p, shot.turn + (u - 0.5) * 0.4, 4.6, 2.2), target: chest, fov: 1.0 };
+      case "shoulder": return { eye: by(p, head + Math.PI + 0.35, 3.8, 2.5), target: add3(p, [Math.sin(head) * 1.5, 1.1, Math.cos(head) * 1.5]), fov: 1.05 };
+      case "side": return { eye: by(slow, shot.turn + (u - 0.5) * 0.25, 9, 2.4), target: add3(slow, [0, 1.3, 0]), fov: 0.75 };
+      case "crane": return { eye: by(p, shot.turn + u * 0.35, mix(7, 17, e), mix(2.5, 13, e)), target: chest, fov: 0.8 };
+      case "orbit": return { eye: by(slow, shot.turn + (u - 0.5) * Math.min(1.1, long * 0.14), 9, 4.6), target: add3(slow, [0, 1.1, 0]), fov: 0.8 };
+      default: return { eye: by(slow, head + Math.PI + 0.25, 6.8, 3.6), target: add3(p, [Math.sin(head) * 1.2, 1.2, Math.cos(head) * 1.2]), fov: 0.88 };
     }
   }
 
@@ -327,4 +371,16 @@ function keepInFrame(view, subject, aspect) {
   let lo = 0, hi = 1;
   for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (inside(turned(k))) hi = k; else lo = k; }
   return turned(hi);
+}
+
+// Two keepers in one picture: look between them, and widen the lens until both are well inside, and above the controls.
+function bothInFrame(view, subjects, aspect) {
+  view = keepInFrame(view, mix3(...subjects, 0.5), aspect);
+  const outside = (fov) => {
+    const lens = M.mul(M.perspective(lensFor(fov, aspect), aspect, 0.08, 700), M.look(view.eye, view.target));
+    return subjects.some((p) => { const [x, y, z] = M.point(lens, p); return Math.abs(x) > 0.78 || y > 0.8 || y < -0.6 || z > 1; });
+  };
+  let { fov } = view;
+  while (fov < 1.5 && outside(fov)) fov += 0.05;
+  return { ...view, fov };
 }

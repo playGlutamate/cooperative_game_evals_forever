@@ -13,6 +13,7 @@ schema = "wickerwood-walk/1"
 player = "web/walk_page.py"
 first = "films/first_walk.json.gz"
 from_replay = "wickerwood/walk.py"
+learn = "web/learn_page.py"
 note = "The search program on seed 3013. No model played this."
 
 [[probe]]
