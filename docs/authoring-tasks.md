@@ -100,6 +100,8 @@ folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/
 Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
 submission must produce a failing verdict, never a crash. Run submitted code in a subprocess, never in the
 verifier's own process. If a game was played, also write `/verdict/replay.json` with `interfaces.Replay`.
+If no game was played, write what a page about the attempt would need, such as the answer as you read it, to
+`/verdict/shown/`. It is kept with the attempt, so keep it small.
 If the shipped environment cannot draw those states, also write one PNG per state to `/verdict/frames/`
 (`0000.png` is the start), and the viewer shows those instead. Optional `0003_000.png`, `0003_001.png` and so on
 play on the way to state 3.
