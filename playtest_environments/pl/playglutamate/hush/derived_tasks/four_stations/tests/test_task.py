@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import json
+import random
 import sys
 from itertools import combinations
 from pathlib import Path
@@ -194,6 +195,43 @@ def test_verifier_rejects_logs_that_break_the_rules(tmp_path):
         assert not verdict.passed and verdict.reward == 0.0 and "Invalid" in verdict.summary, bad
     assert not verifier.grade(tmp_path / "missing.json")[0].passed
     assert not grade_log(tmp_path, {"log": []})[0].passed
+
+
+def test_random_crews_never_break_the_game(tmp_path):
+    """Whatever a crew does, the dive ends normally and the verifier agrees with the session."""
+    moves = (*engine.DIRECTIONS, "right", "down")
+    for seed in range(150):
+        rng = random.Random(seed)
+        game = live.HushSession()
+        while not game._finished:
+            player = game._current
+            if player == 0 and rng.random() < 0.3:
+                game.call(ToolCall("ping", {}, 0))
+            order = {
+                0: "listen",
+                1: rng.choice(["hold", "hold", "decoy_left", "decoy_right", "decoy_up"]),
+                2: rng.choice(["silent", "cruise", "sprint"]),
+                3: " ".join(rng.choices(moves, k=rng.randint(1, 5))) if rng.random() < 0.7 else "stay",
+            }[player]
+            message = {"message": "\ud800 hi" if seed == 0 else "hi"}
+            if game.call(ToolCall("take_turn", {"order": order, **message}, player)).is_error:
+                fallback = {1: "hold", 2: "silent", 3: "stay"}[player]
+                game.call(ToolCall("take_turn", {"order": fallback, **message}, player))
+        verdict, _ = grade_log(tmp_path, game.export())
+        assert "Invalid" not in verdict.summary and verdict.passed == (
+            game._dive.outcome is engine.Outcome.WON
+        )
+
+
+def test_the_verifier_can_write_any_message(tmp_path, monkeypatch):
+    log = play(SOLUTION)[0].export()["log"]
+    log[0]["message"] = "hi \ud800"
+    (tmp_path / "session.json").write_text(json.dumps({"log": log}))
+    monkeypatch.setattr(verifier, "SUBMISSION", tmp_path / "session.json")
+    monkeypatch.setattr(verifier, "OUTPUT", tmp_path)
+    verifier.main()
+    assert json.loads((tmp_path / "verdict.json").read_text())["passed"]
+    assert json.loads((tmp_path / "replay.json").read_text())["outcome"] == "won"
 
 
 def test_instructions_match_the_engine():

@@ -134,7 +134,7 @@ def grade(path: Path) -> tuple[Verdict, Replay]:
 def main() -> None:
     verdict, replay = grade(SUBMISSION)
     for name, data in (("replay", replay.to_json()), ("verdict", verdict.to_json())):
-        (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+        (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

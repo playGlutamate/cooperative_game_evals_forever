@@ -297,9 +297,10 @@ def _beast_turn(level: Level, dive: Dive) -> Dive:
 def _swim_to(level: Level, dive: Dive, speed: int) -> Dive:
     if dive.target is None:
         raise ValueError("a swimming beast needs a target")
-    path = swim(level, dive.beast, dive.target, speed)
-    caught = dive.sub in path or dive.sub == dive.beast
-    if caught and path:
+    # Still on top of the submarine, for example after chewing: it bites and goes nowhere.
+    path = () if dive.sub == dive.beast else swim(level, dive.beast, dive.target, speed)
+    caught = dive.sub == dive.beast or dive.sub in path
+    if dive.sub in path:
         path = path[: path.index(dive.sub) + 1]
     at = path[-1] if path else dive.beast
     trail = (*dive.trail, *path)[-TRAIL:]

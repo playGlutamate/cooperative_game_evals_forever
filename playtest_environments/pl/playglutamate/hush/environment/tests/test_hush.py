@@ -97,6 +97,14 @@ def test_two_bites_sink_the_submarine():
     assert second.outcome is Outcome.SUNK
 
 
+def test_a_beast_on_top_of_the_submarine_bites_before_it_swims_off():
+    shared = crew(sub=(5, 2), beast=(5, 2), hull=1)
+    going_home = steer(OPEN, replace(shared, mood=Mood.RETURNING, target=OPEN.lair), ())
+    lured_away = steer(OPEN, replace(shared, mood=Mood.SEARCHING, decoy=(8, 2), decoy_left=1), ())
+    for after in (going_home, lured_away):
+        assert (after.outcome, after.beast) == (Outcome.SUNK, (5, 2))
+
+
 def test_the_way_out_opens_only_with_every_diver_aboard():
     early = steer(OPEN, far_away(sub=(7, 3)), ("right",))
     assert early.sub == OPEN.exit and early.outcome is Outcome.PLAYING

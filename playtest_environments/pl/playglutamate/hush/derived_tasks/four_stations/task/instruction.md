@@ -45,8 +45,8 @@ what matters in your message.
 - The first sound it hears only wakes it. After that it swims up to 6 steps a round towards the place of the sound that
   is loudest where it is. With nothing new to hear it still goes to the last place. There it searches for a moment, then
   swims home slowly, up to 2 steps a round, and falls asleep.
-- If it reaches the submarine, or the submarine runs into it, it bites. It then chews for 3 rounds without moving. **The
-  second bite sinks you.**
+- If it reaches the submarine, or the submarine runs into it, it bites. It then chews for 3 rounds without moving. Leave
+  while it chews: if you share its cell when it next swims, it bites again. **The second bite sinks you.**
 
 ## The hydrophone
 

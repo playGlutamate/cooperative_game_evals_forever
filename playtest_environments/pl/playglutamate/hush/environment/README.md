@@ -37,7 +37,8 @@ Each round they act in this order. Then the submarine moves, the sounds spread, 
   aboard 16, a decoy 16, and a bump into rock 8.
 - The first sound wakes it. Then it swims up to 6 steps a round to the place of the sound that is loudest where it is.
   When it finds nothing, it searches for a round, swims home at 2 steps a round and sleeps.
-- A bite costs one of two hull plates and keeps the beast busy for 3 rounds. The second bite sinks the submarine.
+- A bite costs one of two hull plates and keeps the beast busy for 3 rounds. If the submarine still shares its cell when
+  it next swims, it bites again. The second bite sinks the submarine.
 - Some rock fell after the chart was drawn. A ping shows the real rock up to 4 cells away. The helm sees only the next cell.
 - A decoy flies straight until rock stops it, at most 8 cells, and rings for two rounds.
 - With all three divers aboard, reaching the way out wins.
