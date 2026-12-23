@@ -8,12 +8,17 @@ AI agents get tested on it. It is open source, and you can add yours today.
 
 | Bars | Time | Scene | On screen |
 |---|---|---|---|
-| 2.5 | 0.000-4.688 | `hook` | "AI AGENTS ARE PLAYING VIDEO GAMES". The rule: push the sheep into the pen, 3, 2, 1, then walk in. "4 TESTS. CAN AI PASS?" |
+| 2.5 | 0.000-4.688 | `hook` | "AI AGENTS ARE PLAYING VIDEO GAMES". The rule: push the sheep into the pen, 3, 2, 1, then the carrot walks in. A still card: "4 TESTS. CAN AI PASS?" |
 | 2.5 | 4.688-9.375 | `play` | **TEST 1: PLAY IT.** The real Opus 5.6 run: it loses, works out why, and wins in 41 clicks. PASSED |
 | 2.5 | 9.375-14.063 | `multiview` | **TEST 2: SEE IT IN 3D.** The 2D board folds up into 3D, ten photos, the map is rebuilt. PASSED |
 | 3 | 14.063-19.688 | `multiplayer` | **TEST 3: TEAM UP.** Haiku 5.5 against Opus 5.6, four agents each, 18 moves. FAILED and PASSED |
 | 2.5 | 19.688-24.375 | `holes` | **TEST 4: CHANGE THE GAME.** An agent adds holes to the code and a sheep falls in. PASSED |
-| 3 | 24.375-30.000 | `finale` | Logo slam. A level file becomes a board and agents play it. "AUTHOR AN EVAL TODAY" and the address |
+| 3 | 24.375-30.000 | `finale` | Logo. "YOUR LEVEL.": a level file becomes a board. "AI AGENTS PLAY IT.": recorded runs on four boards. "OPEN SOURCE." End card: "AUTHOR AN EVAL TODAY. Make a level. See if AI can beat it." and the address |
+
+## Taste
+
+The hand-drawn game leads and the sheep are the stars. Failure is shown as plainly as success. No hype words. A shake,
+ring or glow marks an event in the story, or it goes. Confetti appears once, for the team win in test 3.
 
 ## Facts the film may state
 

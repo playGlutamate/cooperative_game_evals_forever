@@ -24,7 +24,7 @@ Each file in `src/scenes/` exports `{ id, load(env), draw(ctx, t, env) }`. `draw
 seconds after the scene starts. It must depend only on `t`: no clocks, no `Math.random`, no state kept between
 frames. That is what makes the export repeatable. A 3D scene renders to its own canvas and draws it into `ctx`.
 
-`src/lib/logo.js` draws the logo (`drawLogo`, and `drawBug` for a small corner mark). `src/lib/actors.js` draws the
+`src/lib/logo.js` draws the logo (`drawLogo`). `src/lib/actors.js` draws the
 carrots and sheep with squash, tilt and shadows, and gives smooth positions between the states of a replay.
 
 ## Finishing

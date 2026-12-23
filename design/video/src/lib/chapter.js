@@ -1,5 +1,5 @@
 // What all four tests share: the title that opens one, the stamp that ends one, and the outline that marks the pen.
-import { clamp, inOut, lerp, outBack, ramp } from "./ease.js";
+import { clamp, inOut, lerp, out, outBack, ramp } from "./ease.js";
 import { COLOR, FONT } from "./theme.js";
 
 const VERB = 210;
@@ -24,7 +24,7 @@ export function chapter(ctx, t, number, verb) {
   if (t < 0) return;
   const label = `TEST ${number}`;
   const dock = inOut(ramp(t, 0.5, 0.75));
-  const slam = lerp(1.5, 1, outBack(ramp(t, 0, 0.18)));
+  const slam = lerp(1.14, 1, out(ramp(t, 0, 0.18)));
   ctx.save();
   if (dock < 1) {
     ctx.globalAlpha = 1 - ramp(dock, 0.55, 1);
