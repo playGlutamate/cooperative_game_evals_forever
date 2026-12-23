@@ -1,4 +1,4 @@
-"""Games that run in a browser tab alone, as plain files: `python -m core.browser <folder>`.
+"""Games that run in a browser tab alone, as plain files. `core.cli site` puts them on the site.
 
 Nothing is rewritten for this. Each page is the game's own, and its requests go to the game's own Python
 server, which Pyodide runs inside the tab. See `site_page/`.
@@ -6,20 +6,20 @@ server, which Pyodide runs inside the tab. See `site_page/`.
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import importlib
 import io
 import json
 import multiprocessing
 import shutil
-import sys
 import tarfile
+import tomllib
 import urllib.request
 import zipfile
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from html import escape
 from http.server import HTTPServer
 from pathlib import Path
 
@@ -28,6 +28,7 @@ from core.site_page import bridge
 from core.tasks import ENVIRONMENTS, REPO
 
 PAGE = Path(__file__).resolve().parent / "site_page"
+REPOSITORY = "https://github.com/playGlutamate/cooperative_game_evals_forever"
 VERSION = "314.0.8"
 PYODIDE = f"https://registry.npmjs.org/pyodide/-/pyodide-{VERSION}.tgz"
 PYODIDE_SHA512 = (
@@ -54,7 +55,7 @@ CPython {python}, inside pyodide.asm.wasm and python_stdlib.zip. Built and chang
 The games.
   License: the code is under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
            Art has its own license in each game. Carrot Count Sheep's is CC BY-NC 4.0: no commercial use.
-  Source:  https://github.com/playGlutamate/cooperative_game_evals_forever
+  Source:  {repository}
 """
 
 START = """\
@@ -140,20 +141,23 @@ def _get(server: HTTPServer, path: str) -> bytes:
 def pages(game: BrowserGame) -> dict[str, bytes]:
     """Every file of the game's page. Imports the game, so `write` calls it in a process of its own."""
     folders = [str(game.home / name) for name in game.folders]
-    one, other = (bridge.start(folders, game.module, game.server) for _ in range(2))
-    served = getattr(one, "files", None) or importlib.import_module(game.module).FILES
-    paths = {*served, *getattr(one, "pictures", ())} - {"/", "/index.html"}
-    found = {path.lstrip("/"): _get(one, path) for path in paths}
-    # What differs between two new games is left to chance, and only Python can answer it.
-    answers = {ask: [_get(server, f"/{ask}") for server in (one, other)] for ask in game.asks}
-    first = {ask: mine.decode() for ask, (mine, another) in answers.items() if mine == another}
+    server = bridge.start(folders, game.module, game.server)
+    served = getattr(server, "files", None) or importlib.import_module(game.module).FILES
+    paths = {*served, *getattr(server, "pictures", ())} - {"/", "/index.html"}
+    found = {path.lstrip("/"): _get(server, path) for path in paths}
+    first = {ask: _get(server, f"/{ask}").decode() for ask in game.asks}
     data = json.dumps({"game": game.name, "first": first}).replace("<", "\\u003c")
-    html = _get(one, "/").decode()
+    html = _get(server, "/").decode()
     if html.count(CHARSET) != 1:
         raise ValueError(f"{game.name}: index.html needs one {CHARSET}")
     scripts = f'<script>window.browserGame = {data};</script>\n<script src="../runtime/shim.js"></script>'
     html = html.replace(CHARSET, f"{CHARSET}\n{scripts}")
-    return {**found, "index.html": html.encode(), "game.zip": _pack(game)}
+    title = tomllib.loads((game.home / "environment" / "environment.toml").read_text(encoding="utf-8"))[
+        "title"
+    ]
+    frame = (PAGE / "frame.html").read_text(encoding="utf-8")
+    index = frame.format(title=escape(title), repository=REPOSITORY)
+    return {**found, "index.html": index.encode(), "game.html": html.encode(), "game.zip": _pack(game)}
 
 
 def _pyodide() -> dict[str, bytes]:
@@ -180,9 +184,10 @@ def write(folder: Path) -> dict[str, str]:
         (runtime / "pyodide" / name).write_bytes(content)
     (runtime / "sizes.json").write_text(json.dumps({n: len(python[n]) for n in COUNTED}), encoding="utf-8")
     number = json.loads(python["pyodide-lock.json"])["info"]["python"]
-    notice = LICENSES.format(version=VERSION, python=number)
+    notice = LICENSES.format(repository=REPOSITORY, version=VERSION, python=number)
     (folder / "LICENSES.txt").write_text(notice, encoding="utf-8")
-    for name in ("shim.js", "worker.js"):
+    shutil.copy(REPO / "docs" / "media" / "logo.svg", folder)
+    for name in ("shim.js", "worker.js", "ahead.js"):
         shutil.copy(PAGE / name, runtime)
     with ProcessPoolExecutor(
         max_tasks_per_child=1, mp_context=multiprocessing.get_context("spawn")
@@ -193,20 +198,3 @@ def write(folder: Path) -> dict[str, str]:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
     return {game.name: f"{game.name}/index.html" for game in GAMES}
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="python -m core.browser", description=__doc__.splitlines()[0])
-    parser.add_argument("folder", type=Path)
-    folder = parser.parse_args().folder
-    try:
-        written = write(folder)
-    except UsageError as error:
-        sys.exit(f"error: {error}")
-    for page in written.values():
-        print(f"wrote {folder / page}")
-    print(f"To try them: {Path(sys.executable).name} -m http.server --bind 127.0.0.1 --directory {folder}")
-
-
-if __name__ == "__main__":
-    main()

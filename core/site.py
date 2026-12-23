@@ -14,10 +14,10 @@ from html import escape
 from pathlib import Path
 
 from core import browser, cards, gallery, replay
+from core.browser import REPOSITORY
 from core.errors import UsageError
 from core.gallery import Gallery
 
-REPOSITORY = "https://github.com/playGlutamate/cooperative_game_evals_forever"
 LINK = re.compile(r'(href|src)="/([a-z]+)/([^"]+)"')
 LOCAL_WORDS = "All of it runs on your own machine."
 SUFFIXES = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg"}
@@ -54,6 +54,9 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
     about = f'It is open source: <a href="{REPOSITORY}">add your own game, or run it all yourself</a>.'
     if playable:
         about += ' <a href="play/LICENSES.txt">Licenses</a>.'
+        # Fetches what the games share while the visitor still chooses one.
+        ahead = '<script type="module" src="play/runtime/ahead.js"></script>'
+        page = page.replace("</head>", f"{ahead}\n</head>", 1)
     if LOCAL_WORDS not in page:
         raise ValueError(f"the gallery page no longer says {LOCAL_WORDS!r}")
     files["index.html"] = lambda: page.replace(LOCAL_WORDS, about).encode()

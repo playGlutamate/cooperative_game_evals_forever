@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import random
 import socketserver
 import sys
 from collections.abc import Sequence
@@ -16,6 +17,7 @@ from unittest import mock
 
 HOST = "127.0.0.1"
 PORT = 8000
+FIRST_GAME = 1
 
 
 class _Socket:
@@ -41,10 +43,16 @@ def _without_a_port(self: Any, address: tuple[str, int], handler: Any, *args: ob
 
 
 def start(folders: Sequence[str], module: str, server: str) -> HTTPServer:
-    """`server` is the class in `module` that the game's own command line starts."""
+    """`server` is the class in `module` that the game's own command line starts.
+
+    The first game is the same for everybody, so that the site can show it before Python is there.
+    """
     sys.path[:0] = [folder for folder in folders if folder not in sys.path]
     with mock.patch.object(socketserver.TCPServer, "__init__", _without_a_port):
-        made = getattr(importlib.import_module(module), server)(PORT)
+        start_new = getattr(importlib.import_module(module), server)
+        random.seed(FIRST_GAME)
+        made = start_new(PORT)
+        random.seed()
     assert isinstance(made, HTTPServer)
     return made
 

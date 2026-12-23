@@ -27,7 +27,7 @@
         "font:600 1rem/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 .5rem 2rem #0008";
       document.body.append(note);
     }
-    note.textContent = broken || `Getting the game ready: ${progress}%`;
+    note.textContent = broken || `Loading Python, once, about 6 MB: ${progress}%`;
   }
 
   function fail(why) {
