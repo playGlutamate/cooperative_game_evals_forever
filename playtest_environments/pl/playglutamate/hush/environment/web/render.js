@@ -400,6 +400,26 @@ function banner(ctx, T, columns, rows, state, amount) {
   ctx.restore();
 }
 
+/** How far a sound would carry if it were made: a filled diamond, so nobody has to count steps. */
+function drawReach(ctx, T, { at, loudness, source }, clock) {
+  const [cx, cy] = [(at[0] + 0.5) * T, (at[1] + 0.5) * T];
+  const reach = (loudness + 0.5) * T;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - reach);
+  ctx.lineTo(cx + reach, cy);
+  ctx.lineTo(cx, cy + reach);
+  ctx.lineTo(cx - reach, cy);
+  ctx.closePath();
+  ctx.fillStyle = rgba(SOUND_COLOURS[source], 0.05);
+  ctx.fill();
+  ctx.strokeStyle = rgba(SOUND_COLOURS[source], 0.55);
+  ctx.lineWidth = T * 0.05;
+  ctx.setLineDash([T * 0.3, T * 0.2]);
+  ctx.lineDashOffset = -clock * T * 0.4;
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 /** Which of the rocks fell after the chart was drawn. */
 function rubbleOf(grid, chart) {
   return grid.map((row, y) => [...row].map((c, x) => (c === "#" && chart[y][x] !== "#" ? "#" : ".")).join(""));
@@ -411,9 +431,10 @@ function rubbleOf(grid, chart) {
  * `tile` is the size of a cell in canvas pixels and `frame` counts idle frames of 0.3 seconds. Callers that
  * animate pass `clock` in seconds, and `t` from 0 to 1 while the last round plays out: the submarine moves,
  * the sounds spread, the beast answers. `crew` hides what the crew cannot know:
- * `{ rocks: [rows], fallen: [rows], beast: { at: [x, y], age } | null }`.
+ * `{ rocks: [rows], fallen: [rows], beast: { at: [x, y], age } | null }`. `reach` lists sounds not made yet, as
+ * `{ at, loudness, source }`, to show who would hear them.
  */
-export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], hud = true } = {}) {
+export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = frame * 0.3, t = 1, crew = null, course = [], reach = [], hud = true } = {}) {
   const T = tile;
   const [columns, rows] = [state.grid[0].length, state.grid.length];
   const [width, height] = [columns * T, rows * T];
@@ -504,6 +525,7 @@ export function drawState(ctx, state, sprites, { tile = 96, frame = 0, clock = f
   }
   ctx.globalCompositeOperation = "source-over";
 
+  reach.forEach((sound) => drawReach(ctx, T, sound, clock));
   if (state.decoy) drawDecoy(ctx, T, state.decoy, clock);
   if (!crew) {
     if (state.target && state.mood === "hunting") {
