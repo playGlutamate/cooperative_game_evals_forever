@@ -31,7 +31,8 @@ threads or other processes. Only the folder `/workspace/planner` is there, and i
 is not there**: if your program needs any of it, put a copy into your folder, up to 200 files and 20 MB together.
 
 An island counts as many people as wake up there after the 24th night, and 0 if nobody does. **You pass if the 12
-islands have 15 people or more on average.**  The reward is that average, out of 30.
+islands have 20 people or more on average, and at least one of them has 25, which wins that game.** The reward is that
+average, out of 50.
 
 The grader's computer may be slower than this one, so leave some room. Nobody will tell you how well you are doing: make
 islands of your own and measure.
