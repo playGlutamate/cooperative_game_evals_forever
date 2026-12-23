@@ -28,5 +28,6 @@ def render_png(text: str) -> bytes:
             draw.text((MARGIN, y), part, colour, font)
             y += LINE
     out = io.BytesIO()
-    picture.save(out, "PNG", optimize=True)
+    # Few colours are enough for words, and a run has hundreds of these.
+    picture.quantize(16).save(out, "PNG")
     return out.getvalue()
