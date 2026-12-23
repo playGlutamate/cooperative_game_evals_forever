@@ -16,7 +16,7 @@ if ! fetch; then
 	if [ -f "$mirrors" ]; then
 		echo "http://archive.ubuntu.com/ubuntu/" | sudo tee "$mirrors"
 	fi
-	limit=$((limit * 5))
+	limit=$((limit * 3))
 	fetch
 fi
 sudo apt-get install --yes --no-install-recommends emscripten
