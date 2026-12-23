@@ -57,6 +57,9 @@ jobs:
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
       - run: uv run pytest -n auto "$SLOW_TESTS"
+      # Their graders give the game 150 seconds by the clock, which is too little beside other busy containers.
+      - run: uv run python -m core.cli check patch_turbosmak
+      - run: uv run python -m core.cli check patch_turbosmak_no_emulator
   tasks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -66,4 +69,5 @@ jobs:
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
       - run: uv run python -m core.cli probe
-      - run: uv run python -m core.cli check all --parallel 3
+      # The two that are left out run in slow-tests, one after the other.
+      - run: uv run python -m core.cli check all --parallel 3 --without patch_turbosmak --without patch_turbosmak_no_emulator
