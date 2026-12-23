@@ -168,7 +168,7 @@ def train(folder: Path, *, quick: bool) -> None:
     crowd, keep = (8, 3) if quick else (64, 12)
     crowd_2 = 8 if quick else 40
     fights, games = (4, 2) if quick else (16, 10)
-    rounds_1, rounds_2 = (2, 1) if quick else (12, 10)
+    rounds_1, rounds_2 = (2, 1) if quick else (12, 4)
     log = Log(folder, CURVE_SEEDS[:4] if quick else CURVE_SEEDS)
     numbers = dict(DEFAULTS)
     with Pool() as pool:

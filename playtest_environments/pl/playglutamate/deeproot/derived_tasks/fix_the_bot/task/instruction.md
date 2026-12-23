@@ -10,8 +10,8 @@ one CPU, 768 MB of memory and no network. There is no test, no log and no older 
 
 ## How it is graded
 
-Only the folder `/workspace/bot` is collected, up to 200 files and 20 MB. Your bot plays 10 worlds from seeds that
-we do not tell you. **You pass if it reaches `bloom`, the last milestone, in at least 8 of them.** Partial credit is
+Only the folder `/workspace/bot` is collected, up to 200 files and 20 MB. Your bot plays 20 worlds from seeds that
+we do not tell you. **You pass if it reaches `bloom`, the last milestone, in at least 16 of them.** Partial credit is
 the share of the worlds that it wins.
 
 Every game starts a new process that imports `Bot` from `bot.py`, calls `Bot()`, and then `act(observation)` once for

@@ -15,4 +15,4 @@ workdir = "/workspace"
 artifacts = ["/workspace/bot"]
 
 [verifier]
-timeout_sec = 900
+timeout_sec = 1500
