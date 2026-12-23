@@ -35,7 +35,8 @@ h3 { margin-bottom: 16px; font-size: 22px; line-height: 1.2; }
 .task img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 5px; background: var(--deep); }
 h4 { margin-top: 12px; font-size: 18px; line-height: 1.28; }
 .name { color: var(--soft); font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-.facts { margin-top: 6px; font-size: 15px; line-height: 1.4; } .first { display: inline-block; padding: 0 9px; border-radius: 4px; background: var(--gold); color: #2b2005; font-weight: 700; }
+.facts { margin-top: 6px; font-size: 15px; line-height: 1.4; } .use { margin-top: 10px; font-size: 15px; font-weight: 600; } .use a { text-decoration-color: var(--gold); text-underline-offset: 4px; }
+.first { display: inline-block; padding: 0 9px; border-radius: 4px; background: var(--gold); color: #2b2005; font-weight: 700; }
 .none { margin-top: 8px; color: var(--soft); font-size: 15px; }
 .attempts { display: grid; gap: 6px; margin-top: 8px; padding: 0; list-style: none; font-size: 15px; line-height: 1.35; }
 .attempts li { padding-left: 22px; position: relative; } .attempts li::before { position: absolute; left: 0; content: "✓"; color: var(--good); font-weight: 800; } .attempts li.lost::before { content: "✗"; color: var(--bad); }

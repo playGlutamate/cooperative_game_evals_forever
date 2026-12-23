@@ -11,6 +11,7 @@ import pytest
 from core import browser
 from core.browser import GAMES, BrowserGame
 from core.errors import UsageError
+from core.tasks import REPO
 
 PLAY = """
 import json, sys
@@ -51,6 +52,13 @@ def test_a_failed_download_leaves_nothing_behind(tmp_path, monkeypatch, arrives)
     assert not (tmp_path / "site").exists()
 
 
+@pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
+def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
+    page = (site[0] / game.name / "index.html").read_text("utf-8")
+    assert f'href="{browser.REPOSITORY}/blob/main/{game.add}">{game.invitation}</a>' in page
+    assert (REPO / game.add).is_file()
+
+
 def test_the_licenses_are_told(site):
     text = (site[0] / "LICENSES.txt").read_text(encoding="utf-8")
     assert f"Pyodide {browser.VERSION}" in text and "Mozilla Public License 2.0" in text
@@ -67,9 +75,9 @@ def test_every_game_gets_a_page(site):
 @pytest.mark.parametrize("game", GAMES, ids=lambda game: game.name)
 def test_a_page_asks_nothing_of_another_site(site, game: BrowserGame):
     folder = site[0] / game.name
-    page = (folder / "index.html").read_text("utf-8")
+    page = (folder / "index.html").read_text("utf-8") + (folder / "game.html").read_text("utf-8")
     for script, link in re.findall(r'<(\w+)[^>]* (?:src|href)="([^"]+)"', page):
-        if script in ("script", "link", "img") and not link.startswith("data:"):
+        if script in ("script", "link", "img", "iframe") and not link.startswith("data:"):
             assert not re.match(r"/|\w+:", link), link
             assert (folder / link).is_file(), link
 
@@ -94,8 +102,8 @@ def test_the_pack_plays_without_the_repository_or_pillow(site, tmp_path, game: B
     )
     before, after = answers[0][2], answers[len(game.asks) + 1][2]
     assert before != after, "the move changed nothing"
-    page = (site[0] / game.name / "index.html").read_text("utf-8")
+    page = (site[0] / game.name / "game.html").read_text("utf-8")
     found = re.search(r"window.browserGame = (.*);</script>", page)
     first = json.loads(found[1])["first"]
     for ask, (_, _, shown) in zip(game.asks, answers, strict=False):
-        assert first.get(ask, shown) == shown, f"{ask}: the page shows something else at first"
+        assert first[ask] == shown, f"{ask}: the page shows something else at first"

@@ -14,10 +14,10 @@ from html import escape
 from pathlib import Path
 
 from core import browser, cards, gallery, replay
+from core.browser import REPOSITORY
 from core.errors import UsageError
 from core.gallery import Gallery
 
-REPOSITORY = "https://github.com/playGlutamate/cooperative_game_evals_forever"
 LINK = re.compile(r'(href|src)="/([a-z]+)/([^"]+)"')
 MEDIA = Path(__file__).resolve().parent.parent / "docs" / "media"
 NAME = "Cooperative Game Evals Forever"
@@ -48,6 +48,7 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         )
         for name, game in sorted(shown.games.items(), key=lambda item: _rank(item[1], playable))
     }
+    shown.source = f"{REPOSITORY}/tree/main"
     page, files = shown.html(), {}
 
     def place(link: re.Match[str]) -> str:
@@ -63,6 +64,10 @@ def write(folder: Path, address: str = "", *, games: bool = False) -> int:
         if not (old := part.search(page)):
             raise ValueError(f"the gallery page has no {part.pattern}")
         page = page[: old.start()] + new + page[old.end() :]
+    if playable:
+        # Fetches what the games share while the visitor still chooses one.
+        ahead = '<script type="module" src="play/runtime/ahead.js"></script>'
+        page = page.replace("</head>", f"{ahead}\n</head>", 1)
     files["index.html"] = page.encode
     files["logo.svg"] = (MEDIA / "logo.svg").read_bytes
     files["social_card.png"] = (MEDIA / "social_card.png").read_bytes

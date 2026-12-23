@@ -9,7 +9,7 @@ function fail(name, why) {
   throw new Error(`${name}: ${why}`);
 }
 
-/** Counts what arrives, so that the page can say how far the download is. */
+/** Counts what arrives, up to 90: starting Python is the rest. */
 function countDownloads(sizes) {
   const network = self.fetch.bind(self);
   const total = Object.values(sizes).reduce((a, b) => a + b);
@@ -24,7 +24,7 @@ function countDownloads(sizes) {
       transform(chunk, controller) {
         done += chunk.byteLength;
         controller.enqueue(chunk);
-        const progress = Math.min(99, Math.floor((100 * done) / total));
+        const progress = Math.min(90, Math.floor((90 * done) / total));
         if (progress > told) postMessage({ progress: (told = progress) });
       },
     }));
@@ -55,9 +55,14 @@ self.onmessage = ({ data }) => {
   }
   turn = turn.then(() => {
     if (!ask) return;
-    const answer = ask(data.method, data.path, data.body);
-    const [status, type, body] = answer.toJs();
-    answer.destroy();
+    let status, type, body;
+    try {
+      const answer = ask(data.method, data.path, data.body);
+      [status, type, body] = answer.toJs();
+      answer.destroy();
+    } catch (error) {
+      [status, type, body] = [500, "application/json", JSON.stringify({ error: error.message })];
+    }
     postMessage({ id: data.id, status, type, body });
   });
 };

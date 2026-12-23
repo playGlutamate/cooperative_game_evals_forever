@@ -89,3 +89,17 @@ def test_the_front_page_says_who_we_are_and_leads_with_games_to_play(repo, tmp_p
     assert page.count(site.PLAY) == 3, "the description, the preview and the page"
     assert {"logo.svg"} <= set(found) and (tmp_path / "site" / "social_card.png").is_file()
     assert body.index("<strong>Counter</strong>") < body.index("<strong>Aardvark</strong>")
+
+
+def test_a_visitor_gets_links_where_the_local_page_has_commands(repo, tmp_path, monkeypatch):
+    level = repo.environment.parent / "community_levels" / "an" / "ann" / "one.txt"
+    level.parent.mkdir(parents=True)
+    level.write_text("", encoding="utf-8")
+    monkeypatch.setattr(site.browser, "write", lambda folder: {"counter": "counter/index.html"})
+    site.write(tmp_path / "site", games=True)
+    page, found = links(tmp_path / "site")
+    where = f"{site.REPOSITORY}/tree/main/playtest_environments/so/someone/counter/derived_tasks/count_up"
+    assert f"{site.REPOSITORY}/tree/main/playtest_environments/so/someone/counter/community_levels" in found
+    assert where in found and "Give it to a model" not in page
+    [play] = set(re.findall(r'<a class="button play"[^>]*>', page))
+    assert "target" not in play, "Back should lead to the gallery"
