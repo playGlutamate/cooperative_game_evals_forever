@@ -1,37 +1,38 @@
 import { VIEWS, createBoard3d, inPicture } from "../lib/board3d.js";
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
-import { arrive, backdrop, caption, player } from "../lib/cursor.js";
 import { inOut, lerp, noise, out, outBack, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { BEAT } from "../timeline.js";
+import { backdrop, card, say } from "../lib/type.js";
+import { SCENES } from "../timeline.js";
 
-const FOLD = [0.6, 1.45];
-const POP = (i) => 1.24 + i * 0.02;
-const FLASH = (i) => BEAT * 3 + i * 0.1;
-const GIVEN = 1.44;
-const BLACKOUT = 2.5;
-const SEND = (i) => BLACKOUT + 0.12 + i * 0.05;
-const FLIGHT = 0.16;
-const RIGHT = 3.51;
-const RUN = [RIGHT + 0.03, 3.85];
-const PASSED = 3.86;
+const { start: START } = SCENES.find((scene) => scene.id === "multiview");
+const OPEN = 1.05;
+const FOLD = [1.12, 1.72];
+const POP = (i) => 1.45 + i * 0.02;
+const FLASH = (i) => 1.64 + i * 0.08;
+const GIVEN = 1.25;
+const BLACKOUT = 2.58;
+const TASK = 2.78;
+const SEND = (i) => BLACKOUT + 0.1 + i * 0.045;
+const FLIGHT = 0.18;
+const RUN = [3.47, 3.75];
+const PASSED = 3.75;
 const TILE = 96;
-// The flat board: pixels a tile, and how far below the middle of the frame it sits, clear of the title.
-const FLAT = 100;
-const LOW = 56;
+// The flat board: pixels a tile, and how far below the middle of the frame it sits.
+const FLAT = 86;
+const LOW = -20;
 const PEN = [4, 4];
-// The map is built in the middle, then moves left to make room for the verdict. x, y, tile size.
-const BUILD = [960 - 4 * 84, 190, 84];
-const VERDICT = [110, 206, 96];
+// The map: x, y, tile size.
+const MAP = [960 - 4 * 84, 100, 84];
 
 // Where each photo lands: centre x, centre y, tilt. Both piles keep clear of the map and the captions.
 const SLOTS = [
-  [205, 285, -0.05], [1715, 285, 0.05], [395, 375, 0.04], [1525, 375, -0.04], [205, 490, 0.04],
-  [1715, 490, -0.05], [395, 585, -0.05], [1525, 585, 0.05], [205, 705, -0.03], [1715, 705, 0.04],
+  [235, 300, -0.04], [1685, 240, 0.04], [390, 390, 0.03], [1530, 330, -0.03], [225, 480, 0.03],
+  [1695, 420, -0.04], [390, 580, -0.04], [1530, 520, 0.04], [235, 680, -0.03], [1685, 640, 0.03],
 ];
-const PHOTO = 350;
-// Nothing in flight rises above this, so the title and the model's name stay clear.
-const CEILING = 152;
+const PHOTO = 340;
+// Nothing in flight rises above this, so the title on the left and the name on the right stay clear.
+const CEILING = [172, 112];
 
 let start;
 let run;
@@ -42,7 +43,6 @@ let finder;
 
 export default {
   id: "multiview",
-  hits: [[PASSED, 0.4]],
   async load(env) {
     run = await env.replay("multi_view/opus");
     start = run.initial_state;
@@ -73,44 +73,30 @@ export default {
   },
 
   draw(ctx, t, env) {
-    backdrop(ctx, 960, 540);
-    if (t < BLACKOUT + 0.15) board3d(ctx, t, env);
+    backdrop(ctx, START + t);
+    if (t > OPEN && t < BLACKOUT + 0.2) board3d(ctx, t, env);
     piles(ctx, t);
     if (t >= BLACKOUT) {
       ctx.save();
-      ctx.globalAlpha = ramp(t, BLACKOUT, BLACKOUT + 0.1);
+      ctx.globalAlpha = ramp(t, BLACKOUT, BLACKOUT + 0.2);
       map(ctx, t, env);
       ctx.restore();
     }
-    if (t >= GIVEN && t < RIGHT) {
-      const given = t < BLACKOUT;
-      ctx.save();
-      arrive(ctx, t, given ? GIVEN : BLACKOUT);
-      const words = given ? [["IT ONLY GETS ", COLOR.paper], ["10 PHOTOS", COLOR.gold]] : [["IT REBUILDS ", COLOR.paper], ["THE MAP", COLOR.gold]];
-      caption(ctx, words, 960, 975, 104, { align: "center" });
-      ctx.restore();
-    }
-    if (t >= RIGHT) {
-      ctx.save();
-      arrive(ctx, t, RIGHT + 0.04);
-      caption(ctx, [["IT GOT THE", COLOR.paper]], 1010, 350, 104);
-      caption(ctx, [["MAP RIGHT", COLOR.paper]], 1010, 470, 104);
-      ctx.restore();
-      stamp(ctx, t - PASSED, { x: 1400, y: 740, passed: true, note: "ONE ATTEMPT", scale: 1.15 });
-    }
-    chapter(ctx, t, 2, "SEE IT IN 3D");
-    if (t > 0.75) player(ctx, "CLAUDE OPUS 5.6");
+    say(ctx, t - GIVEN, ["Agent only gets *10 photos*"], { y: 985, size: 80, leave: BLACKOUT - GIVEN });
+    say(ctx, t - TASK, ["It must rebuild the map and find the solution"], { y: 880, size: 60, stagger: 0.045 });
+    stamp(ctx, t - PASSED, { x: 960, y: 980, passed: true, note: `Map 100% correct, solved in ${run.steps.length} moves` });
+    chapter(ctx, t, 2, "3D reconstruction");
+    say(ctx, t - 1.2, ["Opus 5.6"], { x: 1824, y: 88, size: 34, align: "right", color: COLOR.quiet });
   },
 };
 
 function board3d(ctx, t, env) {
   const fold = ramp(t, ...FOLD);
   const tip = inOut(ramp(t, FOLD[0], FOLD[1] + 0.08));
-  const away = inOut(ramp(t, 1.24, 1.74));
-  const leave = ramp(t, BLACKOUT, BLACKOUT + 0.15);
+  const away = inOut(ramp(t, FOLD[1] - 0.2, FOLD[1] + 0.3));
+  const leave = ramp(t, BLACKOUT, BLACKOUT + 0.2);
   ctx.save();
-  // The title's verb rises through here until 0.7 s.
-  ctx.globalAlpha = ramp(t, 0.69, 0.8) * (1 - leave);
+  ctx.globalAlpha = ramp(t, OPEN, OPEN + 0.2) * (1 - leave);
   if (t < FOLD[0]) {
     ctx.translate(960 - 4 * FLAT, 540 + LOW - 4 * FLAT);
     env.drawState(ctx, start, env.sprites, { tile: FLAT });
@@ -123,8 +109,8 @@ function board3d(ctx, t, env) {
   const view = {
     pitch: lerp(lerp(90, 33, tip), 44, away) + 40 * leave,
     turn: lerp(0, -38, tip) + ramp(t, FOLD[1], BLACKOUT) * 56,
-    distance: lerp(lerp(flatDistance, 16.2, tip), 25, away),
-    shiftY: lerp(lerp(LOW, 18, tip), -12, away),
+    distance: lerp(lerp(flatDistance, 23, tip), 26, away),
+    shiftY: lerp(lerp(LOW, -60, tip), -60, away),
     height: lerp(0, 0.4, tip),
   };
   const picture = scene.render(fold, t, view, (i) => ({
@@ -132,7 +118,6 @@ function board3d(ctx, t, env) {
     flash: t < FLASH(i) ? 0 : 1 - ramp(t, FLASH(i), FLASH(i) + 0.3),
   }));
   ctx.drawImage(picture, 0, 0, 1920, 1080);
-  ctx.globalCompositeOperation = "lighter";
   // Small on purpose: ten flashes a second over a large area is unsafe for photosensitive viewers.
   VIEWS.forEach((_, i) => {
     const age = t - FLASH(i);
@@ -156,7 +141,7 @@ function photo(ctx, i, x, y, width, tilt, light) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
-  ctx.shadowColor = "rgba(0,0,0,.6)";
+  ctx.shadowColor = "rgba(38,74,120,.3)";
   ctx.shadowBlur = 30;
   ctx.shadowOffsetY = 12;
   ctx.fillStyle = "#fff";
@@ -178,32 +163,28 @@ function piles(ctx, t) {
     const k = out(ramp(age, 0, 0.24));
     const go = ramp(t, SEND(i), SEND(i) + FLIGHT) ** 2;
     // Each photo slides in behind the near edge of the map.
-    const target = [BUILD[0] + (i % 2 ? 5.5 : 2.5) * BUILD[2], BUILD[1] + (1.5 + i * 0.55) * BUILD[2]];
+    const target = [MAP[0] + (i % 2 ? 5.5 : 2.5) * MAP[2], MAP[1] + (1.5 + i * 0.55) * MAP[2]];
     const x = lerp(lerp(cx, sx, k), target[0], go);
     const width = lerp(40, PHOTO, outBack(ramp(age, 0, 0.24))) * (1 - 0.45 * go);
     const lean = tilt + (1 - k) * (i % 2 ? 0.9 : -0.9);
     const reach = width * (0.53 * Math.abs(Math.sin(lean)) + 0.364 * Math.cos(lean));
-    const y = Math.max(CEILING + reach, lerp(lerp(cy, sy, k) - Math.sin(k * Math.PI) * 90, target[1], go));
+    const y = Math.max(CEILING[i % 2] + reach, lerp(lerp(cy, sy, k) - Math.sin(k * Math.PI) * 90, target[1], go));
     photo(ctx, i, x, y, width, lean, 1 - ramp(age, 0, 0.3));
   });
 }
 
 function map(ctx, t, env) {
-  const slide = inOut(ramp(t, RIGHT - 0.02, RIGHT + 0.14));
-  const [left, top, size] = BUILD.map((v, i) => lerp(v, VERDICT[i], slide));
-  ctx.save();
-  ctx.translate(left, top);
-  ctx.fillStyle = "#171b25";
-  ctx.strokeStyle = t < PASSED ? "#59627a" : COLOR.win;
-  ctx.lineWidth = 6;
-  ctx.fillRect(-10, -10, 8 * size + 20, 8 * size + 20);
-  ctx.strokeRect(-10, -10, 8 * size + 20, 8 * size + 20);
-  if (t >= RIGHT) {
-    solve(ctx, t, env, size);
-    ctx.restore();
-    return;
-  }
-  ctx.font = `46px "${FONT.display}"`;
+  const [left, top, size] = MAP;
+  card(ctx, left - 10, top - 10, 8 * size + 20, 8 * size + 20, () => {
+    ctx.translate(left, top);
+    if (t < RUN[0]) reveal(ctx, t, size);
+    else solve(ctx, t, env, size);
+  });
+}
+
+/** Every tile is unknown until the photo that shows it lands. */
+function reveal(ctx, t, size) {
+  ctx.font = `600 44px "${FONT.display}"`;
   ctx.textAlign = "center";
   finder.forEach((source, i) => {
     const x = i % 8;
@@ -213,20 +194,19 @@ function map(ctx, t, env) {
     ctx.save();
     ctx.translate((x + 0.5) * size, (y + 0.5) * size);
     if (k <= 0) {
-      ctx.fillStyle = "#232938";
+      ctx.fillStyle = COLOR.bubble;
       ctx.fillRect(-size / 2 + 3, -size / 2 + 3, size - 6, size - 6);
-      ctx.fillStyle = "#59627a";
+      ctx.fillStyle = "#a3acba";
       ctx.fillText("?", 0, 17);
     } else {
       ctx.scale(out(k), 1);
       ctx.drawImage(board, x * TILE, y * TILE, TILE, TILE, -size / 2, -size / 2, size + 0.5, size + 0.5);
-      ctx.fillStyle = `rgba(255,210,63,${0.9 * (1 - k)})`;
+      ctx.fillStyle = `rgba(255,210,63,${0.6 * (1 - k)})`;
       ctx.fillRect(-size / 2, -size / 2, size, size);
     }
     ctx.restore();
   });
   if (t > SEND(finder[PEN[1] * 8 + PEN[0]]) + FLIGHT + 0.2) outlinePen(ctx, PEN[0] * size, PEN[1] * size, size);
-  ctx.restore();
 }
 
 /** The 23 moves it handed in, played back on the map. */
