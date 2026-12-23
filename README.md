@@ -6,8 +6,8 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 
 <p>
 <a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/README.md"><img src="docs/media/games/carrot_count_sheep.webp" width="32.2%" alt="Carrot Count Sheep: Four carrots push three numbered sheep into a pen"></a>
+<a href="playtest_environments/pl/playglutamate/perihelion/environment/README.md"><img src="docs/media/games/perihelion.webp" width="32.2%" alt="Perihelion: A comet flies between nine planets, and its glowing trail draws a heart"></a>
 <a href="playtest_environments/pl/playglutamate/deeproot/environment/README.md"><img src="docs/media/games/deeproot.webp" width="32.2%" alt="Deeproot: A bot fights a giant worm underground, then a dying tree blooms"></a>
-<a href="playtest_environments/pl/playglutamate/perihelion/environment/README.md"><img src="docs/media/games/perihelion.webp" width="32.2%" alt="Perihelion: A comet bends around a planet and through glowing rings"></a>
 <a href="playtest_environments/pl/playglutamate/wickerwood/environment/README.md"><img src="docs/media/games/wickerwood.webp" width="32.2%" alt="Wickerwood: A scarecrow plays cards against a beast in a green wood"></a>
 <a href="playtest_environments/pl/playglutamate/hush/environment/README.md"><img src="docs/media/games/hush.webp" width="32.2%" alt="HUSH: A small submarine slips past a long red sea beast in a dark cave"></a>
 <a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md"><img src="docs/media/games/dendrology_battle.webp" width="32.2%" alt="Dendrology Battle: A pine and a ginkgo fight on a Game Boy Advance"></a>
@@ -17,11 +17,13 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 
 - **[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/page/README.md)**: A sheep-pushing puzzle. In the picture, four Claude Opus 5.6 agents win as a team, with no moves to
   spare.
+- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet, and let gravity do the rest. A search program found the flight that
+  draws this heart.
 - **[Deeproot](playtest_environments/pl/playglutamate/deeproot/environment/README.md)**: A whole survival game in blocks. Agents write the bot that wins it. The one in the picture is ours.
-- **[Perihelion](playtest_environments/pl/playglutamate/perihelion/environment/README.md)**: Throw one comet and let gravity carry it through every ring. This flight is scripted.
 - **[Wickerwood](playtest_environments/pl/playglutamate/wickerwood/environment/README.md)**: A deck-builder with seasons. Agents climb its twenty floors, or write a bot that does. This one is ours,
   and falls on the last floor.
-- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted.
+- **[HUSH](playtest_environments/pl/playglutamate/hush/environment/README.md)**: Four agents crew one submarine past a beast that hunts by sound. This crew is scripted. Or
+  [be the crew with friends](playtest_environments/pl/playglutamate/hush/environment/README.md#play-with-friends), one station on each screen.
 - **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A Game Boy Advance duel between trees. Here Claude Opus 5.6 (pine) beats Claude Haiku 5.5
   (ginkgo). Agents also hack the ROM.
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: Keep an island above a rising sea for 24 nights, with the tide table known from
@@ -29,7 +31,7 @@ An open source, crowd-sourced library of games that test agents, for everyone wh
 - **[Your game here](docs/first-task.md)**: one level is enough. Games here are Python, or a program that Python can drive,
   like our Game Boy Advance ROM. Made it in Unity or Godot? Rebuilding one small level is often the easiest start.
 
-Models have only attempted Carrot Count Sheep and Dendrology Battle so far. **The other five are waiting for their first.**
+Most of these games are still waiting for their first model. **[Be the first](docs/models.md).**
 
 ## What you get back
 
@@ -75,11 +77,15 @@ short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.m
 
 <img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
 
-**Beat 341.** This level has two sheep, and its shortest win takes 341 moves. A simple search program found it. Can you, or
-your agent, design a crueler one? [Send one text file](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level#beat-the-record).
+**Beat a record.** Search programs hold all three. Can you, or your agent, do better? Send one small file, and a program
+measures it.
 
-**Or beat 19.6 seconds.** That is the fastest win we know of in Dendrology Battle, 1,169 frames from switching the console on.
-A search program found it too. [Send one text file](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/README.md#beat-the-record).
+- [Draw a heart with gravity](playtest_environments/pl/playglutamate/perihelion/derived_tasks/draw_a_heart/README.md#beat-the-record): 1.97 units off a
+  perfect one.
+- [Design a cruel sheep level](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/README.md#beat-the-record): this one takes 341 moves, and
+  there is no shorter way.
+- [Win Dendrology Battle fast](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun/README.md#beat-the-record): 19.6 seconds from switching the
+  console on.
 
 Or pick another way in, the quickest first:
 

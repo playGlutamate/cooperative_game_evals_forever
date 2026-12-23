@@ -1,0 +1,281 @@
+"""Anyone can grade a posted attempt again. Here the grader is a function, so no Docker is needed."""
+
+import contextlib
+import dataclasses
+import hashlib
+import io
+import json
+import os
+import tarfile
+from argparse import Namespace
+
+import pytest
+
+from core import cli, runner, submissions
+from core.containers import keep_plain_files
+from core.errors import UsageError
+from core.rollouts import check_rollout, load_record, scan_private
+from core.submissions import SUBMISSION, contents, is_as_packed, pack, unpack
+from interfaces import PlayerModel, Verdict
+from tests.conftest import play, write_json
+
+
+@pytest.fixture
+def grader(repo, monkeypatch):
+    """Counts the lines of `/submission/moves.txt`. Three or more win."""
+
+    def verify(image, submission, output, timeout):
+        file = submission / "moves.txt"
+        moves = len(file.read_text("utf-8").splitlines()) if file.is_file() else 0
+        write_json(output / "verdict.json", Verdict(moves >= 3, min(1.0, moves / 3), f"{moves} moves"))
+        if moves:
+            write_json(output / "replay.json", play(repo.game, ["add"] * moves))
+
+    monkeypatch.setattr(runner, "build", lambda task, role: role)
+    monkeypatch.setattr(runner, "verify", verify)
+    monkeypatch.setattr(cli.doctor, "require", lambda what: None)
+
+
+def attempt(monkeypatch, tmp_path, task, moves):
+    """A run whose agent handed in this many moves."""
+
+    async def attempted(task, contestant, output):
+        (output / "submission").mkdir()
+        (output / "verdict").mkdir()
+        (output / "submission" / "moves.txt").write_bytes(b"add\r\n" * moves)
+        runner.verify("", output / "submission", output / "verdict", 1)
+        verdict = Verdict.from_json(json.loads((output / "verdict" / "verdict.json").read_text("utf-8")))
+        return runner.Result(runner.NO_ATTEMPT, verdict)
+
+    monkeypatch.setattr(runner, "attempt", attempted)
+    return runner.record_rollout(task, [PlayerModel("nobody")], tmp_path / "runs")
+
+
+@pytest.mark.parametrize("moves", [1, 3])
+def test_an_honest_record_is_confirmed(repo, grader, monkeypatch, tmp_path, capsys, moves):
+    _, folder = attempt(monkeypatch, tmp_path, repo.task, moves)
+    assert dict(contents(folder / SUBMISSION)) == {"moves.txt": b"add\r\n" * moves}
+    assert runner.differences(folder) == []
+    before = (folder / "rollout.json").read_bytes()
+    for given in (folder, folder.parent):
+        assert cli.cmd_regrade(Namespace(run_folder=given, compare=True))
+        assert "exactly what the record says" in capsys.readouterr().out
+    assert (folder / "rollout.json").read_bytes() == before
+
+
+def test_a_forged_verdict_is_found(repo, grader, monkeypatch, tmp_path, capsys):
+    record, folder = attempt(monkeypatch, tmp_path, repo.task, 1)
+    forged = Verdict(passed=True, reward=1.0, summary="3 moves")
+    write_json(folder / "rollout.json", dataclasses.replace(record, verdict=forged))
+    assert not cli.cmd_regrade(Namespace(run_folder=folder, compare=True))
+    assert "passed is False, but the record says True" in capsys.readouterr().out
+
+
+def test_a_replay_that_starts_later_is_found(repo, grader, monkeypatch, tmp_path):
+    _, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
+    replay = json.loads((folder / "replay.json").read_text("utf-8"))
+    replay["initial_state"], replay["steps"] = replay["steps"][1]["state"], replay["steps"][2:]
+    (folder / "replay.json").write_text(json.dumps(replay), "utf-8")
+    assert runner.differences(folder) == ["the replay is not the one that the grader makes"]
+    (folder / "replay.json").unlink()
+    assert runner.differences(folder) == ["only one of the grader and the record has a replay"]
+
+
+def test_it_says_why_an_attempt_cannot_be_graded_again(repo, grader, monkeypatch, tmp_path):
+    with pytest.raises(UsageError, match="cannot be graded again"):
+        runner.differences(repo.rollout)
+    _, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
+    (repo.task.directory / "instruction.md").write_text("Changed.", "utf-8")
+    with pytest.raises(UsageError, match="has changed since"):
+        runner.differences(folder)
+    with pytest.raises(UsageError, match=r"no rollout\.json"):
+        cli.cmd_regrade(Namespace(run_folder=tmp_path, compare=True))
+
+
+def test_a_huge_submission_is_left_out_and_the_person_is_told(repo, grader, monkeypatch, tmp_path):
+    monkeypatch.setattr(submissions, "MAX_BYTES", 8)
+    record, folder = attempt(monkeypatch, tmp_path, repo.task, 3)
+    assert not (folder / SUBMISSION).exists()
+    assert load_record(folder) == record
+    assert "nobody else can grade it again" in runner.finish_rollout(repo.task, record, folder, post=False)
+
+
+def test_a_submission_survives_with_its_own_git_files(tmp_path):
+    """A folder would not: Git would obey the first two, and post nothing at all because of the third."""
+    folder = tmp_path / "submission"
+    files = {
+        ".gitattributes": b"* text eol=lf\n",
+        ".gitignore": b"*\n",
+        ".git/HEAD": b"ref: refs/heads/main\n",
+        "game/crlf.txt": b"a\r\nb\r\n",
+        "game/ünï.bin": bytes(range(256)),
+    }
+    for name, data in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    (folder / "empty").mkdir()
+    assert pack(folder, tmp_path / SUBMISSION)
+    unpack(tmp_path / SUBMISSION, tmp_path / "back")
+    back = {p.relative_to(tmp_path / "back").as_posix(): p for p in (tmp_path / "back").rglob("*")}
+    assert {name: p.read_bytes() for name, p in back.items() if p.is_file()} == files
+    assert back["empty"].is_dir()
+    os.utime(folder / "game" / "crlf.txt", (1, 1))
+    assert pack(folder, tmp_path / "second.tar")
+    assert (tmp_path / "second.tar").read_bytes() == (tmp_path / SUBMISSION).read_bytes()
+
+
+def hostile(name, **fields):
+    entry = tarfile.TarInfo(name)
+    for field, value in fields.items():
+        setattr(entry, field, value)
+    return entry
+
+
+def test_a_submission_made_to_do_harm_stays_in_its_folder(tmp_path):
+    (tmp_path / "secret").write_text("ours", "utf-8")
+    with tarfile.open(tmp_path / "links.tar", "w") as tar:
+        tar.addfile(hostile("answer", type=tarfile.SYMTYPE, linkname="../secret"))
+        tar.addfile(hostile("hard", type=tarfile.LNKTYPE, linkname="../secret"))
+        tar.addfile(hostile("pipe", type=tarfile.FIFOTYPE))
+    unpack(tmp_path / "links.tar", tmp_path / "a")
+    assert list((tmp_path / "a").iterdir()) == []
+    with tarfile.open(tmp_path / "climbs.tar", "w") as tar:
+        tar.addfile(hostile("../secret", size=6), io.BytesIO(b"theirs"))
+    with pytest.raises(UsageError, match="cannot be unpacked"):
+        unpack(tmp_path / "climbs.tar", tmp_path / "b")
+    assert (tmp_path / "secret").read_text("utf-8") == "ours"
+    # A few bytes that claim to be a very large file.
+    (tmp_path / "bomb.tar").write_bytes(hostile("big", size=10**12).tobuf() + bytes(1024))
+    with pytest.raises(UsageError, match="more than"):
+        unpack(tmp_path / "bomb.tar", tmp_path / "c")
+    (tmp_path / "not.tar").write_bytes(b"hello")
+    with pytest.raises(UsageError, match="cannot be unpacked"):
+        unpack(tmp_path / "not.tar", tmp_path / "d")
+
+
+# Joined at run time so that secret scanners do not trip over this file.
+ADDRESS, HOME = "someone" + "@mail.test", "/home/" + "someone/project"
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "kinds"),
+    [
+        ("a.txt", f"by {ADDRESS}".encode(), ["submission.tar/a.txt:1 email address"]),
+        ("a.out", b"\x7fELF\0" + HOME.encode() + b"\0" + bytes(9), ["submission.tar/a.out home path"]),
+        ("a.out", b"\x7fELF\0" + ADDRESS.encode() + b"\0", ["submission.tar/a.out email address"]),
+        ("a.txt", ADDRESS.encode("utf-16"), ["submission.tar/a.txt email address"]),
+        (f"{ADDRESS}.txt", b"hello", ["the name of a file: email address"]),
+        ("config", b"url = git@github.com:someone/game", []),
+        ("noise.png", b"\0\xffa@b.cd\0", []),
+    ],
+)
+def test_private_data_is_found_inside_a_submission(tmp_path, name, data, kinds):
+    folder, rollout = tmp_path / "submission", tmp_path / "rollout"
+    folder.mkdir()
+    rollout.mkdir()
+    (folder / name).write_bytes(data)
+    assert pack(folder, rollout / SUBMISSION)
+    assert scan_private(rollout) == kinds
+
+
+@pytest.mark.parametrize(("kind", "doubt"), [("session", False), ("workspace", True)])
+def test_a_difference_is_not_an_accusation_if_a_program_was_run(
+    repo, grader, monkeypatch, capsys, kind, doubt
+):
+    monkeypatch.setattr(cli, "differences", lambda folder: ["reward is 0.4, but the record says 0.5"])
+    monkeypatch.setattr(cli, "find_task", lambda name: dataclasses.replace(repo.task, kind=kind))
+    assert not cli.cmd_regrade(Namespace(run_folder=repo.rollout, compare=True))
+    assert ("does not have to mean" in capsys.readouterr().out) is doubt
+
+
+def test_validate_names_a_submission_that_cannot_be_read(repo):
+    (repo.rollout / SUBMISSION).write_bytes(b"hello")
+    [failed] = [c for c in check_rollout(repo.rollout, repo.task) if not c.passed]
+    assert "submission.tar cannot be searched" in failed.detail
+
+
+@pytest.fixture
+def packed(repo, tmp_path):
+    """A posted attempt with a small submission."""
+    folder = tmp_path / "handed in"
+    (folder / "game").mkdir(parents=True)
+    (folder / "game" / "moves.txt").write_bytes(b"add\n")
+    assert pack(folder, repo.rollout / SUBMISSION)
+    return repo.rollout / SUBMISSION
+
+
+def problems(repo):
+    return [c.detail for c in check_rollout(repo.rollout, repo.task) if not c.passed]
+
+
+def test_nothing_can_hide_between_the_files_of_a_submission(repo, packed):
+    good = packed.read_bytes()
+    assert problems(repo) == []
+    pax = io.BytesIO()
+    with tarfile.open(fileobj=pax, mode="w", format=tarfile.PAX_FORMAT, pax_headers={"comment": HOME}) as tar:
+        tar.addfile(hostile("moves.txt"))
+    owner = io.BytesIO()
+    with tarfile.open(fileobj=owner, mode="w") as tar:
+        tar.addfile(hostile("moves.txt", uname=HOME))
+    for data in (good + HOME.encode(), good + bytes(512) + HOME.encode(), pax.getvalue(), owner.getvalue()):
+        packed.write_bytes(data)
+        [detail] = problems(repo)
+        assert "is not as `run` made it" in detail
+
+
+def test_the_same_files_give_the_same_bytes_with_every_version_of_python(packed):
+    """If this fails, `validate` would refuse submissions that were packed before."""
+    assert (
+        hashlib.sha256(packed.read_bytes()).hexdigest()
+        == "9910aa6972d552976577a0599f52c1fc65926554085718422aa567e759e85e36"
+    )
+
+
+@pytest.mark.parametrize("names", [("a", "a/b"), ("a/b", "a"), ("x" * 300,), ("a\0b",)])
+def test_an_archive_that_does_not_fit_is_an_ordinary_error(repo, tmp_path, names):
+    with tarfile.open(repo.rollout / SUBMISSION, "w", format=tarfile.PAX_FORMAT) as tar:
+        for name in names:
+            tar.addfile(hostile(name))
+    problems(repo)  # One bad archive must not stop `validate`.
+    with contextlib.suppress(UsageError):
+        unpack(repo.rollout / SUBMISSION, tmp_path / "out")
+
+
+def test_a_leak_in_a_name_that_is_no_text_can_be_printed(repo, tmp_path):
+    folder = tmp_path / "handed in"
+    folder.mkdir()
+    try:
+        (folder / "bad\udcff.txt").write_text(ADDRESS, "utf-8")
+    except OSError:
+        pytest.skip("this system takes only names that are text")
+    assert pack(folder, repo.rollout / SUBMISSION)
+    [detail] = problems(repo)
+    assert "email address" in detail
+    detail.encode("utf-8")
+
+
+def test_a_file_that_nobody_may_read_is_handed_in_all_the_same(tmp_path):
+    folder = tmp_path / "submission"
+    folder.mkdir()
+    (folder / "closed").write_text("mine", "utf-8")
+    (folder / "closed").chmod(0)
+    assert keep_plain_files(folder)
+    assert (folder / "closed").stat().st_mode & 0o600 == 0o600
+    assert pack(folder, tmp_path / SUBMISSION)
+
+
+def test_hard_links_programs_and_empty_files_survive(tmp_path):
+    folder = tmp_path / "submission"
+    folder.mkdir()
+    (folder / "one").write_bytes(b"same")
+    os.link(folder / "one", folder / "two")
+    (folder / "empty").touch()
+    (folder / "run.sh").write_bytes(b"#!/bin/sh\n")
+    (folder / "run.sh").chmod(0o755)
+    assert pack(folder, tmp_path / SUBMISSION)
+    assert is_as_packed(tmp_path / SUBMISSION)
+    unpack(tmp_path / SUBMISSION, tmp_path / "back")
+    assert {p.name: p.read_bytes() for p in (tmp_path / "back").iterdir()} == {
+        "one": b"same", "two": b"same", "empty": b"", "run.sh": b"#!/bin/sh\n",
+    }  # fmt: skip
+    assert (tmp_path / "back" / "run.sh").stat().st_mode == (folder / "run.sh").stat().st_mode
