@@ -57,6 +57,8 @@ capability at its place.
 
 Since 88be6fb the site with all seven games is ready, and the owner may publish `main` whenever they like. So a change to anything the site shows is tried in a built site (`uv run python -m core.cli site`) before it is merged, on a phone size and a computer size. Agent 10 does it for larger changes. Tested only in Chromium and WebKitGTK so far: never write that it works on real phones, in Safari or in Firefox until somebody has tried.
 
+A "cancelled" run on main is a replaced one only if it has no jobs. With jobs, one of them ran into its time limit: read which. On dba2022 it was a slow Ubuntu mirror, not our code.
+
 Resting is fine. When your lane has nothing that a visitor or a newcomer would notice, say so and wait for a message.
 
 ## Talking
