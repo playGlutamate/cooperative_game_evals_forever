@@ -1,7 +1,8 @@
-:root { --ground: #12312d; --deep: #0c2421; --line: #f6efdc2e; --ink: #f6efdc; --soft: #b9cbbf; --gold: #ffc857; --good: #8fdc9a; --bad: #ff9d85; color-scheme: dark; font: 17px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+:root { --ground: #0b0d12; --deep: #181b23; --line: #fbf8ef2e; --ink: #fbf8ef; --soft: #b5b8c2; --gold: #ffd23f; --good: #46e08a; --bad: #ff6b79; color-scheme: dark; font: 17px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: smooth; scroll-padding-top: 20px; }
-body { margin: 0; background: var(--ground); color: var(--ink); }
+/* The checkered field of the project's pictures fades out below the title. */
+body { margin: 0; background: linear-gradient(transparent, var(--ground) 420px), var(--ground) repeating-conic-gradient(#3a7a3e2e 0 25%, transparent 0 50%) 0 0 / 128px 128px; color: var(--ink); }
 h1, h2, h3, h4, p, ul { margin: 0; }
 a { color: inherit; }
 img { display: block; max-width: 100%; height: auto; }
@@ -23,7 +24,7 @@ h2 + p { margin-top: 10px; max-width: 48ch; }
 .button { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px; border: 2px solid var(--ink); border-radius: 6px; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .button:hover { background: var(--ink); color: var(--deep); }
 .button.play { border-color: var(--gold); background: var(--gold); color: #2b2005; padding-inline: 32px; }
-.button.play:hover { background: #ffdc8f; border-color: #ffdc8f; }
+.button.play:hover { background: #ffe07a; border-color: #ffe07a; }
 .button:disabled { opacity: .6; cursor: progress; }
 .state { min-height: 1.5em; margin-top: 8px; } .state.bad, .problem { color: var(--bad); }
 .note { color: var(--soft); font-size: 15px; }
@@ -38,6 +39,7 @@ h4 { margin-top: 12px; font-size: 18px; line-height: 1.28; }
 .attempts li { padding-left: 22px; position: relative; } .attempts li::before { position: absolute; left: 0; content: "✓"; color: var(--good); font-weight: 800; } .attempts li.lost::before { content: "✗"; color: var(--bad); }
 .attempts a { display: block; text-decoration: none; } .attempts a b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } .attempts a:hover b { text-decoration-color: var(--gold); }
 .attempts b { font-weight: 600; overflow-wrap: anywhere; } .attempts small { display: block; color: var(--soft); font-size: 14px; }
+.attempts .share { display: inline-block; padding: 8px 0; font-size: 14px; color: var(--gold); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .more { margin-top: 30px; } .more > summary { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 6px; font-size: 17px; font-weight: 700; } .more > summary:hover { background: var(--ink); color: var(--deep); } .more[open] > summary { margin-bottom: 30px; } .more > summary::after { content: "+"; margin-left: 10px; color: var(--gold); } .more[open] > summary::after { content: "–"; }
 details { margin-top: 10px; } summary { min-height: 32px; cursor: pointer; font-size: 15px; font-weight: 600; } summary::marker { color: var(--gold); }
 .command { margin-top: 10px; font-size: 15px; } .command p { color: var(--soft); }

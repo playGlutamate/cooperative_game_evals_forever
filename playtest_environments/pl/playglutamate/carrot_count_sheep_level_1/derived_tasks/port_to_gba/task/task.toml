@@ -1,6 +1,6 @@
 schema = "cge-task/1"
 id = "playglutamate/carrot_count_sheep_level_1/port_to_gba"
-version = "1.0.0"
+version = "1.1.0"
 title = "Port a Python puzzle to a Game Boy Advance cartridge"
 kind = "workspace"
 capabilities = ["playable_multi_mechanic_game_development"]

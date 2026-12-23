@@ -115,6 +115,8 @@ kbd { color: var(--quiet); font: inherit; font-size: 0.85em; }
   h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.06em; }
   .says { margin: 0; font-size: 0.85rem; line-height: 1.25; }
   .controls { flex-wrap: nowrap; align-items: center; }
+  #clear:disabled { display: none; } /* Makes room for "Wait a round". */
+  #go { white-space: nowrap; }
   #decoys { display: inline; margin-right: 0.3rem; font-size: 0.85rem; }
   body:not(.watching) :is([data-station="chart"], [data-station="engine"]) .says { display: none; }
   :is([data-station="chart"], [data-station="engine"]) .controls { grid-column: 2 / -1; justify-content: end; }

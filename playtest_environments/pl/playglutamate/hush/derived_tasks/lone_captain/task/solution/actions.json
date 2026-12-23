@@ -1,0 +1,21 @@
+[
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "down right down", "log": "The beast sleeps far away, 12 right and 8 down. Down the left side first, at a cruise."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right down right", "log": "Still out of its hearing. On to (4,4) and the shaft below it."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "down down left", "log": "Down the shaft to (3,6). The first diver is under it."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "right", "gear": "cruise", "course": "down left down", "log": "The winch will wake the beast. Better that it wakes to a decoy: I leave one here and slip away under it."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "down down left", "log": "It is awake and wants the decoy. The first diver, now."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right right right", "log": "One aboard. The chart shows a tunnel to the right, straight to the second diver."}},
+  {"player": 0, "tool": "ping", "arguments": {}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "up right right", "log": "The ping says that the tunnel has collapsed, and that the beast is close and hunting. Around it, by the row above."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "left", "gear": "cruise", "course": "right right down", "log": "It is right above me. A decoy to the left, and I go right."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "down right up", "log": "It took the decoy. While it rings, I can use the winch: second diver."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right up right", "log": "Now the bold way, through its own lair while it is out."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right right right", "log": "Straight through the lair."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right right right", "log": "When it gives up, it swims home, and that is right here. Do not wait for it."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right down down", "log": "Down to the bottom tunnel. The last diver is at (22,11)."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right right right", "log": "I stop next to the diver, to look before the winch gives me away."}},
+  {"player": 0, "tool": "ping", "arguments": {}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "right up right", "log": "The way to the exit has collapsed at (24,10). So: diver, then up and over it."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "up right right", "log": "All three aboard and it is coming. Over the collapse."}},
+  {"player": 0, "tool": "give_orders", "arguments": {"decoy": "none", "gear": "cruise", "course": "down right right", "log": "It went to where the winch was. Out!"}}
+]

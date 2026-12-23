@@ -12,6 +12,9 @@ concurrency:
 env:
   # These tests take longer than all the others together, so they have a job of their own.
   SLOW_TESTS: playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak/tests/test_grader.py
+  # A pull request checks the tasks that it can affect, in doubt all of them. Main always checks every task.
+  # GitHub tests a pull request as a merge into main, so the first parent of that merge is main.
+  SCOPE: ${{ github.event_name == 'pull_request' && '--changed-since HEAD^1' || '' }}
 jobs:
   quick:
     runs-on: ubuntu-latest
@@ -53,21 +56,31 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
+      - if: github.event_name == 'pull_request'
+        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
       - run: uv run pytest -n auto "$SLOW_TESTS"
       # Their graders give the game 150 seconds by the clock, which is too little beside other busy containers.
-      - run: uv run python -m core.cli check patch_turbosmak
-      - run: uv run python -m core.cli check patch_turbosmak_no_emulator
+      - run: uv run python -m core.cli check patch_turbosmak $SCOPE
+      - run: uv run python -m core.cli check patch_turbosmak_no_emulator $SCOPE
   tasks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
+      - if: github.event_name == 'pull_request'
+        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
       - run: uv run python -m core.cli probe
       # The two that are left out run in slow-tests, one after the other.
-      - run: uv run python -m core.cli check all --parallel 3 --without patch_turbosmak --without patch_turbosmak_no_emulator
+      - run: uv run python -m core.cli check all --parallel 3 $SCOPE --without patch_turbosmak --without patch_turbosmak_no_emulator

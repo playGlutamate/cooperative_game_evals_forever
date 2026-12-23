@@ -87,11 +87,20 @@ def test_an_attempt_opens_sealed_off_from_the_gallery(repo, ask):
     assert ask("POST", "/play", {"game": COUNTER}, Origin="null")[0] == 403
 
 
+def test_an_attempt_has_a_picture_to_share(repo, ask):
+    [link] = re.findall(r'href="(/card/[^"]+)"', ask("GET", "/")[1])
+    status, _, reply = ask("GET", link)
+    assert (status, reply.getheader("Content-Type")) == (200, "image/png")
+    (repo.rollout / "replay.json").write_text("{}", encoding="utf-8")
+    assert ask("GET", link)[0] == 500
+
+
 @pytest.mark.parametrize(
     "path",
     [
         "/../pyproject.toml",
         "/attempt/..%2f..",
+        "/card/..%2f..",
         "/poster/",
         "/watch/someone/counter",
         "/picture/someone/counter",
@@ -188,6 +197,11 @@ def test_a_port_that_somebody_else_uses_is_passed_over(monkeypatch):
             assert str(other.getsockname()[1]) not in table.start(game)
         finally:
             table.close()
+
+
+@pytest.mark.parametrize("host", [None, "evil.example"])
+def test_every_answer_waits_for_the_whole_request(server, answers_too_early, host):
+    assert not answers_too_early(server.server_port, "/play", host)
 
 
 def test_the_first_screen_has_a_way_into_every_game():
