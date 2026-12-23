@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
+from dataclasses import replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +32,7 @@ from .engine import (
     Built,
     Craft,
     Ground,
+    Hex,
     Island,
     Job,
     flood,
@@ -58,6 +61,14 @@ FLEET = 4
 WITHOUT_TILE = (Job.COMB, Job.LEARN, Job.BEACON, Job.SLEEP)
 DARK = 0.82
 SOON, IN_TIME, FOOD_DAYS = 3, 6, 5
+# With more holes than this there is no ring yet, and where to build one is for the player to find out.
+FEW_HOLES = 3
+# The news tells what happened. Before the night, the same words tell what will happen.
+WILL = (
+    (r"The sea took", "The sea will take"),
+    (r"(\d+) left hungry", r"\1 will leave hungry"),
+    (r"(\d+) left without a bed", r"\1 will leave for want of a bed"),
+)
 # What an island is called with so many people, for those who want more than to win.
 MARKS = {
     10: "a hamlet",
@@ -74,19 +85,58 @@ def picture_of(island: Island, sea: float = DAY_SEA, dusk: float = 0.0, ships: i
     return dict(paint(island, sea, dusk, ships, REACH).to_json())
 
 
+def _tonight(island: Island, idle: int | None = None) -> Island:
+    """The island tomorrow morning, if everybody goes to sleep now, or if so many of them are idle."""
+    after = island.copy()
+    after.idle = island.idle if idle is None else idle
+    order(after, Job.SLEEP)
+    return after
+
+
+def _forecast(after: Island, *words: str) -> list[str]:
+    """The news with one of these words in it, told before it happens."""
+    lines = [line for line in after.news if any(word in line for word in words)]
+    for past, future in WILL:
+        lines = [re.sub(past, future, line) for line in lines]
+    return lines
+
+
+def _hungry(after: Island) -> int:
+    return next((int(line.split()[0]) for line in after.news if line.endswith("left hungry.")), 0)
+
+
+def loss(island: Island) -> str:
+    """The people and houses that this night would take. The page asks once before it lets that happen."""
+    if island.over:
+        return ""
+    after = _tonight(island)
+    homes = [line for line in _forecast(after, "The sea took") if "house at" in line or "hall at" in line]
+    return " ".join([*homes, *_forecast(after, "left")])
+
+
+def _why_hungry(before: Island, after: Island) -> str:
+    """The reason for the morning's hunger, if it was that nobody had time for the fields."""
+    untended = after.fields - min(before.idle, after.fields)
+    if not _hungry(after) or not untended:
+        return ""
+    all_of_them = "the field" if untended == 1 else "the fields"
+    which = all_of_them if untended == after.fields else f"{untended} of the {after.fields} fields"
+    return f" Nobody was idle to tend {which}."
+
+
 def ahead(island: Island) -> str:
     """What the coming night does if everybody goes to sleep now, and what keeps new people away."""
     if island.over:
         return ""
-    after = island.copy()
-    order(after, Job.SLEEP)
-    lost = [line for line in after.news if line.startswith("The sea took")]
+    after = _tonight(island)
+    lost = _forecast(after, "The sea took")
     if island.tended < island.fields:
         wasted = island.fields - island.tended
         food = wasted * island.field_food
-        lost.append(f"{wasted} of {island.fields} fields will not be tended, which costs {food} food.")
+        which = "The field" if island.fields == 1 else f"{wasted} of {island.fields} fields"
+        lost.append(f"{which} will not be tended, which costs {food} food.")
     if after.hands < island.hands:
-        return " ".join([*lost, *(line for line in after.news if " left " in line)])
+        return " ".join([*lost, *_forecast(after, " left ")])
     if after.hands > island.hands:
         return " ".join([*lost, f"{after.hands - island.hands} will come to stay."])
     tower = island.tower()
@@ -111,23 +161,58 @@ def next_goal(island: Island) -> str:
         last = island.met == len(MASTER_NIGHTS)
         what = "You will do without the other one." if last else "The other craft comes back later."
         return f"choose what the master teaches. {what}"
+    hunger = [_hungry(_tonight(island, idle)) for idle in range(island.idle + 1)]
+    if fewest := min(hunger):
+        return _too_little_food(island, fewest)
+    needed = hunger.index(0)
+    plan = _plan(island)
+    if needed and (needed == island.idle or plan.startswith("sleep now")):
+        them = "the last one who is idle" if island.idle == 1 else f"the {island.idle} who are idle"
+        return f"sleep now. Leave {them} to the fields, or {hunger[0]} will leave hungry tonight."
+    if needed:
+        first = f"leave {needed} idle for the fields, or {hunger[0]} will leave hungry tonight."
+        return f"{first} With the others: {plan}"
+    return plan
+
+
+def _too_little_food(island: Island, hungry: int) -> str:
+    """What to do if some leave hungry tonight, even with everybody who is still idle in the fields."""
+    trial = island.copy()
+    trial.timber = max(island.timber, FIELD_TIMBER)
+    here = next((at for at in HEXES if not refuse(trial, Job.FIELD, at)), None)
+    if here is not None:
+        order(trial, Job.FIELD, here)
+        if _hungry(_tonight(trial)) < hungry:
+            cost = f"A field costs {FIELD_TIMBER} timber and needs somebody idle to tend it."
+            return f"more food today, or {hungry} will leave hungry tonight. {cost}"
+    if island.fields > island.idle:
+        return f"{hungry} will leave hungry tonight, for want of idle people in the fields. Undo a job."
+    return f"{hungry} will leave hungry tonight, whatever you do now. For the others: {_plan(island)}"
+
+
+def _plan(island: Island) -> str:
     income = min(island.fields, island.hands) * island.field_food
     breakfast = island.food + island.tended * island.field_food
     if 0 < island.idle <= island.fields and breakfast < 2 * island.hands:
         return "sleep now. Whoever is still idle tends the fields, and the food is needed."
     danger, at_risk = _first_danger(island)
     # A field is cheap to sow again, so a wall for it may not be worth the work.
-    way = (
-        "Raise dykes around it, or let it go."
-        if at_risk.startswith("the field") and " more" not in at_risk
-        else "A ring of dykes does it."
-    )
+    if holes := _holes(island, danger) if at_risk else []:
+        *others, last = map(name_of, holes)
+        way = f"The water comes in at {', '.join(others)}{' and ' if others else ''}{last}."
+    elif at_risk.startswith("the field") and " more" not in at_risk:
+        way = "Raise dykes around it, or let it go."
+    else:
+        way = "A ring of dykes does it."
     warning = f"keep the tide of night {danger} away from {at_risk}. {way}"
     ahead_of_time = at_risk and danger - island.night <= IN_TIME
     house, field = f"A house costs {HOUSE_TIMBER} timber.", f"A field costs {FIELD_TIMBER} timber."
-    if at_risk and danger - island.night <= SOON:
-        return warning
     dark = island.stages < STAGES_PER_SHIP
+    ship_is_near = 0 < GREAT_NIGHT - island.night <= IN_TIME + 1 and not island.beacon
+    # A stage of the lighthouse is soon built again. The great ship comes once.
+    can_wait = ship_is_near and not dark and at_risk.startswith("the lighthouse")
+    if at_risk and danger - island.night <= SOON and not can_wait:
+        return warning
     if island.food + (1 if dark else FOOD_DAYS) * (income - island.hands) < 0:
         return f"more food, before people leave. {field}"
     if dark:
@@ -135,7 +220,7 @@ def next_goal(island: Island) -> str:
         how_many = "One more stage" if missing == 1 else f"{missing} more stages, each"
         each = f"{STAGE_TIMBER} timber and {STAGE_STONE} stone"
         return f"light the old lighthouse. {how_many} for {each}, and ships come."
-    if 0 < GREAT_NIGHT - island.night <= IN_TIME + 1 and not island.beacon:
+    if ship_is_near:
         passing = f"the great ship passes on night {GREAT_NIGHT}"
         brings = f"brings {GREAT_PEOPLE} people, who need beds and food"
         return f"{passing}. A beacon of {BEACON_TIMBER} timber {brings}."
@@ -152,6 +237,8 @@ def next_goal(island: Island) -> str:
         if not _has_safe_grass(island):
             land = "more land. Raise dykes further out, even in the shallows: what they close in falls dry."
             return f"{land} Or put a second floor on a house."
+    if income < island.hands and island.food + 2 * FOOD_DAYS * (income - island.hands) < 0:
+        return f"another field. All of them together feed {income} of the {island.hands} people. {field}"
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
@@ -171,11 +258,40 @@ def _has_safe_grass(island: Island) -> bool:
     )
 
 
+def _holes(island: Island, danger: int) -> list[Hex]:
+    """The tiles to raise, lowest first, if a ring of dykes is there but for a few tiles."""
+    tide = island.nights[danger - 1].tide
+    wet = flood(island.tiles, tide)
+    threatened = {at for at in wet if island.tiles[at].built not in (Built.NOTHING, Built.DYKE)}
+    ready = island.copy()
+    ready.idle = max(1, island.idle)
+    open_tiles = [at for at in HEXES if at in wet and not refuse(ready, Job.DYKE, at)]
+    # Raise them all, then take away what is not needed. What stands already is the last to go.
+    open_tiles.sort(key=lambda at: (island.tiles[at].built is Built.DYKE, island.tiles[at].height))
+    raised = {at: replace(island.tiles[at], height=tide) for at in open_tiles}
+    needed = set(open_tiles)
+
+    def dry() -> bool:
+        return not threatened & flood({**island.tiles, **{at: raised[at] for at in needed}}, tide)
+
+    if not dry():
+        return []
+    for at in open_tiles:
+        needed.discard(at)
+        if not dry():
+            needed.add(at)
+    if len(needed) > FEW_HOLES:
+        return []
+    return sorted(needed, key=lambda at: (island.tiles[at].height, HEXES.index(at)))
+
+
 def _first_danger(island: Island) -> tuple[int, str]:
     """The first night whose tide would reach a building as things stand, and what it would reach."""
     for number in range(island.night, len(island.nights)):
         wet = flood(island.tiles, island.nights[number].tide)
         built = [(island.tiles[at].built, at) for at in HEXES if at in wet]
+        # A lost stage is the smallest loss, so it is named last.
+        built.sort(key=lambda found: found[0] is Built.TOWER)
         found = [
             f"the {'lighthouse' if kind is Built.TOWER else kind} at {name_of(at)}"
             for kind, at in built
@@ -245,6 +361,7 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "jobs": jobs,
         "covered": covered,
         "ahead": ahead(island),
+        "loss": loss(island),
         "food": island.tended * island.field_food,
         "ship": _great_ship(island),
         "floor": {"timber": FLOOR_TIMBER, "beds": island.house_beds},
@@ -312,15 +429,17 @@ class GameServer(ThreadingHTTPServer):
         args = {key: data[key] for key in ("tile", "craft") if key in data}
         if not isinstance(name, str) or not all(isinstance(value, str) for value in args.values()):
             raise ValueError('expected {"name": string} with a "tile" or a "craft"')
-        before = self.game.state()
+        before, evening = self.game.state(), self.game.island.copy()
         sleeping = name == Job.SLEEP and not self.game.island.over
         frames = nightfall(self.game.island) if sleeping else []
         result = self.game.step(Action(name, args=args))
         if result.changed:
             self.past.append(before)
+        message = result.message
         if sleeping:
             frames += daybreak(self.game.island)
-        return {"changed": result.changed, "message": result.message, "frames": frames, "view": self.view()}
+            message += _why_hungry(evening, self.game.island)
+        return {"changed": result.changed, "message": message, "frames": frames, "view": self.view()}
 
     def rest(self) -> JsonObject:
         """Several quiet nights at once. Undo takes them all back."""

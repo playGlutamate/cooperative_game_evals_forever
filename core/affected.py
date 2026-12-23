@@ -24,10 +24,11 @@ HARMLESS_FOLDERS = (
 )  # fmt: skip
 HARMLESS_FILES = (
     "LICENSE", "CITATION.cff", ".gitignore", ".github/pull_request_template.md",
-    ".github/workflows/devcontainer.yml",
+    ".github/workflows/devcontainer.yml", ".github/workflows/site.yml",
 )  # fmt: skip
 # Parts of this program that show things and never take part in a check. A test makes sure of that.
 SHOWING = (
+    "browser",
     "cards",
     "chart",
     "films",
@@ -35,10 +36,16 @@ SHOWING = (
     "gallery_page",
     "listing",
     "page",
+    "picks",
     "play",
+    "records",
     "records",
     "replay",
     "replay_viewer",
+    "results",
+    "site",
+    "site_page",
+    "training",
 )
 
 
@@ -75,8 +82,12 @@ def changed_attempts(changed: Iterable[str]) -> list[Path]:
     # playtest_environments/<ab>/<owner>/<game>/derived_tasks/<task>/rollouts/<model>/<run>/<file>
     parts = [file.split("/") for file in changed if file.startswith("playtest_environments/")]
     names = {"/".join(p[:9]) for p in parts if len(p) > 9 and (p[4], p[6]) == ("derived_tasks", "rollouts")}
-    folders = [tasks.ENVIRONMENTS.parent / name for name in sorted(names)]
-    return [folder for folder in folders if (folder / "rollout.json").is_file()]
+    root = tasks.ENVIRONMENTS.parent
+    folders = {root / name for name in names if (root / name / "rollout.json").is_file()}
+    # Git names a linked game by its folder alone, so any attempt in there may be new.
+    linked = [root.joinpath(*p) for p in parts if root.joinpath(*p).is_dir()]
+    folders |= {f.parent for link in linked for f in link.rglob("rollouts/*/*/rollout.json")}
+    return sorted(folders)
 
 
 def is_harmless(file: str) -> bool:
