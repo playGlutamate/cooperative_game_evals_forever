@@ -20,7 +20,10 @@ def winning_try(replay: Replay) -> JsonObject:
 
 
 def comparison(rollouts: Path = ROLLOUTS) -> JsonObject:
-    """Each model's best win. A copy of the game without the posted attempts has none, and that is fine."""
+    """Each model's best win, with every state to watch and its playtest note.
+
+    A copy of the game without the posted attempts has none, and that is fine.
+    """
     best: dict[str, JsonObject] = {}
     for file in sorted(rollouts.glob("*/*/rollout.json")):
         record = json.loads(file.read_text(encoding="utf-8"))
@@ -28,7 +31,12 @@ def comparison(rollouts: Path = ROLLOUTS) -> JsonObject:
         if not record["verdict"]["passed"] or not replay_file.is_file():
             continue
         replay = Replay.from_json(json.loads(replay_file.read_text(encoding="utf-8")))
-        entry = {"model": record["model"], **winning_try(replay)}
+        entry = {
+            "model": record["model"],
+            **winning_try(replay),
+            "note": "\n\n".join(record["final_messages"]),
+            "states": [replay.initial_state, *(step.state for step in replay.steps)],
+        }
         if entry["model"] not in best or entry["moves"] < best[entry["model"]]["moves"]:
             best[entry["model"]] = entry
     return {"shortest": SHORTEST_WIN, "models": sorted(best.values(), key=lambda entry: entry["moves"])}
