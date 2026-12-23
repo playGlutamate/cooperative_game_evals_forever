@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import signal
@@ -30,6 +31,8 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
+from PIL import Image
+
 from core import cards, doctor, films, play, replay, tasks
 from core.errors import InfraError, UsageError
 from core.listing import Facts, facts, starters
@@ -43,6 +46,7 @@ HOST = "127.0.0.1"
 MAX_BODY = 1024
 START_SEC = 30
 TRIES = 3
+THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
@@ -151,6 +155,19 @@ def kind_of(picture: bytes) -> str:
 def poster(game: GameCard) -> bytes:
     file = game.home / "poster.jpg"
     return file.read_bytes() if file.is_file() else drawn(game.name, game.title)
+
+
+def thumb(game: GameCard) -> bytes:
+    """The poster at the size of a card on the first screen, so that the page opens fast on a phone."""
+    data = poster(game)
+    if kind_of(data) == "image/svg+xml":
+        return data
+    with Image.open(io.BytesIO(data)) as image:
+        small = image.convert("RGB")
+    small.thumbnail((THUMB_WIDTH, THUMB_WIDTH), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    small.save(out, "JPEG", quality=84, optimize=True, progressive=True)
+    return out.getvalue()
 
 
 def picture(task: Task, attempts: list[PostedRollout]) -> bytes:
@@ -307,7 +324,7 @@ def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
         button = _button("watch", "Watch a run", f"of {game.title}", f"/attempt/{best.record.run_id}")
     link = f'<a href="#{escape(game.name)}">'
     return f"""<article class="tile front">
-{link}<img src="/poster/{escape(game.id)}" alt="" width="800" height="500">
+{link}<img src="/thumb/{escape(game.id)}" alt="" width="800" height="500">
 <strong>{escape(game.title)}</strong></a>
 <div class="buttons">{button}{link.replace("<a ", '<a class="button" ')}Tasks and runs<span class="unseen"> of
 {escape(game.title)}</span></a></div><p class="state" role="status"></p>
@@ -514,6 +531,8 @@ class Handler(BaseHTTPRequestHandler):
         game, task, attempt = shown.games.get(name), shown.tasks.get(name), shown.attempts.get(name)
         if what == "poster" and game:
             self._picture(poster(game))
+        elif what == "thumb" and game:
+            self._picture(thumb(game))
         elif what == "picture" and task:
             self._picture(picture(task, shown.of(task)))
         elif what == "watch" and game and (player := game.player):

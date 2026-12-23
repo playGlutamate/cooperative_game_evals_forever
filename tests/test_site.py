@@ -4,7 +4,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from core import site
+from core import scaffold, site
 from core.errors import UsageError
 
 
@@ -75,3 +75,15 @@ def test_a_game_that_runs_in_the_browser_can_be_played_from_the_page(repo, tmp_p
     assert "play/counter/index.html" in found
     assert "Play it on your own machine." not in page
     assert count == sum(file.is_file() for file in (tmp_path / "site").rglob("*"))
+
+
+def test_the_front_page_says_who_we_are_and_leads_with_games_to_play(repo, tmp_path, monkeypatch):
+    scaffold.create("someone/aardvark")  # before "counter" in every order but this one
+    monkeypatch.setattr(site.browser, "write", lambda folder: {"counter": "counter/index.html"})
+    site.write(tmp_path / "site", "https://example.org/games", games=True)
+    page, found = links(tmp_path / "site")
+    head, body = page.split("</head>")
+    assert site.NAME in head and site.NAME in body and "Pick a game" not in page
+    assert 'property="og:image" content="https://example.org/games/social_card.png"' in head
+    assert {"logo.svg"} <= set(found) and (tmp_path / "site" / "social_card.png").is_file()
+    assert body.index("<strong>Counter</strong>") < body.index("<strong>Aardvark</strong>")

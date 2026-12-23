@@ -1,4 +1,5 @@
 import http.client
+import io
 import json
 import re
 import shutil
@@ -11,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from core import gallery, scaffold, tasks
 
@@ -241,3 +243,13 @@ def test_levels_that_players_sent_in_are_counted(repo):
         page = gallery.Gallery().html()
         assert ("by 2 players" in page) == (maker == "bob"), "one maker alone is not a crowd"
     assert "3 more levels by 2 players" in page
+
+
+def test_the_first_screen_gets_small_pictures(repo, ask):
+    big = io.BytesIO()
+    Image.effect_noise((1600, 1000), 60).convert("RGB").save(big, "JPEG")
+    (repo.environment.parent / "poster.jpg").write_bytes(big.getvalue())
+    ask("GET", "/")
+    with Image.open(io.BytesIO(gallery.thumb(gallery.Gallery().games[COUNTER]))) as small:
+        assert small.size == (gallery.THUMB_WIDTH, gallery.THUMB_WIDTH * 5 // 8)
+    assert ask("GET", f"/thumb/{COUNTER}")[2].getheader("Content-Type") == "image/jpeg"
