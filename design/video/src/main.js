@@ -1,4 +1,5 @@
 import { loadEnv } from "./lib/assets.js";
+import { createPost } from "./lib/post.js";
 import { DURATION, FPS, HEIGHT, SCENES, WIDTH } from "./timeline.js";
 import finale from "./scenes/finale.js";
 import holes from "./scenes/holes.js";
@@ -8,17 +9,26 @@ import multiview from "./scenes/multiview.js";
 import play from "./scenes/play.js";
 
 const scenes = Object.fromEntries([hook, play, multiview, multiplayer, holes, finale].map((s) => [s.id, s]));
-const canvas = document.querySelector("canvas");
-canvas.width = WIDTH;
-canvas.height = HEIGHT;
-const ctx = canvas.getContext("2d");
+const screen = document.querySelector("canvas");
+const stage = document.createElement("canvas");
+screen.width = stage.width = WIDTH;
+screen.height = stage.height = HEIGHT;
+const ctx = stage.getContext("2d");
+// A scene may export `hits`, a list of `[seconds, power]` that shake and glow, and `calm`, a list of `[from, to]`
+// in which the beat leaves the picture still. Both count from the start of the scene.
+const finish = createPost(screen, {
+  hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
+  calm: SCENES.flatMap(({ id, start }) => (scenes[id].calm ?? []).map(([from, to]) => [start + from, start + to])),
+});
+const raw = new URLSearchParams(location.search).has("raw");
 let env;
 
 function renderAt(time) {
   const now = Math.min(Math.max(time, 0), DURATION - 1e-6);
   const slot = SCENES.findLast((s) => now >= s.start - 1e-9);
   ctx.reset();
-  scenes[slot.id].draw(ctx, now - slot.start, { ...env, duration: slot.duration });
+  scenes[slot.id].draw(ctx, Math.max(0, now - slot.start), { ...env, duration: slot.duration });
+  if (!raw) finish(stage, now);
 }
 
 window.ready = (async () => {
@@ -31,7 +41,7 @@ window.ready = (async () => {
 /** Used by render.mjs. Returns one frame as an image data URL. */
 window.frameAt = (time, type = "image/png") => {
   renderAt(time);
-  return canvas.toDataURL(type, 0.97);
+  return (raw ? stage : screen).toDataURL(type, 0.97);
 };
 
 const scrub = document.querySelector("input");
