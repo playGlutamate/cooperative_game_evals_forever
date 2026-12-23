@@ -1,0 +1,92 @@
+{
+  "schema": "cge-rollout/1",
+  "run_id": "20261223T074158Z-patch_turbosmak_no_emulator-claude-opus-5-6",
+  "task": "playglutamate/dendrology_battle/patch_turbosmak_no_emulator",
+  "task_version": "1.0.0",
+  "task_hash": "sha256:01a4972cda11d01360b99f74db16e1b256de379d5c52b014f04cdc691cf9592a",
+  "environment_version": "1.0.0",
+  "model": "claude-opus-5-6",
+  "effort": "high",
+  "started_at": "2026-12-23T07:41:58+00:00",
+  "duration_sec": 3656.2,
+  "status": "timeout",
+  "verdict": {
+    "schema": "cge-verdict/1",
+    "passed": true,
+    "reward": 1.0,
+    "summary": "6 of 6 parts of the change work",
+    "checks": [
+      {
+        "name": "name_in_menu",
+        "passed": true,
+        "detail": "13 battles"
+      },
+      {
+        "name": "name_in_message",
+        "passed": true,
+        "detail": "17 battles"
+      },
+      {
+        "name": "ko_first_turn",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "ko_later",
+        "passed": true,
+        "detail": "5 battles"
+      },
+      {
+        "name": "ko_rooted",
+        "passed": true,
+        "detail": "6 battles"
+      },
+      {
+        "name": "ko_weakened",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "pine_falls_first",
+        "passed": true,
+        "detail": "2 battles"
+      },
+      {
+        "name": "other_moves_unchanged",
+        "passed": true,
+        "detail": "7 battles"
+      },
+      {
+        "name": "ginkgo_unchanged",
+        "passed": true,
+        "detail": "4 battles"
+      },
+      {
+        "name": "sound_unchanged",
+        "passed": true,
+        "detail": "13 battles"
+      }
+    ],
+    "metrics": {},
+    "winner": null
+  },
+  "agents": [
+    {
+      "turns": 0,
+      "tool_calls": 37,
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  ],
+  "final_messages": [
+    "When the Ginkgo fells the pine first, the move is never used and the battle is lost, the same as in the original. The comparison of battles without the move is still running."
+  ],
+  "has_replay": true,
+  "regraded_from": null,
+  "players": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "high"
+    }
+  ]
+}

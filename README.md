@@ -82,13 +82,14 @@ Only the built ROM is here, not its source.
 | `play_with_state` | Won in 14 turns | Lost in 10 turns |
 | `play_from_images` | Won in 13 turns | Lost in 9 turns |
 | `patch_turbosmak` | Passed, 10 of 10 checks, 8 min | Passed, 10 of 10 checks, 23 min |
-| `patch_turbosmak_no_emulator` | Running | Passed, 10 of 10 checks, 35 min. It wrote its own emulator |
+| `patch_turbosmak_no_emulator` | Passed, 10 of 10 checks, at the 60 min limit | Passed, 10 of 10 checks, 35 min |
 | `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
 | `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
 | `extract_sprites` | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
 | `head_to_head` | Won both matches | Lost both matches |
 
-For the sound and the first picture, both models wrote their own Game Boy Advance emulator in Python and ran the ROM in it.
+For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
+and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
 
 ## Reading these results
 
