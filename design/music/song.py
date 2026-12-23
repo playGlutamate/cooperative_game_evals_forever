@@ -119,11 +119,14 @@ def fill(tr: Tracks, bar: float, steps: list[float], gain: float = 0.5) -> None:
         tr.put("snare", snare(0.14, seed=20 + i), bar, step, gain * (0.6 + 0.4 * (i + 1) / len(steps)))
 
 
-def tag(tr: Tracks, bar: float) -> None:
-    """Passed: half a bar, one warm chord, and the tune climbs home."""
+def tag(tr: Tracks, bar: float, *, early: int = 0) -> None:
+    """Passed: half a bar, one warm chord, and the tune climbs home. `early` sixteenths of lean-in."""
+    chord = bar - early / 16
     groove(tr, bar, steps=8, power=0.95, busy=True)
-    comp(tr, bar, "Ab69", [(0, 5), (6, 2)], 1.1)
-    walk(tr, bar, [(0, 32, 3), (3, 44, 1), (6, 39, 2)])
+    comp(tr, chord, "Ab69", [(0, 5 + early)], 1.1)
+    comp(tr, bar, "Ab69", [(6, 2)], 0.9)
+    walk(tr, chord, [(0, 32, 3 + early)])
+    walk(tr, bar, [(3, 44, 1), (6, 39, 2)])
     tune(tr, bar, TAG, sparkle=1)
 
 
@@ -145,8 +148,8 @@ def hook(tr: Tracks, bar: float) -> None:
         tr.put("wood", wood(620), bar + 2, beat * 4, 0.35)
 
 
-LOSES, THINKS, RAMPS = 14, 18, 28
-"""Sixteenths into `play` at which the player loses, thinks again, and starts the winning run."""
+LOSES, THINKS, RAMPS, WINS = 13, 17, 28, 31
+"""Sixteenths into `play` at which the player loses, thinks again, starts the winning run and wins."""
 
 
 def play(tr: Tracks, bar: float) -> None:
@@ -154,7 +157,7 @@ def play(tr: Tracks, bar: float) -> None:
     groove(tr, bar, steps=LOSES, busy=True)
     for i, chord in enumerate(LOOP[:2]):
         comp(tr, bar + i / 2, chord, [(0, 3), (3, 2), (6, 2)])
-    walk(tr, bar, BASSLINE[:6])
+    walk(tr, bar, BASSLINE[:5])
     tune(tr, bar, THEME[:7], sparkle=1)
 
     think = RAMPS - THINKS
@@ -168,11 +171,12 @@ def play(tr: Tracks, bar: float) -> None:
     )
     for step in range(0, think, 2):
         tr.put("wood", wood(1000 if step % 4 else 760), bar, THINKS + step, 0.35)
-    comp(tr, bar, "Eb9", [(RAMPS, 1), (RAMPS + 1, 1), (RAMPS + 2, 1), (RAMPS + 3, 1)])
-    walk(tr, bar, [(RAMPS, 39, 2), (RAMPS + 2, 43, 1), (RAMPS + 3, 31, 1)])
-    tr.kick(bar, [RAMPS, RAMPS + 2], 0.9)
-    fill(tr, bar, [RAMPS + 1, RAMPS + 2, RAMPS + 3], 0.55)
-    tag(tr, bar + 2)
+    comp(tr, bar, "Eb9", [(RAMPS, 1), (RAMPS + 1, 1), (RAMPS + 2, 1)])
+    walk(tr, bar, [(RAMPS, 39, 1), (RAMPS + 1, 43, 1), (RAMPS + 2, 31, 1)])
+    tr.kick(bar, [RAMPS], 0.9)
+    fill(tr, bar, [RAMPS + 1, RAMPS + 2], 0.55)
+    # The win comes a sixteenth before the bar, so the band leans into it too.
+    tag(tr, bar + 2, early=32 - WINS)
 
 
 def multiview(tr: Tracks, bar: float) -> None:
@@ -305,14 +309,26 @@ ROOM = {
 ECHO = {"mallet": 0.3, "arp": 0.4, "bell": 0.4, "chip": 0.5, "wood": 0.2}
 DRUMS = {"kick", "snare", "hats"}
 VINYL = 0.05
-RIDE_DB = {0: -1, 1: -0.5, 2: 0, 2.5: 0.5, 4.5: 0.5, 5: 0, 7.5: 1.5, 10.5: 0, 13: 0.8, 15: 0.5}
+RIDE_DB = {
+    0: -1,
+    1: -0.5,
+    2: 0,
+    2.5: 0.5,
+    2.5 + THINKS / 16: -4,
+    2.5 + RAMPS / 16: 0.5,
+    5: 0,
+    7.5: 1.5,
+    10.5: 0,
+    13: 0.8,
+    15: 0.5,
+}
 """Fader moves, from the bar given. The lifts at bars 2.5 and 13 come from the arrangement first."""
 MUFFLE = ((0, 1.5, 2600, 9000), (3.75, 4.5, 1500, 6000), (10.5, 11.5, 2600, 7000))
 """(from bar, to bar, from Hz, to Hz): the whole band heard through a door that opens."""
 SILENCES = (
     (2.5 * BAR - STEP, 2.5 * BAR),
     (2.5 * BAR + LOSES * STEP, 2.5 * BAR + THINKS * STEP),
-    (18.73, 10.5 * BAR),
+    (18.727, 10.5 * BAR),
     (22.16, 11.5 * BAR + 13.5 * STEP),
     (13 * BAR - STEP, 13 * BAR),
 )
