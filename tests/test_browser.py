@@ -28,6 +28,7 @@ MOVES = {
     "neapholm": ("/api/order", {"name": "sleep"}),
     "perihelion": ("/api/step", {"name": "launch", "args": {"angle": 0, "power": 50}}),
     "wickerwood": ("/api/pick", {"number": 1}),
+    "deeproot": ("/api/step", {"name": "wait"}),
 }
 
 
@@ -61,6 +62,11 @@ def test_a_page_invites_to_a_place_that_exists(site, game: BrowserGame):
     file, _, place = game.add.partition("#")
     headings = re.findall(r"^#+ (.+)$", (REPO / file).read_text("utf-8"), re.MULTILINE)
     assert not place or place in {re.sub(r"[^\w -]", "", h).lower().replace(" ", "-") for h in headings}
+
+
+def test_a_page_with_a_strict_policy_may_load_our_scripts(site):
+    page = (site[0] / "deeproot" / "game.html").read_text("utf-8")
+    assert "script-src 'self' 'unsafe-inline'; worker-src 'self'" in page and "connect-src 'self'" in page
 
 
 def test_a_pack_holds_only_what_the_game_reads(site):
