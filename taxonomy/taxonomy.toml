@@ -80,6 +80,10 @@ description = "Infer something that cannot be observed directly from measurement
 title = "Simulation from written rules"
 description = "Follow a written description of a system step by step and say what it does, without running it."
 
+[capabilities.teamwork_with_strangers]
+title = "Teamwork with strangers"
+description = "Help a partner met for the first time, by finding out what it does and doing what is missing."
+
 [capabilities.tool_assisted_speedrunning]
 title = "Tool-assisted speedrunning"
 description = "Win a game in the least time by choosing the input of every frame, with as many tries as needed."

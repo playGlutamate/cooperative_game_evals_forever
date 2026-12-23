@@ -463,6 +463,30 @@ def halfway_bot(folder: Path) -> Image.Image:
     return Image.open(shoot(wood_page(last), folder / "last.png", size=(1160, 725)))
 
 
+def help_a_stranger(folder: Path) -> Image.Image:
+    """The reference partner strikes while the open stranger that always holds has its hands on the root."""
+    task = ROOT / "derived_tasks" / "help_a_stranger" / "task"
+    strangers = module(task / "shared", "strangers")
+    bot = module(task / "solution" / "bot", "bot").Bot()
+    game, stranger = strangers.begin(1), strangers.Holder(1)
+    film = module(ROOT / "environment", "deeproot.film").Recorder(game)
+    at = 0
+    while not strangers.over(game):
+        acts = bot.act(game.observe(0)), stranger.act(game.observe(1))
+        for player, act in enumerate(acts):
+            game.step(act["name"], act.get("args"), player)
+        film.frame()
+        if acts[0]["name"] == "attack" and acts[1]["name"] == "hold" and game.boss and not at:
+            at = game.step_count
+    script = f"""(() => {{
+      deeproot.timeline.together = () => true;
+      deeproot.seek(deeproot.timeline.second({at}));
+      deeproot.draw(1);
+    }})()"""
+    page = film_page(film.film())
+    return Image.open(shoot(page, folder / "fight.png", "still&sharp&motion&bare", script))
+
+
 def teach_a_worm(folder: Path) -> Image.Image:
     """The reference solution on its way to a bite, in the first open life in which no joint is limp."""
     task = ROOT / "derived_tasks" / "teach_a_worm"
@@ -501,8 +525,8 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
-TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, teach_a_worm, where_was_this, what_went_wrong,
-         draw_the_world,
+TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, help_a_stranger, teach_a_worm, where_was_this,
+         what_went_wrong, draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
          extract_first_frame, extract_sprites, extract_audio,
          through_the_wood, best_line, two_walkers, halfway_bot, build_the_walker]  # fmt: skip
