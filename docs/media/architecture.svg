@@ -14,7 +14,7 @@
 <path d="M728 236H912" stroke="#3b568f" stroke-width="2"/>
 <text x="728" y="264" font-size="16" fill="#8fb4e8">replay, gallery, card</text>
 <text x="728" y="289" font-size="16" fill="#8fb4e8">catalog, chart</text>
-<text x="728" y="314" font-size="16" fill="#8fb4e8">validate checks it all</text>
+<text x="728" y="314" font-size="16" fill="#8fb4e8">validate</text>
 <path d="M276 99H290V294H276M276 191H290" stroke="#ffc861" stroke-width="3" fill="none"/>
 <path d="M290 121H355" stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)"/>
 <text x="322" y="111" font-size="15" fill="#ffe3a6" text-anchor="middle">tools</text>
