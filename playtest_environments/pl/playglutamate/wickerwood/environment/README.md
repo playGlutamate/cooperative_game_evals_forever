@@ -38,7 +38,7 @@ keys: 1 to 9 pick a card and then a foe, E ends the turn. All pictures are drawn
 libraries or image files, and are Apache-2.0 like the rest.
 
 The page gets `view()` from `web/view.py`, which names every field it lets through. The seed and the order of the cards
-never leave the server; the seed is printed in the terminal. A test swaps the hidden cards in thousands of positions, and
+never leave the server; the seed is printed in the terminal. A test swaps the hidden cards in hundreds of positions, and
 the view must stay the same to the byte.
 
 ## From Python
