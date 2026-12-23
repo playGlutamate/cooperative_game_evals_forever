@@ -93,6 +93,32 @@ function message(ctx, t, { from, to, text }, options) {
   ctx.restore();
 }
 
+function scene(ctx, t, env) {
+  if (t > ENTER) {
+    const middle = (left) => left + WIDTH / 2;
+    const y = TOP + HEIGHT;
+    fade(ctx, out(ramp(t, ENTER, ENTER + 0.35)), (all) => {
+      side(all, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku });
+      lookHere(all, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.35, RESULT), { color: COLOR.fail, radius: 76 });
+      stamp(all, t - RESULT, { x: middle(SIDES.haiku), y, passed: false, note: "2 of 3 sheep" });
+      // Everything but Haiku's board steps back for the apology.
+      fade(all, 1 - 0.5 * inOut(ramp(t, SORRY - 0.12, SORRY + 0.2)), (rest) => {
+        side(rest, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus });
+        say(rest, 9, ["Moves left"], { y: 470, size: 44, color: COLOR.quiet });
+        say(rest, 9, [String(18 - moveAt(t, MOVE_TIMES).n)], { y: 640, size: 190 });
+        lookHere(rest, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.45), { color: COLOR.win, radius: 76 });
+        stamp(rest, t - RESULT, { x: middle(SIDES.opus), y, passed: true, note: "3 of 3 sheep" });
+      });
+    });
+
+    message(ctx, t, CHECKED, { x: 744, width: 1080, label: "Opus 5.6, agent P2 to its team" });
+    message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team" });
+    say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right" });
+    say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 36, align: "right", color: COLOR.quiet, stagger: 0.03 });
+  }
+  chapter(ctx, t, 3, "Multi-agent coordination");
+}
+
 export default {
   id: "multiplayer",
   async load(env) {
@@ -103,28 +129,7 @@ export default {
   },
   draw(ctx, t, env) {
     backdrop(ctx, START + t);
-    if (t > ENTER) {
-      const middle = (left) => left + WIDTH / 2;
-      const y = TOP + HEIGHT;
-      fade(ctx, out(ramp(t, ENTER, ENTER + 0.35)), (all) => {
-        side(all, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku });
-        lookHere(all, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.35, RESULT), { color: COLOR.fail, radius: 76 });
-        stamp(all, t - RESULT, { x: middle(SIDES.haiku), y, passed: false, note: "2 of 3 sheep" });
-        // Everything but Haiku's board steps back for the apology.
-        fade(all, 1 - 0.5 * inOut(ramp(t, SORRY - 0.12, SORRY + 0.2)), (rest) => {
-          side(rest, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus });
-          say(rest, 9, ["Moves left"], { y: 470, size: 44, color: COLOR.quiet });
-          say(rest, 9, [String(18 - moveAt(t, MOVE_TIMES).n)], { y: 640, size: 190 });
-          lookHere(rest, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.45), { color: COLOR.win, radius: 76 });
-          stamp(rest, t - RESULT, { x: middle(SIDES.opus), y, passed: true, note: "3 of 3 sheep" });
-        });
-      });
-
-      message(ctx, t, CHECKED, { x: 744, width: 1080, label: "Opus 5.6, agent P2 to its team" });
-      message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team" });
-      say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right" });
-      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 36, align: "right", color: COLOR.quiet, stagger: 0.03 });
-    }
-    chapter(ctx, t, 3, "Multi-agent coordination");
+    // The next scene opens on an empty page, so this one leaves before the cut.
+    fade(ctx, 1 - ramp(t, env.duration - 0.15, env.duration - 0.02), (page) => scene(page, t, env));
   },
 };

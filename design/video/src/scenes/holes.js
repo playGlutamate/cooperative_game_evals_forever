@@ -118,6 +118,22 @@ function editor(ctx, t) {
   });
 }
 
+function scene(ctx, t, env) {
+  if (t > CODE) {
+    fade(ctx, out(ramp(t, PLAY, PLAY + 0.4)), (layer) => board(layer, t, env));
+    fade(ctx, out(ramp(t, CODE, CODE + 0.35)), (layer) => editor(layer, t));
+    say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 252, size: 44, align: "left" });
+    say(ctx, t - RULE, ["New mechanic: a hole subtracts", "its number from the sheep"], { x: 96, y: 654, size: 54, align: "left" });
+    const before = run.steps[MOVE - 2].state;
+    const sum = `Sheep ${before.sheep[0][2]} - hole ${before.holes[0][2]} `;
+    const line = { y: 812, size: 60, align: "left" };
+    say(ctx, t - DROP - 0.1, [sum.trim()], { x: 96, ...line });
+    say(ctx, t - RISE + 0.1, [`= *sheep ${run.steps[MOVE - 1].state.sheep[0][2]}*`], { x: 96 + measure(ctx, sum, line.size), ...line });
+    stamp(ctx, t - VERDICT, { x: 96 + (measure(ctx, PASS, 46) + 150) / 2, y: 916, passed: true, note: PASS });
+  }
+  chapter(ctx, t, 4, "Implement new game mechanic");
+}
+
 export default {
   id: "holes",
   async load(env) {
@@ -135,18 +151,7 @@ export default {
   },
   draw(ctx, t, env) {
     backdrop(ctx, START + t);
-    if (t > CODE) {
-      fade(ctx, out(ramp(t, PLAY, PLAY + 0.4)), (layer) => board(layer, t, env));
-      fade(ctx, out(ramp(t, CODE, CODE + 0.35)), (layer) => editor(layer, t));
-      say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 252, size: 44, align: "left" });
-      say(ctx, t - RULE, ["New mechanic: a hole subtracts", "its number from the sheep"], { x: 96, y: 654, size: 54, align: "left" });
-      const before = run.steps[MOVE - 2].state;
-      const sum = `Sheep ${before.sheep[0][2]} - hole ${before.holes[0][2]} `;
-      const line = { y: 812, size: 60, align: "left" };
-      say(ctx, t - DROP - 0.1, [sum.trim()], { x: 96, ...line });
-      say(ctx, t - RISE + 0.1, [`= *sheep ${run.steps[MOVE - 1].state.sheep[0][2]}*`], { x: 96 + measure(ctx, sum, line.size), ...line });
-      stamp(ctx, t - VERDICT, { x: 96 + (measure(ctx, PASS, 46) + 150) / 2, y: 916, passed: true, note: PASS });
-    }
-    chapter(ctx, t, 4, "Implement new game mechanic");
+    // The next scene opens on an empty page, so this one leaves before the cut.
+    fade(ctx, 1 - ramp(t, env.duration - 0.15, env.duration - 0.02), (page) => scene(page, t, env));
   },
 };
