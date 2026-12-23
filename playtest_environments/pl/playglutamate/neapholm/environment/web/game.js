@@ -115,19 +115,22 @@ function draw(time) {
   }
   ctx.globalCompositeOperation = "source-over";
   if (busy) return;
-  // The hint names what is in danger, and then, if it can, the tiles where the water comes in.
-  const [danger, holes] = view.next.split(" comes in at ");
-  const meant = holes ? holes.match(/[A-I]\d/g) : danger.match(/(?<= at )[A-I]\d/g)?.slice(0, 1);
-  if (meant && !chosen && peek === null) for (const name of meant) mark(name, null, "#ff8a66");
+  const danger = view.next.match(/ at ([A-I]\d)/);
+  const meant = holes().length ? holes() : danger ? [danger[1]] : [];
+  if (!chosen && peek === null) for (const name of meant) mark(name, null, "#ff8a66");
   if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
   if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
   if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
 }
 
+// The hint names what is in danger, and then, if it can, the tiles where the water comes in.
+const holes = () => view.next.split(" comes in at ")[1]?.match(/[A-I]\d/g) ?? [];
+
 function tileAt(clientX, clientY) {
   const x = (clientX - fit.x) / fit.scale, y = (clientY - fit.y) / fit.scale;
-  // Tiles further south are in front, so ask them first.
-  for (const name of Object.keys(scene.tops).reverse()) {
+  // Tiles further south are in front, so ask them first. A tall dyke may hide a hole, but not its outline.
+  const outlined = chosen ? [] : holes();
+  for (const name of [...outlined, ...Object.keys(scene.tops).reverse()]) {
     const [cx, cy] = scene.tops[name];
     const dx = Math.abs(x - cx) / SIZE, dy = Math.abs(y - cy) / (SIZE * SQUASH);
     if (dx <= Math.sqrt(3) / 2 && dy <= 1 - dx / Math.sqrt(3)) return name;
