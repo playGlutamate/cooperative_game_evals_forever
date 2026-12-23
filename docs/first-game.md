@@ -7,6 +7,9 @@ attempt and nobody can fake. It is eleven files, most of them short, and all of 
 
 *Ice Fox, the game on this page, won in the fewest moves possible.*
 
+In a hurry? [Your first task](first-task.md) starts from a generated game. This page builds one by hand, to show how every
+file works.
+
 You need [uv](https://docs.astral.sh/uv/), and Docker from step 7. Nothing here costs money, except step 8, which is optional
 and runs a model on your own account.
 
@@ -637,28 +640,14 @@ Two `ok` lines, and it is a real task: it can be won, and doing nothing does not
 
 ## 8. Get your note
 
-This is what you came for: somebody who has never seen your game plays it and tells you what it was like. It is optional,
-and a pull request does not need it.
-
-**It runs a model on your own account and uses your plan or credits.** You need Docker and a logged-in
-[Claude Code](https://code.claude.com).
+This is what you came for: an agent that has never seen your game plays it and tells you what it was like. It is optional,
+**runs on your own account and uses your plan or credits**:
 
 ```bash
 uv run python -m core.cli run ada/ice_fox/find_the_den --model claude-haiku-5-5
 ```
 
-When the agent is done, this prints whether it won and, on the last line, a folder in `runs/`. Open that folder:
-
-```bash
-uv run python -m core.cli replay <the folder it printed>
-```
-
-You can watch every move, and the note is on the same page. [What agents said](playtest-notes.md) has notes about other
-games. Read yours like one from any playtester: where the agent was confused matters more than whether it won, and it can
-be wrong about your game.
-
-Nothing is published unless you do it. To share an attempt, add `--post` to the `run` command and read
-[Rollouts](rollouts.md) first.
+[Your first task](first-task.md#8-get-your-note) says what you need for it, and how to watch the attempt and read the note.
 
 ## 9. Make it yours
 
