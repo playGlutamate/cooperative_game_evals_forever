@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from core import chart, replay, rollouts
@@ -47,15 +47,22 @@ def cmd_probe(args: argparse.Namespace) -> bool:
 
 
 def cmd_check(args: argparse.Namespace) -> bool:
+    def one(task: Task) -> list[Check]:
+        name = task.path.name
+        try:
+            solved, empty = check(task)
+        except (InfraError, OSError, ValueError, KeyError, TypeError) as error:
+            return [Check(f"{name}: can be checked", passed=False, detail=f"{type(error).__name__}: {error}")]
+        return [
+            Check(f"{name}: reference solution passes", solved.passed, solved.summary),
+            Check(f"{name}: empty attempt fails", not empty.passed, empty.summary),
+        ]
+
     ok = True
-    for task in _select(args.task):
-        solved, empty = check(task)
-        ok &= _report(
-            [
-                Check(f"{task.path.name}: reference solution passes", solved.passed, solved.summary),
-                Check(f"{task.path.name}: empty attempt fails", not empty.passed, empty.summary),
-            ]
-        )
+    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
+        for done in as_completed([pool.submit(one, task) for task in _select(args.task)]):
+            ok &= _report(done.result())
+            sys.stdout.flush()
     return ok
 
 
@@ -120,6 +127,7 @@ def main() -> int:
         "check", help="the reference solution must pass and doing nothing must fail"
     )
     checking.add_argument("task", help="a task, a benchmark or `all`")
+    checking.add_argument("--parallel", type=int, default=1, help="tasks at the same time; each uses one CPU")
     checking.set_defaults(run=cmd_check)
 
     run = commands.add_parser("run", help="have a model attempt a task")

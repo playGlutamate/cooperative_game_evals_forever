@@ -1,0 +1,33 @@
+from argparse import Namespace
+
+import pytest
+
+from core import cli
+from core.containers import InfraError
+from interfaces import Verdict
+
+PASSED = Verdict(passed=True, reward=1.0, summary="counted to three")
+FAILED = Verdict(passed=False, reward=0.0, summary="counted to zero")
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+def test_a_task_that_cannot_be_checked_does_not_hide_the_others(repo, monkeypatch, capsys, parallel):
+    def check(task):
+        if task.path.name == "count_together":
+            raise InfraError("docker build failed")
+        return PASSED, FAILED
+
+    monkeypatch.setattr(cli, "check", check)
+    assert not cli.cmd_check(Namespace(task="all", parallel=parallel))
+    lines = capsys.readouterr().out.splitlines()
+    assert "FAIL count_together: can be checked InfraError: docker build failed" in lines
+    assert "ok   count_up: reference solution passes counted to three" in lines
+    assert "ok   count_up: empty attempt fails counted to zero" in lines
+
+
+@pytest.mark.parametrize(
+    ("solved", "empty", "fine"), [(PASSED, FAILED, True), (FAILED, FAILED, False), (PASSED, PASSED, False)]
+)
+def test_the_reference_must_pass_and_doing_nothing_must_fail(repo, monkeypatch, solved, empty, fine):
+    monkeypatch.setattr(cli, "check", lambda task: (solved, empty))
+    assert cli.cmd_check(Namespace(task="count_up", parallel=1)) is fine
