@@ -60,7 +60,13 @@ def _who(record: RolloutRecord) -> str:
     return model if harness == CLAUDE_HARNESS else f"{model} ({harness})"
 
 
-def facts(task: Task, catalog: Catalog) -> Facts:
+def starters() -> frozenset[str]:
+    """The ids of the good first tasks. Reading them takes a while, so do it once for a whole list."""
+    return frozenset(task.id for task in benchmark_tasks(STARTER))
+
+
+def facts(task: Task, catalog: Catalog, first: frozenset[str] | None = None) -> Facts:
+    """`first` is what `starters()` gives, for whoever asks about several tasks."""
     posted = [r for r in catalog.rollouts if r.record.task == task.id]
     now = [r.record for r in posted if r.current]
     needs: list[str] = []
@@ -86,7 +92,7 @@ def facts(task: Task, catalog: Catalog) -> Facts:
         players=task.players,
         needs=tuple(needs),
         tried=tried,
-        starter=task.id in {t.id for t in benchmark_tasks(STARTER)},
+        starter=task.id in (starters() if first is None else first),
     )
 
 
@@ -108,14 +114,14 @@ def _chosen(catalog: Catalog, name: str | None) -> list[Task]:
 def describe(catalog: Catalog, name: str | None = None) -> str:
     chosen = _chosen(catalog, name)
     shared = Counter(t.path.name for t in catalog.tasks)
-    lines = [HEAD]
+    lines, first_tasks = [HEAD], starters()
     for environment in catalog.environments:
         mine = [t for t in chosen if t.environment_dir == environment.path]
         if not mine:
             continue
         lines += ["", f"{environment.title}: {environment.description}"]
         for task in mine:
-            known = facts(task, catalog)
+            known = facts(task, catalog, first_tasks)
             label = task.path.name if shared[task.path.name] == 1 else task.id
             first = "  [good first task]" if known.starter else ""
             lines += ["", f"  {label}{first}", f"    {task.title}"]

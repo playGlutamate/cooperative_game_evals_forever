@@ -153,9 +153,12 @@ def all_tasks() -> list[Task]:
     ]
 
 
-def find_task(name: str) -> Task:
-    """Accepts a full id, any unique ending of one such as `basic_play_test`, or a game with only one task."""
-    found = all_tasks()
+def find_task(name: str, among: Sequence[Task] | None = None) -> Task:
+    """Accepts a full id, any unique ending of one such as `basic_play_test`, or a game with only one task.
+
+    `among` saves reading all tasks again, for whoever looks for several.
+    """
+    found = all_tasks() if among is None else among
     matches = [t for t in found if t.id == name or t.id.endswith("/" + name)]
     if not matches and any(p.parent.name == name for p in ENVIRONMENTS.glob("*/*/*/environment")):
         matches = [t for t in found if t.environment_dir.parent.name == name]
@@ -173,4 +176,5 @@ def find_task(name: str) -> Task:
 
 def benchmark_tasks(name: str) -> list[Task]:
     data = _read_toml(REPO / "benchmarks" / f"{name}.toml")
-    return [find_task(entry) for entry in data["tasks"]]
+    found = all_tasks()
+    return [find_task(entry, found) for entry in data["tasks"]]
