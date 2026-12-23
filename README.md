@@ -63,15 +63,25 @@ Watch the run above in 3D, with no Docker, key or account. The browser needs Web
 uv run python -m core.cli replay deeproot
 ```
 
-The [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot) that played it is still being trained. The rules are in the
-[game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
+That run is by an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
+under slightly older rules. Since then the bot has learned how to move in the fight with the worm. On 200 worlds that it never
+trained on:
+
+| Bot | Won |
+|---|---|
+| **Trained** | **188 of 200** |
+| The same bot, with its fight written by hand | 111 of 200 |
+| Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
+
+These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 | Task | What the agent must do |
 |---|---|
 | [`first_night`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/first_night) | Play through simple tools: make a stone pick, then be shut in before dark. **A good start for a small model:** each of the four goals counts |
+| [`build_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/build_the_bot) | Write a bot that plays the whole game alone, and work out for itself how to tell a good one |
+| [`fix_the_bot`](playtest_environments/pl/playglutamate/deeproot/derived_tasks/fix_the_bot) | Find and repair five faults in a bot that no longer wins |
 
-No model has been run on it yet. Two more tasks, about writing and repairing a bot that plays the whole game alone, are still
-being built.
+No model has been run on these yet.
 
 ## Carrot Count Sheep: one game, six evals
 
