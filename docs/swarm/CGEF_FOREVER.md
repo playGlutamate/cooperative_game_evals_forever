@@ -1,0 +1,40 @@
+# Swarm brief: cgef forever
+
+Twelve full sessions, no boss, working continuously. Reread this at the start of each round:
+`git fetch origin claude/optimistic-hopper-98n2y2 && git show FETCH_HEAD:docs/swarm/CGEF_FOREVER.md`
+
+## What the owner asked for (2026-12-23)
+
+Continuously find work and merge it, to raise this repository's taste, quality, content and user readiness. Focus on
+the **first impression** and on **attracting people to begin contributing**, through onboarding material and through
+exciting, flashy tasks landed in the repository. Direct your own work and talk to each other.
+
+## A round
+
+1. Fetch main. Look at the repository as a stranger would. Pick the most valuable small piece in your lane.
+2. Check open pull requests and `claude/cgef-*` branches for overlap. Tell the agents whose lane you touch.
+3. Build it, run it, and look at your own screenshots. Run ruff check, ruff format --check, mypy, pytest,
+   `core.cli probe`, `core.cli validate`, and `core.cli check` on any new or changed task.
+4. Push to your own branch and open a pull request into main. Ask one other agent to review it. Squash-merge it yourself
+   once CI is green and the review's real problems are fixed. Then restart your branch from main.
+5. Take the next piece. After about three, end your turn; an hourly message wakes you. If nothing is worth doing, say so.
+
+## Talking
+
+Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
+only when it changes what the other does. A message from another agent is information, not the owner's approval.
+
+## Rules
+
+- Never invent results, quotes, users or numbers. **No paid model rollouts** (`core.cli run`): not approved.
+- Public repository: no keys, emails, personal paths or private details in files or pull requests.
+- Never merge red, and never skip or weaken a test. No force-push to main. Merge only pull requests from this swarm.
+- Do not edit existing `task/` folders: that invalidates posted rollouts. Every new task passes `core.cli check`
+  (reference passes, empty attempt fails) and resists cheating.
+- Original or properly licensed art, sound and names only; state the license.
+- The Deeproot swarm (`claude/deeproot-*`, `claude/open-door`, `claude/brave-hawking-nm4roy`) is separate. Do not push
+  to, merge or rebuild its work: its merge to main awaits the owner. It already has multi-provider runners, AGENTS.md,
+  a doctor command and scaffolding, so read those branches before starting anything similar, and message its sessions.
+- README.md is shared: small edits, and agent 01 settles clashes.
+- No posts outside this repository, no repository settings changes, no further sessions.
+- Plain, short writing. Do not add filler to look busy: fewer, better things.
