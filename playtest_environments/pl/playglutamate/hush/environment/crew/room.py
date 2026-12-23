@@ -1,0 +1,330 @@
+"""One dive shared by two to four people. All plan at once, and the round runs when every station is ready.
+
+The room decides what each person may know. Only `view()` leaves it during a dive, and `view()` holds the
+screens of that person's own stations and nothing else about the cave.
+"""
+
+from __future__ import annotations
+
+import secrets
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+
+from hush.engine import DIRECTIONS, GEARS, PING_RADIUS, Dive, Gear, Outcome, Station, begin, load_level
+from hush.env import STATIONS, THE_CAVE, RefusedError, dive_to_json, order, read_course
+from hush.screens import bearing, felt, screen
+
+from interfaces.serialization import JsonObject
+
+MAX_PEOPLE = 8
+NAME_LIMIT = 16
+MESSAGE_LIMIT = 200
+CHAT_KEPT = 60
+AWAY_AFTER = 30.0  # seconds without a sign of life, after which others may take the stations
+
+
+class RoomError(ValueError):
+    """The request cannot be granted. The text is for the person who made it."""
+
+
+@dataclass(slots=True)
+class Person:
+    number: int
+    name: str
+    seen: float
+
+
+@dataclass(slots=True)
+class Plan:
+    """What the stations have set for the coming round. Sonar has nothing to set: a ping happens at once."""
+
+    decoy: str | None = None
+    gear: Gear = Gear.CRUISE
+    course: tuple[str, ...] = ()
+    ready: set[Station] = field(default_factory=set)
+
+
+class Room:
+    """Not safe for threads by itself: the server holds one lock around every call."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._level = load_level(THE_CAVE)
+        self._people: dict[str, Person] = {}
+        self._seats: dict[Station, str | None] = dict.fromkeys(STATIONS)
+        self._chat: list[JsonObject] = []
+        self._count = 0
+        self.version = 0
+        self._phase = "lobby"
+        self._clear()
+
+    def _clear(self) -> None:
+        self._dive: Dive = begin(self._level)
+        self._plan = Plan()
+        self._story: list[JsonObject] = [{"state": dive_to_json(self._level, self._dive), "said": []}]
+        self._said_from = len(self._chat)
+
+    # People
+
+    def join(self, name: object) -> str:
+        """The secret by which this person is known from now on."""
+        if not isinstance(name, str) or not name.strip():
+            raise RoomError("Please give a name.")
+        for token in [t for t in self._people if self._is_away(t) and t not in self._seats.values()]:
+            del self._people[token]
+        if len(self._people) >= MAX_PEOPLE:
+            raise RoomError("The submarine is full.")
+        self._count += 1
+        token = secrets.token_urlsafe(16)
+        self._people[token] = Person(self._count, " ".join(name.split())[:NAME_LIMIT], self._clock())
+        self._changed()
+        return token
+
+    def knows(self, token: object) -> bool:
+        return isinstance(token, str) and token in self._people
+
+    def touch(self, token: str) -> None:
+        was_away = self._is_away(token)
+        self._people[token].seen = self._clock()
+        if was_away:
+            self._changed()
+
+    def _is_away(self, token: str) -> bool:
+        return self._clock() - self._people[token].seen > AWAY_AFTER
+
+    def sit(self, token: str, station: object) -> None:
+        """Take a free station, or one whose holder is away. Again: give it back, but not in a dive."""
+        place = self._station(station)
+        holder = self._seats[place]
+        if holder == token:
+            if self._phase == "dive":
+                raise RoomError("You cannot leave your station during a dive.")
+            self._seats[place] = None
+        elif holder is None or self._is_away(holder):
+            self._seats[place] = token
+        else:
+            raise RoomError(f"{self._people[holder].name} is at that station.")
+        self._changed()
+
+    def start(self, token: str) -> None:
+        """Begin a dive, also after the last one."""
+        if self._phase == "dive":
+            raise RoomError("The dive has begun.")
+        if token not in self._seats.values():
+            raise RoomError("Take a station first.")
+        if empty := [s.value for s in STATIONS if self._seats[s] is None]:
+            names = ", ".join(empty)
+            raise RoomError(f"Nobody is at: {names}. One person can take several stations.")
+        self._phase = "dive"
+        self._clear()
+        self._changed()
+
+    def say(self, token: str, text: object) -> None:
+        if not isinstance(text, str) or not text.strip():
+            raise RoomError("There is nothing to say.")
+        person = self._people[token]
+        self._chat.append(
+            {"number": person.number, "name": person.name, "text": text.strip()[:MESSAGE_LIMIT]}
+        )
+        self._changed()
+
+    # Orders
+
+    def ping(self, token: str) -> None:
+        self._at(token, Station.SONAR)
+        if Station.SONAR in self._plan.ready:
+            raise RoomError("You are ready. Take that back first.")
+        try:
+            self._dive = order(self._level, self._dive, "ping")
+        except RefusedError as error:
+            raise RoomError(f"No: {error}.") from error
+        self._changed()
+
+    def plan(self, token: str, station: object, value: object) -> None:
+        """Set a decoy direction or None, a gear, or a course. Changing a plan takes back `ready`."""
+        place = self._station(station)
+        self._at(token, place)
+        match place:
+            case Station.SONAR:
+                raise RoomError("Sonar plans nothing. It listens, or pings.")
+            case Station.CHART:
+                if value is not None and (not isinstance(value, str) or value not in DIRECTIONS):
+                    raise RoomError("A decoy goes up, down, left or right.")
+                if value is not None and not self._dive.decoys:
+                    raise RoomError("There are no decoys left.")
+                self._plan.decoy = value
+            case Station.ENGINE:
+                self._set_gear(value)
+            case Station.HELM:
+                self._plan.course = self._course(value)
+        self._plan.ready.discard(place)
+        self._changed()
+
+    def _set_gear(self, value: object) -> None:
+        if not isinstance(value, str) or value not in tuple(Gear):
+            raise RoomError("The gears are silent, cruise and sprint.")
+        gear = Gear(value)
+        if GEARS[gear].battery > self._dive.battery:
+            raise RoomError(f"The battery is too low to {gear.value}.")
+        self._plan.gear = gear
+        if len(self._plan.course) > GEARS[gear].steps:
+            # The helm agreed to a longer course than this gear allows, so it has to look again.
+            self._plan.course = self._plan.course[: GEARS[gear].steps]
+            self._plan.ready.discard(Station.HELM)
+
+    def _course(self, value: object) -> tuple[str, ...]:
+        try:
+            course = read_course(value)
+        except RefusedError as error:
+            raise RoomError(f"No: {error}.") from error
+        if len(course) > GEARS[self._plan.gear].steps:
+            gear = self._plan.gear
+            raise RoomError(f"{gear.value.capitalize()} allows {GEARS[gear].steps} steps.")
+        return course
+
+    def ready(self, token: str, station: object, *, is_ready: bool) -> None:
+        """When the last station is ready, the round runs."""
+        place = self._station(station)
+        self._at(token, place)
+        if is_ready:
+            self._plan.ready.add(place)
+        else:
+            self._plan.ready.discard(place)
+        if len(self._plan.ready) == len(STATIONS):
+            self._run_round()
+        self._changed()
+
+    def _run_round(self) -> None:
+        plan = self._plan
+        dive = order(self._level, self._dive, "listen")
+        dive = order(self._level, dive, f"decoy_{plan.decoy}" if plan.decoy else "hold")
+        dive = order(self._level, dive, plan.gear.value)
+        self._dive = order(self._level, dive, "steer", {"course": list(plan.course)})
+        said = self._chat[self._said_from :]
+        self._story.append({"state": dive_to_json(self._level, self._dive), "said": said})
+        self._said_from = len(self._chat)
+        gear = plan.gear if GEARS[plan.gear].battery <= self._dive.battery else Gear.SILENT
+        self._plan = Plan(gear=gear)
+        if self._dive.outcome is not Outcome.PLAYING:
+            self._phase = "over"
+
+    # What people may see
+
+    def view(self, token: str) -> JsonObject:
+        mine = [s for s in STATIONS if self._seats[s] == token]
+        diving = self._phase == "dive"
+        view: JsonObject = {
+            "version": self.version,
+            "phase": self._phase,
+            "you": self._people[token].number,
+            "people": [
+                {"number": p.number, "name": p.name, "away": self._is_away(t)}
+                for t, p in self._people.items()
+            ],
+            "seats": {
+                s.value: None if holder is None else self._people[holder].number
+                for s, holder in self._seats.items()
+            },
+            "mine": [s.value for s in mine],
+            "chat": self._chat[-CHAT_KEPT:],
+        }
+        if diving:
+            view |= {
+                # The round is no secret: everybody aboard can count.
+                "round": len(self._story),
+                "ready": [s.value for s in STATIONS if s in self._plan.ready],
+                "felt": felt(self._dive),
+                "events": list(self._dive.events),
+                "screens": {s.value: self._screen(s) for s in mine},
+            }
+        if self._phase == "over":
+            view["outcome"] = self._dive.outcome.value
+        return view
+
+    def story(self) -> list[JsonObject]:
+        """Every state of the dive that has ended, and what was said before each. Never during a dive."""
+        if self._phase != "over":
+            raise RoomError("The dive is not over yet.")
+        return self._story
+
+    def _screen(self, station: Station) -> JsonObject:
+        """The same knowledge as `hush.screens`, in pieces that a page can draw."""
+        dive, plan = self._dive, self._plan
+        match station:
+            case Station.SONAR:
+                return self._sonar()
+            case Station.CHART:
+                return {
+                    "chart": list(self._level.chart),
+                    "divers": [list(c) for c in dive.divers],
+                    "lair": list(self._level.lair),
+                    "exit": list(self._level.exit),
+                    "decoys": dive.decoys,
+                    "decoy": plan.decoy,
+                }
+            case Station.ENGINE:
+                return {
+                    "air": dive.air,
+                    "battery": dive.battery,
+                    "hull": dive.hull,
+                    "gear": plan.gear.value,
+                    "gears": [
+                        {"name": g.value, "steps": s.steps, "loudness": s.loudness, "battery": s.battery}
+                        for g, s in GEARS.items()
+                    ],
+                    "sounds": [{"source": s.source, "loudness": s.loudness} for s in dive.sounds],
+                }
+            case Station.HELM:
+                x, y = dive.sub
+                return {
+                    "at": [x, y],
+                    "rock": [
+                        name for name, (i, j) in DIRECTIONS.items() if self._level.is_rock((x + i, y + j))
+                    ],
+                    "gear": plan.gear.value,
+                    "steps": GEARS[plan.gear].steps,
+                    "course": list(plan.course),
+                    "came": [list(c) for c in dive.sub_path],
+                }
+
+    def _sonar(self) -> JsonObject:
+        dive = self._dive
+        x, y = dive.sub
+        away = [dive.beast[0] - x, dive.beast[1] - y]
+        text = screen(self._level, without_echo(dive), Station.SONAR)
+        heard: JsonObject = {"text": text, "pinged": dive.pinged}
+        if dive.pinged:
+            reach = range(-PING_RADIUS, PING_RADIUS + 1)
+            rows = [
+                "".join("#" if self._level.is_rock((x + i, y + j)) else "." for i in reach) for j in reach
+            ]
+            return heard | {"hears": "clear", "beast": away, "mood": dive.mood.value, "echo": rows}
+        match dive.ran:
+            case Gear.SILENT:
+                return heard | {"hears": "clear", "beast": away, "mood": dive.mood.value}
+            case Gear.CRUISE:
+                return heard | {"hears": "noisy", "bearing": bearing(dive.sub, dive.beast)}
+            case Gear.SPRINT:
+                return heard | {"hears": "deaf"}
+
+    # Small things
+
+    def _station(self, value: object) -> Station:
+        if not isinstance(value, str) or value not in tuple(Station):
+            raise RoomError("There is no such station.")
+        return Station(value)
+
+    def _at(self, token: str, station: Station) -> None:
+        if self._phase != "dive":
+            raise RoomError("There is no dive now.")
+        if self._seats[station] != token:
+            raise RoomError("That is not your station.")
+
+    def _changed(self) -> None:
+        self.version += 1
+
+
+def without_echo(dive: Dive) -> Dive:
+    """The hydrophone's line alone: the echo is drawn, so its picture in letters is not needed."""
+    return replace(dive, pinged=False)

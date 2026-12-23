@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#040d14">
+    <title>HUSH, together</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="crew.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>HUSH</h1>
+        <p id="round"></p>
+        <button id="mute" type="button" aria-pressed="false">Mute</button>
+      </header>
+
+      <form id="join" hidden>
+        <p>One submarine. Everybody aboard sees something else. Talk.</p>
+        <label>Your name <input id="name" maxlength="16" autocomplete="nickname" required></label>
+        <label id="code-row">Code <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" required></label>
+        <button class="main" type="submit">Come aboard</button>
+      </form>
+
+      <section id="lobby" hidden>
+        <div id="invite">
+          <canvas id="qr" role="img" aria-label="A code to scan with a phone"></canvas>
+          <p>Scan to come aboard, or open<br><b id="link"></b></p>
+        </div>
+        <div>
+          <h2>Take your stations</h2>
+          <p class="quiet">All four must be taken. With fewer than four people, some take two.</p>
+          <div id="seats"></div>
+          <button id="start" class="main" type="button">Dive</button>
+          <details>
+            <summary>How it works</summary>
+            <ul>
+              <li>Pick up three divers, then leave by the way out, before 22 rounds of air are gone.</li>
+              <li>A beast sleeps in the middle. It is blind and hunts by sound. The second bite sinks you.</li>
+              <li>Nobody sees the whole picture. Say what you see and what you need.</li>
+              <li>Everybody plans at the same time. When all four stations are ready, the round runs.</li>
+              <li>The chart is old: some tunnels on it have collapsed. A ping shows the real rock, and the beast hears it.</li>
+              <li>A diver coming aboard is very loud. A decoy is just as loud, somewhere else.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <section id="dive" hidden>
+        <p id="news" role="status"></p>
+        <div id="crew"></div>
+        <div id="stations">
+          <article data-station="sonar">
+            <h2>Sonar</h2>
+            <canvas></canvas>
+            <p class="says"></p>
+            <div class="controls"><button id="ping" type="button">Ping</button></div>
+            <button class="ready main" type="button">Ready</button>
+          </article>
+          <article data-station="chart">
+            <h2>Chart</h2>
+            <canvas></canvas>
+            <p class="says"></p>
+            <div class="controls" id="decoys"></div>
+            <button class="ready main" type="button">Ready</button>
+          </article>
+          <article data-station="engine">
+            <h2>Engine</h2>
+            <div id="gauges"></div>
+            <p class="says"></p>
+            <div class="controls" id="gears"></div>
+            <button class="ready main" type="button">Ready</button>
+          </article>
+          <article data-station="helm">
+            <h2>Helm</h2>
+            <canvas></canvas>
+            <p class="says"></p>
+            <div class="controls" id="course"></div>
+            <button class="ready main" type="button">Ready</button>
+          </article>
+        </div>
+      </section>
+
+      <section id="over" hidden>
+        <p id="verdict"></p>
+        <canvas id="cave" role="img" aria-label="The dive, with everything visible"></canvas>
+        <p id="said"></p>
+        <div class="controls">
+          <button id="replay" type="button">Watch again</button>
+          <button id="again" class="main" type="button">Dive again</button>
+        </div>
+      </section>
+
+      <section id="talk" hidden>
+        <ol id="chat" aria-label="Messages"></ol>
+        <form id="say"><input id="text" maxlength="200" placeholder="Not in one room? Write here" autocomplete="off" aria-label="Message"><button type="submit">Send</button></form>
+      </section>
+      <p id="problem" role="alert"></p>
+    </main>
+  </body>
+</html>
