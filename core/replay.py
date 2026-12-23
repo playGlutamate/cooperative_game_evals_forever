@@ -230,7 +230,10 @@ def show_film(args: argparse.Namespace, player: Player, film: Path) -> bool:
         raise UsageError(f"{player.game} is shown in its own player, which works without --gif and --model")
     if film == player.first:
         print(f"{player.game}: {player.note}")
-    page = player.page(film)
+    return show_page(args, player.page(film))
+
+
+def show_page(args: argparse.Namespace, page: str) -> bool:
     if args.html:
         args.html.write_text(page, encoding="utf-8")
         print(f"wrote {args.html}")
@@ -246,6 +249,10 @@ def cmd_replay(args: argparse.Namespace) -> bool:
     frames = saved_frames(path)
     if record:
         print(f"{record.task} by {record.model}: {record.verdict.summary}")
+    player = players().get(replay.environment.rpartition("/")[2])
+    if player and player.from_replay and not args.gif:
+        who = f"{record.model}: {record.verdict.summary}" if record else ""
+        return show_page(args, player.replay_page(replay, who))
     if args.html:
         args.html.write_text(build_html(replay, record, frames), encoding="utf-8")
         print(f"wrote {args.html}")
