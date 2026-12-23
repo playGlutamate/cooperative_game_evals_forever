@@ -141,16 +141,12 @@ The reference solution must pass and an empty attempt must fail.
 
 ## After it is released
 
-Once a task has rollouts, two things are frozen, or old and new attempts stop being comparable:
-
-- **Everything in `task/`.** Each rollout stores a hash of that folder, and `validate` fails if it changes.
-- **Everything its Dockerfiles copy in from outside `task/`**, such as the game's code and levels. The hash does **not**
-  cover these files, so nothing warns you about most changes. Look before you edit an `environment/`:
+Once a task has rollouts, `validate` and the tests fail if anything in `task/` changes, or any file that the task copies from the
+game's `environment/`. Otherwise old and new attempts would not be comparable. To see what your tasks copy:
 
 ```bash
 grep -rhE "^COPY .*playtest_environments" playtest_environments/<shard>/<user>/<environment>/derived_tasks/*/task/*/Dockerfile
 ```
 
-So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies. If a
-frozen file has to change, raise the version of every task that uses it, remove their rollouts and run new ones. See
-[the life of a task](architecture.md#life-of-a-task-and-its-rollouts).
+So keep what you want to go on improving, such as the web page and its art, in a folder that no Dockerfile copies, such as
+`page/`. If a watched file has to change, see [rollouts](rollouts.md#when-you-change-a-game-that-has-rollouts).
