@@ -24,7 +24,7 @@ class Pick:
         if self.clip:
             return next(f for f in replay.clip_frames(saved[self.step]) if f.stem == self.clip).read_bytes()
         recorded, _ = replay.open_replay(attempt.path)
-        return list(replay.render_states(recorded, saved))[self.step]
+        return list(replay.shown_states(recorded, saved))[self.step]
 
 
 def load() -> list[Pick]:

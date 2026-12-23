@@ -31,6 +31,7 @@ SHOWING = (
     "browser",
     "cards",
     "chart",
+    "clicks",
     "films",
     "gallery",
     "gallery_page",
