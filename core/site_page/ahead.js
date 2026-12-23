@@ -3,7 +3,7 @@ import { about, keep } from "./keep.js";
 
 async function fetchAhead() {
   const { sizes } = await about;
-  const quietly = (address) => fetch(address, { priority: "low" });
+  const quietly = (address, options) => fetch(address, { ...options, priority: "low" });
   // The largest comes last: a browser throws away what is only half there when the visitor moves on.
   for (const name of ["pyodide.mjs", "pyodide-lock.json", "pyodide.asm.mjs", "python_stdlib.zip", "pyodide.asm.wasm"]) {
     const address = new URL(`pyodide/${name}`, import.meta.url).href;

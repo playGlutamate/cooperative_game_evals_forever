@@ -2,6 +2,7 @@
 // Until Python is there, `browserGame.first` answers what the page asks at the start, so the game shows at once.
 {
   const { game, first } = window.browserGame;
+  const keeper = new URL("../runtime/keep.js", document.currentScript.src).href;
   const waiting = new Map();
   let count = 0;
   let ready = false;
@@ -21,7 +22,11 @@
     note.textContent = broken || (progress < 90 ? `Loading 6 MB, only once: ${progress}%` : "Starting the game…");
     if (!broken) return;
     const again = Object.assign(parent.document.createElement("button"), { type: "button", textContent: "Try again" });
-    again.onclick = () => location.reload();
+    again.onclick = async () => {
+      // Whatever is stored may be the reason.
+      await import(keeper).then((keep) => keep.forget()).catch(() => {});
+      location.reload();
+    };
     note.append(again);
   }
 

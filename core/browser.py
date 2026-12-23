@@ -12,11 +12,11 @@ import io
 import json
 import multiprocessing
 import shutil
+import subprocess
 import tarfile
 import tomllib
 import urllib.request
 import zipfile
-from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from html import escape
@@ -121,12 +121,32 @@ GAMES = (
 )
 
 
-def _files(game: BrowserGame) -> Iterator[Path]:
-    """What the game's server reads. No tests, no transcripts, and no stray file from the builder's folder."""
-    roots = [game.home / name for name in (*game.folders, *game.data)]
-    found = {p for root in roots for p in root.rglob("*") if p.suffix in PACKED}
-    found |= set((REPO / "interfaces").glob("*.py")) | {PAGE / "bridge.py"}
-    return (p for p in sorted(found) if not LEFT_OUT & set(p.relative_to(REPO).parts))
+def _files(game: BrowserGame) -> list[Path]:
+    """What the game's server reads: no tests, no transcripts, and nothing that git does not know."""
+    folders = [str((game.home / name).relative_to(REPO)) for name in (*game.folders, *game.data)]
+    bridge_file = str((PAGE / "bridge.py").relative_to(REPO))
+    listing = [
+        "git",
+        "-C",
+        str(REPO),
+        "ls-files",
+        "-z",
+        "--",
+        *folders,
+        ":(glob)interfaces/*.py",
+        bridge_file,
+    ]
+    try:
+        names = subprocess.run(listing, capture_output=True, check=True).stdout.decode().split("\0")
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise UsageError(
+            "the games are packed from what git knows, so this needs a clone of the repository"
+        ) from error
+    found = [REPO / name for name in sorted(filter(None, names))]
+    found = [p for p in found if p.suffix in PACKED and not LEFT_OUT & set(p.relative_to(REPO).parts)]
+    if links := [str(p.relative_to(REPO)) for p in found if p.is_symlink()]:
+        raise UsageError(f"a link could lead out of the repository, so it is not packed: {', '.join(links)}")
+    return found
 
 
 def _pack(game: BrowserGame) -> bytes:

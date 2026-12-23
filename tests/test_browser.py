@@ -68,6 +68,30 @@ def test_a_pack_holds_only_what_the_game_reads(site):
     assert not [name for name in names if "transcript" in name or "/tests/" in name]
 
 
+def test_a_stray_file_or_a_link_is_never_packed(tmp_path, monkeypatch):
+    home = tmp_path / "playtest_environments" / "so" / "someone" / "a_game"
+    (home / "environment").mkdir(parents=True)
+    monkeypatch.setattr(browser, "REPO", tmp_path)
+    monkeypatch.setattr(browser, "PAGE", tmp_path / "core" / "site_page")
+    monkeypatch.setattr(browser, "ENVIRONMENTS", tmp_path / "playtest_environments")
+    game = BrowserGame("a_game", "a_game.server", "Server", ())
+    with pytest.raises(UsageError, match="clone"):
+        browser._files(game)
+    git = ["git", "-C", str(tmp_path)]
+    (home / "environment" / "game.py").write_text("known", encoding="utf-8")
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    (home / "environment" / "my_notes.txt").write_text("private", encoding="utf-8")
+    assert [file.name for file in browser._files(game)] == ["game.py"]
+    try:
+        (home / "environment" / "link.json").symlink_to(tmp_path / "elsewhere.json")
+    except OSError:
+        pytest.skip("this system makes no links")
+    subprocess.run([*git, "add", "."], check=True)
+    with pytest.raises(UsageError, match=r"link\.json"):
+        browser._files(game)
+
+
 def test_the_licenses_are_told(site):
     text = (site[0] / "LICENSES.txt").read_text(encoding="utf-8")
     assert f"Pyodide {browser.VERSION}" in text and "Mozilla Public License 2.0" in text
