@@ -50,6 +50,7 @@ seconds, which stretches `fall`, `rise` and `typing` and fades any other sound o
 | `push`, `pling` | A woolly shove; a sheep in the pen, two warm notes |
 | `tick`, `heartbeat` | The move counter losing one; lub-dub, with the music pulled right back |
 | `fail`, `passed` | A low double bonk; the chord the theme keeps promising. The music ducks under both |
+| `miss` | A loss in passing: one soft low note, and the music carries on |
 | `fall` | A slide whistle that dives, then a soft landing `length` after the cue (0.94 s by default) |
 
 The full stops, such as the one after "Sorry team", belong to the music: they are `SILENCES` in `song.py`.
