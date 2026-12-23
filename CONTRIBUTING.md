@@ -5,6 +5,7 @@ Pick the way in that suits you:
 | You want to | Start here |
 |---|---|
 | Play, and say what confused you | [Playtest report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code |
+| Design a level in a text file | [Community levels](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md), no code |
 | Do something small | [First contributions](docs/first-contributions.md) |
 | Report a problem | [Bug report](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=bug.yml) |
 | Test an idea before you build it | [Propose a game or a task](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=idea.yml) |
@@ -33,6 +34,7 @@ uv run python -m core.cli check <your task>    # needs Docker
 ```
 
 No Docker? Open the pull request anyway and say so. The same checks run there.
+If `probe` says that another game cannot be loaded, that game needs a setup step of its own. Yours is fine.
 
 ## Rules
 
