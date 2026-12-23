@@ -52,7 +52,8 @@ def test_the_same_seed_gives_the_same_film(film):
 def test_the_page_needs_no_other_file(film, pack):
     page = load("film_page").build_page(pack(json.dumps(film).encode()))
     assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
-    assert page.count("<script>") == len(list((WEB / "src").glob("*.js"))) - 1, "all but the learning page's"
+    others = {"several.js", "learn.js", "crowd.js", "training.js"}  # of the pages that show several runs
+    assert page.count("<script>") == len({p.name for p in (WEB / "src").glob("*.js")} - others)
     assert "Content-Security-Policy" in page
 
 
@@ -170,10 +171,10 @@ def test_the_words_of_the_reference_pair_are_explained():
 
 
 def test_the_learning_page_has_all_that_the_director_asks_of_a_clock():
-    """`learn.js` stands in for the timeline. What it lacks only shows once a browser opens the page."""
-    code = {name: (WEB / "src" / f"{name}.js").read_text() for name in ("director", "player", "learn")}
+    """`several.js` stands in for the timeline. What it lacks only shows once a browser opens the page."""
+    code = {name: (WEB / "src" / f"{name}.js").read_text() for name in ("director", "player", "several")}
     asked = set(re.findall(r"\btimeline\.(\w+)", code["director"] + code["player"]))
-    [given] = re.findall(r"this\.timeline = \{(.+)\};", code["learn"])
+    [given] = re.findall(r"this\.timeline = \{(.+)\};", code["several"])
     assert "frame" in asked
     assert asked <= set(re.findall(r"(\w+):", given))
 
