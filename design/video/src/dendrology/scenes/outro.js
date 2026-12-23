@@ -2,7 +2,7 @@ import { arrive, caption } from "../lib/cursor.js";
 import { ramp } from "../../lib/ease.js";
 import { drawLogo, slab } from "../lib/logo.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import finale from "../../scenes/finale.js";
+import shared from "../lib/shared.js";
 import { BEAT } from "../../timeline.js";
 import { check, pace, run, screen, transcript } from "../game.js";
 
@@ -34,12 +34,12 @@ export default {
   },
 
   draw(ctx, t, env) {
-    finale.field(ctx);
+    shared.field(ctx);
     const spin = 0.02 + t * 0.09;
     if (t < FUN - 1e-6) drawLogo(ctx, { x: 960, y: 542, progress: ramp(t, -0.1, 0.36), sprites: env.sprites, spin });
     else if (t < CALL - 1e-6) this.note(ctx, t);
     // The end card of the Carrot trailer, so that both films ask for the same thing in the same words.
-    else finale.call(ctx, env, spin);
+    else shared.call(ctx, env, spin);
   },
 
   note(ctx, t) {
