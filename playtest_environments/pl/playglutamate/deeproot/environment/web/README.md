@@ -78,10 +78,18 @@ refused. The page works out from the films until which step the bots do exactly 
 
 A film with `"player_count": 2` shows both. Far apart, each has half of the screen; close together, they share one picture.
 The page plans these changes from the distance between them. While one of them holds the heartroot, light runs from the root to
-the holder and to the worm, and the worm's shell stands open. The first keeper has two leaves on the hood, the second a bud.
+the holder and to the worm, and the worm's shell stands open. The bar at the top is the worm's health, as the film gives it, and
+a red line counts how often both reached for the root in the same step. Keepers on the same block are drawn side by side. The first keeper has two leaves on the hood, the second a bud.
 
 What they say appears beside them, with the bots' own short word in small letters below: "Hold it now!" is `now`. Words that
 come too fast wait up to two seconds, or are left out. `src/duo.js` has the list, and unknown words appear as they were said.
+
+```bash
+uv run python -m core.cli replay deeproot --pair
+```
+
+This plays two recorded runs of seed 4242 again, by the pair that talks and by the pair that ignores each other, and lets you
+choose. The table comes from `reference_bot/training/pair/comparison.json`. `pair_page.py` makes the page and `src/pair.js` fills it.
 
 ## What is decoration
 
@@ -94,6 +102,7 @@ not in the film and mean nothing in the game.
 - `synthetic_film.py`: writes the scripted film. Its `"synthetic": true` puts a badge on the page, which stays visible.
   Some seeds leave the script no path and stop with an error; 3, 5 and 7 work.
 - `film_page.py`: packs a film and the player into one file.
+- `recorded_runs.py`: plays the recorded runs of seed 4242 again, for `learn_page.py` and `pair_page.py`.
 - `src/film.js` reads films, `world.js` holds blocks, light and meshes, `shaders.js` and `renderer.js` draw,
   `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `duo.js` films with two keepers, `live.js` live
   games, and `start.js` picks one.
@@ -104,4 +113,5 @@ No libraries and no image files. Code and the art it draws are Apache-2.0.
 
 `docs/media/deeproot_*` shows that real run: seed 23, the reference bot with numbers set by hand, before any training.
 `deeproot_learning.webp` shows three real runs on seed 4242, which was fixed before anybody had seen it played. It cuts from
-the two lost fights to the trained bot's later win.
+the two lost fights to the trained bot's later win. `deeproot_pair.webp` shows a part of each of the two recorded pair runs, the
+talking one from step 1,411 to its win over the worm and the other from step 1,499, at the pace of the short version.

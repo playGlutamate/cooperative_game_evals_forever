@@ -176,3 +176,25 @@ def test_the_learning_page_has_all_that_the_director_asks_of_a_clock():
     [given] = re.findall(r"this\.timeline = \{(.+)\};", code["learn"])
     assert "frame" in asked
     assert asked <= set(re.findall(r"(\w+):", given))
+
+
+def test_both_recorded_pairs_become_one_page():
+    page = load("pair_page").recorded_page()
+    told = json.loads(re.search(r'id="pairs">(.+?)</script>', page)[1])
+    assert [(run["key"], run["status"]) for run in told["runs"]] == [("agreeing", "won"), ("knowing", "lost")]
+    assert told["seed"] == 4242 and told["games"] == 200
+    assert [kind["wins"] for kind in told["kinds"]] == [111, 61, 35, 0]
+
+
+def test_the_pair_page_refuses_what_it_cannot_show_honestly(film):
+    pair_page = load("pair_page")
+    data = {key: value for key, value in film.items() if key != "synthetic"}
+    films = dict.fromkeys(("agreeing", "knowing"), json.dumps(data).encode())
+    rows = {key: {"games": 200, "wins": 1} for key in pair_page.KINDS}
+    with pytest.raises(ValueError, match="two players"):
+        pair_page.build_pair_page(films, {"seeds": [13000, 13199], "pairs": rows})
+    with pytest.raises(ValueError, match="not from the worlds"):
+        pair_page.build_pair_page(films, {"seeds": [0, 13199], "pairs": rows})
+    rows["silent"] = {"games": 40, "wins": 1}
+    with pytest.raises(ValueError, match="same number"):
+        pair_page.build_pair_page(films, {"seeds": [13000, 13199], "pairs": rows})

@@ -24,6 +24,7 @@ class Timeline {
         // Two keepers fight for long. There, the moments of the open shell matter, and not every scratch.
         else if ((e.kind === "hurt" || e.kind === "kill") && !(film.partner && e.frame > film.fight[0] + 20 && e.frame < film.fight[1])) lift(e.frame - 7, e.frame + 5, 0.8);
       }
+      for (const f of film.grabs ?? []) lift(f - 4, f + 6, 0.9);
       film.frames?.forEach((frame, f) => { if (frame.shell === "open") lift(f - 5, f + 4, 0.9); });
       if (film.bloomFrame < Infinity) lift(film.bloomFrame, n, 0.8);
       let full = 0, dull = 0;
@@ -372,12 +373,12 @@ function keepInFrame(view, subject, aspect) {
   return turned(hi);
 }
 
-// Two keepers in one picture: look between them, and widen the lens until both are well inside.
+// Two keepers in one picture: look between them, and widen the lens until both are well inside, and above the controls.
 function bothInFrame(view, subjects, aspect) {
   view = keepInFrame(view, mix3(...subjects, 0.5), aspect);
   const outside = (fov) => {
     const lens = M.mul(M.perspective(lensFor(fov, aspect), aspect, 0.08, 700), M.look(view.eye, view.target));
-    return subjects.some((p) => { const [x, y, z] = M.point(lens, p); return Math.abs(x) > 0.86 || Math.abs(y) > 0.8 || z > 1; });
+    return subjects.some((p) => { const [x, y, z] = M.point(lens, p); return Math.abs(x) > 0.78 || y > 0.8 || y < -0.6 || z > 1; });
   };
   let { fov } = view;
   while (fov < 1.5 && outside(fov)) fov += 0.05;

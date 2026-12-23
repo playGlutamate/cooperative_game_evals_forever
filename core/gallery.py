@@ -261,6 +261,8 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
         note = game.player.note
         if game.player.learn:
             buttons.append(_button("watch", "Watch it learn", game.title, f"/learn/{game.id}"))
+        if game.player.pair:
+            buttons.append(_button("watch", "Watch two together", f"in {game.title}", f"/pair/{game.id}"))
     elif best := _best(attempts):
         about = f"of {game.title}"
         buttons.append(_button("watch", "Watch a run", about, f"/attempt/{best.record.run_id}"))
@@ -455,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(lambda: player.page(player.first))
         elif what == "learn" and game and game.player and game.player.learn:
             self._page(game.player.learn_page)
+        elif what == "pair" and game and game.player and game.player.pair:
+            self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
         else:

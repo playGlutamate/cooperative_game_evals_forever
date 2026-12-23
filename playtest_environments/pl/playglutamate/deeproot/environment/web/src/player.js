@@ -13,6 +13,12 @@ const TITLES = {
 const titleOf = (name) => TITLES[name] ?? [name.replaceAll("_", " "), ""];
 const options = new URLSearchParams(location.search);
 
+// Two keepers may stand on the same block. Then each is drawn a little to one side, so that both can be seen.
+function beside(one, other, who) {
+  const aside = 0.36 * clamp(1 - len3(sub3(one.pos, other.pos)) / 0.8);
+  return aside ? { ...one, pos: add3(one.pos, [who ? aside : -aside, 0, who ? -aside : aside]) } : one;
+}
+
 class Player {
   // `given` is for pages that show several films at once: a canvas of its own, and a clock that they share.
   constructor(film, { canvas = $("view"), clock = null, place = { health: $("health"), food: $("food"), bag: $("bag") } } = {}) {
@@ -87,9 +93,9 @@ class Player {
     }
   }
 
-  #celebrate({ kind, name }, { player }) {
+  #celebrate({ kind, name, player: who, block }, { player, players }) {
     // What died is already gone from this frame, so look one frame back.
-    const at = add3(player.pos, [0, 1.2, 0]), before = this.film.frames[Math.max(0, this.frame - 1)].mobs ?? [];
+    const at = add3((players?.[who] ?? player).pos, [0, 1.2, 0]), before = this.film.frames[Math.max(0, this.frame - 1)].mobs ?? [];
     const far = (m) => len3(sub3(m.pos, player.pos)), foe = before.filter((m) => m.kind === name).sort((a, b) => far(a) - far(b))[0];
     const there = foe ? add3(foe.pos, [0, 0.8, 0]) : at, worm = name.startsWith("gnaw");
     if (kind === "boss" && name === "wounded") { const head = before.find((m) => m.kind === "gnaw"); if (head) this.dust.sparks(add3(head.pos, [0, 0.8, 0]), 22, [1, 0.35, 0.62], 1.8); }
@@ -97,7 +103,9 @@ class Player {
     if (kind === "kill" && !worm) this.dust.sparks(there, 34, [1, 0.7, 0.3], 2, 6);
     if (kind === "kill" && worm) for (const part of before.filter((m) => m.kind.startsWith("gnaw"))) this.dust.sparks(add3(part.pos, [0, 0.6, 0]), 45, [1, 0.4, 0.68], 2.6, 10);
     if (kind === "milestone") this.dust.sparks(at, 34, [1, 0.8, 0.35], 1.4, 5);
-    if (kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
+    if (kind === "grip_lost") this.dust.sparks(at, 40, [1, 0.35, 0.55], 2.6, 6);
+    // With two keepers, only the broken block tells whose it was.
+    if (players ? kind === "break" && block === "gall" : kind === "gall") this.dust.sparks(add3(at, [Math.sin((player.yaw * Math.PI) / 180) * 1.5, 0, Math.cos((player.yaw * Math.PI) / 180) * 1.5]), 60, [0.9, 1, 0.35], 2.4, 7);
     if (kind === "grow") this.dust.petals(add3(this.film.heart, [0, 4, 0]), 7, 160);
   }
 
@@ -125,8 +133,8 @@ class Player {
     renderer.refresh();
     const mining = film.mining[whole];
     renderer.actors.clear(); renderer.dust.clear();
-    this.actors.keeper(player, this.time, this.time * 2.4 % 1, OUTFITS[film.who]);
-    if (film.partner) this.actors.keeper(film.partner.playerAt(f), this.time + 1.3, (this.time * 2.4 + 0.4) % 1, OUTFITS[film.partner.who]);
+    this.actors.keeper(film.partner ? beside(player, film.partner.playerAt(f), film.who) : player, this.time, this.time * 2.4 % 1, OUTFITS[film.who]);
+    if (film.partner) this.actors.keeper(beside(film.partner.playerAt(f), player, film.partner.who), this.time + 1.3, (this.time * 2.4 + 0.4) % 1, OUTFITS[film.partner.who]);
     const mobs = film.mobsAt(f), open = film.frames[whole].shell === "open";
     for (const mob of mobs) this.actors.creature({ ...mob, open }, this.time);
     if (film.partner) this.grip(f, mobs);
@@ -213,7 +221,7 @@ class Player {
     $("card").classList.toggle("on", Boolean(card) && !late);
     if (over && card !== this.card) {
       $("card").classList.remove("last");
-      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? "The keeper falls" : "The run stops here",
+      [`Seed ${film.json.seed}`, film.json.result?.status === "lost" ? (film.partner ? "One keeper falls" : "The keeper falls") : "The run stops here",
         `${film.milestones.length} of 9 milestones in ${film.json.result?.steps ?? film.count} steps`].forEach((text, i) => { $("card").children[i].textContent = text; });
       this.card = card;
     } else if (card && card !== this.card) {

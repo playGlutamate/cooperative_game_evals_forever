@@ -69,6 +69,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 ```bash
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
+uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
 ```
 
 The picture above and the first command show an early version of our [reference bot](playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -80,6 +81,12 @@ trained on:
 | **Trained** | **188 of 200** |
 | The same bot, with its fight written by hand | 111 of 200 |
 | Where training starts: its first guesses, and no idea of the fight | 50 of 200 |
+
+![Two pairs of bots fight the same worm. The pair that talks takes it from 182 to 0. The other pair keeps grabbing the root at the same time, and the worm stays at 196 of 200](docs/media/deeproot_pair.webp)
+
+With two players, the worm's shell opens only while one holds the glowing root, and only to the other's sword. Two copies
+that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
+before either pair had played it, and each shows a part of its own fight.
 
 These are programs, not models. The rules are in the [game's README](playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 

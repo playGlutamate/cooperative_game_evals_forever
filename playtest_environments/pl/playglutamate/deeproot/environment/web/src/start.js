@@ -33,6 +33,7 @@ async function beginLive() {
 
 const packed = $("film");
 if ($("live")) beginLive();
+else if ($("pairs")) begin(chosenPair).then(offerPairs);
 else if (packed) begin(() => unpackFilm(packed.textContent));
 else {
   $("empty").hidden = false; $("opening").hidden = true;
