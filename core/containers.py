@@ -150,11 +150,13 @@ def docker_exec(name: str, command: Sequence[str], timeout: float) -> subprocess
 def verify(image: str, submission: Path, output: Path, timeout: float) -> None:
     """Grade in a fresh container that the agent never touched.
 
-    `/submission` is read-only. The verifier must write `/verdict/verdict.json`.
+    `/submission` is read-only. The verifier must write `/verdict/verdict.json`. Results are copied out rather
+    than shared, because on Linux a shared folder would fill with files owned by root.
     """
     name = f"cge-verifier-{uuid.uuid4().hex[:10]}"
     try:
-        docker("run", "--rm", "--name", name, *LIMITS, "-v", f"{submission}:/submission:ro",
-               "-v", f"{output}:/verdict", image, timeout=timeout)  # fmt: skip
+        docker("run", "--name", name, *LIMITS, "-v", f"{submission}:/submission:ro", "-v", "/verdict", image,
+               timeout=timeout)  # fmt: skip
+        docker("cp", f"{name}:/verdict/.", str(output))
     finally:
-        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+        subprocess.run(["docker", "rm", "-f", "-v", name], capture_output=True)

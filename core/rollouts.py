@@ -33,7 +33,8 @@ BAD_DATA = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError
 PRIVATE = {
     "home path": re.compile(r"(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)[\w.-]+"),
     "email address": re.compile(
-        r"(?<![\w.+-])[\w.+-]+@(?!example\.(?:com|org|net)\b)(?:[\w-]+\.)+(?!(?:png|jpe?g|gif|svg|webp)\b)[A-Za-z]{2,}\b"
+        # In JSON, a decorator at the start of a line reads "\n@pytest.mark", which is not an address.
+        r"(?<![\w.+-])(?!(?<=\\)[nrt]@)[\w.+-]+@(?!example\.(?:com|org|net)\b)(?:[\w-]+\.)+(?!(?:png|jpe?g|gif|svg|webp)\b)[A-Za-z]{2,}\b"
     ),
     "API key or token": re.compile(
         # Transcripts are JSON, so a key at the start of a line follows the two characters "\n".

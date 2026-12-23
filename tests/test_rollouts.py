@@ -98,6 +98,7 @@ def test_playback_can_start_anywhere_or_be_skipped(repo, capsys):
         ("/Users/" + "someone/project", "home path"),
         ("/home/" + "someone/.ssh", "home path"),
         ("write to someone" + "@mail.test", "email address"),
+        ("someone" + "@mail.test", "email address"),
         ("sk-" + "ant-api03-" + "a" * 30, "API key or token"),
         ("ghp" + "_" + "a" * 36, "API key or token"),
         ("AKIA" + "A" * 16, "API key or token"),
@@ -114,6 +115,9 @@ def test_private_data_is_found_but_not_repeated(repo, leak, kind):
 def test_ordinary_text_is_not_private(repo):
     text = '{"output_tokens": 12345, "level": "..@.", "path": "/workspace/a.py", "to": "me@example.com"}'
     (repo.rollout / "transcript.jsonl").write_text(text, encoding="utf-8")
+    assert rollouts.scan_private(repo.rollout) == []
+    code = json.dumps({"text": "import pytest\n@pytest.mark.parametrize"})
+    (repo.rollout / "transcript.jsonl").write_text(code, encoding="utf-8")
     assert rollouts.scan_private(repo.rollout) == []
 
 
