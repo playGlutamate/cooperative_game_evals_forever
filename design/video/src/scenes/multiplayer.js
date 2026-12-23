@@ -120,10 +120,10 @@ export default {
         });
       });
 
-      message(ctx, t, CHECKED, { x: 834, width: 990, label: "Opus 5.6, agent P2 to its team" });
-      message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team", size: 52 });
+      message(ctx, t, CHECKED, { x: 744, width: 1080, label: "Opus 5.6, agent P2 to its team" });
+      message(ctx, t, REGRET, { x: SIDES.haiku, width: WIDTH, label: "Haiku 5.5, agent P1 to its team" });
       say(ctx, t - ENTER - 0.05, ["4 agents, 18 moves"], { x: 1824, y: 146, size: 52, align: "right" });
-      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 30, align: "right", color: COLOR.quiet, stagger: 0.03 });
+      say(ctx, t - ENTER - 0.05, ["Real replays, one attempt per model"], { x: 1824, y: 88, size: 36, align: "right", color: COLOR.quiet, stagger: 0.03 });
     }
     chapter(ctx, t, 3, "Multi-agent coordination");
   },

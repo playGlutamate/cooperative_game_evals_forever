@@ -2,13 +2,15 @@ import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { drawDiff, recordedEdit } from "../lib/diff.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
 import { COLOR, FONT } from "../lib/theme.js";
-import { backdrop, card, fade, say } from "../lib/type.js";
+import { backdrop, card, fade, measure, say } from "../lib/type.js";
 import { BEAT, SCENES } from "../timeline.js";
 
 const START = SCENES.find((s) => s.id === "holes").start;
 const beat = (n) => n * BEAT;
 const CODE = 1.08;
 const PLAY = 1.3;
+// The rule is up before the hole opens, so the fall can be read as the rule at work.
+const RULE = 1.5;
 const OPEN = beat(4);
 const PUSH = beat(5);
 const DROP = PUSH + 0.13;
@@ -18,8 +20,9 @@ const VERDICT = beat(8);
 // When each of the six fall drawings gives way to the next. The sheep hangs in the air before it notices.
 const FALL = [0.26, 0.44, 0.6, 0.74, 0.87, 1];
 const TILE = 180;
-const BOARD = { x: 1034, y: 214, width: 790, height: 740 };
-const EDITOR = { x: 96, y: 300, width: 890, height: 300 };
+const BOARD = { x: 1034, y: 222, width: 790, height: 740 };
+const EDITOR = { x: 96, y: 278, width: 890, height: 296 };
+const PASS = "All 15 features work";
 const ASSETS = "/design/video/assets";
 // Opus's own 34th move: sheep 2 goes into hole 1, which closes and leaves sheep 1.
 const MOVE = 34;
@@ -106,7 +109,7 @@ function board(ctx, t, env) {
 function editor(ctx, t) {
   const { x, y, width, height } = EDITOR;
   card(ctx, x, y, width, height, () => {
-    ctx.font = `400 30px "${FONT.mono}"`;
+    ctx.font = `400 36px "${FONT.mono}"`;
     ctx.textAlign = "left";
     ctx.fillStyle = COLOR.quiet;
     ctx.fillText("engine.py", x + 24, y + 54);
@@ -135,11 +138,14 @@ export default {
     if (t > CODE) {
       fade(ctx, out(ramp(t, PLAY, PLAY + 0.4)), (layer) => board(layer, t, env));
       fade(ctx, out(ramp(t, CODE, CODE + 0.35)), (layer) => editor(layer, t));
-      say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 268, size: 44, align: "left" });
+      say(ctx, t - CODE - 0.05, ["Code written by Opus 5.6"], { x: 96, y: 252, size: 44, align: "left" });
+      say(ctx, t - RULE, ["New mechanic: a hole subtracts", "its number from the sheep"], { x: 96, y: 654, size: 54, align: "left" });
       const before = run.steps[MOVE - 2].state;
-      const sum = `${before.sheep[0][2]} - ${before.holes[0][2]} = *${run.steps[MOVE - 1].state.sheep[0][2]}*`;
-      say(ctx, t - RISE + 0.1, [sum], { x: 541, y: 750, size: 110, stagger: 0.03 });
-      stamp(ctx, t - VERDICT, { x: 541, y: 880, passed: true, note: "All 15 features work" });
+      const sum = `Sheep ${before.sheep[0][2]} - hole ${before.holes[0][2]} `;
+      const line = { y: 812, size: 60, align: "left" };
+      say(ctx, t - DROP - 0.1, [sum.trim()], { x: 96, ...line });
+      say(ctx, t - RISE + 0.1, [`= *sheep ${run.steps[MOVE - 1].state.sheep[0][2]}*`], { x: 96 + measure(ctx, sum, line.size), ...line });
+      stamp(ctx, t - VERDICT, { x: 96 + (measure(ctx, PASS, 46) + 150) / 2, y: 916, passed: true, note: PASS });
     }
     chapter(ctx, t, 4, "Implement new game mechanic");
   },
