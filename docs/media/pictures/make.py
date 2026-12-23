@@ -153,7 +153,7 @@ def fix_the_bot(folder: Path) -> Image.Image:
 
 
 def night_bot(folder: Path) -> Image.Image:
-    """The example bot of the task beside its workbench, at the first blow of a husk, in the world of seed 3."""
+    """The example bot of the task at the first blow of a husk, in the world of seed 3."""
     bot = module(ROOT / "derived_tasks" / "night_bot" / "task" / "workspace" / "bot", "bot").Bot()
     game = module(ROOT / "environment", "deeproot.engine").Game(3)
     recorder = module(ROOT / "environment", "deeproot.film").Recorder(game)

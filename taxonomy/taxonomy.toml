@@ -14,6 +14,10 @@ description = "Separate agents play against each other, each reading and outgues
 title = "Exact planning"
 description = "With every fact known, find the best sequence of actions several turns ahead, not only a good one."
 
+[capabilities.improving_by_testing]
+title = "Improving by testing"
+description = "Run a small program, see why it fails, repair that and try again, until it works in cases never seen before."
+
 [capabilities.interactive_rule_discovery]
 title = "Interactive rule discovery"
 description = "Work out how a game behaves by acting in it, then use those rules to win."
@@ -29,10 +33,6 @@ description = "Build a program that plays a whole long game alone, without being
 [capabilities.long_horizon_debugging]
 title = "Long-horizon debugging"
 description = "Find faults in a program from how it behaves over thousands of steps, when one can hide another."
-
-[capabilities.improving_by_testing]
-title = "Improving by testing"
-description = "Run a small program, see why it fails, repair that and try again, until it works in cases never seen before."
 
 [capabilities.long_horizon_gui_computer_use]
 title = "Long-horizon GUI computer use"

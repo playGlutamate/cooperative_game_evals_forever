@@ -83,7 +83,8 @@ def test_a_transcript_that_leads_elsewhere_is_refused(played):
 
 
 @pytest.mark.parametrize(
-    ("task", "players"), [("build_the_bot", 1), ("fix_the_bot", 1), ("night_bot", 1), ("two_bots_one_world", 2)]
+    ("task", "players"),
+    [("build_the_bot", 1), ("fix_the_bot", 1), ("night_bot", 1), ("two_bots_one_world", 2)],
 )
 def test_the_best_game_of_a_bot_stands_beside_all_its_games(task, players, tmp_path):
     step = {"name": "wait", "args": {}}
