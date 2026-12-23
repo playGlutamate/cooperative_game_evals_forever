@@ -30,8 +30,9 @@ from urllib.parse import unquote, urlsplit
 
 from core import doctor, films, play, replay, tasks
 from core.errors import InfraError, UsageError
+from core.listing import Facts, facts
 from core.probes import UnavailableError
-from core.rollouts import BAD_DATA, PostedRollout, load_catalog
+from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
 from core.tasks import Task
 from interfaces.serialization import JsonObject
 
@@ -211,12 +212,22 @@ def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
     return f'<ul class="attempts">{"".join(rows)}</ul>'
 
 
-def _task(task: Task, attempts: list[PostedRollout]) -> str:
+def _known(known: Facts | None) -> str:
+    """How long it takes, and what it needs beside Docker and a model, which the page says once."""
+    if known is None:
+        return ""
+    first = '<span class="first">Good first task</span> ' if known.starter else ""
+    words = "; ".join([known.length, *known.needs])
+    return f'<p class="facts">{first}{escape(words[:1].upper() + words[1:])}.</p>'
+
+
+def _task(task: Task, known: Facts | None, attempts: list[PostedRollout]) -> str:
     name = task.path.name
     return f"""<article class="task" id="{escape(task.id)}">
 <img src="/picture/{escape(task.id)}" alt="" width="480" height="300" loading="lazy">
 <h4>{escape(task.title)}</h4>
 <p class="name">{escape(name)}</p>
+{_known(known)}
 {_attempts(task, attempts)}
 <details><summary>Give it to a model<span class="unseen">: {escape(name)}</span></summary>
 {
@@ -284,8 +295,9 @@ class Gallery:
         self.problem = ""
         self.attempts: dict[str, PostedRollout] = {}
         try:
-            catalog = load_catalog()
+            self.catalog = catalog = load_catalog()
         except (UsageError, *BAD_DATA) as error:
+            self.catalog = Catalog((), (), ())
             self.tasks: dict[str, Task] = {}
             self.problem = f"The tasks could not be read: {error}"
             return
@@ -295,12 +307,19 @@ class Gallery:
     def of(self, task: Task) -> list[PostedRollout]:
         return [a for a in self.attempts.values() if a.record.task == task.id]
 
+    def known(self, task: Task) -> Facts | None:
+        """None if a list of tasks names one that is not there. The page is still worth showing then."""
+        try:
+            return facts(task, self.catalog)
+        except (UsageError, *BAD_DATA):
+            return None
+
     def html(self) -> str:
         sections = []
         for game in self.games.values():
             mine = [task for task in self.tasks.values() if task.id.rpartition("/")[0] == game.id]
             attempts = [attempt for task in mine for attempt in self.of(task)]
-            cards = "".join(_task(task, self.of(task)) for task in mine)
+            cards = "".join(_task(task, self.known(task), self.of(task)) for task in mine)
             sections.append(_game(game, attempts, cards, len(mine)))
         problem = f'<p class="problem" role="alert">{escape(self.problem)}</p>' if self.problem else ""
         template = (HERE / "index.html").read_text(encoding="utf-8")
