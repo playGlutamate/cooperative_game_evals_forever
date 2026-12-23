@@ -48,10 +48,11 @@ def _ratio(pitch: float) -> float:
 
 
 def impact(pitch: float) -> Audio:
-    """A felt mallet on a big drum, with a wooden edge so that a phone hears it too."""
+    """A new screen: a felt mallet, kept small, under a warm bell."""
     out = _canvas(1.2)
-    add(out, thump(29 + pitch), 0, 1.0)
-    add(out, wood(330 * _ratio(pitch), 0.14), 0, 0.6)
+    add(out, thump(32 + pitch, 0.6), 0, 0.5)
+    add(out, mallet(68 + pitch, 0.5), 0, 0.3)
+    add(out, chime(80 + pitch, 1.0), 0, 0.3)
     return out + 0.2 * reverb(out, 0.8)
 
 
@@ -163,14 +164,12 @@ def heartbeat(pitch: float) -> Audio:
 
 
 def fail(pitch: float) -> Audio:
-    """Bonk. Then a smaller, lower bonk."""
-    out = _canvas(0.5)
-    for at, freq, gain in ((0, 233, 1.0), (0.14, 175, 0.75)):
-        t = clock(0.3)
-        tone = glide(_ratio(pitch) * freq * (1 + 0.12 * np.exp(-t / 0.012))) * decay(0.3, 0.05, 0.001)
-        add(out, np.tanh(1.8 * tone), at, 0.8 * gain)
-        add(out, wood(_ratio(pitch) * freq * 2.76, 0.12), at, 0.6 * gain)
-    return out
+    """Not this time: two soft notes, falling."""
+    out = _canvas(0.8)
+    for at, note, gain in ((0, 63, 1.0), (0.14, 58, 0.8)):
+        add(out, mallet(note + pitch, 0.45), at, 0.7 * gain)
+        add(out, wood(_ratio(pitch) * 420, 0.1), at, 0.3 * gain)
+    return out + 0.2 * reverb(out, 0.6)
 
 
 def passed(pitch: float) -> Audio:
@@ -235,8 +234,8 @@ EFFECTS = {
     "pling": Effect(pling, 0.42, duck=0.15, hold=0.15),
     "tick": Effect(tick, 0.4),
     "heartbeat": Effect(heartbeat, 0.6, duck=0.8, hold=0.42),
-    "fail": Effect(fail, 0.6, duck=0.85, hold=0.4),
-    "passed": Effect(passed, 0.6, duck=0.45, hold=0.2),
+    "fail": Effect(fail, 0.6, duck=0.2, hold=0.1),
+    "passed": Effect(passed, 0.6, duck=0.25, hold=0.2),
     "first_second": Effect(first_second, 1.5),
     "fall": Effect(fall, 0.5, duck=0.4, hold=2 * BEAT, stretches=True),
 }

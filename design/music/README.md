@@ -1,8 +1,8 @@
 # Trailer music
 
 The main theme and sound effects are synthesised from scratch in Python: no samples, no other people's tracks.
-Late-night lofi with a two-step under it: electric piano, a round walking bass, dusty swung drums, a muted mallet
-for the tune, a little console sparkle, tape and vinyl. F minor, 128 BPM, 16 bars, exactly 30.0 seconds, following
+Bright lofi with a two-step under it: electric piano, a round walking bass, light swung drums, a muted mallet for
+the tune, a little console sparkle, tape and vinyl. A flat major, 128 BPM, 16 bars, exactly 30.0 seconds, following
 `../video/src/timeline.js`. The energy comes from the groove and from the places where it stops, not from loudness.
 
 ```bash
@@ -41,7 +41,7 @@ seconds, which stretches `fall`, `rise` and `typing` and fades any other sound o
 
 | Sound | What it is |
 |---|---|
-| `impact`, `slam` | A felt mallet on a big drum; the same under a spread of chimes, for the logo |
+| `impact`, `slam` | A small felt mallet under a warm bell, for a new screen; the same with a spread of chimes, for the logo |
 | `hit`, `pop` | A wooden knock for a title or caption; a small bubble |
 | `whoosh` | A breath of air. It peaks **on** the cue, so it starts 0.35 s before |
 | `rise` | A filter opening for `length` seconds, then nothing: put a hit there. The music dips under it |
@@ -49,7 +49,7 @@ seconds, which stretches `fall`, `rise` and `typing` and fades any other sound o
 | `click`, `typing`, `shutter` | One mouse click; a run of keystrokes; an old camera |
 | `push`, `pling` | A woolly shove; a sheep in the pen, two warm notes |
 | `tick`, `heartbeat` | The move counter losing one; lub-dub, with the music pulled right back |
-| `fail`, `passed` | A low double bonk; the chord the theme keeps promising. The music ducks under both |
+| `fail`, `passed` | Two soft falling notes, over a groove that keeps going; the chord the theme keeps promising |
 | `fall` | A slide whistle that dives, then a soft landing `length` after the cue (0.94 s by default) |
 
 The full stops, such as the one after "Sorry team", belong to the music: they are `SILENCES` in `song.py`.
