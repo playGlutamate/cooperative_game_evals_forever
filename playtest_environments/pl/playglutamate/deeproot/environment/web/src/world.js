@@ -232,7 +232,7 @@ class World {
             open++;
             this.#face(solid, x, y, z, i, f, layers[id][f], flags);
           }
-          if (look.leafy && open) this.#tuft(solid, x, y, z, layers[id][0], flags, 1.42, 0);
+          if (look.spray && open) this.#spray(solid, x, y, z, layerOf(look.spray), flags);
           if (look.tufts && !opaque[cells[i + this.sy]] && shape[cells[i + this.sy]] === "none") this.#lawn(solid, x, y + 1, z);
         } else if (kind === "cross") {
           const flags = FLAG.cutout | (looks[id].sway ? FLAG.sway : 0) | (looks[id].vary ? FLAG.vary : 0);
@@ -271,6 +271,22 @@ class World {
         CORNERS.forEach(([a, b], c) => {
           const s = (a * 2 - 1) * flip;
           out.vertex(c, cx + dx * s, y0 + b * height, cz + dz * s, layer, 2, a, 1 - b, 3, b || size > 1 ? flags : flags & ~FLAG.sway);
+        });
+        out.count++;
+      }
+    }
+  }
+
+  // Three round sprays per outer leaf block, each turned its own way, hide the cube beneath.
+  #spray(out, x, y, z, layer, flags) {
+    const c = [x + 0.5, y + 0.5, z + 0.5], spin = hash2(x * 7 + y, z, 31) * Math.PI;
+    for (let k = 0; k < 3; k++) {
+      const a = spin + (k * Math.PI) / 3 * 2, tilt = 0.35 + hash2(x + k, z + y * 3, 32) * 0.5, size = 0.98 + hash2(x, z + k, y) * 0.22;
+      const u = [Math.cos(a), 0, Math.sin(a)], v = [-Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt)];
+      for (const flip of [1, -1]) {
+        CORNERS.forEach(([p, q], i) => {
+          const s = (p * 2 - 1) * flip * size, t = (q * 2 - 1) * size;
+          out.vertex(i, c[0] + u[0] * s + v[0] * t, c[1] + v[1] * t, c[2] + u[2] * s + v[2] * t, layer, 2, p, 1 - q, q ? 3 : 2, flags);
         });
         out.count++;
       }

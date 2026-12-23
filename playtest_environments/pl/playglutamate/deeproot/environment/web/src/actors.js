@@ -22,6 +22,11 @@ const TINT = {
   crystal: [0.6, 0.98, 0.95], gold: [1, 0.78, 0.36], moss: [0.5, 0.66, 0.42], rot: [0.5, 0.24, 0.42], hot: [1, 0.35, 0.62],
 };
 
+// Which method draws which creature.
+const CREATURES = {
+  puffling: "puffling", husk: "husk", rootling: "rootling", glowmoth: "moth", gnaw: "gnaw", gnaw_segment: "segment",
+};
+
 class Actors {
   constructor(boxes) {
     this.boxes = boxes;
@@ -69,7 +74,7 @@ class Actors {
     }
 
     const head = M.chain(root, M.move(0, 0.96, 0), M.rotX(clamp((-p.pitch * Math.PI) / 180, -0.7, 0.7) * 0.7));
-    this.box(head, [0, 0.3, 0], [0.64, 0.58, 0.58], TINT.white, { front: "keeper_face", side: "weave", ...opt });
+    this.box(head, [0, 0.3, 0], [0.64, 0.58, 0.58], [0.86, 0.85, 0.85], { front: "keeper_face", side: "weave", ...opt });
     this.box(head, [0, 0.31, -0.02], [0.69, 0.63, 0.55], TINT.teal, { side: "weave", ...opt });
     this.box(head, [0, 0.55, -0.3], [0.36, 0.26, 0.16], TINT.teal, { side: "weave", ...opt });
     const nod = Math.sin(time * 2.4 + stride) * 0.12;
@@ -120,12 +125,8 @@ class Actors {
     const flash = mob.act === "hurt" ? 0.75 : 0;
     let root = M.chain(M.move(...mob.pos), M.rotY((mob.yaw * Math.PI) / 180));
     if (mob.act === "dead") root = M.chain(root, M.move(0, 0.15, 0), M.rotX(-1.4));
-    if (kind === "gnaw") this.gnaw(root, mob, phase, flash);
-    else if (kind === "gnaw_segment") this.segment(root, mob, phase, flash);
-    else if (/rootling|mite|spider|crawl|bug/.test(kind)) this.rootling(root, mob, phase, flash);
-    else if (/moth|wisp|bat|fly/.test(kind)) this.moth(root, mob, phase, flash);
-    else if (/puff|deer|cow|pig|sheep|hen|bird/.test(kind)) this.puffling(root, mob, phase, flash);
-    else this.husk(root, mob, phase, flash);
+    // An unknown kind walks as a husk.
+    this[CREATURES[kind] ?? "husk"](root, mob, phase, flash);
   }
 
   // A walking hollow trunk: long arms, antlers of twig, two burning slits.

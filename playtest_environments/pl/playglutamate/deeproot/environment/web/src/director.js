@@ -170,8 +170,31 @@ class Director {
       if (foe) score += Math.cos(turn - (foe.yaw * Math.PI) / 180 - 0.5) * 1.5;
       if (score > best) { best = score; shot.turn = turn; shot.sight = sight; }
     }
+    if (shot.kind === "bloom") this.#climb(shot, this.film.blocksAt(this.film.count - 1));
     // No room for a camera: open the island and look in from the side.
-    if ((shot.kind === "cave" && shot.sight < 0.8) || (shot.kind === "hero" && shot.sight < 0.7)) this.#slice(shot);
+    if ((shot.kind === "cave" && shot.sight < 0.93) || (shot.kind === "hero" && shot.sight < 0.7)) this.#slice(shot);
+  }
+
+  // The bloom must be seen: where trees stand in the way, the camera climbs until the view is clear.
+  #climb(shot, blocks) {
+    const [X, Y, Z] = this.film.size, heart = this.film.heart;
+    const cube = ([x, y, z]) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && this.world.shape[blocks[this.film.index(x | 0, y | 0, z | 0)]] === "cube";
+    const need = Array.from({ length: 21 }, (_, i) => {
+      const { eye, target } = this.#aim(shot, i / 20);
+      for (let h = 0; h < 32; h++) {
+        const from = add3(eye, [0, h, 0]), d = sub3(target, from), side = unit3(cross3(d, [0, 1, 0])), steps = Math.ceil(len3(d) / 0.4);
+        let clear = true;
+        for (let s = 0; s <= steps && clear; s++) {
+          const q = add3(from, d, s / steps);
+          // The tree itself, around the heart, may of course be in the picture.
+          if (Math.hypot(q[0] - heart[0], q[2] - heart[2]) < 8.5) break;
+          clear = ![-1.6, 0, 1.6].some((w) => cube(add3(q, side, w)));
+        }
+        if (clear) return h;
+      }
+      return 32;
+    });
+    shot.lift = need.map((_, i) => Math.max(...need.slice(Math.max(0, i - 2), i + 3)));
   }
 
   #bodies(shot, u) {
@@ -211,9 +234,10 @@ class Director {
         return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(15, 11, e), 3.2), target: c, fov: 0.85, free: true };
       }
       case "bloom": {
-        const heart = this.film.heart, t = smooth(0.0, 0.8, u);
+        const heart = this.film.heart, t = smooth(0.0, 0.8, u), i = Math.min(19, Math.floor(u * 20)), lift = shot.lift ?? [];
+        const climb = mix(lift[i] ?? 0, lift[i + 1] ?? 0, smooth(0, 1, u * 20 - i));
         const c = add3(heart, [0, mix(mix(1.2, 9, smooth(0.05, 0.4, u)), 5.5, smooth(0.5, 0.9, u)), 0]);
-        return { eye: around(c, shot.turn + u * 1.5, mix(9, 37, t), mix(4.5, 13, smooth(0, 0.3, u))), target: c, fov: mix(0.85, 0.8, t), free: true };
+        return { eye: around(c, shot.turn + u * 1.5, mix(9, 37, t), mix(4.5, 13, smooth(0, 0.3, u)) + climb), target: c, fov: mix(0.85, 0.8, t), free: true };
       }
       case "hero": return { eye: around(p, shot.turn + (u - 0.5) * 0.7, mix(6.6, 5, e), mix(2.2, 1.5, e)), target: add3(p, [0, 0.45, 0]), fov: 0.8 };
       case "duel": {

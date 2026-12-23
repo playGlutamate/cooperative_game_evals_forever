@@ -99,6 +99,8 @@ void main() {
   vec4 tile = texture(uTiles, vUv);
   bool cut = (vFlags & ${FLAG.cutout}) != 0;
   if (cut && tile.a < .42) discard;
+  // Leaves dissolve when they come close to the lens.
+  if (cut && distance(vPos, uEye) < 2. + 3. * hash12(floor(gl_FragCoord.xy))) discard;
   vec3 n = N[vNormal], base = pow(tile.rgb, vec3(2.2));
   if ((vFlags & ${FLAG.vary}) != 0) {
     float v = texture(uNoise, vPos.xz * .013).r, w = texture(uNoise, vPos.zx * .05 + vPos.y * .02).g;
