@@ -84,6 +84,23 @@ dialog { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 40px);
   main:has(> .table) { --wide: 56vw; display: grid; grid-template: minmax(0, 1fr) / 44vw 56vw; } .table { border-top: 0; border-left: 4px solid var(--ink); } .stage { min-height: 0; } header { padding-block: 2px; } #rules-open { min-height: 36px; padding-block: 2px; }
   .hand { height: 232px; } .hand .card { top: 26px; min-height: 206px; } .walker { width: 92px; } .foe { flex-basis: 128px; } .foe .later { font-size: 12px; } .wheel { width: 72px; } .sheet { padding-top: 10px; } .scroll { margin-block: 10px; }
 }
+/* The walker gets smaller too, so that the wheel never covers its face. */
+@media (max-width: 760px), (max-height: 480px) {
+  main > .stage .walker { --above: 124px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-height: 0; padding-top: var(--above); } .stage .walker > * { flex: none; } .stage .walker > .body { position: relative; flex: 0 1 146px; min-height: 30px; } .stage .walker > .body svg { position: absolute; inset: 0; height: 100%; }
+}
+/* Low screens, such as a game inside another page: the wheel lies flat, and the cards lose the room they do not need. */
+@media (max-width: 760px) and (max-height: 700px), (max-height: 480px) {
+  .wheel { display: flex; align-items: center; gap: 3px; left: 6px; top: 6px; width: auto; } .wheel svg { flex: none; width: 42px; } .wheel p { margin: 0; padding: 0 6px 2px; } .wheel strong { font-size: 14px; } .wheel small { font-size: 12px; } main > .stage .walker { --above: 48px; }
+}
+@media (max-width: 760px) and (max-height: 600px), (max-height: 480px) { .hand .card .picture { flex: none; height: 38px; margin-bottom: 3px; } .hand .card .picture svg { margin-top: -13px; } }
+@media (max-width: 760px) and (max-height: 600px), (max-height: 345px) {
+  main > .stage { min-height: 150px; padding-block: 8px 8px; } .hand { height: 212px; } .hand .card { top: 24px; min-height: 182px; } .table { padding: 5px 0 4px; }
+}
+/* A tap on a foe tells the rest of its plan. */
+@media (max-width: 559px) and (max-height: 600px) { .foe .later { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+@media (max-width: 559px) and (max-height: 540px) { .foe .later { display: none; } }
+@media (max-height: 310px) { .hand { height: 201px; } .hand .card { top: 20px; min-height: 176px; } .hand .card .picture { height: 32px; } .table { padding-block: 2px; } }
+@media (max-width: 345px), (max-height: 480px) and (max-width: 620px) { .tray { gap: 4px; } .sap span { width: 16px; } .turn { min-width: 50px; } .main { padding: 6px 8px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 .end > div { justify-self: start; padding: 22px 30px 26px; border: 4px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); } .end h2, .end.lost h2 { color: var(--ink); } @media (max-width: 760px) { .end > div { justify-self: center; } }
 
