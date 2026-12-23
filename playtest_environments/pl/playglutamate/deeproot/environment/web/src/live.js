@@ -17,6 +17,7 @@ const TOUCH = [
   ["Walk", "The arrows. Ahead is where you look"], ["Look", "Drag the picture, or pinch it"], ["Mine", "Press a block and hold"], ["Place", "Tap a block in the bag, then tap where it goes"],
   ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat", "The buttons below"],
 ];
+const SLOW = { rate: 10, window: 3000, looks: 5 }; // pictures a second, milliseconds for one look, and how many looks
 const HELP = [
   ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
   ["Place", "Right-click, or R ahead, B under your feet"], ["Choose a block", "1 to 9, or click it in the bag"], ["Attack", "F, or click a creature"],
@@ -302,6 +303,26 @@ class Live extends Player {
       return row;
     }));
     if (focus) this.craft.querySelector(`[data-recipe="${focus}"]`)?.focus();
+  }
+
+  draw(dt) { super.draw(dt); this.#pace(); }
+
+  // The picture gets coarser by itself when a machine is slow. If that was not enough after some seconds, say why.
+  #pace() {
+    if (this.looks === undefined) { this.looks = 0; document.addEventListener("visibilitychange", () => { this.since = 0; }); }
+    if (this.looks >= SLOW.looks) return;
+    const now = performance.now();
+    if (!this.since || document.hidden) { this.since = now; this.drawn = 0; return; }
+    this.drawn++;
+    if (now - this.since < SLOW.window) return;
+    const rate = (this.drawn * 1000) / (now - this.since);
+    this.since = 0;
+    if (++this.looks < 2 || rate >= SLOW.rate) return;
+    this.looks = SLOW.looks;
+    const { make } = this, close = make("button", { type: "button", textContent: "Close" }), note = make("p", { id: "slow", role: "status" }, matchMedia("(pointer: coarse)").matches ? "This device draws the world slowly. Closing other tabs and apps may help. "
+      : "This browser draws the world slowly, perhaps without the graphics card. A smaller window helps. So does turning on hardware acceleration in the browser's settings. ", close);
+    close.addEventListener("click", () => note.remove());
+    document.body.append(note);
   }
 
   advance(dt) {
