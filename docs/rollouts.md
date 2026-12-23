@@ -27,6 +27,15 @@ attempt was graded. Space plays; the left and right arrow keys step.
 | `--no-open` | Serves the page without opening a browser |
 | `--port 8000` | Uses a fixed port |
 
+To share one moment as a picture, with the task, the model and the result beside it:
+
+```bash
+uv run python -m core.cli card <rollout folder> card.png --step 12
+```
+
+It is 1200 by 630 pixels, the size of a link preview. Without `--step` it shows the middle of the game. The game's art
+keeps its own license.
+
 Replays store states, so the viewer holds no game rules. It draws them with the environment's
 `web/render.js`, a module without imports that exports two functions:
 

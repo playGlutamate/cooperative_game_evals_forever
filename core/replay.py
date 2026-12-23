@@ -108,7 +108,7 @@ def _inline_images(assets: Path) -> dict[str, str]:
     return images
 
 
-def _names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None]:
+def display_names(replay: Replay, record: RolloutRecord | None) -> dict[str, str | None]:
     """What people call the game and the task. Falls back to the ids for anything not in this repository."""
     settings = environment_directory(replay.environment) / "environment.toml"
     game = replay.environment
@@ -131,7 +131,7 @@ def build_html(replay: Replay, record: RolloutRecord | None = None, frames: Sequ
         "replay": replay.to_json(),
         "record": None if record is None else record.to_json(),
         "seats": seat_labels(replay, record),
-        "names": _names(replay, record),
+        "names": display_names(replay, record),
         "artwork": _artwork(replay, frames),
     }
     # Without "<", nothing in the data can close the script tag it sits in.
