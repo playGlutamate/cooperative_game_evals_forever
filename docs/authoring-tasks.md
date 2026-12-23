@@ -91,6 +91,9 @@ The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are co
 and may be missing. Links are left out, so they cannot lead to your reference. So is anything over 256 MB or with
 folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/solution`.
 
+A workspace container that has stopped counts as the agent's doing, because the agent can stop it: its files are
+missing and the attempt is graded.
+
 ## Verifiers
 
 Read `/submission` (read-only) and write `/verdict/verdict.json` with `interfaces.Verdict`. Every bad or missing
