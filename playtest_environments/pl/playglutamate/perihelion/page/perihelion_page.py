@@ -49,13 +49,13 @@ def hint_json(data: JsonObject) -> JsonObject:
     angle, power = clean_aim(data.get("angle"), data.get("power"))
     if "date" in data:
         return {"hint": hint(angle, power, [day(read_date(data["date"])).win])}
-    if "id" in data:
-        shared = shared_levels.find(data["id"])
+    if "id" in data or "text" in data:
+        shared = shared_levels.asked_for(data)
         # A draft that its author has not won yet has no hints.
         return {"hint": hint(angle, power, [shared.win]) if shared.win and shared.proven else ""}
     level = data.get("level")
     if type(level) is not int or level not in WINS:
-        raise ValueError("expected a date, an id, or a level from 1 to 3")
+        raise ValueError("expected a date, an id, a text, or a level from 1 to 3")
     return {"hint": hint(angle, power, WINS[level])}
 
 
@@ -97,6 +97,16 @@ def flight_json(flight: Flight, angle: float, power: float) -> JsonObject:
     }
 
 
+def shared_json(shared: shared_levels.Shared) -> JsonObject:
+    angle, power = shared.first or (0.0, 50.0)
+    return {
+        "by": shared.by,
+        "proven": shared.proven,
+        "level": level_json(shared.level),
+        "first": {"angle": angle, "power": power},
+    }
+
+
 def shelf_json() -> JsonObject:
     """What the page needs to show each level by a player. A draft that is no level yet says what is wrong."""
     shown: list[JsonObject] = []
@@ -106,16 +116,7 @@ def shelf_json() -> JsonObject:
         except (ValueError, OSError) as error:
             shown.append({"id": name, "file": file.name, "error": str(error)})
             continue
-        angle, power = shared.first or (0.0, 50.0)
-        shown.append(
-            {
-                "id": name,
-                "by": shared.by,
-                "proven": shared.proven,
-                "level": level_json(shared.level),
-                "first": {"angle": angle, "power": power},
-            }
-        )
+        shown.append({"id": name, **shared_json(shared)})
     for stray in shared_levels.strays():
         shown.append({"id": stray.name, "file": stray.name, "error": shared_levels.belongs(stray)})
     return {"levels": shown}
@@ -137,6 +138,7 @@ class PageHandler(Handler):
         answers = {
             "/api/daily": self._fly_day,
             "/api/levels": self._fly_shared,
+            "/api/made": lambda: shared_json(shared_levels.asked_for(self._read_json())),
             "/api/hint": lambda: hint_json(self._read_json()),
         }
         answer = answers.get(urlsplit(self.path).path)
@@ -154,7 +156,7 @@ class PageHandler(Handler):
 
     def _fly_shared(self) -> JsonObject:
         data = self._read_json()
-        shared, aim = shared_levels.find(data.get("id")), clean_aim(data.get("angle"), data.get("power"))
+        shared, aim = shared_levels.asked_for(data), clean_aim(data.get("angle"), data.get("power"))
         return flight_json(fly(shared.level, *aim), *aim)
 
     def _answer(self, make: Callable[[], JsonObject]) -> None:
