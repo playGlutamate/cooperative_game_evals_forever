@@ -70,6 +70,8 @@ class GameCard:
     in_terminal: bool
     fix: str
     player: films.Player | None
+    # On a published site: the address of a version that runs in the browser alone, or "" if there is none.
+    web: str | None = None
 
     @property
     def name(self) -> str:
@@ -259,10 +261,17 @@ def _best(attempts: list[PostedRollout]) -> PostedRollout | None:
     )
 
 
+def _play(game: GameCard) -> str:
+    """The button that plays a game, or nothing if it cannot be played from this page."""
+    if game.web is not None:
+        return _button("play", "Play", game.title, game.web) if game.web else ""
+    return _button("play", "Play", game.title, game=game.id) if game.in_browser and not game.fix else ""
+
+
 def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
     buttons, note, command = [], "", ""
-    if game.in_browser and not game.fix:
-        buttons.append(_button("play", "Play", game.title, game=game.id))
+    if button := _play(game):
+        buttons.append(button)
     if game.player:
         buttons.append(_button("watch", "Watch a run", f"of {game.title}", f"/watch/{game.id}"))
         note = game.player.note
@@ -274,7 +283,10 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
         about = f"of {game.title}"
         buttons.append(_button("watch", "Watch a run", about, f"/attempt/{best.record.run_id}"))
         note = f"{replay.attempt_note(best.record)} ({best.record.task.rpartition('/')[2]})"
-    if game.fix and (game.in_browser or game.in_terminal):
+    if game.web is not None:
+        if not game.web and (game.in_browser or game.in_terminal):
+            command = _command("Play it on your own machine.", f"{doctor.CLI} play {game.name}")
+    elif game.fix and (game.in_browser or game.in_terminal):
         # `doctor` puts what the command needs behind it, in brackets.
         fix, _, needs = game.fix.partition("    (")
         what = f"To play it, run this once ({needs}, then load this page again." if needs else ""
@@ -287,14 +299,12 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
 
 def _tile(game: GameCard, attempts: list[PostedRollout]) -> str:
     """What the first screen shows of a game: its picture, and the quickest way in."""
-    if game.in_browser and not game.fix:
-        button = _button("play", "Play", game.title, game=game.id)
+    if button := _play(game):
+        pass
     elif game.player:
         button = _button("watch", "Watch a run", f"of {game.title}", f"/watch/{game.id}")
     elif best := _best(attempts):
         button = _button("watch", "Watch a run", f"of {game.title}", f"/attempt/{best.record.run_id}")
-    else:
-        button = ""
     link = f'<a href="#{escape(game.name)}">'
     return f"""<article class="tile front">
 {link}<img src="/poster/{escape(game.id)}" alt="" width="800" height="500">

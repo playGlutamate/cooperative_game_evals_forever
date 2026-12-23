@@ -20,16 +20,18 @@ from core import (
     outside,
     play,
     replay,
+    results,
     rollouts,
     scaffold,
     seal,
+    site,
     tasks,
 )
 from core.affected import affected, changed_files
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
-from core.runner import check, describe_outcome, finish_rollout, record_rollout, regrade
+from core.runner import check, describe_outcome, differences, finish_rollout, record_rollout, regrade
 from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check
 
@@ -140,6 +142,23 @@ def cmd_run(args: argparse.Namespace) -> bool:
 
 
 def cmd_regrade(args: argparse.Namespace) -> bool:
+    if args.compare:
+        posted = next(
+            (f for f in (args.run_folder, args.run_folder / "rollout") if (f / "rollout.json").is_file()),
+            None,
+        )
+        if posted is None:
+            raise UsageError(f"there is no rollout.json in {args.run_folder}")
+        doctor.require("check")
+        found = differences(posted)
+        print("\n".join(found) or "The grader says exactly what the record says.")
+        if found and find_task(rollouts.load_record(posted).task).kind == "workspace":
+            print(
+                "This does not have to mean that the record is wrong. If the grader runs a program that the "
+                "agent wrote, the result can change with the speed of the machine and with chance. "
+                "Grade it a few times."
+            )
+        return not found
     if not (args.run_folder / "rollout" / "rollout.json").is_file():
         raise UsageError(f"{args.run_folder} is not a saved run. They are the folders in runs/")
     doctor.require("check")
@@ -185,6 +204,7 @@ def main() -> int:
     doctor.add_commands(commands)
     play.add_commands(commands)
     gallery.add_commands(commands)
+    site.add_commands(commands)
 
     listing.add_commands(commands)
 
@@ -231,7 +251,12 @@ def main() -> int:
     scaffold.add_commands(commands)
 
     regrading = commands.add_parser("regrade", help="grade a saved run again after fixing a grader")
-    regrading.add_argument("run_folder", type=Path, help="a folder in runs/")
+    regrading.add_argument("run_folder", type=Path, help="a folder in runs/, or with --compare a posted one")
+    regrading.add_argument(
+        "--compare",
+        action="store_true",
+        help="change nothing, and say where the record claims something else",
+    )
     regrading.set_defaults(run=cmd_regrade)
 
     charting = commands.add_parser("chart", help="draw the posted results as an SVG")
@@ -243,6 +268,7 @@ def main() -> int:
     cards.add_commands(commands)
     rollouts.add_commands(commands)
     seal.add_commands(commands)
+    results.add_commands(commands)
 
     args = parser.parse_args()
     if "run" not in args:

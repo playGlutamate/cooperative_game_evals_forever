@@ -24,7 +24,7 @@ played. You can study all of it without running a model.
   has a replay, `validate --all` marks it `SKIPPED`, and the short summary counts it as passed. `multi_view` is in
   between: its winning moves can be replayed, but the map it handed in, 92% or 100% right, cannot be checked.
 - **The grader does not listen to the agent.** It runs in a container of its own and works from the moves or files alone.
-  [Architecture](architecture.md#isolation) has the details, and `probe` tests the limits on your machine.
+  [Architecture](architecture.md#one-attempt) has the details, and `probe` tests the limits on your machine.
 - **Some of the setup is not recorded:** the version of the package that ran the agent, and the commit of this repository.
   Container images start from tags such as `python:3.12-slim`, which change over time.
 
