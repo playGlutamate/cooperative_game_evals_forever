@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import get_args
 
 from core import tasks
+from core.errors import UsageError
 from core.models import harness_label, is_isolated
 from core.probes import UnavailableError, load_environment
 from core.tasks import Task
@@ -447,7 +448,14 @@ def cmd_validate(args: argparse.Namespace) -> bool:
 
 
 def cmd_catalog(args: argparse.Namespace) -> bool:
-    catalog = load_catalog().select(capability=args.capability, model=args.model, task=args.task)
+    everything = load_catalog()
+    if args.capability and args.capability not in tasks.capabilities():
+        known = tasks.suggest(args.capability, list(tasks.capabilities()))
+        raise UsageError(f"there is no capability called {args.capability!r}. {known}")
+    catalog = everything.select(capability=args.capability, model=args.model, task=args.task)
+    if args.task and not everything.select(task=args.task).tasks:
+        known = tasks.suggest(args.task, [t.path.name for t in everything.tasks])
+        raise UsageError(f"there is no task called {args.task!r}. {known}")
     if args.json:
         print(json.dumps(catalog.to_json(), indent=2, ensure_ascii=False))
     else:

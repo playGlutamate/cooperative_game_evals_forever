@@ -43,6 +43,8 @@ def seat(typed: str, effort: str = "default") -> PlayerModel:
     name = rest if harness else typed
     # Names such as qwen/qwen3:8b are normal elsewhere, but a rollout folder is named after the model.
     label = NOT_IN_FOLDERS.sub("-", name).strip("-") if harness == OPENAI_HARNESS else name
+    if not name:
+        raise UsageError(f"{typed!r} needs the name of a model after the colon")
     if not MODEL_NAME.fullmatch(label) or VERSUS in label or TOGETHER in label:
         hint = "" if harness else f". If it is not a Claude model, write openai:{typed}"
         raise UsageError(f"{typed!r} cannot be used as a folder name{hint}")

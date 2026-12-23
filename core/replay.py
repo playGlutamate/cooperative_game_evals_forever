@@ -43,7 +43,7 @@ def find_rollout(name: str, model: str | None = None) -> Path:
                 f"{name} has no replay.json: no game was played in it, so there is nothing to watch"
             )
         return path
-    if "/" in name and name.count("/") != 2:
+    if path.suffix or ("/" in name and name.count("/") != 2):
         raise UsageError(f"there is no folder or file at {name}")
     task = find_task(name)
     posted = load_catalog().select(task=task.id, model=model).rollouts

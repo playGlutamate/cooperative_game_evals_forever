@@ -82,6 +82,24 @@ def test_bad_names_write_nothing(empty, name):
     assert not (empty / "playtest_environments").exists()
 
 
+def test_a_game_with_one_task_can_stand_for_it(empty):
+    folder, _ = scaffold.create("someone/stone_one")
+    assert tasks.find_task("stone_one").path == folder
+    scaffold.create("someone/stone_one/second")
+    with pytest.raises(UsageError, match="Its tasks are: second, win_stone_one"):
+        tasks.find_task("stone_one")
+
+
+def test_moves_can_be_letters_or_names():
+    four = ("up", "down", "left", "right")
+    assert page.read_moves("URr", four) == ["up", "right", "right"]
+    assert page.read_moves("up, right", four) == ["up", "right"]
+    assert page.read_moves("up", four) == ["up"]
+    # Not a direction, so it is left for the caller to refuse.
+    assert page.read_moves("jump", four) == ["jump"]
+    assert page.read_moves("U", ("jump",)) == ["U"]
+
+
 def test_nothing_is_ever_overwritten(empty):
     folder, _ = scaffold.create("someone/stone_jump")
     (folder / "README.md").write_text("mine", encoding="utf-8")

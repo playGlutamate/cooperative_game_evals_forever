@@ -157,9 +157,16 @@ def all_tasks() -> list[Task]:
 
 
 def find_task(name: str) -> Task:
-    """Accepts a full id or any unique ending of one, such as `basic_play_test`."""
+    """Accepts a full id, any unique ending of one such as `basic_play_test`, or a game with only one task."""
     found = all_tasks()
     matches = [t for t in found if t.id == name or t.id.endswith("/" + name)]
+    if not matches and any(p.parent.name == name for p in ENVIRONMENTS.glob("*/*/*/environment")):
+        matches = [t for t in found if t.environment_dir.parent.name == name]
+        if len(matches) != 1:
+            names = ", ".join(t.path.name for t in matches)
+            raise UsageError(
+                f"{name} is a game. " + (f"Its tasks are: {names}" if names else "It has no tasks yet")
+            )
     if not matches:
         raise UsageError(f"{name!r} matches 0 tasks. {suggest(name, [t.path.name for t in found])}")
     if len(matches) > 1:
