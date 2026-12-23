@@ -2,8 +2,10 @@
 {
   "name": "cooperative_game_evals_forever",
   "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
-  // Tasks are checked in containers of their own.
-  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  // Tasks are checked in containers of their own. Newer kernels have no legacy iptables, so choose when it starts.
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": { "iptablesSwitchAtRuntime": true }
+  },
   "postCreateCommand": ".devcontainer/setup.sh",
   // The first game starts by itself. Ctrl+C in its terminal stops it.
   "postAttachCommand": "uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py",
