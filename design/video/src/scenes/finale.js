@@ -12,7 +12,6 @@ const REPO = ["github.com/playGlutamate/", "cooperative_game_evals_forever"];
 export default {
   id: "finale",
   hits: [[2 * BEAT, 0.5], [PITCH, 0.8], [PITCH + BEAT, 0.5], [PITCH + 2 * BEAT, 0.5], [CALL, 0.8]],
-  calm: [[CALL, 3 * BAR]],
 
   async load(env) {
     const run = await env.replay("multi_agent_4p/opus");

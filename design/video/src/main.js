@@ -15,11 +15,10 @@ const stage = document.createElement("canvas");
 screen.width = stage.width = WIDTH;
 screen.height = stage.height = HEIGHT;
 const ctx = stage.getContext("2d");
-// A scene may export `hits`, a list of `[seconds, power]` that shake and glow, and `calm`, a list of `[from, to]`
-// in which the beat leaves the picture still. Both count from the start of the scene.
+// A scene may export `hits`, a list of `[seconds, power]` that shake and glow, counted from the start
+// of the scene. Use it for events in the story only.
 const finish = createPost(screen, {
   hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
-  calm: SCENES.flatMap(({ id, start }) => (scenes[id].calm ?? []).map(([from, to]) => [start + from, start + to])),
 });
 const raw = new URLSearchParams(location.search).has("raw");
 let env;
