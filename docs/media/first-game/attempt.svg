@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 486" role="img" aria-labelledby="title" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">The model calls tools. The game answers from a container without a network. A separate grader replays the moves.</title>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#ffc861"/>
+    </marker>
+  </defs>
+  <rect width="960" height="486" rx="18" fill="#101d38"/>
+
+  <g fill="#1e335f">
+    <rect x="30" y="40" width="250" height="180" rx="14"/>
+    <rect x="600" y="40" width="330" height="180" rx="14" stroke="#c4e3f5" stroke-width="2" stroke-dasharray="7 6"/>
+    <rect x="600" y="300" width="330" height="156" rx="14" stroke="#c4e3f5" stroke-width="2" stroke-dasharray="7 6"/>
+    <rect x="30" y="300" width="250" height="156" rx="14"/>
+  </g>
+
+  <g fill="#eef5ff" font-size="22" font-weight="650">
+    <text x="54" y="82">The model</text>
+    <text x="624" y="82">Session: your game</text>
+    <text x="624" y="342">Grader: your game again</text>
+    <text x="54" y="342">The result</text>
+  </g>
+  <g fill="#c3d2ee" font-size="17">
+    <text x="54" y="116">Sees your instruction</text>
+    <text x="54" y="142">and the tools.</text>
+    <text x="54" y="178">No shell, no files,</text>
+    <text x="54" y="204">no view of your code.</text>
+    <text x="624" y="116">Plays each move, sends the</text>
+    <text x="624" y="142">board back, writes down</text>
+    <text x="624" y="168">what was really played.</text>
+    <text x="624" y="376">Plays the moves from the</text>
+    <text x="624" y="402">start and believes only that.</text>
+    <text x="54" y="376">Won or not, a score,</text>
+    <text x="54" y="402">and a replay to watch.</text>
+  </g>
+  <g fill="#8fb4e8" font-size="15">
+    <text x="624" y="202">container, no network</text>
+    <text x="624" y="436">a fresh container, no network</text>
+  </g>
+
+  <g stroke="#ffc861" stroke-width="3" fill="none" marker-end="url(#tip)">
+    <path d="M290 100H590"/>
+    <path d="M590 165H290"/>
+    <path d="M765 230V290"/>
+    <path d="M590 370H290"/>
+  </g>
+  <g fill="#ffe3a6" font-size="17" text-anchor="middle">
+    <text x="440" y="88">move("left")</text>
+    <text x="440" y="153">the board after it</text>
+    <text x="440" y="358">a verdict</text>
+    <text x="750" y="266" text-anchor="end">only the list of moves</text>
+  </g>
+</svg>
