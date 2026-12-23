@@ -1,6 +1,6 @@
 import { chapter, outlinePen, stamp } from "../lib/chapter.js";
 import { inOut, lerp, out, ramp } from "../lib/ease.js";
-import { COLOR, FONT } from "../lib/theme.js";
+import { COLOR } from "../lib/theme.js";
 import { alpha, bubble, lookHere, moveAt, tween, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
@@ -10,17 +10,19 @@ const [THIRD, LAST] = MOVE_TIMES.slice(16);
 const RESULT = beat(9);
 const SORRY = beat(9.95);
 const CAPTION_OUT = beat(3.9);
-const TILE = 124;
+const TILE = 116;
 // The walkable part of the level. The rest is water and wall.
 const CROP = { x: 1, y: 1, columns: 6, rows: 5 };
 const WIDTH = CROP.columns * TILE;
 const HEIGHT = CROP.rows * TILE;
-const TOP = 236;
-const SIDES = { haiku: 58, opus: 1862 - WIDTH };
+const TOP = 276;
+const SIDES = { haiku: 96, opus: 1824 - WIDTH };
 const PEN = [4, 4];
+// Where Haiku's last sheep is left standing, one push short of the pen.
+const STRANDED = [3, 4];
 
 // Each quote is cut from the message sent with that move. load() checks it against the replay.
-const CHECKED = { move: 2, from: CAPTION_OUT, to: beat(7), text: "I checked P1's plan step by step: it works, no errors." };
+const CHECKED = { move: 2, from: CAPTION_OUT, to: beat(6.6), text: "I checked P1's plan step by step..." };
 const REGRET = { move: 17, from: SORRY, to: Infinity, text: "Sorry team...", size: 84 };
 
 let runs;
@@ -33,7 +35,7 @@ function check(run, { move, text }) {
 const place = (left, x, y) => [left + (x - CROP.x + 0.5) * TILE, TOP + (y - CROP.y + 0.5) * TILE];
 
 function sheepIcon(ctx, env, x, y, value, since) {
-  const size = 76;
+  const size = 60;
   const lit = since >= 0;
   const pop = lit ? 0.5 * (1 - out(ramp(since, 0, 0.35))) : 0;
   ctx.save();
@@ -54,13 +56,14 @@ function sheepIcon(ctx, env, x, y, value, since) {
 function counter(ctx, t, n) {
   const left = 18 - n;
   const kick = n ? 1 - out(ramp(t - MOVE_TIMES[n - 1], 0, 0.2)) : 0;
+  const size = left > 9 ? 218 : lerp(300, 240, left / 9);
   const color = left <= 5 ? COLOR.fail : left <= 9 ? COLOR.gold : COLOR.paper;
-  type(ctx, "MOVES", 960, 392, 62, { align: "center" });
-  type(ctx, "LEFT", 960, 456, 62, { align: "center" });
+  type(ctx, "Moves", 960, 404, 62, { align: "center" });
+  type(ctx, "left", 960, 468, 62, { align: "center" });
   ctx.save();
-  ctx.translate(960, 594);
+  ctx.translate(960, 612);
   ctx.scale(1 + 0.16 * kick, 1 + 0.16 * kick);
-  type(ctx, String(left), 0, 88, left > 9 ? 218 : 240, { align: "center", color });
+  type(ctx, String(left), 0, 96 + (size - 218) * 0.6, size, { align: "center", color });
   ctx.restore();
 }
 
@@ -68,10 +71,10 @@ function side(ctx, t, env, { run, name, left, passed }) {
   const { n, k } = moveAt(t, MOVE_TIMES, t >= LAST ? 0.3 : 0.2);
   const state = tween(run, n, k);
 
-  type(ctx, name, left, 212, 58);
+  type(ctx, name, left, 250, 52);
   for (const value of [3, 2, 1]) {
     const at = MOVE_TIMES[run.steps.findIndex((s) => s.state.penned.includes(value))];
-    sheepIcon(ctx, env, left + WIDTH - value * 88 + 12, 150, value, at === undefined ? -1 : t - at - 0.12);
+    sheepIcon(ctx, env, left + WIDTH - value * 70 + 10, 200, value, at === undefined ? -1 : t - at - 0.12);
   }
 
   ctx.fillStyle = t < RESULT ? COLOR.paper : passed ? COLOR.win : COLOR.fail;
@@ -86,17 +89,28 @@ function side(ctx, t, env, { run, name, left, passed }) {
   outlinePen(ctx, PEN[0] * TILE, PEN[1] * TILE, TILE);
   // An empty grid paints no ground, so this only adds the moving pieces.
   env.drawState(ctx, { ...state, grid: [""] }, env.sprites, { tile: TILE, frame });
-  if (n && t < RESULT) {
-    const { player } = run.steps[n - 1].action;
-    const [x, y] = state.players[player];
-    ctx.strokeStyle = COLOR.players[player];
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.roundRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8, 18);
-    ctx.stroke();
-  }
   ctx.restore();
   return state;
+}
+
+/** Darkens Haiku's board but for the stranded sheep, the agent behind it and the pen, and rings the sheep. */
+function spotlight(ctx, t) {
+  const k = inOut(ramp(t, LAST, LAST + 0.2));
+  if (k <= 0) return;
+  const [x, y] = place(SIDES.haiku, ...STRANDED);
+  ctx.save();
+  ctx.fillStyle = alpha(COLOR.ink, 0.55 * k);
+  ctx.beginPath();
+  ctx.rect(SIDES.haiku, TOP, WIDTH, HEIGHT);
+  ctx.roundRect(x - 1.6 * TILE, y - 0.62 * TILE, 3.2 * TILE, 1.24 * TILE, 30);
+  ctx.fill("evenodd");
+  ctx.globalAlpha = k;
+  ctx.strokeStyle = COLOR.fail;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(x, y, lerp(170, 72, out(k)), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function say(ctx, t, run, state, quote, { left, y, width }) {
@@ -104,7 +118,7 @@ function say(ctx, t, run, state, quote, { left, y, width }) {
   const { player } = run.steps[quote.move - 1].action;
   const [px, py] = place(left, ...state.players[player]);
   const enter = ramp(t, quote.from, quote.from + 0.16);
-  bubble(ctx, { text: quote.text, size: quote.size, player, x: Math.min(left, 1862 - width), y, width, target: [px, py + TILE * 0.42], enter });
+  bubble(ctx, { text: quote.text, size: quote.size, player, x: Math.min(left, 1824 - width), y, width, target: [px, py + TILE * 0.42], enter });
 }
 
 export default {
@@ -121,23 +135,23 @@ export default {
     ctx.fillStyle = COLOR.ink;
     ctx.fillRect(0, 0, 1920, 1080);
     const { n } = moveAt(t, MOVE_TIMES);
-    const opus = side(ctx, t, env, { run: runs.opus, name: "OPUS 5.6", left: SIDES.opus, passed: true });
-    const haiku = side(ctx, t, env, { run: runs.haiku, name: "HAIKU 5.5", left: SIDES.haiku, passed: false });
+    const opus = side(ctx, t, env, { run: runs.opus, name: "Opus 5.6", left: SIDES.opus, passed: true });
+    const haiku = side(ctx, t, env, { run: runs.haiku, name: "Haiku 5.5", left: SIDES.haiku, passed: false });
     counter(ctx, t, n);
 
-    lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.4), { color: COLOR.win, radius: 84 });
-    lookHere(ctx, ...place(SIDES.haiku, 3, 4), ramp(t, THIRD + 0.3, LAST + 0.1), { color: COLOR.fail, radius: 84 });
-    say(ctx, t, runs.opus, opus, CHECKED, { left: SIDES.opus, y: 880, width: 1010 });
+    lookHere(ctx, ...place(SIDES.opus, ...PEN), ramp(t, THIRD, THIRD + 0.4), { color: COLOR.win, radius: 80 });
+    spotlight(ctx, t);
+    say(ctx, t, runs.opus, opus, CHECKED, { left: SIDES.opus, y: 890, width: 1010 });
 
     const middle = (left) => left + WIDTH / 2;
-    stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 400, passed: true, note: "3/3 SHEEP" });
+    stamp(ctx, t - RESULT, { x: middle(SIDES.opus), y: 412, passed: true, note: "3 of 3 sheep" });
     const quiet = inOut(ramp(t, SORRY - 0.12, SORRY + 0.12));
     if (quiet > 0) {
-      ctx.fillStyle = alpha(COLOR.ink, 0.5 * quiet);
+      ctx.fillStyle = alpha(COLOR.ink, 0.6 * quiet);
       ctx.fillRect(SIDES.haiku + WIDTH + 6, 0, 1920, 1080);
     }
-    stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 400, passed: false, note: "2/3 SHEEP" });
-    say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 880, width: WIDTH });
+    stamp(ctx, t - RESULT, { x: middle(SIDES.haiku), y: 412, passed: false, note: "2 of 3 sheep" });
+    say(ctx, t, runs.haiku, haiku, REGRET, { left: SIDES.haiku, y: 890, width: WIDTH });
 
     // The boards wait until the title has passed over them on its way to the corner.
     ctx.fillStyle = alpha(COLOR.ink, 1 - ramp(t, 0.7, 0.8));
@@ -147,10 +161,10 @@ export default {
     if (caption > 0) {
       ctx.save();
       ctx.globalAlpha = caption;
-      type(ctx, "4 AGENTS. 18 MOVES.", 960, lerp(1000, 966, out(ramp(t, 0.68, 0.9))), 100, { align: "center" });
+      type(ctx, "4 agents, 18 moves", 960, lerp(1000, 966, out(ramp(t, 0.68, 0.9))), 100, { align: "center" });
       ctx.restore();
     }
-    type(ctx, "Real replays. One attempt per model.", 1862, 108, 36, { align: "right", font: FONT.body, weight: 700, color: alpha(COLOR.paper, 0.85) });
-    chapter(ctx, t, 3, "TEAM UP");
+    type(ctx, "Real replays, one attempt per model", 1824, 142, 36, { align: "right", color: alpha(COLOR.paper, 0.85) });
+    chapter(ctx, t, 3, "Multi-agent coordination");
   },
 };

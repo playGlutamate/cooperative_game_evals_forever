@@ -6,7 +6,7 @@ import { alpha, chips, type } from "../lib/versus.js";
 import { BEAT } from "../timeline.js";
 
 const beat = (n) => n * BEAT;
-const IRIS = beat(3.6);
+const CODE = [0.72, 1.2];
 const PUNCH = beat(4);
 const PUSH = beat(5);
 const DROP = PUSH + 0.13;
@@ -16,6 +16,9 @@ const VERDICT = beat(8);
 // When each of the six fall drawings gives way to the next. The sheep hangs in the air before it notices.
 const FALL = [0.26, 0.44, 0.6, 0.74, 0.87, 1];
 const TILE = 216;
+// The board stands beside the code, and fills the screen for the fall.
+const PANEL = { x: 1050, y: 200, width: 774, height: 800 };
+const CARD = { x: 96, y: 330, width: 896, height: 292 };
 const ASSETS = "/design/video/assets";
 // Opus's own 34th move: sheep 2 goes into hole 1, which closes and leaves sheep 1.
 const MOVE = 34;
@@ -86,62 +89,76 @@ function level(ctx, t, env) {
   chips(ctx, (hx + 0.5) * TILE, (hy + 0.5) * TILE, ramp(t, PUNCH, PUNCH + 0.45), { color: "#2c5f30", reach: 260 });
 }
 
+/** How far the board has grown from its place beside the code to the full screen. */
+const grown = (t) => inOut(ramp(t, PUSH - 0.04, DROP + 0.3)) - inOut(ramp(t, RISE - 0.06, VERDICT));
+
 function board(ctx, t, env) {
-  const iris = inOut(ramp(t, IRIS, PUNCH));
-  if (iris <= 0) return;
   const [hx, hy] = run.steps[MOVE - 2].state.holes[0];
-  const hole = [(hx - 4) * TILE + TILE / 2 + 960, (hy - 3.4) * TILE + TILE / 2 + 540];
-  const near = inOut(ramp(t, PUSH, DROP + 0.45)) - inOut(ramp(t, CLOSE + 0.1, VERDICT));
-  const zoom = 1 + 0.75 * near;
+  const k = grown(t);
+  const [x, y, width, height] = [lerp(PANEL.x, 0, k), lerp(PANEL.y, 0, k), lerp(PANEL.width, 1920, k), lerp(PANEL.height, 1080, k)];
+  const zoom = lerp(0.83, 1.75, k);
+  ctx.fillStyle = COLOR.paper;
+  ctx.fillRect(x - 6, y - 6, width + 12, height + 12);
   ctx.save();
-  if (iris < 1) {
-    ctx.beginPath();
-    ctx.arc(...hole, 1500 * iris, 0, Math.PI * 2);
-    ctx.clip();
-  }
+  ctx.beginPath();
+  ctx.rect(x, y, width, height);
+  ctx.clip();
   ctx.fillStyle = COLOR.ink;
-  ctx.fillRect(0, 0, 1920, 1080);
-  ctx.translate(lerp(hole[0], 960, near), lerp(hole[1], 560, near));
+  ctx.fillRect(x, y, width, height);
+  ctx.translate(x + width / 2, y + height / 2);
   ctx.scale(zoom, zoom);
-  ctx.translate(-(hx + 0.5) * TILE, -(hy + 0.5) * TILE);
+  // Beside the code the pen is in frame. Up close the hole is in the middle.
+  ctx.translate(-(hx + lerp(1.76, 0.5, k)) * TILE, -(hy + lerp(-0.1, 0.5, k)) * TILE);
   level(ctx, t, env);
   ctx.restore();
 
-  ctx.globalAlpha = iris;
+  ctx.save();
+  ctx.globalAlpha = ramp(k, 0.5, 0.9);
   ctx.fillStyle = COLOR.ink;
   ctx.beginPath();
-  ctx.roundRect(68, 58, 668, 88, 18);
+  ctx.roundRect(68, 32, 840, 138, 18);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.restore();
+}
 
-  const sum = ramp(t, RISE - 0.05, RISE + 0.12);
-  if (sum > 0) {
-    const from = run.steps[MOVE - 2].state;
-    const text = `${from.sheep[0][2]} - ${from.holes[0][2]} = ${run.steps[MOVE - 1].state.sheep[0][2]}`;
-    ctx.save();
-    ctx.globalAlpha = sum;
-    ctx.translate(hole[0], 850);
-    ctx.scale(lerp(0.8, 1, outBack(sum)), lerp(0.8, 1, outBack(sum)));
-    ctx.fillStyle = COLOR.ink;
-    ctx.beginPath();
-    ctx.roundRect(-340, -92, 680, 184, 24);
-    ctx.fill();
-    type(ctx, text, 0, 50, 138, { align: "center", color: COLOR.gold });
-    ctx.restore();
-  }
+/** The sum is written as it happens: over the fall, then under the code. */
+function sum(ctx, t) {
+  const first = ramp(t, DROP + 0.2, DROP + 0.38);
+  if (first <= 0) return;
+  const { sheep, holes } = run.steps[MOVE - 2].state;
+  const start = `Sheep ${sheep[0][2]} − hole ${holes[0][2]} `;
+  const end = `= sheep ${run.steps[MOVE - 1].state.sheep[0][2]}`;
+  const k = grown(t);
+  const size = lerp(66, 84, k);
+  ctx.save();
+  ctx.font = `600 ${size}px "${FONT.display}"`;
+  const lead = ctx.measureText(start).width;
+  const width = lead + ctx.measureText(end).width;
+  const x = lerp(CARD.x, 960 - width / 2, k);
+  const y = lerp(728, 960, k);
+  const second = ramp(t, RISE - 0.05, RISE + 0.1);
+  ctx.globalAlpha = first;
+  ctx.fillStyle = alpha(COLOR.ink, 0.94);
+  ctx.beginPath();
+  ctx.roundRect(x - 44, y - size * 1.12, lerp(lead - size * 0.25, width, out(second)) + 88, size * 1.62, 24);
+  if (k > 0) ctx.fill();
+  type(ctx, start, x, y, size, { color: COLOR.gold });
+  ctx.globalAlpha = second;
+  type(ctx, end, x + lead, y, size, { color: COLOR.gold });
+  ctx.restore();
 }
 
 function editor(ctx, t) {
-  if (t >= PUNCH) return;
+  const { x, y, width, height } = CARD;
   ctx.fillStyle = "#12161f";
   ctx.beginPath();
-  ctx.roundRect(96, 420, 1728, 464, 24);
+  ctx.roundRect(x, y, width, height, 24);
   ctx.fill();
   // It waits until the title has passed on its way to the corner.
-  type(ctx, "AN AGENT ADDS A RULE", 96, 330, 118, { color: alpha(COLOR.paper, ramp(t, 0.7, 0.78)) });
-  type(ctx, "engine.py", 136, 490, 40, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
-  type(ctx, "code by Claude Opus 5.6", 1784, 490, 40, { font: FONT.body, weight: 700, align: "right", color: alpha(COLOR.paper, 0.75) });
-  drawDiff(ctx, code, ramp(t, 0.3, 0.78), { x: 126, y: 530, size: 66, width: 1668 });
+  type(ctx, "Holes subtract from sheep", x, 284, 69, { color: alpha(COLOR.paper, ramp(t, 0.7, 0.78)) });
+  type(ctx, "engine.py", x + 34, y + 58, 36, { font: FONT.mono, weight: 700, color: alpha(COLOR.paper, 0.75) });
+  type(ctx, "Code written by Claude Opus 5.6", x + width - 34, y + 58, 36, { align: "right", color: alpha(COLOR.paper, 0.75) });
+  drawDiff(ctx, code, ramp(t, ...CODE), { x, y: y + 88, size: 38, width, lit: ramp(t, RISE, VERDICT) });
 }
 
 export default {
@@ -166,7 +183,14 @@ export default {
     ctx.fillRect(0, 0, 1920, 1080);
     editor(ctx, t);
     board(ctx, t, env);
-    stamp(ctx, t - VERDICT, { x: 500, y: 520, passed: true, note: "ALL 15 NEW FEATURES WORK" });
-    chapter(ctx, t, 4, "CHANGE THE GAME");
+    sum(ctx, t);
+    stamp(ctx, t - VERDICT, { x: 352, y: 892, passed: true, note: "15 of 15 features work", scale: 0.88 });
+    // What the features are, from the names of the recorded checks.
+    ["Rules", "Drawing", "Undo", "New level"].forEach((name, i) => {
+      const k = ramp(t, VERDICT + 0.1 + i * 0.05, VERDICT + 0.25 + i * 0.05);
+      type(ctx, name, 760, 806 + i * 58, 42, { color: alpha(COLOR.paper, k) });
+      type(ctx, "✓", 706, 806 + i * 58, 42, { color: alpha(COLOR.win, k) });
+    });
+    chapter(ctx, t, 4, "Implement new game mechanic");
   },
 };

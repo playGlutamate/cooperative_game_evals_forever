@@ -1,7 +1,7 @@
 // The battle as the trailer shows it: the frames that record.py kept, and art read straight out of the ROM.
 import { image } from "../lib/assets.js";
 import { lerp, ramp } from "../lib/ease.js";
-import { COLOR } from "../lib/theme.js";
+import { COLOR } from "./lib/theme.js";
 import { FPS } from "../timeline.js";
 
 export const BATTLE = "/playtest_environments/pl/playglutamate/dendrology_battle";

@@ -19,8 +19,8 @@ export async function recordedEdit(level, count) {
 
 const WORD = /(\b(?:if|elif|in|dict)\b)|(\bholes\b)|(-?\b\d+\b)|(.)/g;
 
-/** Types `lines` as added code. `k` is the share of characters shown. */
-export function drawDiff(ctx, lines, k, { x, y, size, width }) {
+/** Types `lines` as added code. `k` is the share of characters shown, `lit` how strongly the last line is marked. */
+export function drawDiff(ctx, lines, k, { x, y, size, width, lit = 0 }) {
   const step = size * 1.5;
   let left = Math.floor(lines.join("").length * clamp(k));
   ctx.save();
@@ -32,7 +32,7 @@ export function drawDiff(ctx, lines, k, { x, y, size, width }) {
     const live = left <= line.length && k < 1;
     left -= line.length;
     const top = y + row * step;
-    ctx.fillStyle = alpha(COLOR.win, live ? 0.34 : 0.15);
+    ctx.fillStyle = alpha(COLOR.win, live ? 0.34 : 0.15 + (row === lines.length - 1 ? 0.3 * lit : 0));
     ctx.fillRect(x, top, width, step - 4);
     ctx.fillStyle = COLOR.win;
     ctx.fillRect(x, top, 10, step - 4);
