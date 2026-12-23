@@ -48,6 +48,12 @@ def test_the_page_needs_no_other_file(film, pack):
     assert "Content-Security-Policy" in page
 
 
+def test_a_real_run_becomes_a_page():
+    recorded = WEB.parent / "films" / "first_armour.json"
+    assert "synthetic" not in json.loads(recorded.read_bytes())
+    assert 'id="film"' in load("film_page").build_page(recorded.read_bytes())
+
+
 def test_other_files_are_refused():
     with pytest.raises(ValueError, match="not a Deeproot film"):
         load("film_page").build_page(b'{"schema": "cge-replay/1"}')

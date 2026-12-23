@@ -23,6 +23,8 @@ class Film {
     if (!json.frames?.length) throw new Error("This film has no frames");
     this.json = json;
     this.frames = json.frames;
+    // The film counts yaw clockwise from north (-z). Here every body is modelled looking along +z.
+    for (const { player, mobs = [] } of this.frames) for (const body of [player, ...mobs]) body.yaw = (540 - (body.yaw ?? 0)) % 360;
     this.count = json.frames.length;
     this.size = json.size;
     this.palette = json.palette;
@@ -51,7 +53,10 @@ class Film {
       if (f % SNAPSHOT_EVERY === 0) this.snapshots.push(blocks.slice());
       inventory = frame.inventory ?? inventory;
       this.inventories[f] = inventory;
-      for (const event of frame.events ?? []) this.events.push({ ...event, frame: f });
+      for (const event of frame.events ?? []) {
+        event.name ??= event.mob ?? event.item ?? event.phase ?? event.by ?? "";
+        this.events.push({ ...event, frame: f });
+      }
       if (f) {
         const a = this.frames[f - 1].player.pos, b = frame.player.pos;
         const far = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -60,8 +65,10 @@ class Film {
       this.walked[f] = walked;
     });
     this.milestones = this.events.filter((e) => e.kind === "milestone");
-    const bloom = this.milestones.find((m) => m.name === "bloom");
+    // The tree starts to grow some frames before the milestone, which marks its last blossom.
+    const bloom = this.events.find((e) => e.kind === "grow") ?? this.milestones.find((m) => m.name === "bloom");
     this.bloomFrame = bloom ? bloom.frame : Infinity;
+    this.boss = this.events.find((e) => e.kind === "boss")?.frame ?? Infinity;
     const armour = this.milestones.find((m) => m.name === "armour");
     this.armourFrame = armour ? armour.frame : Infinity;
     this.heart = this.#findSapling(blocks);

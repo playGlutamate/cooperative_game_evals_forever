@@ -4,6 +4,7 @@
 
 const PACE = 7; // frames a second when every step is shown
 const CUT_SECONDS = 88; // about how long the short version runs
+const INTRO = 5; // seconds of flying in before the first step
 const HOLD = 7; // seconds on the last picture, for the bloom
 
 class Timeline {
@@ -17,7 +18,8 @@ class Timeline {
       lift(0, 20, 0.7); lift(n - 30, n, 0.8);
       for (const e of film.events) {
         if (e.kind === "milestone") lift(e.frame - 12, e.frame + 13, 1);
-        else if (e.kind === "boss") lift(e.frame - 3, e.frame + 16, 0.9);
+        else if (e.kind === "boss" && e.name === "wake") lift(e.frame - 3, e.frame + 20, 0.9);
+        else if (e.kind === "boss" && e.name === "wounded") lift(e.frame - 2, e.frame + 2, 0.55);
         else if (e.kind === "hurt" || e.kind === "kill") lift(e.frame - 7, e.frame + 5, 0.8);
       }
       if (film.bloomFrame < Infinity) lift(film.bloomFrame, n, 0.8);
@@ -32,12 +34,14 @@ class Timeline {
       cost.set(soft);
     }
     this.at = new Float64Array(n + 1);
+    this.at[0] = INTRO;
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];
     this.length = this.at[n] + HOLD;
   }
 
   frame(second) {
     const { at } = this, n = this.film.count;
+    if (second <= at[0]) return 0;
     let lo = 0, hi = n;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] <= second) lo = mid; else hi = mid; }
     return Math.min(n - 1, lo + clamp((second - at[lo]) / (at[lo + 1] - at[lo])));
@@ -81,13 +85,15 @@ class Director {
 
   #plan() {
     const { film, timeline } = this, anchors = [];
+    if (film.bloomFrame < Infinity) anchors.push({ from: timeline.second(film.bloomFrame) - 1.6, to: timeline.length, kind: "bloom" });
     for (const m of film.milestones) {
       const s = timeline.second(m.frame);
-      if (m.name === "bloom") anchors.push({ from: s - 1.6, to: timeline.length, kind: "bloom" });
-      else anchors.push({ from: s - 2.2, to: s + 3, kind: m.name === "boss_down" ? "duel" : "hero" });
+      if (m.name !== "bloom") anchors.push({ from: Math.max(INTRO + 0.5, s - 2.2), to: s + 3, kind: m.name === "boss_down" ? "duel" : "hero" });
     }
-    for (const e of film.events) if (e.kind === "boss") anchors.push({ from: timeline.second(e.frame) - 0.5, to: timeline.second(e.frame) + 4.5, kind: "duel" });
-    anchors.push({ from: 0, to: 6.5, kind: "opening" });
+    for (const e of film.events) if (e.kind === "boss" && e.name === "wake") anchors.push({ from: timeline.second(e.frame) - 0.5, to: timeline.second(e.frame) + 4.5, kind: "duel" });
+    // A run that stops before the bloom ends on the whole island.
+    if (film.bloomFrame === Infinity) anchors.push({ from: timeline.at[film.count] - 0.3, to: timeline.length, kind: "wide" });
+    anchors.push({ from: 0, to: INTRO + 0.5, kind: "opening" });
     anchors.sort((a, b) => a.from - b.from);
     const shots = [];
     let at = 0;
@@ -119,7 +125,7 @@ class Director {
     const p = this.film.frames[Math.floor(f)].player.pos;
     for (let y = p[1] + 2; y < this.film.size[1]; y++) {
       const id = this.film.frames.length ? this.film.start[this.film.index(clamp(Math.floor(p[0]), 0, this.film.size[0] - 1), Math.floor(y), clamp(Math.floor(p[2]), 0, this.film.size[2] - 1))] : 0;
-      if (this.world.opaque[id] && this.world.names[id] !== "log") return true;
+      if (this.world.opaque[id] && !/log|root$|heart/.test(this.world.names[id])) return true;
     }
     return false;
   }
@@ -162,33 +168,32 @@ class Director {
 
   #boss(shot) {
     const f = Math.floor(this.timeline.frame((shot.from + shot.to) / 2));
-    return (this.film.frames[f].mobs ?? []).reduce((a, m) => ((m.health ?? 0) >= (a?.health ?? 0) ? m : a), null);
+    return (this.film.frames[f].mobs ?? []).find((m) => m.kind === "gnaw");
   }
 
-  // Cut along the direction in which the player moves least, just in front of the player's nearest step.
+  // Cut across the direction in which the player moves least. The cut itself follows the player.
   #slice(shot) {
     const a = Math.floor(this.timeline.frame(shot.from)), b = Math.ceil(this.timeline.frame(shot.to));
     const steps = this.film.frames.slice(a, b + 1).map((f) => f.player.pos), low = [0, 2].map((k) => Math.min(...steps.map((p) => p[k]))), high = [0, 2].map((k) => Math.max(...steps.map((p) => p[k])));
     const pick = high[0] - low[0] < high[1] - low[1] ? 0 : 1, size = this.film.size[pick * 2];
     // Look from the side with less rock in the way of the light: the nearer edge.
     const side = high[pick] > size / 2 ? 1 : -1;
-    shot.kind = "section"; shot.axis = pick * 2;
-    shot.slice = { axis: pick * 2, side, at: Math.floor(side > 0 ? high[pick] : low[pick]) };
+    shot.kind = "section"; shot.slice = { axis: pick * 2, side };
     shot.turn = pick === 0 ? (side * Math.PI) / 2 : side > 0 ? 0 : Math.PI;
   }
 
   #aim(shot, u) {
     const f = this.timeline.frame(mix(shot.from, shot.to, u)), p = this.#lerp(this.path, f), slow = this.#lerp(this.slow, f);
-    const head = this.head[Math.floor(f)], [X, , Z] = this.film.size, e = u * u * (3 - 2 * u), long = shot.to - shot.from;
+    const head = this.head[Math.floor(f)], [X, , Z] = this.film.size, ground = this.film.heart[1], e = u * u * (3 - 2 * u), long = shot.to - shot.from;
     const around = (c, turn, r, h) => [c[0] + Math.sin(turn) * r, c[1] + h, c[2] + Math.cos(turn) * r];
     const chest = add3(p, [0, 1.1, 0]);
     switch (shot.kind) {
       case "opening": {
         // From the whole island down to the keeper beside the sapling.
-        const t = smooth(0.08, 0.95, u), c = mix3([X / 2, 10, Z / 2], chest, smooth(0, 0.75, t));
+        const t = smooth(0.08, 0.95, u), c = mix3([X / 2, ground - 7, Z / 2], chest, smooth(0, 0.75, t));
         return { eye: around(c, shot.turn + (1 - t) * 1.1, mix(86, 6.5, Math.pow(t, 0.8)), mix(34, 2.2, t)), target: c, fov: mix(0.72, 0.85, t), free: t < 0.8 };
       }
-      case "wide": return { eye: around([X / 2, 0, Z / 2], shot.turn + u * 0.35, 74, 42 - e * 6), target: [X / 2, 9, Z / 2], fov: 0.72, free: true };
+      case "wide": return { eye: around([X / 2, ground, Z / 2], shot.turn + u * 0.35, 76, 28 - e * 6), target: [X / 2, ground - 7, Z / 2], fov: 0.72, free: true };
       case "section": {
         const c = add3(this.#lerp(this.path, f), [0, 0.2, 0]);
         return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(15, 11, e), 3.2), target: c, fov: 0.85, free: true };
@@ -196,11 +201,11 @@ class Director {
       case "bloom": {
         const heart = this.film.heart, t = smooth(0.0, 0.8, u);
         const c = add3(heart, [0, mix(1.2, 9.5, smooth(0.05, 0.5, u)), 0]);
-        return { eye: around(c, shot.turn + u * 1.5, mix(11, 40, t), mix(1.5, 10, t)), target: c, fov: mix(0.85, 0.8, t), free: true };
+        return { eye: around(c, shot.turn + u * 1.5, mix(9, 40, t), mix(4.5, 13, smooth(0, 0.3, u))), target: c, fov: mix(0.85, 0.8, t), free: true };
       }
       case "hero": return { eye: around(p, shot.turn + (u - 0.5) * 0.7, mix(6.6, 5, e), mix(2.2, 1.5, e)), target: add3(p, [0, 0.45, 0]), fov: 0.8 };
       case "duel": {
-        const boss = (this.film.frames[Math.floor(f)].mobs ?? []).reduce((a, m) => ((m.health ?? 0) > (a?.health ?? -1) ? m : a), null);
+        const boss = this.film.mobsAt(f).find((m) => m.kind === "gnaw");
         const c = boss ? mix3(chest, add3(boss.pos, [0, 1.4, 0]), 0.5) : chest;
         return { eye: around(c, shot.turn + (u - 0.5) * 0.9, mix(9.5, 8, e), mix(2.8, 1.2, e)), target: c, fov: 0.95 };
       }
@@ -219,7 +224,8 @@ class Director {
     const shot = this.shotAt(second), u = clamp((second - shot.from) / (shot.to - shot.from));
     // Reduced motion: every shot is a still picture from its middle, and only cuts remain.
     const view = this.#aim(shot, this.calm ? (shot.kind === "bloom" || shot.kind === "opening" ? 1 : 0.5) : u);
-    return { ...view, shot };
+    const at = shot.slice && Math.floor(this.film.playerAt(this.timeline.frame(second)).pos[shot.slice.axis]);
+    return { ...view, shot, slice: shot.slice ? { ...shot.slice, at } : null };
   }
 }
 

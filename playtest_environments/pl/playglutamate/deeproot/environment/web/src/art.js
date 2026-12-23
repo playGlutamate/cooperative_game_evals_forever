@@ -72,10 +72,18 @@ const clumps = (colours, seed, holes) => (x, y) => {
   return colours(0.92 - c.near * 0.21 + grain(x, y, seed + 1) * 0.14 + (hash2(c.which, seed) - 0.5) * 0.25);
 };
 
+const flowerIn = (inner, outer) => (x, y) => {
+  const d = Math.hypot(x - 7.5, y - 5.5);
+  if (d < 1.3) return [236, 192, 84];
+  if (d < 3.7 + Math.cos(Math.atan2(y - 5.5, x - 7.5) * 5) * 0.8) return mix3(inner, outer, d / 4);
+  const leaf = Math.abs(x - 7.5 - Math.sin(y) * 0.4) < 0.8 || (Math.abs(y - 12 + Math.abs(x - 7.5) * 0.6) < 0.8 && Math.abs(x - 7.5) < 4);
+  return y > 7 && leaf ? RAMP.grass(0.45) : [110, 160, 90, 0];
+};
+
 // Tiles return [r, g, b, alpha = 255, glow = 0]. y runs down.
 const PAINT = {
   stone: (x, y) => plainStone(x, y),
-  bedrock: (x, y) => RAMP.root(cobbles(x, y, 3).edge < 0.8 ? 0 : fbm(x, y, 4) * 0.6),
+  bedstone: (x, y) => RAMP.root(cobbles(x, y, 3).edge < 0.8 ? 0 : fbm(x, y, 4) * 0.6),
   dirt: plainDirt,
   grass_top: (x, y) => RAMP.grass(0.12 + fbm(x, y, 21) * 0.6 + grain(x, y, 22) * 0.32),
   grass_side: (x, y) => {
@@ -84,8 +92,6 @@ const PAINT = {
     return y === fringe ? RAMP.dirt(0) : plainDirt(x, y);
   },
   sand: (x, y) => RAMP.sand(0.45 + Math.sin((y + noise2(x / 4, y / 4, 4) * 5) * 0.8) * 0.18 + grain(x, y, 31) * 0.35),
-  gravel: (x, y) => { const c = cobbles(x, y, 33, 12); return RAMP.stone(c.edge < 0.6 ? 0.05 : 0.35 + hash2(c.which, 5) * 0.6); },
-  clay: (x, y) => mix3([134, 142, 160], [168, 176, 190], fbm(x, y, 35)),
   snow: (x, y) => mix3([205, 220, 240], [250, 252, 255], fbm(x, y, 36) + 0.2),
   cobble: (x, y) => {
     const c = cobbles(x, y, 37, 8);
@@ -100,8 +106,11 @@ const PAINT = {
     return r > 6.6 ? RAMP.bark(0.4 + grain(x, y, 2) * 0.3) : RAMP.wood(Math.floor(r) % 2 ? 0.45 : 0.85);
   },
   leaves: clumps(RAMP.leaf, 51, true),
+  amber_leaves: clumps(ramps("#8a4a24", "#b8692a", "#dc9236", "#f4c35c"), 57, true),
+  pale_side: (x, y) => { const mark = noise2(x / 4, y / 1.3, 1 << 20, 43) > 0.8; return mark ? [84, 74, 84] : mix3([184, 176, 170], [232, 226, 214], noise2(x / 1.5, y / 5, 1 << 20, 44)); },
+  pale_top: (x, y) => mix3(PAINT.log_top(x, y), [235, 220, 200], 0.45),
   blossom: clumps(RAMP.petal, 53, true),
-  planks: plainPlanks,
+  plank: plainPlanks,
   bench_top: (x, y) => {
     if (x === 0 || y === 0 || x === 15 || y === 15) return RAMP.bark(0.25);
     if (x === 5 || x === 10 || y === 5 || y === 10) return RAMP.wood(0.1);
@@ -122,21 +131,23 @@ const PAINT = {
     }
     return arch < 6.2 && y > 4 && y < 15 ? RAMP.stone(0) : PAINT.cobble(x, y);
   },
-  chest: (x, y) => {
-    if (x === 0 || x === 15 || y === 0 || y === 15 || y === 6) return RAMP.bark(0.2);
-    if (Math.abs(x - 7.5) < 2 && y > 4 && y < 9) return [235, 190, 90];
-    return plainPlanks(x, y);
-  },
   torch: (x, y) => (y < 4 ? [255, 214, 120, 255, 255] : RAMP.wood(0.2 + (x % 3) * 0.2)),
   coal_ore: oreIn(["#17161f", "#3b3a4a"]),
   iron_ore: oreIn(["#b46a4c", "#ffd2ab"]),
-  crystal_ore: oreIn(["#1f8fb8", "#b8fff4"], 0.85),
-  rootstone: veins(RAMP.root, "#57708a", 0, 71),
+  rootrock: veins(RAMP.root, "#57708a", 0, 71),
+  deeprock: (x, y) => { const c = cobbles(x, y, 83, 5); return mix3([38, 36, 52], [78, 74, 98], c.edge < 0.8 ? 0 : 0.3 + hash2(c.which, 83) * 0.4 + grain(x, y, 83) * 0.3); },
+  moss: (x, y) => mix3([34, 84, 84], [92, 168, 132], Math.round((fbm(x, y, 85) * 0.7 + grain(x, y, 86) * 0.4) * 4) / 4),
+  moss_side: (x, y) => (y < 3 + hash2(x, 4, 9) * 5 ? PAINT.moss(x, y) : PAINT.rootrock(x, y)),
+  snow_side: (x, y) => (y < 4 + hash2(x, 5, 9) * 3 ? PAINT.snow(x, y) : plainDirt(x, y)),
+  root_top: (x, y) => mix3(PAINT.log_top(x, y), [90, 70, 120], 0.4),
   root: (x, y) => mix3(PAINT.log_side(x, y), [70, 52, 96], 0.45),
-  blight: veins(RAMP.blight, "#ff4f9a", 170, 73),
+  heartroot: veins(ramps("#5a2a3c", "#8d4744", "#c4744c", "#f2ac66"), "#ffe7a0", 190, 76),
+  // Sick soil: ashen, cracked, with a faint rot in the cracks.
+  blight: (x, y) => { const c = cobbles(x, y, 73, 6); return c.edge < 0.8 ? [70, 44, 66, 255, 8] : mix3([92, 84, 96], [142, 130, 138], fbm(x, y, 73) + grain(x, y, 74) * 0.2 - 0.1); },
+  blight_side: (x, y) => (y < 3 + hash2(x, 3, 9) * 3 ? PAINT.blight(x, y) : plainDirt(x, y)),
   heartwood: veins(RAMP.heart, "#ffd98a", 75, 75),
   heartwood_top: (x, y) => [...mix3(PAINT.log_top(x, y), [255, 190, 110], 0.35), 255, 30],
-  sap: (x, y) => { const v = fbm(x, y, 81, 3); return [...mix3([222, 92, 26], [255, 214, 96], Math.round(v * 5) / 5), 255, 70 + v * 75]; },
+  ember: (x, y) => { const v = fbm(x, y, 81, 3); return [...mix3([222, 92, 26], [255, 214, 96], Math.round(v * 5) / 5), 255, 70 + v * 75]; },
   unknown: (x, y) => RAMP.stone(fbm(x, y, 91)),
   // Plants: empty except for the plant.
   tall_grass: (x, y) => {
@@ -144,13 +155,8 @@ const PAINT = {
     const near = Math.abs(((x - lean) % 2.3 + 2.3) % 2.3 - 1.1);
     return y > top && near < 0.8 ? RAMP.grass(1.05 - (y - top) / 14) : [90, 160, 70, 0];
   },
-  flower: (x, y) => {
-    const d = Math.hypot(x - 7.5, y - 5.5);
-    if (d < 1.3) return [255, 214, 96];
-    if (d < 3.7 + Math.cos(Math.atan2(y - 5.5, x - 7.5) * 5) * 0.8) return mix3([176, 168, 204], [146, 112, 200], d / 4);
-    const leaf = Math.abs(x - 7.5 - Math.sin(y) * 0.4) < 0.8 || (Math.abs(y - 12 + Math.abs(x - 7.5) * 0.6) < 0.8 && Math.abs(x - 7.5) < 4);
-    return y > 7 && leaf ? RAMP.grass(0.45) : [110, 160, 90, 0];
-  },
+  flower_blue: flowerIn([172, 166, 210], [112, 112, 214]),
+  flower_red: flowerIn([214, 112, 92], [196, 54, 74]),
   sapling: (x, y) => {
     if (Math.abs(x - 7.5 - Math.sin(y * 0.6) * 0.9) < 0.9 && y > 5) return RAMP.wood(0.3 + (x % 2) * 0.3);
     for (const [cx, cy, r] of [[7.5, 3.5, 3], [3.8, 7, 2.5], [11.6, 6.4, 2.7]]) {
@@ -166,11 +172,8 @@ const PAINT = {
     }
     return [70, 190, 190, 0];
   },
-  berry_bush: (x, y) => {
-    const d = Math.hypot(x - 7.5, (y - 10) * 1.2);
-    if (d > 7 + grain(x, y, 4)) return [60, 120, 70, 0];
-    return cobbles(x, y, 88, 6).near < 1.2 ? [226, 60, 84] : clumps(RAMP.leaf, 52, true)(x, y);
-  },
+  berry_bush: (x, y) => (cobbles(x, y, 88, 5).near < 1.5 ? [214, 48, 78, 255, 10] : clumps(RAMP.leaf, 52, true)(x, y)),
+  bare_bush: (x, y) => clumps(RAMP.leaf, 52, true)(x, y).map((v, i) => (i < 3 ? v * 0.85 : v)),
   // Cloth, bark and faces for bodies. White parts are tinted by the model.
   plain: (x, y) => { const v = 232 + grain(x, y, 95) * 23; return [v, v, v]; },
   weave: (x, y) => { const v = 205 + ((x + y) % 4 < 2 ? 22 : 0) + grain(x, y, 96) * 28 - (y > 13 ? 40 : 0); return [v, v, v]; },
@@ -191,14 +194,22 @@ const PAINT = {
     const mouth = y > 10 && y < 14 && Math.abs(x - 7.5) < 4 && (x + y) % 2 === 0;
     return mouth ? [20, 10, 20] : PAINT.bark(x, y);
   },
-  mite_face: (x, y) => {
-    const eye = [[4, 6], [11, 6], [2, 10], [13, 10]].some(([a, b]) => Math.hypot(x - a, y - b) < 1.6);
-    return eye ? [120, 255, 240, 255, 255] : RAMP.root(0.4 + grain(x, y, 99) * 0.5);
+  rootling_face: (x, y) => {
+    const eye = [[4, 7], [11, 7]].some(([a, b]) => Math.hypot(x - a, y - b) < 1.9);
+    if (eye) return [255, 90, 120, 255, 200];
+    return y > 10 && (x + (y > 11 ? 1 : 0)) % 3 === 0 ? [230, 214, 190] : PAINT.bark(x, y);
   },
-  boss_face: (x, y) => {
-    const d = Math.hypot(x - 7.5, y - 7.5), lid = Math.abs(y - 7.5) - (6 - Math.abs(x - 7.5) * 0.7);
-    if (lid < 0) return d < 1.6 ? [30, 0, 20] : [...mix3([255, 236, 200], [255, 50, 130], clamp((d - 1.6) / 4)), 255, 150];
-    return veins(RAMP.blight, "#ff4f9a", 150, 74)(x, y);
+  puff_face: (x, y) => {
+    const eye = (x === 4 || x === 11) && y > 7 && y < 10, beak = Math.abs(x - 7.5) < 1.6 && y > 8 && y < 11;
+    return eye ? [40, 30, 44] : beak ? [240, 160, 80] : (x === 2 || x === 13) && y === 10 ? [244, 160, 150] : PAINT.fluff(x, y);
+  },
+  fluff: (x, y) => { const v = 214 + clumps(ramps("#000000", "#ffffff"), 59, false)(x, y)[0] * 0.16; return [v, v * 0.97, v * 0.92]; },
+  shell: (x, y) => { const v = 120 + ((y % 5) / 4) * 90 + grain(x, y, 60) * 30 - (y % 5 === 0 ? 50 : 0); return [v, v * 0.95, v]; },
+  gullet: (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5), a = Math.atan2(y - 7.5, x - 7.5);
+    if (d > 7.2) return [90, 60, 84];
+    if (d > 4 && Math.cos(a * 9) > 0.3 + (7 - d) * 0.2) return [240, 226, 200];
+    return [...mix3([255, 214, 120], [150, 20, 60], clamp(d / 6)), 255, clamp(1 - d / 7) * 190];
   },
   armour: (x, y) => { const v = x === 0 || y === 0 ? 255 : x === 15 || y === 15 ? 150 : 215 + grain(x, y, 94) * 15; return [v, v * 0.98, v * 0.95]; },
 };
@@ -208,23 +219,24 @@ const layerOf = (name) => LAYERS.indexOf(name);
 const cube = (side, top = side, bottom = top, more = {}) => ({ shape: "cube", side, top, bottom, opaque: true, ...more });
 const plant = (tile, more = {}) => ({ shape: "cross", side: tile, sway: true, ...more });
 
-const WARM = [15, 12, 7], TEAL = [3, 11, 11], PINK = [10, 2, 6], AMBER = [13, 8, 3];
+const WARM = [15, 12, 7], TEAL = [3, 10, 10], PINK = [6, 2, 4], AMBER = [13, 8, 3], HEART = [13, 9, 4];
+const leafy = { opaque: false, leafy: true, sway: true };
 const BLOCKS = {
   air: { shape: "none" }, water: { shape: "water" },
-  bedrock: cube("bedrock"), stone: cube("stone"), cobble: cube("cobble"), dirt: cube("dirt"),
-  grass: cube("grass_side", "grass_top", "dirt", { vary: true, tufts: true }),
-  sand: cube("sand"), gravel: cube("gravel"), clay: cube("clay"), snow: cube("snow"),
-  log: cube("log_side", "log_top"), planks: cube("planks"), workbench: cube("bench_side", "bench_top", "planks"),
-  leaves: cube("leaves", "leaves", "leaves", { opaque: false, leafy: true, vary: true, sway: true }),
-  blossom: cube("blossom", "blossom", "blossom", { opaque: false, leafy: true, sway: true, light: [3, 2, 2] }),
-  furnace: cube("furnace_front", "cobble", "cobble", { light: [12, 7, 2] }), chest: cube("chest", "planks"),
-  door: cube("planks"), torch: { shape: "torch", side: "torch", light: WARM }, lantern: { shape: "torch", side: "torch", light: WARM },
-  sapling: plant("sapling", { light: [2, 3, 1] }), tall_grass: plant("tall_grass", { vary: true }), flower: plant("flower"),
-  berry_bush: plant("berry_bush"), mushroom: plant("glowcap"), glowcap: plant("glowcap", { light: TEAL, sway: false }),
-  ladder: plant("planks", { sway: false }),
-  coal_ore: cube("coal_ore"), iron_ore: cube("iron_ore"), crystal_ore: cube("crystal_ore", "crystal_ore", "crystal_ore", { light: [1, 5, 6] }),
-  rootstone: cube("rootstone"), root: cube("root", "log_top"), blight: cube("blight", "blight", "blight", { light: PINK }),
-  heartwood: cube("heartwood", "heartwood_top", "heartwood_top", { light: [8, 7, 4] }), sap: cube("sap", "sap", "sap", { light: AMBER }),
+  bedstone: cube("bedstone"), stone: cube("stone"), dirt: cube("dirt"), sand: cube("sand"), snow: cube("snow_side", "snow", "dirt"),
+  grass: cube("grass_side", "grass_top", "dirt", { vary: true, tufts: true }), moss: cube("moss_side", "moss", "rootrock"),
+  log: cube("log_side", "log_top"), pale_log: cube("pale_side", "pale_top"),
+  leaves: cube("leaves", "leaves", "leaves", { ...leafy, vary: true }), amber_leaves: cube("amber_leaves", "amber_leaves", "amber_leaves", { ...leafy, vary: true }),
+  blossom: cube("blossom", "blossom", "blossom", { ...leafy, light: [3, 2, 2] }),
+  plank: cube("plank"), workbench: cube("bench_side", "bench_top", "plank"), furnace: cube("furnace_front", "cobble", "cobble", { light: [12, 9, 5] }),
+  coal_ore: cube("coal_ore"), iron_ore: cube("iron_ore"), deeprock: cube("deeprock"), rootrock: cube("rootrock"),
+  root: cube("root", "root_top"), heartroot: cube("heartroot", "heartroot", "heartroot", { light: HEART }),
+  heartwood: cube("heartwood", "heartwood_top", "heartwood_top", { light: [8, 7, 4] }), blight: cube("blight_side", "blight", "dirt"),
+  ember: cube("ember", "ember", "ember", { light: AMBER }),
+  torch: { shape: "torch", side: "torch", light: WARM },
+  sapling: plant("sapling", { light: [2, 3, 1] }), tall_grass: plant("tall_grass", { vary: true }),
+  flower_red: plant("flower_red"), flower_blue: plant("flower_blue"), glowcap: plant("glowcap", { light: TEAL, sway: false }),
+  berry_bush: cube("berry_bush", "berry_bush", "berry_bush", leafy), bare_bush: cube("bare_bush", "bare_bush", "bare_bush", leafy),
 };
 
 // A block this file has never heard of still gets a fitting look from its name, and a colour of its own.
@@ -233,18 +245,14 @@ function blockLook(name) {
   const has = (...words) => words.some((w) => name.includes(w));
   if (has("water")) return BLOCKS.water;
   if (has("torch", "lamp", "lantern")) return BLOCKS.torch;
-  if (has("ore")) return has("coal") ? BLOCKS.coal_ore : has("iron") ? BLOCKS.iron_ore : BLOCKS.crystal_ore;
-  if (has("blossom", "petal", "bloom")) return BLOCKS.blossom;
+  if (has("ore")) return has("coal") ? BLOCKS.coal_ore : BLOCKS.iron_ore;
+  if (has("blossom", "petal")) return BLOCKS.blossom;
   if (has("leaves", "leaf")) return BLOCKS.leaves;
   if (has("log", "trunk", "wood")) return BLOCKS.log;
-  if (has("plank", "door")) return BLOCKS.planks;
-  if (has("rot", "blight")) return BLOCKS.blight;
-  if (has("root")) return BLOCKS.rootstone;
-  if (has("mushroom", "cap", "shroom")) return BLOCKS.glowcap;
-  if (has("bush", "flower", "crop", "plant")) return BLOCKS.berry_bush;
-  if (has("sap", "ember", "magma")) return BLOCKS.sap;
-  if (has("bench", "table")) return BLOCKS.workbench;
-  if (has("furnace", "forge", "kiln")) return BLOCKS.furnace;
+  if (has("plank", "door")) return BLOCKS.plank;
+  if (has("root")) return BLOCKS.rootrock;
+  if (has("flower", "crop", "plant")) return BLOCKS.flower_blue;
+  if (has("bush")) return BLOCKS.berry_bush;
   return cube("unknown");
 }
 
@@ -271,13 +279,16 @@ function drawIcon(canvas, name, tiles) {
     g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
     points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
   };
-  if (/pickaxe/.test(name)) { line("#8a5a3c", 4, [7, 26], [21, 11]); line(metal, 5, [10, 6], [22, 9], [27, 21]); return; }
+  if (/pick/.test(name)) { line("#8a5a3c", 4, [7, 26], [21, 11]); line(metal, 5, [10, 6], [22, 9], [27, 21]); return; }
   if (/axe|hoe/.test(name)) { line("#8a5a3c", 4, [7, 27], [22, 8]); line(metal, 9, [13, 7], [20, 16]); return; }
   if (/shovel/.test(name)) { line("#8a5a3c", 4, [6, 27], [19, 13]); line(metal, 9, [18, 14], [25, 7]); return; }
   if (/sword|spear/.test(name)) { line(metal, 5, [11, 21], [26, 6]); line("#8a5a3c", 4, [5, 27], [11, 21]); line("#8a5a3c", 3, [7, 17], [15, 25]); return; }
-  if (/armou?r|helmet|plate/.test(name)) { g.fillStyle = metal; g.beginPath(); g.moveTo(5, 6); g.lineTo(27, 6); g.lineTo(25, 20); g.lineTo(16, 28); g.lineTo(7, 20); g.fill(); return; }
-  if (/seed|berry|food|bread|meat|ingot|coal$|stick/.test(name)) {
-    g.fillStyle = /heart/.test(name) ? "#ff7fae" : /ingot/.test(name) ? "#f0dccb" : /coal/.test(name) ? "#3b3a4a" : "#d8b46a";
+  if (/helm/.test(name)) { g.fillStyle = metal; g.fillRect(6, 7, 20, 9); g.fillRect(6, 16, 6, 9); g.fillRect(20, 16, 6, 9); return; }
+  if (/boots/.test(name)) { g.fillStyle = metal; for (const x of [4, 17]) { g.fillRect(x, 6, 7, 18); g.fillRect(x, 18, 11, 7); } return; }
+  if (/armou?r|plate/.test(name)) { g.fillStyle = metal; g.beginPath(); g.moveTo(5, 6); g.lineTo(27, 6); g.lineTo(25, 20); g.lineTo(16, 28); g.lineTo(7, 20); g.fill(); return; }
+  if (name === "ingot") { g.fillStyle = "#a97f6c"; g.beginPath(); g.moveTo(4, 24); g.lineTo(9, 12); g.lineTo(23, 12); g.lineTo(28, 24); g.fill(); g.fillStyle = "#f0dccb"; g.fillRect(9, 10, 14, 6); return; }
+  if (/seed|berry$|meat|coal$/.test(name)) {
+    g.fillStyle = /heart/.test(name) ? "#ff7fae" : /coal/.test(name) ? "#4a4860" : /cooked/.test(name) ? "#a8623a" : /meat/.test(name) ? "#e0737a" : "#e0406a";
     g.beginPath(); g.ellipse(16, 17, 7, 10, 0.6, 0, 7); g.fill(); return;
   }
   const look = blockLook(name), flat = look.shape !== "cube";

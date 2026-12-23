@@ -4,11 +4,12 @@ Plays a recorded run (`deeproot-film/1`) in 3D in the browser. It draws only wha
 
 ```bash
 cd playtest_environments/pl/playglutamate/deeproot/environment/web
-python3 synthetic_film.py /tmp/demo.json     # a SYNTHETIC film: scripted, no bot played it
+python3 film_page.py ../films/first_armour.json /tmp/run.html   # a real run of the reference bot
+python3 synthetic_film.py /tmp/demo.json                        # SYNTHETIC: scripted, no bot played it
 python3 film_page.py /tmp/demo.json /tmp/demo.html
 ```
 
-`demo.html` holds the player and the film. Open it from disk; it needs no server and loads nothing from the network.
+Each page holds the player and its film. Open it from disk; it needs no server and loads nothing from the network.
 Opening `index.html` itself asks for a film file. The browser needs WebGL 2.
 
 ## Watching
@@ -32,7 +33,7 @@ full resolution on a slow machine, `?bare` hides the controls.
 
 ## What is decoration
 
-The rocky underside, clouds, blades of grass, the flowers that open after the bloom, the scarf and all particles are
+The rocky underside, the faint light around the keeper underground, clouds, blades of grass, the flowers that open after the bloom, the scarf and all particles are
 added by the player. They are not in the film and mean nothing in the game.
 
 ## Files
@@ -46,4 +47,4 @@ added by the player. They are not in the film and mean nothing in the game.
 
 No libraries and no image files. Code and the art it draws are Apache-2.0.
 
-The pictures `docs/media/deeproot_synthetic_*.jpg` come from this player and the synthetic film with seed 7.
+In `docs/media/`, `deeproot_run_*.jpg` show the real run on seed 3 and `deeproot_synthetic_*.jpg` the scripted film.

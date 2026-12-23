@@ -44,7 +44,7 @@ class World {
     this.looks = film.palette.map(blockLook);
     this.names = film.palette.slice();
     this.extra = {};
-    for (const name of ["air", "stone", "dirt", "rootstone", "root"]) {
+    for (const name of ["air", "deeprock", "rootrock", "root"]) {
       let id = this.names.indexOf(name);
       if (id < 0) { id = this.names.length; this.names.push(name); this.looks.push(BLOCKS[name]); }
       this.extra[name] = id;
@@ -88,7 +88,7 @@ class World {
       const deep = Math.min(UNDER - 2, (1 - mix(edge, round, 0.65)) * 21 + rough * 11 - 3.5);
       for (let y = 1; y <= deep; y++) {
         const strand = y > deep - 3 && hash2(x, z, seed) < 0.12;
-        this.cells[this.at(x, -y, z)] = strand ? this.extra.root : rough + hash2(x, z, y) * 0.3 > 0.66 ? this.extra.stone : this.extra.rootstone;
+        this.cells[this.at(x, -y, z)] = strand ? this.extra.root : rough + hash2(x, z, y) * 0.3 > 0.66 ? this.extra.deeprock : this.extra.rootrock;
       }
     }
   }
@@ -281,7 +281,7 @@ class World {
   #lawn(out, x, y, z) {
     const roll = hash2(x, z, 17);
     if (roll < 0.34) this.#tuft(out, x, y, z, layerOf("tall_grass"), FLAG.cutout | FLAG.sway | FLAG.vary, 0.9, -0.03, 0.3, 0.3 + roll * 1.2);
-    else if (roll > 0.62) this.#tuft(out, x, y, z, layerOf("flower"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
+    else if (roll > 0.62) this.#tuft(out, x, y, z, layerOf(hash2(x, z, 18) < 0.5 ? "flower_blue" : "flower_red"), FLAG.cutout | FLAG.sway | FLAG.late, 0.6, -0.02, 0.4, 0.6);
   }
 
   #torch(out, x, y, z, layer) {

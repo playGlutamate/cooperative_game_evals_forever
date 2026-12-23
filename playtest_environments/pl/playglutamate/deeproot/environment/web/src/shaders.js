@@ -5,8 +5,8 @@ const COMMON = `#version 300 es
 precision highp float; precision highp int; precision highp sampler3D;
 precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform mat4 uView, uShadowMat;
-uniform vec3 uEye, uSunDir, uLightDir, uLightCol, uZenith, uHorizon, uSunCol, uGround, uVolume, uHeart, uWorld;
-uniform float uTime, uDay, uNight, uWave, uWind, uSun, uTwilight;
+uniform vec3 uEye, uSunDir, uLightDir, uLightCol, uZenith, uHorizon, uSunCol, uGround, uVolume, uHeart, uWorld, uKeeper;
+uniform float uTime, uDay, uNight, uWave, uWind, uSun, uTwilight, uCaveFill;
 uniform sampler2D uNoise;
 const float UNDER = ${UNDER}.0;
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -31,7 +31,10 @@ Lit lightAt(vec3 p) {
   float bright = max(lamp.r, max(lamp.g, lamp.b));
   vec3 hue = mix(lamp / max(bright, .01), vec3(1.), .3);
   float flick = .93 + .07 * sin(uTime * 9. + p.x * 2.1) * sin(uTime * 13.7 + p.z * 1.7);
-  return Lit(hue * hue * bright * bright * (.35 + bright * 1.1) * flick * 1.5, min(1., s / w), step(a.a, .02));
+  // A little light goes with the keeper underground, so that a run without torches can be watched.
+  vec3 near = p - uKeeper - vec3(0., 1.2, 0.);
+  vec3 fill = vec3(1., .86, .66) * uCaveFill * .55 * exp(-dot(near, near) * .06);
+  return Lit(fill + hue * hue * bright * bright * (.35 + bright * 1.1) * flick * 1.5, min(1., s / w), step(a.a, .02));
 }
 float shadowAt(vec3 p, vec3 n, float spread) {
   vec4 q = uShadowMat * vec4(p + n * .07, 1.); vec3 s = q.xyz * .5 + .5;
