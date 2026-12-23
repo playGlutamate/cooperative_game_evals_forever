@@ -17,13 +17,14 @@ from tempfile import TemporaryDirectory
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 REPO = Path(__file__).resolve().parents[2]
 MEDIA = REPO / "docs/media"
 GAMES = REPO / "playtest_environments/pl/playglutamate"
 SHEEP_ART = GAMES / "carrot_count_sheep_level_1/environment/assets"
 TREE_ART = GAMES / "dendrology_battle/derived_tasks/extract_sprites/task/verifier/sprites"
+WICKER_ART = GAMES / "wickerwood/environment/web/art.js"
 FONT = REPO / "design/video/node_modules/@fontsource/wix-madefor-display/files"
 
 # The same colours as design/video/src/lib/theme.js.
@@ -107,14 +108,101 @@ def runners() -> list[Sprite]:
     def player(index: int) -> Sprite:
         return Sprite(f"carrot{index + 1}", _poses(_tinted(carrot, TINTS[index]), 64), 0.95, 2)
 
-    def tree(name: str, *, faces_left: bool = False) -> Sprite:
+    def tree(name: str) -> Sprite:
         art = Image.open(TREE_ART / f"{name}_front.png").convert("RGBA")
-        return Sprite(name, art, 1.2, faces_left=faces_left)
+        return Sprite(name, art, 1.2, faces_left=True)
 
+    # Keep the number odd: with an even one, two runners always meet at the crossing.
     return [
-        flock(3), player(0), tree("white_pine"), player(1), flock(2),
-        tree("ginkgo", faces_left=True), player(2), flock(1), player(3),
+        flock(3), Sprite("submarine", _submarine(), 1.2), tree("white_pine"), Sprite("comet", _comet(), 1.15),
+        flock(2), Sprite("walker", _walker(), 1.4), player(0), tree("ginkgo"), flock(1),
+        Sprite("lighthouse", _lighthouse(), 1.35), Sprite("keeper", _keeper(), 1.15),
     ]  # fmt: skip
+
+
+def _submarine() -> Image.Image:
+    """HUSH's submarine, with a porthole in the colour of each station."""
+    hull, shade, light, dark = (255, 201, 61), (168, 98, 26), (255, 240, 176), (91, 52, 16)
+    picture = Image.new("RGBA", (512, 512))
+    pen = ImageDraw.Draw(picture)
+    pen.rectangle((40, 262, 58, 398), fill=shade, outline=dark, width=6)
+    pen.polygon([(130, 330), (62, 262), (62, 398)], fill=shade, outline=dark, width=8)
+    pen.line([(300, 150), (300, 100), (336, 100)], fill=dark, width=14)
+    pen.rounded_rectangle((218, 146, 330, 250), 18, fill=hull, outline=dark, width=8)
+    pen.ellipse((92, 214, 476, 446), fill=shade, outline=dark, width=8)
+    pen.ellipse((104, 220, 464, 400), fill=hull)
+    pen.ellipse((160, 232, 400, 272), fill=light)
+    for x, colour in zip((172, 244, 316, 388), ("#8ff4ff", "#b8f06a", "#ffae2b", "#ff8fc0"), strict=True):
+        pen.ellipse((x - 27, 303, x + 27, 357), fill=colour, outline=dark, width=9)
+    return picture.resize((128, 128), Image.Resampling.LANCZOS)
+
+
+def _keeper() -> Image.Image:
+    """Deeproot's keeper in pixels: a teal hood with two leaves, and a scarf in the wind."""
+    colours = {
+        "t": (56, 153, 153), "d": (38, 92, 102), "s": (255, 133, 51), "l": (140, 230, 92),
+        "f": (250, 204, 166), "e": (46, 32, 54), "b": (107, 69, 61), "k": (20, 34, 40),
+    }  # fmt: skip
+    rows = (
+        "................", "....ll....ll....", "....lll..lll....", "......lllll.....", ".......ll.......",
+        "...kkkkkkkkkk...", "..kttttttttttk..", "..kttffffffffk..", "..kttffefffefk..", "..kttffefffefk..",
+        "..kttffffffffk..", ".sskssssssssk...", "ss.ktttttttk....", "...kddddddddk...", "...kddk..kddk...",
+        "...kbbk..kbbk...",
+    )  # fmt: skip
+    picture = Image.new("RGBA", (16, 16))
+    for y, row in enumerate(rows):
+        for x, cell in enumerate(row):
+            if cell != ".":
+                picture.putpixel((x, y), (*colours[cell], 255))
+    return picture.resize((128, 128), Image.Resampling.NEAREST)
+
+
+def _walker() -> Image.Image:
+    """Wickerwood's walker, drawn by the game's own code."""
+    draw = "document.body.innerHTML = `<svg width=256 height=256 viewBox='-6 -34 240 240'>"
+    draw += "<defs>${patterns()}</defs>${BODIES.walker()}</svg>`"
+    art = WICKER_ART.read_text(encoding="utf-8")
+    page = f"<!doctype html><body style='margin:0'><script>{art};{draw}</script>"
+    return _screenshot(page, 256, 256).resize((128, 128), Image.Resampling.LANCZOS)
+
+
+def _comet() -> Image.Image:
+    """Perihelion's comet: its white and blue head, with the trail behind it."""
+    glow = Image.new("RGBA", (512, 512))
+    pen = ImageDraw.Draw(glow)
+    for i in range(60):
+        x, radius = 24 + i * 5, 10 + i * 1.1
+        pen.ellipse((x - radius, 330 - radius, x + radius, 330 + radius), fill=(120, 220, 250, 130 + 2 * i))
+    pen.ellipse((230, 220, 450, 440), fill=(70, 110, 200, 170))
+    glow = glow.filter(ImageFilter.GaussianBlur(9))
+    pen = ImageDraw.Draw(glow)
+    for radius, colour in ((78, (70, 110, 200)), (60, (170, 215, 255)), (42, (255, 255, 255))):
+        pen.ellipse((340 - radius, 330 - radius, 340 + radius, 330 + radius), fill=colour)
+    return glow.resize((128, 128), Image.Resampling.LANCZOS)
+
+
+def _lighthouse() -> Image.Image:
+    """Neapholm's lighthouse with its lamp lit: white and red bands, a red cap, a stone foot."""
+    white, red, stone, dark = (250, 246, 236), (208, 70, 58), (135, 135, 140), (30, 34, 44)
+    picture = Image.new("RGBA", (512, 512))
+    ImageDraw.Draw(picture).ellipse((156, 20, 356, 220), fill=(255, 222, 130, 120))
+    picture = picture.filter(ImageFilter.GaussianBlur(22))
+    pen = ImageDraw.Draw(picture)
+    pen.ellipse((150, 400, 362, 476), fill=stone, outline=dark, width=8)
+    half = [72 - 5 * i for i in range(6)]
+    for i, (low, high) in enumerate(pairwise(half)):
+        base, top = 440 - i * 52, 388 - i * 52
+        band = [(256 - low, base), (256 - high, top), (256 + high, top), (256 + low, base)]
+        colour = red if i % 2 else white
+        pen.polygon(band, fill=colour)
+        shaded = (*(int(c * 0.76) for c in colour), 255)
+        pen.polygon([(256 + low // 4, base), (256 + high // 4, top), *band[2:]], fill=shaded)
+    pen.line([(256 - 72, 440), (256 - 47, 180)], fill=dark, width=8)
+    pen.line([(256 + 72, 440), (256 + 47, 180)], fill=dark, width=8)
+    pen.rectangle((194, 168, 318, 186), fill=stone, outline=dark, width=6)
+    pen.rectangle((220, 108, 292, 170), fill=(255, 222, 130), outline=dark, width=8)
+    pen.polygon([(204, 110), (256, 54), (308, 110)], fill=red, outline=dark, width=8)
+    return picture.resize((128, 128), Image.Resampling.LANCZOS)
 
 
 def _poses(sheet: Image.Image, cell: int) -> Image.Image:
@@ -132,7 +220,7 @@ def _tinted(image: Image.Image, tint: tuple[int, int, int] | None) -> Image.Imag
 
 def _data_url(image: Image.Image) -> str:
     out = io.BytesIO()
-    image.quantize(32, method=Image.Quantize.FASTOCTREE).save(out, "PNG", optimize=True)
+    image.quantize(64, method=Image.Quantize.FASTOCTREE).save(out, "PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
@@ -319,23 +407,27 @@ def social_card() -> str:
     return scene(1280, 640, Loop(272, 150, 48), (356, 326), 100, words, live=False)
 
 
-def photograph(svg: str, width: int, height: int, out: Path) -> None:
-    """GitHub takes no SVG for the social card, so Chrome makes a PNG of it."""
+def _screenshot(page: str, width: int, height: int) -> Image.Image:
+    """What Chrome draws for a page, with nothing behind it."""
     with TemporaryDirectory() as folder:
-        page = Path(folder) / "card.html"
-        page.write_text(
-            f"<!doctype html><style>body{{margin:0}}svg{{display:block}}</style>{svg}", encoding="utf-8"
-        )
-        shot = Path(folder) / "card.png"
+        file, shot = Path(folder) / "page.html", Path(folder) / "page.png"
+        file.write_text(page, encoding="utf-8")
         subprocess.run(
             [
                 os.environ.get("CHROME", "google-chrome"), "--headless", "--no-sandbox", "--hide-scrollbars",
-                f"--window-size={width},{height}", f"--screenshot={shot}", page.as_uri(),
+                "--default-background-color=00000000", f"--window-size={width},{height}",
+                f"--screenshot={shot}", file.as_uri(),
             ],
             check=True,
             capture_output=True,
         )  # fmt: skip
-        Image.open(shot).convert("RGB").save(out, optimize=True)
+        return Image.open(shot).convert("RGBA")
+
+
+def photograph(svg: str, width: int, height: int, out: Path) -> None:
+    """GitHub takes no SVG for the social card, so Chrome makes a PNG of it."""
+    page = f"<!doctype html><style>body{{margin:0}}svg{{display:block}}</style>{svg}"
+    _screenshot(page, width, height).convert("RGB").save(out, optimize=True)
 
 
 def main() -> None:

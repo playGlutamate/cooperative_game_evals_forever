@@ -126,6 +126,15 @@ def pick_step(pictures: Sequence[bytes]) -> int:
     return min(changed, key=lambda n: abs(n - middle), default=middle)
 
 
+def default_card(folder: Path) -> bytes:
+    """The card of a posted attempt, at the moment that `card` picks by itself."""
+    replay, record = open_replay(folder)
+    if record is None:
+        raise ValueError(f"{folder} has no rollout.json")
+    pictures = list(render_states(replay, saved_frames(folder)))
+    return draw_card(replay, record, pictures[pick_step(pictures)])
+
+
 def cmd_card(args: argparse.Namespace) -> bool:
     if not (args.path / "replay.json").is_file():
         sys.exit(f"{args.path} has no replay.json: no game was played in it, so there is nothing to show")

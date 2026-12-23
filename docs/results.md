@@ -36,9 +36,16 @@ repository, not its source.
 | [`extract_first_frame`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
 | [`extract_sprites`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
 | [`head_to_head`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) | Beat another agent, both choosing in secret | Won both matches | Lost both matches |
+| [`speedrun`](../playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/speedrun) | Win in as few frames as possible, choosing the buttons of every frame. 1300 frames pass | Not run yet | Not run yet |
 
 For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
 and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
+
+## Neapholm
+
+| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|---|
+| [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island) | Plan 24 days of farming and dyke building against a known tide table, and keep 12 people | Not run yet | Not run yet |
 
 ## Deeproot
 
@@ -56,6 +63,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
+uv run python -m core.cli train deeproot             # train the bot yourself, from the start, in a few minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
