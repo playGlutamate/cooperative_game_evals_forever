@@ -58,15 +58,16 @@ def test_very_deep_folders_do_not_stop_the_cleaning(tmp_path):
         subprocess.run(["rm", "-rf", root], check=True)
 
 
-def container(monkeypatch, *, answers):
-    """A workspace where every command hangs. `answers` says whether Docker still runs the container."""
+def container(monkeypatch, *, docker_works):
+    """A workspace where every command hangs."""
 
     def docker_exec(*arguments):
         raise InfraError("docker exec did not return")
 
-    def docker(*arguments):
-        assert arguments[0] == "inspect"
-        return subprocess.CompletedProcess(arguments, 0, b"true\n" if answers else b"false\n", b"")
+    def docker(*arguments, **options):
+        if arguments[0] == "version" and docker_works:
+            return subprocess.CompletedProcess(arguments, 0, b"29\n", b"")
+        raise InfraError(f"docker {arguments[0]} failed")
 
     monkeypatch.setattr(containers, "docker_exec", docker_exec)
     monkeypatch.setattr(containers, "docker", docker)
@@ -74,32 +75,33 @@ def container(monkeypatch, *, answers):
 
 
 def test_a_command_that_hangs_is_the_agents_problem(monkeypatch, tmp_path):
-    workspace = container(monkeypatch, answers=True)
+    workspace = container(monkeypatch, docker_works=True)
     assert workspace.bash("hang")[0] == TIMED_OUT
     assert workspace_tool(workspace, "view_image", {"path": "/workspace/pipe"}).is_error
     assert not workspace.copy_out("/workspace/pipe", tmp_path / "pipe")
 
 
-def test_a_container_that_is_gone_is_the_harness_problem(monkeypatch, tmp_path):
-    workspace = container(monkeypatch, answers=False)
+def test_docker_that_does_not_answer_is_the_harness_problem(monkeypatch, tmp_path):
+    workspace = container(monkeypatch, docker_works=False)
     for call in (
         lambda: workspace.bash("hang"),
         lambda: workspace_tool(workspace, "view_image", {"path": "/workspace/a.png"}),
         lambda: workspace.copy_out("/workspace/a.png", tmp_path / "a.png"),
     ):
-        with pytest.raises(InfraError, match="no longer running"):
+        with pytest.raises(InfraError, match="docker version failed"):
             call()
 
 
 def test_a_copy_that_fails_leaves_nothing_behind(monkeypatch, tmp_path):
     target = tmp_path / "answer"
 
-    def docker(*arguments):
-        if arguments[0] == "inspect":
-            return subprocess.CompletedProcess(arguments, 0, b"true\n", b"")
-        target.mkdir()
-        (target / "half").write_text("half", encoding="utf-8")
-        raise InfraError("docker cp failed")
+    def docker(*arguments, **options):
+        if arguments[0] == "version":
+            return subprocess.CompletedProcess(arguments, 0, b"29\n", b"")
+        if arguments[0] == "cp":
+            target.mkdir()
+            (target / "half").write_text("half", encoding="utf-8")
+        raise InfraError("No such container")  # The agent stopped it after the check, during the copy.
 
     monkeypatch.setattr(containers, "docker", docker)
     monkeypatch.setattr(containers, "docker_exec", lambda *arguments: Output(0))
@@ -132,6 +134,13 @@ def test_a_program_that_never_ends_is_stopped():
     with pytest.raises(InfraError):
         run_bounded(python("while True: print('x' * 1000)"), 1, 1000)
     assert time.monotonic() - started < 10
+
+
+def test_a_child_that_keeps_the_output_open_does_not_outlast_the_limit():
+    started = time.monotonic()
+    with pytest.raises(InfraError):
+        run_bounded(["sh", "-c", "sleep 8 & echo hi"], 0.5, 1000)
+    assert time.monotonic() - started < 5
 
 
 def test_the_agent_is_told_how_much_was_cut(monkeypatch):

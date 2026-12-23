@@ -7,6 +7,7 @@ import json
 import stat
 import subprocess
 import threading
+import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -174,24 +175,23 @@ class Workspace:
         try:
             docker("cp", f"{self._name}:{source}", str(target))
         except InfraError:
-            self._require_answer()
+            require_docker()
             subprocess.run(["rm", "-rf", str(target)], check=True)
             return False
         return keep_plain_files(target)
 
     def _exec(self, command: Sequence[str], timeout: float, keep: int = KEPT_OUTPUT) -> Output | None:
-        """None if it did not end in time. That is up to the agent, unless the container is gone."""
+        """None if it did not end in time. That is up to the agent, unless Docker is in trouble."""
         try:
             return docker_exec(self._name, command, timeout, keep)
         except InfraError:
-            self._require_answer()
+            require_docker()
             return None
 
-    def _require_answer(self) -> None:
-        """Asks Docker, not the container: an agent can stop anything inside from answering."""
-        state = docker("inspect", "--format", "{{.State.Running}}", self._name).stdout
-        if state.strip() != b"true":
-            raise InfraError("the workspace container is no longer running")
+
+def require_docker() -> None:
+    """Raises if Docker itself is in trouble. A container that hangs or is gone is the agent's doing."""
+    docker("version", "--format", "{{.Server.Version}}", timeout=30)
 
 
 def keep_plain_files(path: Path) -> bool:
@@ -242,8 +242,11 @@ class Drain(threading.Thread):
                     del self._tail[:extra]
                     self.dropped += extra
 
-    def result(self) -> bytes:
-        self.join()
+    def result(self, timeout: float) -> bytes:
+        """Raises TimeoutError if something still holds the pipe open."""
+        self.join(max(0.0, timeout))
+        if self.is_alive():
+            raise TimeoutError("the output did not end")
         return bytes(self._head + self._tail)
 
 
@@ -255,15 +258,19 @@ def run_bounded(command: Sequence[str], timeout: float, keep: int) -> Output:
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert process.stdout is not None and process.stderr is not None
     out, err = Drain(process.stdout, keep), Drain(process.stderr, keep)
+    deadline = time.monotonic() + timeout
     try:
         code = process.wait(timeout)
-    except subprocess.TimeoutExpired as error:
+        # The last output may still be on its way when the program ends, so there is always a moment for it.
+        stdout = out.result(max(1.0, deadline - time.monotonic()))
+        stderr = err.result(max(1.0, deadline - time.monotonic()))
+    except (subprocess.TimeoutExpired, TimeoutError) as error:
         raise InfraError(f"docker exec did not return: {error}") from error
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
-    return Output(code, out.result(), err.result(), out.dropped + err.dropped)
+    return Output(code, stdout, stderr, out.dropped + err.dropped)
 
 
 def verify(image: str, submission: Path, output: Path, timeout: float) -> None:
