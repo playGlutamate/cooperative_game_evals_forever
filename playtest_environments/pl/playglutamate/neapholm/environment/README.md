@@ -23,8 +23,9 @@ Run it from the repository root, then open <http://127.0.0.1:8000>. Every seed i
   timber, and settlers need beds and food.
 - **Dyker or farmer?** Three times a master comes ashore and teaches the island one of two crafts for good. You know
   from the first day who will come. The third brings back what you refused, so the question is what comes first, and
-  what you do without. For our search program, five of the six
-  possible pairs are about even, and dyker beats forester (`measure.py --crafts`, 10 islands for each pair).
+  what you do without. For our search program, forester is
+  a little weaker as a first choice, and the other three are about even (`measure.py --crafts`, few islands, so the
+  numbers move from run to run). Both agents who have played it so far took forester first.
 
 The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/text.py`. The numbers are at the top of
 `neapholm/engine.py`.
@@ -37,6 +38,7 @@ The full rules are printed by `play.py --orders ""` from `RULES` in `neapholm/te
 | Comb the beach | Button | C | `comb` |
 | Learn a craft from a master | Button on the card | Tab to it | `learn` with `craft` |
 | End the day | Sleep button | Space | `sleep` |
+| Rest until something needs you, on the page only, with 15 people or more | Button | Tab to it | |
 | See what a night would cover | Point at it in the tide table | Tab to it | |
 | Undo, on the page only | Button | Z | |
 
@@ -69,6 +71,7 @@ The server listens on 127.0.0.1 only and refuses requests from other sites.
 | `GET /api/view` | The state, the jobs open on each tile, and the drawing |
 | `POST /api/order` with `{"name": "field", "tile": "D6"}` or `{"name": "learn", "craft": "farmer"}` | `changed`, `message`, the new view, and the frames of the night |
 | `POST /api/undo` with `{}` | The view one order earlier |
+| `POST /api/rest` with `{}` | The view after as many quiet nights as there are |
 | `POST /api/reset` with `{"seed": 7}` | The view of a new island |
 | `GET /api/frame.png` | The island as a picture |
 

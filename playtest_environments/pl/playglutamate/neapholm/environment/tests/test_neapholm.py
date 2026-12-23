@@ -29,7 +29,7 @@ from neapholm.engine import (
     step_to,
 )
 from neapholm.env import Neapholm
-from neapholm.server import GameServer, ahead, next_goal
+from neapholm.server import GameServer, ahead, next_goal, rest
 from neapholm.text import describe
 from PIL import Image
 
@@ -260,7 +260,8 @@ def test_the_page_always_has_a_next_goal():
     far = ((1, ""),) * 8 + ((3, ""),)
     grown = {"beds": True, "nights": far, "hands": 1, "food": 90}
     assert goal(**grown).startswith("food for the next settler")
-    assert goal(hands=15, food=90) == "keep all 15 fed and dry until night 9."
+    assert goal(hands=15, food=90) == "keep all 15 fed and dry until night 9. With 18 it is a village."
+    assert goal(hands=30, food=900) == "keep all 30 fed and dry until night 9."
 
 
 def with_masters(**changes):
@@ -356,3 +357,21 @@ def test_one_job_lights_the_old_lighthouse(seed):
     order(island, Job.TOWER, island.tower())
     order(island, Job.SLEEP)
     assert island.ships == 1 and island.offer
+
+
+def test_rest_stops_before_trouble_and_at_a_master():
+    quiet = flat(food=200, nights=((1, ""),) * 4 + ((3, ""),))
+    assert rest(quiet) == 4 and quiet.night == 4 and quiet.hands == 3 and quiet.timber == 4 + 4 * 3
+    assert rest(quiet) == 0
+    hungry = flat(food=6, nights=((1, ""),) * 5)
+    assert rest(hungry) == 2 and hungry.hands == 3
+    visited = with_masters()
+    assert rest(visited) == 1 and visited.offer and rest(visited) == 0
+
+
+def test_the_page_can_rest_and_take_it_back(url):
+    start = ask(url, "/api/view")
+    assert start["rest"] == 0
+    quiet = ask(url, "/api/rest", {})
+    assert quiet["changed"] and quiet["view"]["state"]["night"] > 1
+    assert ask(url, "/api/undo", {})["state"] == start["state"]

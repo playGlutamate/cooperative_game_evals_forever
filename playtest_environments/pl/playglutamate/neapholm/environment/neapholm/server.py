@@ -50,7 +50,14 @@ CONTENT_TYPES = {
 REACH = 12
 WITHOUT_TILE = (Job.COMB, Job.LEARN, Job.SLEEP)
 DARK = 0.82
-SOON, IN_TIME = 3, 6
+SOON, IN_TIME, FOOD_DAYS = 3, 6, 5
+# What an island is called with so many people, for those who want more than to win.
+MARKS = {
+    GOAL: "an island that held",
+    18: "a village",
+    21: "a small town",
+    24: "an island they will sing about",
+}
 RISING, STANDING, FALLING = 20, 10, 14
 
 
@@ -106,7 +113,7 @@ def next_goal(island: Island) -> str:
     if at_risk and danger - island.night <= SOON:
         return warning
     dark = island.stages < STAGES_PER_SHIP
-    if island.food + (1 if dark else SOON) * (income - island.hands) < 0:
+    if island.food + (1 if dark else FOOD_DAYS) * (income - island.hands) < 0:
         return f"more food, before people leave. {field}"
     if dark:
         missing = STAGES_PER_SHIP - island.stages
@@ -117,9 +124,11 @@ def next_goal(island: Island) -> str:
         left = "and this is the last" if island.timber else "and there is none"
         return f"timber for the lamp. It burns 1 a night, {left}. No light, no ships."
     if island.hands >= GOAL:
-        return (
-            warning if at_risk else f"keep all {island.hands} fed and dry until night {len(island.nights)}."
-        )
+        if at_risk:
+            return warning
+        further = next(((mark, name) for mark, name in MARKS.items() if mark > island.hands), None)
+        more = f" With {further[0]} it is {further[1]}." if further else ""
+        return f"keep all {island.hands} fed and dry until night {len(island.nights)}.{more}"
     if island.beds <= island.hands:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
@@ -145,6 +154,25 @@ def _first_danger(island: Island) -> tuple[int, str]:
     return 0, ""
 
 
+def rest(island: Island) -> int:
+    """Everybody combs the beach and sleeps, night after night, until something needs a decision."""
+    nights = 0
+    while not island.over and not island.offer:
+        trial = island.copy()
+        while trial.idle:
+            order(trial, Job.COMB)
+        order(trial, Job.SLEEP)
+        if trial.hands < island.hands or any(line.startswith("The sea took") for line in trial.news):
+            break
+        while island.idle:
+            order(island, Job.COMB)
+        order(island, Job.SLEEP)
+        nights += 1
+        if any(line.startswith("The gale") for line in island.news):
+            break
+    return nights
+
+
 def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
     """Everything the page shows. Nothing in this game is hidden."""
     island = game.island
@@ -165,6 +193,9 @@ def view(game: Neapholm, seed: int, *, can_undo: bool) -> JsonObject:
         "jobs": jobs,
         "covered": covered,
         "ahead": ahead(island),
+        # Only for an island that has what it needs. Before that, resting would be bad advice.
+        "rest": rest(island.copy()) if island.hands >= GOAL else 0,
+        "marks": list(MARKS.items()),
         "next": next_goal(island),
         "crafts": {craft.value: CRAFTS[craft] for craft in Craft},
         "yields": {
@@ -234,6 +265,17 @@ class GameServer(ThreadingHTTPServer):
             frames += daybreak(self.game.island)
         return {"changed": result.changed, "message": result.message, "frames": frames, "view": self.view()}
 
+    def rest(self) -> JsonObject:
+        """Several quiet nights at once. Undo takes them all back."""
+        before = self.game.state()
+        nights = rest(self.game.island)
+        if nights:
+            self.past.append(before)
+        news = " ".join(self.game.island.news)
+        frames = daybreak(self.game.island) if nights else []
+        message = f"{nights} quiet nights. {news}" if nights else "Something needs you first."
+        return {"changed": nights > 0, "message": message, "frames": frames, "view": self.view()}
+
     def undo(self) -> JsonObject:
         if self.past:
             self.game.load_state(self.past.pop())
@@ -282,6 +324,8 @@ class Handler(BaseHTTPRequestHandler):
                         reply = self.server.order(data)
                     case "/api/undo":
                         reply = self.server.undo()
+                    case "/api/rest":
+                        reply = self.server.rest()
                     case "/api/reset":
                         reply = self.server.restart(data)
                     case _:

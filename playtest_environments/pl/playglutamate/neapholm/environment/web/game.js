@@ -10,7 +10,7 @@ const JOBS = {
   quarry: ["Quarry", () => "+3 stone, 1 lower"],
   field: ["Field", (y) => `1 timber, ${y.field} food a day`],
   house: ["House", (y) => `4 timber, ${y.house} beds`],
-  dyke: ["Raise a dyke", (y) => `${y.dyke} higher`],
+  dyke: ["Raise a dyke", (y) => `${y.dyke} higher, never built on`],
   tower: ["Lighthouse stage", () => "1 timber, 2 stone"],
 };
 // Each job keeps its number on every tile.
@@ -115,6 +115,8 @@ function draw(time) {
   }
   ctx.globalCompositeOperation = "source-over";
   if (busy) return;
+  const meant = view.next.match(/ at ([A-I]\d)/);
+  if (meant && !chosen && peek === null) mark(meant[1], null, "#ff8a66");
   if (peek !== null) for (const name of view.covered[peek]) mark(name, "rgba(20,84,150,.55)", "rgba(190,226,255,.8)");
   if (hover && hover !== chosen) mark(hover, "rgba(255,255,255,.16)", "rgba(255,255,255,.75)");
   if (chosen) mark(chosen, "rgba(232,194,92,.22)", "#ffe29a");
@@ -144,8 +146,10 @@ function showMenu() {
   if (menu.hidden) return;
   const [height, ground, built, salt] = view.state.tiles[chosen];
   const title = make("h3", `${chosen} · ${built === "tower" ? "lighthouse" : built || ground} `);
-  title.append(make("span", `height ${height}${salt ? `, salty for ${salt} more` : ""}`));
+  title.append(make("span", `height ${height}${salt ? `, salty: no field for ${salt} more night${salt > 1 ? "s" : ""}` : ""}`));
   menu.replaceChildren(title);
+  const reached = view.covered.findIndex((names, n) => n >= view.state.night && names.includes(chosen));
+  if (reached >= 0) menu.append(make("p", `The tide of night ${reached + 1} covers it, as things stand.`, "wet"));
   // A job that is only too dear stays in sight, greyed out. One that makes no sense here is left out.
   const open = Object.entries(view.jobs[chosen]).filter(([, why]) => !why || why.includes("costs"));
   open.forEach(([job, why]) => {
@@ -188,6 +192,7 @@ function showTides() {
 }
 
 let folded = false;
+let letWait = false;
 $("later").onclick = () => { folded = true; refresh(); };
 $("master").querySelector("h2").onclick = () => { folded = !folded; refresh(); };
 
@@ -234,6 +239,9 @@ function refresh() {
   showMaster();
   $("comb").disabled = busy || over || !state.idle;
   $("sleep").disabled = busy || over;
+  $("rest").hidden = over || view.rest < 2;
+  $("rest").disabled = busy;
+  $("rest").querySelector("small").textContent = `${view.rest} quiet nights`;
   $("undo").disabled = busy || !view.can_undo;
   $("new").disabled = busy;
   const risk = over ? 0 : view.covered[state.night].length;
@@ -258,12 +266,20 @@ function tell(text, stay = 6000) {
 
 async function give(name, tile, craft) {
   if (busy) return;
+  if (name === "sleep" && view.state.offer.length && !letWait) {
+    letWait = true;
+    folded = false;
+    refresh();
+    tell("A master is waiting for your choice. Sleep again to let them wait.");
+    return;
+  }
+  letWait = false;
   busy = true;
   skip = false;
   refresh();
   if (name === "sleep" && !calm) tell("Click or press a key to skip the night.", 2500);
   try {
-    const reply = await send("/api/order", { name, ...(tile && { tile }), ...(craft && { craft }) });
+    const reply = await send(name === "rest" ? "/api/rest" : "/api/order", { name, ...(tile && { tile }), ...(craft && { craft }) });
     for (const frame of calm ? [] : reply.frames) {
       if (skip) break;
       scene = frame;
@@ -289,9 +305,12 @@ function finish() {
   const { state, goal } = view;
   const won = state.status === "won";
   const [title, text] = [$("end").querySelector("h2"), $("end").querySelector("p")];
-  title.textContent = won ? "The island held." : state.hands ? "Too few stayed." : "The island is empty.";
+  const mark = view.marks.filter(([needed]) => needed <= state.hands).at(-1);
+  const further = view.marks.find(([needed]) => needed > state.hands);
+  title.textContent = won ? `${mark[1][0].toUpperCase()}${mark[1].slice(1)}.` : state.hands ? "Too few stayed." : "The island is empty.";
   text.textContent = `${state.hands} people woke up on the last morning. You needed ${goal}. ` +
-    `${state.ships} ships came home by your light.`;
+    `${state.ships} ships came home by your light.` +
+    (won && further ? ` With ${further[0]} people it would have been ${further[1]}.` : "");
   $("end").returnValue = "";
   $("end").showModal();
 }
@@ -310,6 +329,7 @@ async function undo() {
 const fresh = () => restart(Math.floor(Math.random() * 100000));
 $("comb").onclick = () => give("comb");
 $("sleep").onclick = () => give("sleep");
+$("rest").onclick = () => give("rest");
 $("undo").onclick = undo;
 $("new").onclick = fresh;
 function explain() {
