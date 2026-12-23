@@ -164,6 +164,8 @@ class RootsSession(GameSession):
             "rest": self._rest, "fight": self._fight, "plant": self._plant,
         }  # fmt: skip
         said = does[call.tool](call.arguments)
+        if call.tool == "fight" and (worm := self._worm()):
+            said += f" It has {worm['health']} health left."
         if self._lost:
             self._happened.append(f"You lost {self._lost} health.")
         return self._text("\n".join([said, *self._happened, *self._news(before), self._status()]))
@@ -440,7 +442,7 @@ class RootsSession(GameSession):
         for _ in range(30):
             mob = next((m for m in self.walker.o["mobs"] if m["id"] == target), None)
             if mob is None:
-                return "You won." if self._lost < WOUND else "It is gone."
+                return "It is dead or gone."
             if worm and mob["act"] != phase and mob["act"] != "hurt":
                 was, now = self._saying(phase), self._saying(mob["act"])
                 return f"The Gnaw changes: it was {was}, and now it is {now}."

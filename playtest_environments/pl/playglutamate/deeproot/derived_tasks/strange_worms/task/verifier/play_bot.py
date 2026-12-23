@@ -7,7 +7,7 @@ import os
 import sys
 
 ACTIONS = os.dup(1)
-os.dup2(2, 1)  # Anything the bot prints goes to stderr.
+os.dup2(2, 1)  # Anything the bot prints goes to stderr, and nobody reads more than its end.
 sys.path.insert(0, os.getcwd())
 
 from learner import Learner  # noqa: E402

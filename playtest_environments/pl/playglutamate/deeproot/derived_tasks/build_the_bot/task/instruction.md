@@ -18,7 +18,8 @@ class Bot:
 `act` gets exactly what `Game.observe()` returns, after a round trip through JSON, and returns one action, such as
 `{"name": "move", "args": {"dir": "north"}}`. `args` may be left out. That is one step of the game.
 
-An action that the engine refuses with a `ValueError`, or that is not such an object, becomes `wait`. If your bot
+An action that the engine refuses with a `ValueError`, or that is not such an object, becomes `wait`. So does one with a text over
+100 characters, a number over a million, or anything else that is not a name, a whole number or a list of three. If your bot
 raises an exception, exits or runs out of time, its game ends there and keeps the milestones it has reached.
 
 ## How it is graded

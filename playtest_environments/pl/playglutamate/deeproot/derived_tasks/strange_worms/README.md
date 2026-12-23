@@ -45,6 +45,9 @@ As in [Build the bot](../build_the_bot): each lesson is a new process, as a thro
 engine, the worms or the seeds. It cannot write files, so it cannot carry anything from one worm to the next. The luck of the fights
 that count does not depend on what was practised.
 
+Nonsense ends a lesson, never the grading. [`graders/run_hostile.py`](../../graders) sends a list of hostile answers and bots
+through this grader.
+
 **Weak spot:** the seeds are fixed and this repository is public.
 
 The fights use Deeproot's engine, with rules for the worm that exist only in `task/shared/strange.py`. After a change to that file or

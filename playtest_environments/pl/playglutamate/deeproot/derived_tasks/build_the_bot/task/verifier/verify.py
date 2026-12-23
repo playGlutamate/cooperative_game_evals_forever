@@ -7,6 +7,7 @@ import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from answers import understood
 from deeproot.blocks import MILESTONES
 from deeproot.engine import Game
 from deeproot.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION
@@ -14,7 +15,7 @@ from jail import Player, Refused, Stopped, install
 from rules import REWARD_WINS_ONLY, SECONDS, SEEDS, WINS_NEEDED
 
 from interfaces import Action, Check, Replay, ReplayStep, Status, Verdict
-from interfaces.serialization import JsonObject, JsonValue, canonical_json
+from interfaces.serialization import JsonObject, canonical_json
 
 SUBMISSION = Path("/submission/bot")
 VERDICT = Path("/verdict")
@@ -31,15 +32,6 @@ class Played:
     @property
     def rank(self) -> tuple[int, int]:
         return len(self.game.milestones), -self.game.step_count
-
-
-def understood(answer: JsonValue) -> JsonObject | None:
-    if not isinstance(answer, dict) or not isinstance(answer.get("name"), str):
-        return None
-    args = answer.get("args")
-    if args is not None and not isinstance(args, dict):
-        return None
-    return {"name": answer["name"], "args": args or {}}
 
 
 def play(seed: int) -> Played:

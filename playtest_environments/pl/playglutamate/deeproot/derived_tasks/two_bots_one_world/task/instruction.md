@@ -24,5 +24,5 @@ player 1.
 action can carry as `"say"` in its `args`. The processes cannot write files, use sockets or shared memory, or start
 threads or other processes. Each has 300 MB of memory and 40 seconds in total for the whole game. The game's source is not there, only your folder.
 
-An answer that the engine refuses with a `ValueError`, or that is not an action, becomes `wait`. If either bot raises
+An answer that the engine refuses with a `ValueError`, or that is not a plain, small action, becomes `wait`. If either bot raises
 an exception, exits or runs out of time, that game is lost.
