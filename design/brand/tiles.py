@@ -38,7 +38,7 @@ TILES = {
     "dendrology_battle": Tile("Dendrology Battle", "pine_vs_ginkgo.gif", (0, 0, 480, 320), pixel_art=True),
     "deeproot": Tile("Deeproot", "deeproot_win.webp", (0, 0, 540, 360), every=2),
     "hush": Tile("HUSH", "hush.webp", (0, 0, 720, 480)),
-    "perihelion": Tile("Perihelion", "perihelion.gif", (0, -33, 640, 394)),
+    "perihelion": Tile("Perihelion", "draw_a_heart.gif", (0, 0, 600, 400)),
     "neapholm": Tile("Neapholm", "neapholm.webp", (0, 0, 720, 480)),
     "wickerwood": Tile("Wickerwood", "wickerwood_learning.webp", (422, 40, 734, 248), first=20, last=37),
 }

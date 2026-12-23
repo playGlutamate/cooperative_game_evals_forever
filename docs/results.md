@@ -29,7 +29,7 @@ are written by hand.
 | | Task | Posted attempts |
 |---|---|---|
 |   | [`add_hole_mechanic`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic)<br>Add holes to a working puzzle game and design a level that needs them. | Claude Haiku 5.5: **passed**, 15 of 15 new features work (17 min)<br>Claude Opus 5.6: **passed**, 15 of 15 new features work (10 min) |
-|   | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test)<br>Win a game whose rules you have to discover. **A good first task.** | Claude Haiku 5.5: **passed**, won in 36 actions (1 min)<br>Claude Opus 5.6: **passed**, won in 59 actions (1 min) |
+| <img src="../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test/picture.jpg" width="200" alt=""> | [`basic_play_test`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test)<br>Win a game whose rules you have to discover. **A good first task.** | Claude Haiku 5.5: **passed**, won in 36 actions (1 min)<br>Claude Opus 5.6: **passed**, won in 59 actions (1 min) |
 | <img src="../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level/picture.jpg" width="200" alt=""> | [`cruel_level`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/cruel_level)<br>Design the cruellest level. | None yet |
 |   | [`multi_agent_4p`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p)<br>Four carrots, eighteen moves. | Claude Haiku 5.5: failed, Not solved (no win): 2 of 3 sheep penned, 18 moves (1 min)<br>Claude Opus 5.6: **passed**, Won in 18 of 18 moves (1 min) |
 |   | [`multi_view`](../playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view)<br>Solve a level from ten partial 3D views. | Claude Haiku 5.5: **passed**, won after 23 moves; map 92% right (4 min)<br>Claude Opus 5.6: **passed**, won after 23 moves; map 100% right (1 min) |
@@ -77,6 +77,7 @@ and ran the ROM in it. On that patch, the time limit stopped Opus while it was s
 | | Task | Posted attempts |
 |---|---|---|
 | <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island/picture.jpg" width="200" alt=""> | [`hold_the_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/hold_the_island)<br>Keep an island above a rising sea for 24 nights. | None yet |
+| <img src="../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island/picture.jpg" width="200" alt=""> | [`plan_every_island`](../playtest_environments/pl/playglutamate/neapholm/derived_tasks/plan_every_island)<br>Write a planner that keeps islands it has never seen above a rising sea. | None yet |
 
 <!-- end of tasks -->
 
