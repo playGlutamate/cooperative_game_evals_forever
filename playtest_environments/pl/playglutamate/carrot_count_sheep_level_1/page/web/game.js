@@ -304,23 +304,21 @@ function listen() {
     if (!event.repeat || waiting === 0) act(name);
   });
   stage.addEventListener("animationend", () => stage.classList.remove("shake"));
-  let finger = null; // Where a swipe started. One swipe is one move, and it swallows the click that follows.
-  let swiped = false;
+  let finger = null; // Where a touch began, until it becomes a swipe. One swipe is one move.
+  let touched = false; // Whether the last press was a finger or a pen, which pointerup handles.
   canvas.addEventListener("pointerdown", (event) => {
-    swiped = false;
-    finger = event.pointerType === "mouse" ? null : [event.clientX, event.clientY];
+    touched = event.pointerType !== "mouse";
+    finger = touched ? [event.clientX, event.clientY] : null;
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!finger || watching) return;
     const [dx, dy] = [event.clientX - finger[0], event.clientY - finger[1]];
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
     finger = null;
-    swiped = true;
     if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? "right" : "left");
     else act(dy > 0 ? "down" : "up");
   });
-  canvas.addEventListener("click", (event) => {
-    if (swiped) return;
+  const press = (event) => {
     if (watching) {
       stopWatching();
       return;
@@ -331,7 +329,14 @@ function listen() {
     const [x, y] = state.players[0];
     const step = Object.entries(DELTAS).find(([, [dx, dy]]) => x + dx === column && y + dy === row);
     if (step) act(step[0]);
+  };
+  // A finger that lifts without a swipe is a tap. Browsers send no click for one made soon after a swipe.
+  canvas.addEventListener("pointerup", (event) => {
+    if (finger) press(event);
+    finger = null;
   });
+  canvas.addEventListener("pointercancel", () => (finger = null));
+  canvas.addEventListener("click", (event) => touched || press(event));
   for (const [id, name] of [["#undo", "undo"], ["#restart", "reset"], ["#again", "reset"]]) {
     document.querySelector(id).addEventListener("click", () => (watching ? stopWatching() : act(name)));
   }
