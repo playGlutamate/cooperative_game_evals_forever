@@ -303,11 +303,28 @@ class Rig {
     while (lift < 4 && this.world.blocksView(add3(view.target, [0, lift, 0]))) lift++;
     if (lift) view = { ...view, target: add3(view.target, [0, lift, 0]), eye: add3(view.eye, [0, lift, 0]) };
     const d = sub3(view.eye, view.target), far = len3(d), sideways = unit3(cross3(d, [0, 1, 0]));
-    let reach = this.world.reach(view.target, view.eye);
-    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s)) + 0.25);
+    let reach = this.world.reach(view.target, view.eye, view.throughLeaves);
+    for (const s of [-0.3, 0.3]) reach = Math.min(reach, this.world.reach(view.target, add3(view.eye, sideways, s), view.throughLeaves) + 0.25);
     const want = clamp((reach - 0.35) / far, 0.22, 1);
     this.pull = view.shot !== this.shot ? want : want < this.pull ? mix(this.pull, want, 1 - Math.exp(-dt * 14)) : mix(this.pull, want, 1 - Math.exp(-dt * 1.6));
     this.shot = view.shot;
     return { ...view, eye: add3(view.target, d, this.pull) };
   }
+}
+
+// Tall screens get a wider lens, so that the keeper does not fill the phone.
+const lensFor = (fov, aspect) => (aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * mix(1, 1.45, clamp((1 - aspect) * 1.8))) : fov);
+
+// Turns the camera toward `subject`, just as far as it takes to have it well inside this shape of screen.
+function keepInFrame(view, subject, aspect) {
+  const lens = M.perspective(lensFor(view.fov, aspect), aspect, 0.08, 700);
+  const turned = (k) => ({ ...view, target: mix3(view.target, subject, k) });
+  const inside = ({ eye, target }) => {
+    const [x, y, z] = M.point(M.mul(lens, M.look(eye, target)), subject);
+    return Math.abs(x) < 0.68 && Math.abs(y) < 0.62 && z < 1;
+  };
+  if (inside(view)) return view;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (inside(turned(k))) hi = k; else lo = k; }
+  return turned(hi);
 }

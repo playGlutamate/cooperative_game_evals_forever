@@ -335,11 +335,11 @@ class World {
   blocksView(p) { return this.shape[this.get(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2]))] === "cube"; }
 
   // How far a ray gets before it meets a block or leaves.
-  reach(from, to) {
+  reach(from, to, throughLeaves = false) {
     const d = sub3(to, from), far = len3(d), steps = Math.ceil(far / 0.2);
     for (let s = 1; s <= steps; s++) {
       const p = add3(from, d, s / steps);
-      if (this.blocksView(p)) return ((s - 1) / steps) * far;
+      if (throughLeaves ? this.solid(p[0], p[1], p[2]) : this.blocksView(p)) return ((s - 1) / steps) * far;
     }
     return far;
   }

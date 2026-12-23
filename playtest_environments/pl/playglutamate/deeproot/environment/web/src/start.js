@@ -1,0 +1,43 @@
+"use strict";
+// Decides what this page is: a live game, a packed film, or a player waiting for a file.
+
+async function begin(load) {
+  try {
+    const film = await load();
+    $("empty").hidden = true;
+    const player = new Player(film);
+    window.deeproot = player;
+    if (options.has("bare")) document.body.classList.add("idle");
+    if (options.has("at")) { $("opening").hidden = true; player.seek(Number(options.get("at"))); player.draw(); }
+    if (!options.has("still")) { player.run(); if (options.has("play")) player.play(true); }
+    document.documentElement.dataset.ready = "yes";
+  } catch (error) {
+    $("empty").hidden = false; $("opening").hidden = true;
+    $("problem").textContent = error.message;
+    console.error(error);
+  }
+}
+
+async function beginLive() {
+  try {
+    $("opening").hidden = true;
+    const player = new Live(await (await fetch("/api/state")).json());
+    window.deeproot = player;
+    player.run();
+    document.documentElement.dataset.ready = "yes";
+  } catch (error) {
+    $("empty").hidden = false; $("file").hidden = true; $("problem").textContent = error.message;
+    console.error(error);
+  }
+}
+
+const packed = $("film");
+if ($("live")) beginLive();
+else if (packed) begin(() => unpackFilm(packed.textContent));
+else {
+  $("empty").hidden = false; $("opening").hidden = true;
+  const open = async (file) => file && begin(async () => readFilmBytes(new Uint8Array(await file.arrayBuffer())));
+  $("file").addEventListener("change", (e) => open(e.target.files[0]));
+  addEventListener("dragover", (e) => e.preventDefault());
+  addEventListener("drop", (e) => { e.preventDefault(); if (packed || window.deeproot) return; open(e.dataTransfer.files[0]); });
+}
