@@ -7,7 +7,9 @@ import io
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from http.server import HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 from core import (
     chart,
@@ -135,8 +137,22 @@ def _never_fail_to_print() -> None:
             stream.reconfigure(errors="backslashreplace")
 
 
+def _serve_without_looking_up_names() -> None:
+    """A web server of Python asks for this computer's full name first, which can take half a minute on a Mac.
+
+    Our pages and games are all on 127.0.0.1, and nothing uses the name.
+    """
+
+    def bind(self: HTTPServer) -> None:
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+    HTTPServer.server_bind = bind  # type: ignore[assignment,method-assign]
+
+
 def main() -> int:
     _never_fail_to_print()
+    _serve_without_looking_up_names()
     parser = argparse.ArgumentParser(
         prog="python -m core.cli", epilog=START, formatter_class=argparse.RawDescriptionHelpFormatter
     )
