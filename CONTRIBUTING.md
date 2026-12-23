@@ -17,7 +17,8 @@ Be kind: we have a [code of conduct](CODE_OF_CONDUCT.md). Everyone who helps can
 
 You do not need to post your whole game. One self-contained level that you want playtested is enough.
 
-New to this? [Your first task](docs/first-task.md) goes through all of it with an example.
+New here? [Your first task](docs/first-task.md) starts from a generated game that already works. [Put your first game
+up](docs/first-game.md) builds one from an empty folder, with every file on the page. In short:
 
 1. Run `uv run python -m core.cli new <your github name>/<your game>`. You get a small game that already works in the
    browser, and a task on it that already passes `check`. It prints where they are.

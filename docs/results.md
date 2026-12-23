@@ -1,6 +1,6 @@
 # Results
 
-One attempt per model per task so far. That shows that the tasks work, not how the models rank. Every attempt, won or
+One attempt per model on every task run so far. That shows that the tasks work, not how the models rank. Every attempt, won or
 lost, is in its task's `rollouts/` folder with its full log. [Rollouts](rollouts.md) says how to watch one.
 
 For pass counts straight from the logs, run `uv run python -m core.cli catalog`.
@@ -112,3 +112,9 @@ uv run python -m core.cli replay wickerwood --learn    # both woods, floor by fl
 | [`best_line`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line) | Find the best line in six fights where nothing is hidden, graded against a search of every line | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/best_line/picture.jpg" width="240" alt="A walker faces the Hollow Stag with five cards in hand"> |
 | [`two_walkers`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers) | Win as two: one sees the blows coming, the other the season, and they have 150 characters each to say it | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/two_walkers/picture.jpg" width="240" alt="Two players side by side, each with their own hand and a short message"> |
 | [`build_the_walker`](../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker) | Write a program that plays the whole game, with no score to go by. It must win 42 of 60 hidden woods. The search program wins too few, and our trained one wins 170 of the 200 above | <img src="../playtest_environments/pl/playglutamate/wickerwood/derived_tasks/build_the_walker/picture.jpg" width="240" alt="Four moments of one wood: the map, a choice of cards, the last fight and the win"> |
+
+## Perihelion
+
+| Task | What the agent must do | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|---|
+| [`by_eye`](../playtest_environments/pl/playglutamate/perihelion/derived_tasks/by_eye) | Thread every ring with one comet, from pictures alone, with 40 launches for three levels | Not run yet | Not run yet |
