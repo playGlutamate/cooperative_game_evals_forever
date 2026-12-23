@@ -135,6 +135,7 @@ and a pull request does not need it.
 [Claude Code](https://code.claude.com).
 
 ```bash
+uv sync --all-extras    # once: adds the Claude runner, about 160 MB
 uv run python -m core.cli run win_candle_walk --model claude-haiku-5-5
 ```
 
