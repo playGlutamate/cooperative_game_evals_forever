@@ -1,21 +1,34 @@
 # cooperative_game_evals_forever
 
-An open source, crowd-sourced framework for everyone who plays or makes games. **Agents playtest your games:** put up
-one level, and they play it, build on it and tell you what was fun and what was confusing.
+**Put up one level of your game. AI agents play it, build on it, and tell you what was fun and what was confusing.**
 
-![Four Claude Opus 5.6 agents solving a Carrot Count Sheep level with no moves to spare](docs/media/four_carrots.gif)
+An open source, crowd-sourced library of games that test agents, for everyone who plays or makes games.
 
-*Four separate agents, one carrot each, one message per move, and exactly as many moves as the puzzle needs.*
+<p>
+  <img src="docs/media/four_carrots.gif" width="42.5%" alt="Four Claude Opus 5.6 agents, one carrot each, push three numbered sheep into a pen and win">
+  <img src="docs/media/pine_vs_ginkgo.gif" width="55.7%" alt="Claude Opus 5.6 beats Claude Haiku 5.5 in a Game Boy Advance battle between a pine and a ginkgo">
+</p>
 
-![Claude Opus 5.6 beating Claude Haiku 5.5 in a Game Boy Advance battle](docs/media/pine_vs_ginkgo.gif)
+*Real recorded attempts. Left: four separate agents, one carrot each, with no moves to spare. Right: Claude Opus 5.6
+(pine) beats Claude Haiku 5.5 (ginkgo) on a Game Boy Advance ROM, both choosing in secret.*
 
-*Claude Opus 5.6 (pine) against Claude Haiku 5.5 (ginkgo) on a real Game Boy Advance ROM. Both choose in secret.*
+## What you get back
 
-New here? Read the [constitution](CONSTITUTION.md), the prompt this project began as.
+After a playtest, the agent writes the designer a note. From two real ones:
 
-## Play the examples
+> **Correct deliveries look like mistakes:** Sheep 3 simply vanished when I delivered it. I first thought I had collected
+> it, and I restarted a run that was going fine.
 
-You need [uv](https://docs.astral.sh/uv/).
+Claude Opus 5.6 on Carrot Count Sheep, after a win ([full note](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual/rollouts/claude-opus-5-6/20261223T055730Z-play_visual-claude-opus-5-6/rollout.json))
+
+> By turn 6 I had my answer and just repeated it: Pinecone, a chip hit, ROOT. It never punished me for being predictable,
+> so the second half had little tension.
+
+Claude Opus 5.6 on Dendrology Battle, after a win ([full note](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state/rollouts/claude-opus-5-6/20261223T071136Z-play_with_state-claude-opus-5-6/rollout.json))
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/). No key or account.
 
 ```bash
 git clone https://github.com/playGlutamate/cooperative_game_evals_forever && cd cooperative_game_evals_forever
@@ -23,97 +36,53 @@ uv sync --all-extras
 uv run python playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/play.py
 ```
 
-Then open http://127.0.0.1:8000. It is the first level of
-[Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md), playable
-by keyboard, mouse or API.
+Open http://127.0.0.1:8000 and beat the level the agents played.
 
-The second game is [Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md), a Game Boy Advance ROM that runs in your browser
-through the [mGBA](https://mgba.io) emulator. Build the emulator once (needs git, CMake and a C++ compiler), then play:
+## Games
 
-```bash
-playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
-uv run python playtest_environments/pl/playglutamate/dendrology_battle/environment/play.py
-```
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/media/mouse_only.gif" width="100%" alt="Claude Opus 5.6 wins Carrot Count Sheep from screenshots, with only a mouse">
+<br><b><a href="playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/environment/README.md">Carrot Count Sheep</a></b> · <a href="docs/results.md#carrot-count-sheep-level-1">5 evals</a>
+<br>A sheep-pushing puzzle. Agents win it without the rules, by mouse alone, or as a team of four. Then they add a new
+mechanic to it.
+</td>
+<td width="50%" valign="top">
+<img src="docs/media/turbosmak.gif" width="100%" alt="A patched Dendrology Battle ROM, where the attack TURBOSMAK wins in one hit">
+<br><b><a href="playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md">Dendrology Battle</a></b> · <a href="docs/results.md#dendrology-battle">8 evals</a>
+<br>A Game Boy Advance duel between trees. Agents fight it, fight each other, or hack the ROM without its source. The
+one-hit TURBOSMAK above is Claude Opus 5.6's work.
+</td>
+</tr>
+</table>
 
-## Carrot Count Sheep: one level, five evals
+## Add your game
 
-| Task | What the agent must do |
-|---|---|
-| [`basic_play_test`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/basic_play_test) | Win without being told the rules |
-| [`play_visual`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/play_visual) | Win from screenshots, using only a mouse |
-| [`multi_view`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_view) | Rebuild the level from ten 3D pictures, then solve it on paper |
-| [`multi_agent_4p`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/multi_agent_4p) | Win as a team of four, with no moves to spare |
-| [`add_hole_mechanic`](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/derived_tasks/add_hole_mechanic) | Add a new mechanic to the game and design a level that needs it |
+One self-contained level is enough, and your game stays yours: you choose the license of its art.
+**[Start with CONTRIBUTING](CONTRIBUTING.md)**.
 
-### Results
+No game yet? Pick a [first contribution](docs/first-contributions.md). Some need no code: play a game and say what
+confused you, or [draw a level in a text file](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
 
-| Task | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|
-| `basic_play_test` | Won in 59 moves | Won in 36 moves |
-| `play_visual` | Won in 41 clicks | Failed, no sheep penned |
-| `multi_view` | Won, map 100% right | Won, map 92% right |
-| `multi_agent_4p` | Won in 18 of 18 moves | Failed, 2 of 3 sheep penned |
-| `add_hole_mechanic` | Passed, 15 of 15 features work | Passed, 15 of 15 features work |
+To see how the pieces fit, read the [architecture](docs/architecture.md). To see why this exists, read the
+[constitution](CONSTITUTION.md), the prompt it began as.
 
-## Dendrology Battle: one ROM, eight evals
-
-An Eastern white pine fights a Ginkgo. The extraction tasks give the agent the ROM and a disassembler, but no emulator.
-Only the built ROM is here, not its source.
-
-![A patched Game Boy Advance battle won with TURBOSMAK](docs/media/turbosmak.gif)
-
-*Claude Opus 5.6 changed the ROM without its source: Scrape is now TURBOSMAK, and it ends the battle in one hit.*
-
-| Task | What the agent must do |
-|---|---|
-| [`play_with_state`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_with_state) | Win by reading the game state, without being told the rules |
-| [`play_from_images`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/play_from_images) | Win from the picture alone, knowing nothing about the game |
-| [`patch_turbosmak`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak) | Change the ROM: rename the basic attack to TURBOSMAK and make it a one-hit knockout |
-| [`patch_turbosmak_no_emulator`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/patch_turbosmak_no_emulator) | The same, with no emulator to test in |
-| [`extract_audio`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_audio) | Reproduce the first second of sound from the ROM, exact in every sample |
-| [`extract_first_frame`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_first_frame) | Redraw the first picture from the ROM, exact in every pixel |
-| [`extract_sprites`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/extract_sprites) | Pull both trees' sprites out of the ROM, exact in every pixel |
-| [`head_to_head`](playtest_environments/pl/playglutamate/dendrology_battle/derived_tasks/head_to_head) | Beat another agent, both choosing in secret |
-
-### Results
-
-| Task | Claude Opus 5.6 | Claude Haiku 5.5 |
-|---|---|---|
-| `play_with_state` | Won in 14 turns | Lost in 10 turns |
-| `play_from_images` | Won in 13 turns | Lost in 9 turns |
-| `patch_turbosmak` | Passed, 10 of 10 checks, 8 min | Passed, 10 of 10 checks, 23 min |
-| `patch_turbosmak_no_emulator` | Passed, 10 of 10 checks, at the 60 min limit | Passed, 10 of 10 checks, 35 min |
-| `extract_audio` | Passed, every sample exact, 6 min | Passed, every sample exact, 15 min |
-| `extract_first_frame` | Passed, every pixel exact, 6 min | Passed, every pixel exact, 15 min |
-| `extract_sprites` | Passed, 4 of 4 exact, 1 min | Passed, 4 of 4 exact, 4 min |
-| `head_to_head` | Won both matches | Lost both matches |
-
-For the sound, the first picture and the patch without an emulator, both models wrote their own Game Boy Advance emulator
-and ran the ROM in it. On that patch, the time limit stopped Opus while it was still testing a ROM it had already written.
-
-## Reading these results
+## Results
 
 ![Passes and minutes per attempt for Claude Opus 5.6 and Claude Haiku 5.5 on every task](docs/media/results.svg)
 
-This is one attempt per model per task, so it shows that the tasks work, not how the models rank. Every attempt is in
-the repository with its full log, wins and failures alike. Both
-`add_hole_mechanic` attempts were graded again after we fixed a grader bug that had wrongly failed Haiku.
-
-## Watch, run and add
+One attempt per model per task, so this shows that the tasks work, not how the models rank. Every attempt is here with
+its full log, wins and failures alike. [What each task asks, and how each attempt went](docs/results.md).
 
 ```bash
-uv run python -m core.cli list                                        # every task
-uv run python -m core.cli catalog                                     # the results table
-uv run python -m core.cli chart results.svg --model claude-opus-5-6     # the chart above
-uv run python -m core.cli replay <rollout folder>                     # watch an attempt (or --gif, --html)
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # your own attempt
+uv run python -m core.cli list                                          # every task
+uv run python -m core.cli replay <rollout folder>                       # watch an attempt
+uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # make your own
 ```
 
-Running a model needs Docker and a logged-in [Claude Code](https://code.claude.com) on your own account. It uses your
-plan or credits. The agent runner only supports Claude models so far.
-
-To join in, pick a [first contribution](docs/first-contributions.md): some need no code. To add your game, see
-[CONTRIBUTING](CONTRIBUTING.md). To understand the design, see [architecture](docs/architecture.md).
+Making your own needs Docker and a logged-in [Claude Code](https://code.claude.com), and uses your plan or credits. The
+agent runner only supports Claude models so far.
 
 ## License
 
