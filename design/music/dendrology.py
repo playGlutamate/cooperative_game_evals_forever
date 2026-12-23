@@ -144,7 +144,7 @@ def blind(tr: Tracks, bar: float) -> None:
     """Heard from the next room at first, because the agent cannot see. ROOT holds through the leaves."""
     tr.put("low", thump(ROOTS[F69]), bar, 0, 0.5)
     play(tr, bar)
-    leaves(tr, 10.059, 10.547)
+    leaves(tr, 10.19, 10.547)
     result(tr, bar + 2)
 
 
@@ -161,7 +161,7 @@ def eyes(tr: Tracks, bar: float) -> None:
             tr.put("arp", stereo(sound, 0.6 if step % 2 else -0.6), bar + i, step, 0.32 - 0.08 * i)
     tune(tr, bar, [(8, 81, 3), (11, 79, 1), (12, 77, 4)], sparkle=0.5)
     tune(tr, bar + 1, [(0, 74, 3), (4, 77, 3), (10, 76, 2), (12, 79, 4)], gain=0.9, sparkle=0.5)
-    leaves(tr, 14.931, 15.469)
+    leaves(tr, 15.03, 15.469)
     result(tr, bar + 2)
 
 
