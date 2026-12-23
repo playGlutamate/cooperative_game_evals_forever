@@ -27,6 +27,7 @@ from core import (
     seal,
     site,
     tasks,
+    training,
 )
 from core.affected import affected, changed_attempts, changed_files
 from core.errors import InfraError, UsageError, suggest
@@ -248,6 +249,7 @@ def main() -> int:
 
     doctor.add_commands(commands)
     play.add_commands(commands)
+    training.add_commands(commands)
     gallery.add_commands(commands)
     site.add_commands(commands)
 
