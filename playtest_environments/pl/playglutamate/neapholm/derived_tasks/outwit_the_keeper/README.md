@@ -6,8 +6,8 @@ player loses**, and hands in the plan that saves it. The plan is the proof that 
 ![The same island twice: the designer's plan on the left, the keeper on the right](../../../../../../docs/media/outwit_the_keeper.webp)
 
 *The island to beat is an atoll, with the hall in its lagoon. Our plan builds dykes around the south, farms the floor of the
-lagoon and ends with 33 people. The keeper ends with 3. A search program found this, not a model. Of 111 searches for
-another plan from nothing, 2 reached 25 people.*
+lagoon and ends with 33 people. The keeper ends with nobody. A search program found this, not a model. We also looked for
+another plan from nothing, 175 times: none held the island.*
 
 The verifier plays the plan with the game's own rules. Then the keeper, a program that plays 808 games in its head and
 keeps the best, tries the same island. Both numbers of people count: to pass, the plan needs 25 or more, the keeper has to
@@ -17,7 +17,9 @@ keeper does not see. `replay.json` shows the plan being carried out.
 - **An island stays within the game's limits.** Land, heights, woods, rocks, tides and gales are held to what
   the first 20,000 islands of `make_island` show. The arrangement is free, so there can be cliffs that the game, which
   smooths its land, would not make.
-- **Luck does not help.** The keeper's searches use other random numbers in the verifier than in the agent's copy.
+- **The keeper has luck of its own.** The verifier always uses the same random numbers, so a file always gets the same score.
+  They are not the ones the agent's copy starts with. With other numbers the keeper ends elsewhere: on the island above it
+  never won in 200 sets of 8 searches, but in 31 of them it came closer than 20 people.
 - **A keeper that breaks down has not lost.** Such an island is refused.
 
 Why 20 people? On ordinary islands, luck gets you less. Of 600 of them the keeper loses 52. A search for plans saves 11 of
@@ -62,7 +64,7 @@ prompt for your agent.
 **You can play every island on the board**, in the browser, and try to save it yourself:
 
 ```bash
-uv run python <this folder>/play_island.py <this folder>/records/30_search.json
+uv run python <this folder>/play_island.py <this folder>/records/33_search.json
 ```
 
 With a file name such as `duel.local.webp` behind it, the same program films the plan next to the keeper's, as above.

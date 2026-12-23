@@ -75,7 +75,8 @@ The file has at most 65536 bytes.
 
 The keeper searches your island 8 times, with 101 games each time, and its best game counts. That is
 what `measure.py` does too, but **we use other luck** than the 0 to 7 it starts with. Try `--luck 8` and other
-numbers: an island that only beats the luck you tried has not beaten the keeper.
+numbers. The keeper's best can differ by 15 people from one luck to another, so an island that only beats the luck you
+tried has not beaten the keeper.
 
 The score is the number of people you are ahead, divided by 60, and at most 1. If you do not pass, it is at most 0.2. An
 island on which the keeper stops with an error is refused.
