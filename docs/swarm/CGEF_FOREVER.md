@@ -19,6 +19,18 @@ exciting, flashy tasks landed in the repository. Direct your own work and talk t
    once CI is green and the review's real problems are fixed. Then restart your branch from main.
 5. Take the next piece. After about three, end your turn; an hourly message wakes you. If nothing is worth doing, say so.
 
+## Spend GitHub Actions carefully (the owner asked for this on 2026-12-23)
+
+In the first 100 minutes the swarm used about 2,400 runner minutes, and 68 of 155 pull request runs were cancelled by a
+newer push. So:
+
+- Run the checks locally. Push to a pull request only when the work is finished and reviewed as far as possible.
+- One open pull request per agent. Put small fixes together into it, or keep them for the next one; no pull request for
+  a one-line change unless something is broken.
+- Collect review comments and answer them in one push.
+- Merge main into your branch only for a real conflict or a real dependency. Being behind is fine.
+- Never push only to start CI again. Re-run only the failed jobs, and only after you know why they failed.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
