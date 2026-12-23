@@ -19,7 +19,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from core import doctor
 from core.errors import InfraError, UsageError
@@ -69,7 +69,6 @@ class Desk:
     over: asyncio.Event = field(default_factory=asyncio.Event)
     problem: Exception | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    how_to: str = HOW_TO
 
     def __post_init__(self) -> None:
         taken = {t.name for t in self.arena.tools} & {READ_TASK.name, FINISH.name}
@@ -113,17 +112,7 @@ class Desk:
             return said("The game has stopped working, so the attempt is over.", is_error=True)
 
 
-class Counter(Protocol):
-    """What `serving` needs. A `Desk` is one; a game that seats an agent beside people brings its own."""
-
-    how_to: str
-
-    def tools(self) -> list[ToolSpec]: ...
-
-    async def call(self, tool: str, arguments: JsonObject) -> ToolResult: ...
-
-
-def mcp_server(desk: Counter) -> Server[object]:
+def mcp_server(desk: Desk) -> Server[object]:
     import mcp_types as types
     from mcp.server.lowlevel import Server
 
@@ -145,11 +134,11 @@ def mcp_server(desk: Counter) -> Server[object]:
         ]
         return types.CallToolResult(content=content, is_error=result.is_error)
 
-    return Server("game", instructions=desk.how_to, on_list_tools=list_tools, on_call_tool=call)
+    return Server("game", instructions=HOW_TO, on_list_tools=list_tools, on_call_tool=call)
 
 
 @contextlib.asynccontextmanager
-async def serving(desk: Counter, port: int):  # type: ignore[no-untyped-def]  # noqa: ANN201 - yields the address
+async def serving(desk: Desk, port: int):  # type: ignore[no-untyped-def]  # noqa: ANN201 - yields the address
     """Only this machine can connect, and only with the secret in the address."""
     import uvicorn
 

@@ -21,7 +21,6 @@ MAX_PEOPLE = 8
 NAME_LIMIT = 16
 MESSAGE_LIMIT = 200
 CHAT_KEPT = 60
-AGENT_LINES = 3  # what an agent may say in one round
 AWAY_AFTER = 20.0  # seconds without a sign of life, after which others may take the stations
 
 
@@ -34,8 +33,6 @@ class Person:
     number: int
     name: str
     seen: float
-    agent: bool = False
-    lines: int = 0
 
 
 @dataclass(slots=True)
@@ -58,7 +55,6 @@ class Room:
         self._seats: dict[Station, str | None] = dict.fromkeys(STATIONS)
         self._chat: list[JsonObject] = []
         self._count = 0
-        self._line = 0
         self.version = 0
         self._phase = "lobby"
         self._clear()
@@ -72,8 +68,8 @@ class Room:
 
     # People
 
-    def join(self, name: object, *, agent: bool = False) -> str:
-        """The secret by which this person is known from now on. Everybody sees who is an agent."""
+    def join(self, name: object) -> str:
+        """The secret by which this person is known from now on."""
         if not isinstance(name, str) or not name.strip():
             raise RoomError("Please give a name.")
         for token in [t for t in self._people if self._is_away(t) and t not in self._seats.values()]:
@@ -82,7 +78,7 @@ class Room:
             raise RoomError("The submarine is full.")
         self._count += 1
         token = secrets.token_urlsafe(16)
-        self._people[token] = Person(self._count, self._free_name(name), self._clock(), agent)
+        self._people[token] = Person(self._count, self._free_name(name), self._clock())
         self._changed()
         return token
 
@@ -106,35 +102,17 @@ class Room:
         return self._clock() - self._people[token].seen > AWAY_AFTER
 
     def sit(self, token: str, station: object) -> None:
-        """Take a free station, or one whose holder is away. Again: give it back, but not in a dive.
-
-        A person can take an agent's station at any time. An agent takes only what is really free.
-        """
+        """Take a free station, or one whose holder is away. Again: give it back, but not in a dive."""
         place = self._station(station)
         holder = self._seats[place]
         if holder == token:
             if self._phase == "dive":
                 raise RoomError("You cannot leave your station during a dive.")
             self._seats[place] = None
-        elif holder is None or self._gives_way(holder, token):
+        elif holder is None or self._is_away(holder):
             self._seats[place] = token
-            self._plan.ready.discard(place)
         else:
             raise RoomError(f"{self._people[holder].name} is at that station.")
-        self._changed()
-
-    def _gives_way(self, holder: str, token: str) -> bool:
-        if self._people[token].agent:
-            return False
-        return self._people[holder].agent or self._is_away(holder)
-
-    def leave(self, token: str) -> None:
-        """For agents, also in a dive: nobody should have to wait until a stopped program counts as away."""
-        for place, holder in self._seats.items():
-            if holder == token:
-                self._seats[place] = None
-                self._plan.ready.discard(place)
-        del self._people[token]
         self._changed()
 
     def start(self, token: str) -> None:
@@ -148,27 +126,19 @@ class Room:
             raise RoomError(f"Nobody is at: {names}. One person can take several stations.")
         self._phase = "dive"
         self._clear()
-        self._let_agents_speak()
         self._changed()
 
     def say(self, token: str, text: object) -> None:
         if not isinstance(text, str) or not text.strip():
             raise RoomError("There is nothing to say.")
         person = self._people[token]
-        if person.agent and person.lines >= AGENT_LINES:
-            raise RoomError(f"An agent may say {AGENT_LINES} things in a round.")
-        person.lines += 1
-        self._line += 1
-        said = text.strip()[:MESSAGE_LIMIT]
-        self._chat.append({"line": self._line, "number": person.number, "name": person.name, "text": said})
+        self._chat.append(
+            {"number": person.number, "name": person.name, "text": text.strip()[:MESSAGE_LIMIT]}
+        )
         # The replay keeps what was said in each round, and the list on the page only the latest.
         self._said = [*self._said, self._chat[-1]][-CHAT_KEPT:]
         self._chat = self._chat[-CHAT_KEPT:]
         self._changed()
-
-    def _let_agents_speak(self) -> None:
-        for person in self._people.values():
-            person.lines = 0
 
     # Orders
 
@@ -249,7 +219,6 @@ class Room:
         self._dive = order(self._level, dive, "steer", {"course": list(plan.course)})
         self._story.append({"state": dive_to_json(self._level, self._dive), "said": self._said})
         self._said = []
-        self._let_agents_speak()
         # The submarine stopped before the step that hit the rock.
         done = len(self._dive.sub_path) - 1
         self._bump = plan.course[done] if "bump" in self._dive.events else None
@@ -268,7 +237,7 @@ class Room:
             "phase": self._phase,
             "you": self._people[token].number,
             "people": [
-                {"number": p.number, "name": p.name, "away": self._is_away(t), "agent": p.agent}
+                {"number": p.number, "name": p.name, "away": self._is_away(t)}
                 for t, p in self._people.items()
             ],
             "seats": {
