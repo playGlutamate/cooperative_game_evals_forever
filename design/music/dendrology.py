@@ -49,7 +49,7 @@ BASSLINE: list[Note] = [
 """Under THEME and LOOP. The last E leans back into F."""
 LEAVES = (86, 84, 81, 79, 77, 74)
 SEVEN = (65, 69, 72, 74, 77, 81, 84)
-"""One bell for each challenge."""
+"""One bell for each card that rises: the last is the place for yours."""
 
 
 def half(tr: Tracks, bar: float, chord: tuple[int, ...], *, gain: float = 1.0) -> None:
@@ -103,12 +103,12 @@ def result(tr: Tracks, bar: float, *, push: int = 0) -> None:
     tag(tr, bar + 0.5, push=push)
 
 
-def leaves(tr: Tracks, start: float, end: float) -> None:
+def leaves(tr: Tracks, start: float, end: float, *, gain: float = 1.0) -> None:
     """Gold Leaves between two film times in seconds, gathering speed. The last bell is the hit."""
     for i, pitch in enumerate(LEAVES):
         time = start + (end - start) * (i / 5) ** 0.8
         bell = chime(pitch, 0.9).mean(axis=1)
-        tr.put("bell", stereo(bell, 0.3 if i % 2 else -0.3), time / BAR, 0, 0.42 + 0.03 * i)
+        tr.put("bell", stereo(bell, 0.3 if i % 2 else -0.3), time / BAR, 0, gain * (0.42 + 0.03 * i))
 
 
 def ticks(tr: Tracks, bar: float, steps: range, gain: float = 0.35) -> None:
@@ -126,7 +126,6 @@ def intro(tr: Tracks, bar: float) -> None:
     groove(tr, bar + 2, steps=8, power=0.9, busy=True)
     half(tr, bar + 2, Gm11)
     tune(tr, bar + 2, [(0, 77, 2), (2, 74, 2), (4, 72, 2), (6, 70, 2)], sparkle=0.6)
-    # Seven bells go up for the seven challenges.
     lift = bar + 2.5
     groove(tr, lift, busy=True)
     half(tr, lift, Bbmaj9)
@@ -134,8 +133,10 @@ def intro(tr: Tracks, bar: float) -> None:
     tr.put("pad", pad((*Bbmaj9, 65, 69), BAR / 2, tone=1400), lift, 0, 0.8)
     tr.put("pad", pad((*C9, 67, 70), BAR / 2, tone=1700), lift + 0.5, 0, 0.8)
     for i, pitch in enumerate(SEVEN):
-        tr.put("bell", chime(pitch, 1.0), lift, 2 * i, 0.42)
-        tr.put("chip", chip(pitch, STEP * 1.5), lift, 2 * i, 0.2)
+        now = (4.9875 + 0.07 * i) / BAR
+        tr.put("bell", chime(pitch, 1.2), now, 0, 0.4 + 0.03 * i)
+        tr.put("chip", chip(pitch, STEP), now, 0, 0.16)
+    tune(tr, lift + 0.5, TURN, sparkle=0.6)
     fill(tr, lift, [14, 15], 0.4)
 
 
@@ -276,6 +277,7 @@ def outro(tr: Tracks, bar: float) -> None:
     tune(tr, bar, lead, gain=1.15, sparkle=1.2)
     for step, pitch, _ in lead:
         tr.put("bell", chime(pitch - 12, 0.7), bar, step, 0.25)
+    leaves(tr, 43.79, 44.33, gain=0.7)  # It lands softly under the first note.
     fill(tr, bar + 1, [5, 6, 7], 0.45)
 
     end, ring = bar + 1.5, 1.7 / STEP
