@@ -55,6 +55,26 @@ ordinary code on your machine, so only open bots you trust. The server listens o
 | `POST /api/bot` with `{"steps": 4}` | Up to 40 steps by the bot |
 | `POST /api/new` with `{"seed": 3}` | A new game; without a seed, any |
 
+## Watch it learn while it trains
+
+```bash
+uv run python -m core.cli train deeproot
+```
+
+The trainer writes a folder, which [TRAINING.md](../../reference_bot/TRAINING.md) describes, and `training_page.py` shows it. The page
+only reads, so open it before the training, in the middle or after it: `python3 training_page.py FOLDER --port 8000`, or
+`--html FILE` for one file to keep, with the films of the first and the last round.
+
+- **The two films** are the same world before training and after the newest round, on one clock. A newer round waits until the films
+  have ended. Click a point of the curve for the film of that round.
+- **Worlds won** is the measure: the bot after each round, on worlds that training never plays. The last test, on other worlds, stands
+  below it.
+- **The small keepers** are the versions of the bot that the last round tried. Each stands where it got to: fights won, or milestones
+  reached. These are results in training. In what order they run in means nothing.
+
+The page draws at most 30 pictures a second. Without a graphics card, where drawing would take the processor from the training, it
+draws only as often as fits into a fifth of one core until the training has ended. With reduced motion, nothing moves until Play films.
+
 ## Watch it learn
 
 ```bash

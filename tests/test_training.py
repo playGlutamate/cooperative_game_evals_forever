@@ -49,7 +49,8 @@ def test_a_game_without_a_trainer_is_refused(repo):
 
 def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path, monkeypatch):
     """The page here ends by itself, as if somebody had stopped it."""
-    page = "import sys\nfrom pathlib import Path\nPath(sys.argv[1] + '.page').write_text(' '.join(sys.argv[2:]))\n"
+    page = "import sys\nfrom pathlib import Path\n"
+    page += "Path(sys.argv[1] + '.page').write_text(' '.join(sys.argv[2:]))\n"
     (game.environment / "page.py").write_text(page, encoding="utf-8")
     with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
         file.write('page = "page.py"\n')

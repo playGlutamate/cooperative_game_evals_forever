@@ -74,6 +74,17 @@ With two players, the worm's shell opens only while one holds the glowing root, 
 that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
 before either pair had played it, and each shows a part of its own fight.
 
+Or train the bot yourself, and watch it learn while it does. This took three minutes on four cores, and needs no Docker, key or
+account:
+
+```bash
+uv run python -m core.cli train deeproot
+```
+
+![Eight rounds of training. 48 small keepers, one for each version of the bot, fight the worm in every round, and in the last one they win most of their fights. Beside them, the same world before training, where the keeper falls, and now, where the tree blooms](media/deeproot_training.webp)
+
+*One real training, sped up, on seed 0. On 200 worlds that it never trained on, this bot won 50 before and 169 after.*
+
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
 | Task | What the agent must do | |
