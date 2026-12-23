@@ -76,3 +76,7 @@ description = "With every fact known, find the best sequence of actions several 
 [capabilities.learning_on_a_budget]
 title = "Learning on a budget"
 description = "Build a program that adapts to something new from very few trials, and chooses these trials well."
+
+[capabilities.open_ended_level_design]
+title = "Open-ended level design"
+description = "Design a level that scores as high as possible on an exact measure with no known best answer."

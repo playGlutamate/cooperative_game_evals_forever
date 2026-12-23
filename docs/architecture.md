@@ -24,6 +24,10 @@ many benchmarks.
 
 ## Isolation
 
+![The model calls tools, the game answers from a container without a network, and a separate grader replays the moves](media/first-game/attempt.svg)
+
+*A session task. In a workspace task, a container with a shell takes the place of the game.*
+
 1. The model runs on the host with only the task's tools. In the Claude harness, built-in tools, settings and plugins
    are off. In the OpenAI-compatible one there are none: it sends the task's tools and refuses any other name.
 2. The game or workspace runs in a container with no network.

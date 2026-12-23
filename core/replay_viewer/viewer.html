@@ -6,37 +6,90 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'">
 <title>Replay</title>
 <style>
-:root { color-scheme: light dark; --line: light-dark(#ccc, #444); --soft: light-dark(#f1f1f1, #262626); }
-* { box-sizing: border-box; }
-body { margin: 0 auto; padding: 16px; max-width: 1200px; font: 15px/1.45 system-ui, sans-serif; }
-h1 { margin: 0; font-size: 20px; }
-#facts { margin: 4px 0 14px; opacity: .8; overflow-wrap: anywhere; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
-canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; }
-#seats { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: center; margin: 0 0 10px; font-weight: 600; }
-#controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
-#scrub { flex: 1 1 100%; margin: 0; }
-button, select { font: inherit; padding: 4px 12px; }
-#where { margin-left: auto; font-variant-numeric: tabular-nums; }
-h2 { margin: 0 0 6px; font-size: 14px; }
-aside { display: grid; gap: 14px; }
-.list { max-height: 34vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 0; list-style: none; }
-.list li { padding: 3px 10px; cursor: pointer; overflow-wrap: anywhere; white-space: pre-wrap; }
-.list li:hover, .list li[aria-current] { background: var(--soft); }
-.list li[aria-current] { font-weight: 600; }
-.later { opacity: .35; }
-.who::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--player); }
+:root { --ground: #0b0d12; --deep: #181b23; --raised: #191d27; --line: #fbf8ef33; --ink: #fbf8ef; --soft: #b5b8c2; --gold: #ffd23f; --good: #46e08a; --bad: #ff6b79; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0 auto; padding: clamp(16px, 2.4vw, 32px); max-width: 1320px; background: var(--ground); color: var(--ink); font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#game { color: var(--soft); font-weight: 600; }
+h1 { font-size: clamp(26px, 3vw, 38px); line-height: 1.12; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.3; }
+#facts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 12px; color: var(--soft); overflow-wrap: anywhere; }
+#facts b { padding: 1px 12px; border-radius: 5px; background: var(--good); color: #0b0d12; }
+#facts b.bad { background: var(--bad); }
+#facts b.match { background: var(--gold); }
+#facts strong { color: var(--ink); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 20px clamp(20px, 2.5vw, 36px); margin-top: 20px; }
+#stage { display: grid; grid-template-columns: minmax(0, auto); justify-content: center; }
+#stage > * { grid-area: 1 / 1; }
+canvas { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto; border-radius: 6px; }
+#start { place-self: end; margin: 14px; width: 76px; height: 76px; border: 0; border-radius: 50%; background: var(--gold); box-shadow: 0 6px 24px #0008; cursor: pointer; }
+#start::before { content: ""; display: block; margin: 0 0 0 28px; border: solid transparent; border-width: 15px 0 15px 25px; border-left-color: #2b2005; }
+#start:hover { background: #ffe07a; }
+#seats { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: center; margin-bottom: 10px; font-weight: 600; }
+#caption { height: 7.3em; margin-top: 12px; padding: 10px 16px; border-radius: 6px; background: var(--raised); overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+#caption.more { mask-image: linear-gradient(#000 60%, #0003); }
+#caption .who, #caption .end { display: block; font-weight: 700; }
+#caption .end { font-size: 20px; line-height: 1.35; color: var(--good); }
+#caption .end.bad { color: var(--bad); }
+#caption .hint { color: var(--soft); }
+#controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+#scrub { flex: 1 1 100%; margin: 0; height: 24px; accent-color: var(--gold); }
+button, select { font: inherit; color: inherit; }
+#controls button, select { min-height: 42px; padding: 4px 16px; border: 2px solid var(--line); border-radius: 6px; background: var(--ground); font-weight: 600; cursor: pointer; }
+#controls button:hover, select:hover { border-color: var(--ink); }
+#controls #play { min-width: 108px; border-color: var(--gold); background: var(--gold); color: #2b2005; font-weight: 700; }
+#where { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
+#story { position: relative; }
+#log { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 2px; list-style: none; }
+#log li.said { flex: 1 1 100%; }
+#log button { border: 0; border-radius: 5px; background: var(--raised); text-align: left; cursor: pointer; }
+#log .move button { padding: 3px 9px; }
+#log .said button { display: block; width: 100%; padding: 8px 12px; }
+#log .said .text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.42; }
+#log small { color: var(--soft); font-size: 13px; }
+#log .later { opacity: .72; }
+#log button:hover { box-shadow: inset 0 0 0 2px var(--line); }
+#log [aria-current] button { box-shadow: inset 0 0 0 2px var(--gold); }
+.who::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; background: var(--player); }
+#after { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px clamp(20px, 2.5vw, 36px); margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+#after h2 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+#after h2 + p { color: var(--soft); }
+#reports { display: grid; gap: 28px; margin-top: 16px; }
+#reports.many { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+.report { max-width: 72ch; overflow-wrap: anywhere; }
+.report > * + * { margin-top: 10px; }
+.report h3 { font-size: 17px; line-height: 1.35; }
+.report .who { color: var(--gold); }
+.report .item { display: grid; grid-template-columns: 1.3em minmax(0, 1fr); }
+.report .item + .item { margin-top: 4px; }
+.report .deep { margin-left: 1.3em; }
+.report pre { margin: 0; padding: 10px 12px; border-radius: 5px; background: var(--deep); overflow-x: auto; }
+code, pre { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.report code { padding: 1px 5px; border-radius: 4px; background: var(--deep); }
+#checks { display: grid; gap: 8px; margin-top: 16px; padding: 0; list-style: none; }
+#checks li { position: relative; padding-left: 24px; overflow-wrap: anywhere; }
+#checks li::before { content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 800; }
+#checks li.bad::before { content: "✗"; color: var(--bad); }
+#checks small { display: block; color: var(--soft); font-size: 14px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
-@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+/* Beside the board the story scrolls on its own, exactly as tall as the board and its controls. */
+@media (min-width: 901px) { #scroller { position: absolute; inset: 36px 0 0; overflow-y: auto; } }
+@media (max-width: 900px) { main, #after { grid-template-columns: minmax(0, 1fr); } #scroller { margin-top: 10px; max-height: 50vh; overflow-y: auto; } }
 </style>
 </head>
 <body>
-<h1 id="title"></h1>
-<div id="facts"></div>
+<header>
+  <p id="game"></p>
+  <h1 id="title"></h1>
+  <div id="facts"></div>
+</header>
 <main>
-  <section>
+  <section aria-label="The game">
     <div id="seats"></div>
-    <canvas id="board"></canvas>
+    <div id="stage"><canvas id="board"></canvas><button id="start" aria-label="Play"></button></div>
+    <div id="caption"></div>
     <div id="controls">
       <input id="scrub" type="range" min="0" value="0" aria-label="Step">
       <button id="back" aria-label="Step back">◀</button>
@@ -49,18 +102,23 @@ aside { display: grid; gap: 14px; }
       <span id="where"></span>
     </div>
   </section>
-  <aside>
-    <div id="chat"><h2></h2><ul class="list" id="messages"></ul></div>
-    <div><h2>Moves</h2><ol class="list" id="moves"></ol></div>
-  </aside>
+  <section id="story" aria-labelledby="story-title"><h2 id="story-title"></h2><div id="scroller"><ol id="log"></ol></div></section>
 </main>
+<div id="after">
+  <section id="said">
+    <h2></h2><p>Its last message, unedited.</p><div id="reports"></div>
+  </section>
+  <section id="graded"><h2>How it was graded</h2><ul id="checks"></ul></section>
+</div>
 <script type="application/json" id="data">__DATA__</script>
 <script type="module">
 // Replay text comes from models, so it only ever reaches the page through textContent.
-const { replay, record, seats, artwork } = JSON.parse(document.getElementById("data").textContent);
+const { replay, record, seats, artwork, names } = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
 const TILE = 96;
 const IDLE_FRAME_MS = 300;
+const READING = { least: 700, perLetter: 14, most: 3200 };  // extra ms at 1x, for a step with a message
+const ARROWS = { up: "↑", down: "↓", left: "←", right: "→" };
 const COLOURS = ["#a9a4bd", "#5a8cff", "#ff69b4", "#be6eff", "#2fb479", "#d9b400"];
 const states = [replay.initial_state, ...replay.steps.map((s) => s.state)];
 const canvas = $("board");
@@ -106,7 +164,7 @@ async function liveArtist({ module, assets }) {
 // Pixel art stays crisp only if every one of its pixels covers the same whole number of screen pixels.
 function fitWhole() {
   const ratio = window.devicePixelRatio || 1;
-  const room = Math.min(canvas.parentElement.clientWidth / canvas.width, (innerHeight * 0.7) / canvas.height);
+  const room = Math.min(canvas.parentElement.clientWidth / canvas.width, (innerHeight * 0.5) / canvas.height);
   const scale = Math.floor(room * ratio) / ratio;
   const whole = scale * canvas.width < canvas.width ? null : scale;
   canvas.style.width = whole ? `${canvas.width * whole}px` : "";
@@ -132,31 +190,90 @@ async function frameArtist({ frames, order }) {
   };
 }
 
-function entry(list, step, text, player) {
-  const item = document.createElement("li");
-  item.textContent = text;
-  item.dataset.step = step;
-  if (player !== undefined) {
-    item.className = "who";
-    item.style.setProperty("--player", COLOURS[player % COLOURS.length]);
-  }
-  item.onclick = () => { pause(); show(step); };
-  list.append(item);
+const shared = replay.steps.some((s) => s.action.player > 0) || (replay.initial_state.players ?? []).length > 1;
+const colour = (player) => COLOURS[player % COLOURS.length];
+const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function element(tag, className = "", text = "") {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = text;
+  return node;
 }
 
-function mark(list) {
+function named(player) {
+  const side = replay.meta.sides?.[player];
+  const alias = replay.meta.players?.[player];  // team mates call each other P1, P2...
+  const name = side ? upper(String(side)) : alias ? `${upper(String(alias))} (P${player + 1})` : `Player ${player + 1}`;
+  const node = element("span", "who", name);
+  node.style.setProperty("--player", colour(player));
+  return node;
+}
+
+function moveText({ name, args }) {
+  const entries = Object.entries(args);
+  const extra = entries.length === 1 && typeof entries[0][1] !== "object" ? [String(entries[0][1])]
+    : entries.map(([key, value]) => `${key} ${Array.isArray(value) ? value.join(", ") : JSON.stringify(value)}`);
+  return [name in ARROWS ? `${ARROWS[name]} ${name}` : name, extra.join(" ")];
+}
+
+// One list tells the whole run: small keys for silent moves, and a full row wherever somebody spoke.
+function logEntry({ action, message }, step) {
+  const item = element("li", message ? "said" : "move");
+  const button = element("button");
+  const [name, extra] = moveText(action);
+  item.dataset.step = step;
+  button.tabIndex = -1;  // the slider reaches every step from the keyboard
+  if (message && shared) button.append(named(action.player), " ");
+  const move = element("span", !message && shared ? "who" : "", name);
+  move.style.setProperty("--player", colour(action.player));
+  button.append(...(message ? [element("small", "", `${step}. ${name} ${extra}`), element("span", "text", message)] : [move]));
+  if (!message && extra) button.append(element("small", "", ` ${extra}`));
+  button.title = `Move ${step}`;
+  button.onclick = () => { pause(); show(step); };
+  item.append(button);
+  return item;
+}
+
+function mark() {
+  const box = $("scroller").getBoundingClientRect();
   let current = null;
-  for (const item of list.children) {
+  for (const item of $("log").children) {
     const step = Number(item.dataset.step);
     item.classList.toggle("later", step > at);
     item.removeAttribute("aria-current");
-    if (step <= at) current = item;
+    if (step === at) current = item;
   }
-  if (!current) { list.scrollTop = 0; return; }
+  if (!current) { $("scroller").scrollTop = 0; return; }
   current.setAttribute("aria-current", "step");
-  const box = list.getBoundingClientRect();
   const row = current.getBoundingClientRect();
-  if (row.top < box.top || row.bottom > box.bottom) list.scrollTop += row.top - box.top - box.height / 2;
+  if (row.top < box.top || row.bottom > box.bottom) $("scroller").scrollTop += row.top - box.top - box.height / 3;
+}
+
+const good = record ? record.verdict.passed : replay.outcome === "won";
+
+function caption() {
+  const box = $("caption");
+  box.scrollTop = 0;
+  if (at === 0) {
+    box.classList.remove("more");
+    box.replaceChildren(element("span", "hint", matchMedia("(pointer: coarse)").matches
+      ? "Tap play, or drag the slider." : "Press space to play, and the arrow keys to step."));
+    return;
+  }
+  const { action, message } = replay.steps[at - 1];
+  const parts = [];
+  if (at === replay.steps.length) parts.push(element("span", good ? "end" : "end bad", upper(record?.verdict.summary || outcome)));
+  if (shared) parts.push(named(action.player));
+  parts.push(message || element("span", "hint", moveText(action).join(" ")));
+  box.replaceChildren(...parts);
+  fade();
+}
+
+// A message that is cut off fades out at the bottom until it is scrolled to its end.
+function fade() {
+  const box = $("caption");
+  box.classList.toggle("more", box.scrollHeight - box.scrollTop - box.clientHeight > 4);
 }
 
 let draw = () => {};
@@ -165,22 +282,30 @@ const frameNow = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ?
 function show(step) {
   at = Math.max(0, Math.min(step, replay.steps.length));
   $("scrub").value = at;
-  $("where").textContent = `${at} / ${replay.steps.length}` + (at === replay.steps.length ? ` · ${outcome}` : "");
-  mark($("moves"));
-  mark($("messages"));
+  $("where").textContent = `Move ${at} of ${replay.steps.length}`;
+  $("start").hidden = at > 0 || timer !== null;
+  if (timer === null) $("play").textContent = at === replay.steps.length ? "Watch again" : "Play";
+  mark();
+  caption();
   draw(at, frameNow());
 }
 
 function pause() {
   clearTimeout(timer);
   timer = null;
-  $("play").textContent = "Play";
+  $("play").textContent = at === replay.steps.length ? "Watch again" : "Play";
+}
+
+function reading() {
+  const letters = replay.steps[at - 1]?.message.length ?? 0;
+  return letters && Math.min(READING.most, READING.least + READING.perLetter * letters);
 }
 
 // Some states come with pictures of what happened on the way to them. Playing shows those first.
 function play() {
   clearTimeout(timer);
   if (at === replay.steps.length) show(0);
+  $("start").hidden = true;
   $("play").textContent = "Pause";
   const pace = Number($("speed").value);
   const clipPace = (artwork.clip_ms ?? 0) * (pace / 500);
@@ -194,7 +319,7 @@ function play() {
       }
       show(at + 1);
       if (at === replay.steps.length) pause();
-      else timer = setTimeout(next, pace);
+      else timer = setTimeout(next, pace + reading() * (pace / 500));
     };
     picture(0);
   };
@@ -203,40 +328,97 @@ function play() {
 
 const toggle = () => (timer === null ? play() : pause());
 
-function describe() {
-  $("title").textContent = record ? record.task : replay.environment;
-  document.title = `Replay: ${$("title").textContent}`;
-  const facts = [`outcome: ${outcome}`, `${replay.steps.length} steps`];
-  if (record) {
-    const { passed, summary } = record.verdict;
-    const result = passed ? "✅ passed" : "❌ failed";
-    facts.unshift(record.model, winner === null ? result : "🏆 match finished", summary);
+// The little Markdown that models write: headings, lists, bold, italics, code. Anything else stays as they typed it.
+function inline(node, text) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`|(?<![\w*])\*[^*\s][^*]*\*(?![\w*]))/)) {
+    if (/^\*\*[^*]+\*\*$/.test(part)) inline(node.appendChild(element("strong")), part.slice(2, -2));
+    else if (/^`[^`]+`$/.test(part)) node.append(element("code", "", part.slice(1, -1)));
+    else if (/^\*[^*]+\*$/.test(part)) node.append(element("em", "", part.slice(1, -1)));
+    else node.append(part);
   }
-  $("facts").textContent = facts.join(" · ");
+  return node;
+}
+
+function report(text) {
+  const out = element("div", "report");
+  text.split(/^```.*$/m).forEach((block, index) => {
+    if (index % 2) { out.append(element("pre", "", block.replace(/^\n|\n$/g, ""))); return; }
+    let table = null;  // rows of a table keep their columns in one fixed-width box
+    for (const line of block.split("\n")) {
+      if (line.trim().startsWith("|")) {
+        if (table) table.textContent += `\n${line}`;
+        else out.append(table = element("pre", "", line));
+        continue;
+      }
+      table = null;
+      const heading = line.match(/^#+\s+(.*)/);
+      const item = line.match(/^(\s*)(?:[-*]|(\d+[.)]))\s+(.*)/);
+      if (heading) out.append(inline(element("h3"), heading[1]));
+      else if (item) {
+        const row = element("p", item[1] ? "item deep" : "item", item[2] ?? "•");
+        row.append(inline(element("span"), item[3]));
+        out.append(row);
+      }
+      else if (line.trim()) out.append(inline(element("p"), line));
+    }
+  });
+  return out;
+}
+
+function describeResult() {
+  const { verdict, final_messages: messages } = record;
+  const spoken = messages.map((text, player) => [text, player]).filter(([text]) => text.trim());
+  const many = messages.length > 1;
+  $("said").querySelector("h2").textContent = many ? "What the agents said afterwards" : "What the agent said afterwards";
+  $("said").querySelector("p").textContent = many ? "Their last messages, unedited." : "Its last message, unedited.";
+  $("reports").classList.toggle("many", many);
+  for (const [text, player] of spoken) {
+    const card = report(text);
+    if (many) { const who = element("h3"); who.append(named(player)); card.prepend(who); }
+    $("reports").append(card);
+  }
+  for (const { name, passed, detail } of verdict.checks) {
+    const item = element("li", passed ? "" : "bad", upper(name.replaceAll("_", " ")));
+    item.append(element("span", "unseen", passed ? " (passed)" : " (failed)"));
+    if (detail) item.append(element("small", "", detail));
+    $("checks").append(item);
+  }
+  $("said").hidden = spoken.length === 0;
+  $("graded").hidden = verdict.checks.length === 0;
+  $("after").hidden = $("said").hidden && $("graded").hidden;
+}
+
+function describe() {
+  $("game").textContent = names.game;
+  $("title").textContent = names.task ?? "A recorded game";
+  document.title = `Replay: ${names.task ?? names.game}`;
+  if (record) {
+    const { verdict, duration_sec: seconds } = record;
+    const match = record.model.includes("_vs_");  // a match names both sides, and has a winner instead of a pass
+    const time = seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`;
+    const badge = element("b", !good ? "bad" : match ? "match" : "", !good ? "Not passed" : match ? "Match finished" : "Passed");
+    const who = seats.length ? [] : [element("strong", "", record.model)];
+    $("facts").append(badge, ...who, element("span", "", upper(verdict.summary)), element("span", "", `Took ${time}`));
+    describeResult();
+  } else {
+    $("facts").textContent = `Outcome: ${outcome}`;
+    $("after").hidden = true;
+  }
   seats.forEach((label, player) => {
-    const item = document.createElement("span");
-    item.className = "who";
-    item.style.setProperty("--player", COLOURS[player % COLOURS.length]);
-    item.textContent = label;
+    const item = element("span", "who", label);
+    item.style.setProperty("--player", colour(player));
     $("seats").append(item);
   });
-  const shared = replay.steps.some((s) => s.action.player > 0) || (replay.initial_state.players ?? []).length > 1;
-  entry($("moves"), 0, "start");
-  replay.steps.forEach(({ action, message }, index) => {
-    const args = Object.keys(action.args).length ? ` ${JSON.stringify(action.args)}` : "";
-    const who = shared ? `Player ${action.player + 1}: ` : "";
-    const player = shared ? action.player : undefined;
-    entry($("moves"), index + 1, `${index + 1}. ${who}${action.name}${args}`, player);
-    if (message) entry($("messages"), index + 1, `${who}${message}`, player);
-  });
-  $("chat").firstElementChild.textContent = shared ? "Messages" : "Notes";
-  $("chat").hidden = $("messages").childElementCount === 0;
+  const talk = replay.steps.some((s) => s.message);
+  $("story-title").textContent = talk ? "Moves and messages" : "Moves";
+  $("log").append(...replay.steps.map((step, index) => logEntry(step, index + 1)));
   $("scrub").max = replay.steps.length;
 }
 
+$("caption").onscroll = fade;
 $("back").onclick = () => { pause(); show(at - 1); };
 $("next").onclick = () => { pause(); show(at + 1); };
-$("play").onclick = toggle;
+$("play").onclick = $("start").onclick = toggle;
 $("speed").onchange = () => { if (timer !== null) play(); };
 $("scrub").oninput = (event) => { pause(); show(Number(event.target.value)); };
 document.addEventListener("keydown", (event) => {
@@ -252,7 +434,7 @@ try {
   show(at);
   if (artwork.module) setInterval(() => draw(at, frameNow()), IDLE_FRAME_MS);
 } catch (error) {
-  $("facts").textContent += ` · the board could not be drawn: ${error.message}`;
+  $("facts").append(element("span", "", `The board could not be drawn: ${error.message}`));
 }
 </script>
 </body>
