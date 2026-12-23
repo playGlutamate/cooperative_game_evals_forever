@@ -41,6 +41,7 @@ function resize() {
   const panel = document.querySelector("footer").getBoundingClientRect();
   // The panel lies below the island, or beside it on a phone held sideways.
   const beside = panel.top < 60;
+  $("news").style.bottom = beside ? "" : `${innerHeight - panel.top + 10}px`;
   const small = innerWidth <= 860;
   const top = beside ? 44 : small ? 110 : 30;
   const wide = beside ? panel.left : small ? innerWidth : innerWidth - 60;
@@ -177,8 +178,8 @@ function showTides() {
     bar.style.height = `${tide * 9}px`;
     cell.append(bar, make("span", (n + 1) % 2 ? n + 1 : "\u00a0"));
     if (n >= tonight) {
-      cell.onpointerenter = cell.onfocus = () => { peek = n; };
-      cell.onpointerleave = cell.onblur = () => { peek = null; };
+      cell.onfocus = () => { peek = n; };
+      cell.onblur = () => { peek = null; };
     }
     return cell;
   }));
@@ -281,7 +282,26 @@ $("comb").onclick = () => give("comb");
 $("sleep").onclick = () => give("sleep");
 $("undo").onclick = undo;
 $("new").onclick = fresh;
-$("help").onclick = () => $("rules").showModal();
+function explain() {
+  $("rules").classList.remove("brief");
+  if (!$("rules").open) $("rules").showModal();
+}
+
+// The bars are narrow on a phone, so a finger may slide along the whole table.
+function pickNight(event) {
+  const { left, width } = $("tides").getBoundingClientRect();
+  const count = view.state.nights.length;
+  const n = Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - left) / width) * count)));
+  peek = n >= view.state.night ? n : null;
+  if (event.pointerType === "touch") tell($("tides").children[n].title, 2500);
+}
+$("tides").onpointerdown = (event) => {
+  $("tides").setPointerCapture(event.pointerId);
+  if (!busy) pickNight(event);
+};
+$("tides").onpointermove = (event) => { if (!busy) pickNight(event); };
+$("tides").onpointerleave = $("tides").onpointerup = $("tides").onpointercancel = () => { peek = null; };
+$("help").onclick = $("more").onclick = explain;
 $("end").onclose = () => {
   if ($("end").returnValue === "again") restart(view.seed);
   if ($("end").returnValue === "new") fresh();
@@ -318,7 +338,7 @@ addEventListener("keydown", (event) => {
   if (event.key === " " && !onButton && !$("sleep").disabled) { event.preventDefault(); give("sleep"); }
   if (event.key === "c" && !$("comb").disabled) give("comb");
   if (event.key === "z") undo();
-  if (event.key === "h") $("rules").showModal();
+  if (event.key === "h") explain();
   if (event.key === "Escape") { chosen = null; showMenu(); }
 });
 addEventListener("resize", () => { resize(); if (view) showMenu(); });

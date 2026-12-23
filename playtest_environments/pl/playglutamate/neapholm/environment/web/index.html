@@ -29,10 +29,10 @@
     <button id="sleep" title="Space">Sleep<small id="tonight"></small></button>
   </div>
 </footer>
-<dialog id="rules">
+<dialog id="rules" class="brief">
   <h2 tabindex="-1" autofocus>Keep the island. Light the ships home.</h2>
-  <p>The sea rises for 24 nights, and the tide table at the bottom is exact. Have <b id="want"></b> people when the last
-  morning comes.</p>
+  <p>The sea rises for 24 nights, and the tide table is exact. Have <b id="want"></b> people when the last
+  morning comes. Click a tile to put somebody to work.</p>
   <ul>
     <li><b>Click a tile</b> to put somebody to work. Each person does one job a day.</li>
     <li><b>Fields</b> feed two. <b>Houses</b> sleep two. People who are hungry or have no bed leave.</li>
@@ -43,7 +43,7 @@
     <li><b>Gales</b> wear down dykes on the side the wind comes from.</li>
     <li><b>Point at a night</b> in the tide table to see what it would cover as things stand.</li>
   </ul>
-  <form method="dialog"><button>Start</button></form>
+  <form method="dialog"><button>Start</button><button type="button" id="more">How to play</button></form>
 </dialog>
 <dialog id="end">
   <h2></h2>
