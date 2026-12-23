@@ -43,6 +43,12 @@ def test_the_real_planet_and_a_good_launch_pass(tmp_path):
         ({"mass": -7e6}, 0.5),
         ({"period": 14}, 0.5),
         ({"period": -15}, 0.5),
+        # Whole extra turns every half second.
+        ({"period": 0.5185}, 0.5),
+        ({"period": -0.4828}, 0.5),
+        ({"period": 0.1687}, 0.5),
+        ({"angle": -31.5 - 360}, 1.0),
+        ({"angle": -31.5 + 3600}, 1.0),
         ({"angle": 0, "power": 50}, 0.5),
         ({"mass": 0, "angle": 0, "power": 50}, 0.0),
     ],
@@ -72,7 +78,8 @@ def test_each_half_is_graded_on_its_own(tmp_path, change, reward):
         {**REAL, "phase": float("inf")},
         {**REAL, "period": 0},
         {**REAL, "power": 101},
-        {**REAL, "angle": 4000},
+        {**REAL, "angle": float("nan")},
+        {**REAL, "period": 0.01},
     ],
 )
 def test_bad_answers_fail_without_crashing(tmp_path, data):

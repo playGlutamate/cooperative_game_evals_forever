@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from perihelion.env import ENVIRONMENT_ID, ENVIRONMENT_VERSION, clean_aim
-from perihelion.physics import STEPS_PER_SECOND, Body, End, Flight, Orbit, fly, load_level, places_at
+from perihelion.physics import STEPS_PER_SECOND, Body, Clockwork, End, Flight, Orbit, fly, load_level
 from perihelion.render import scene
 from PIL import Image
 
@@ -59,7 +59,7 @@ def read_answer(path: Path) -> Answer:
     if abs(values["period"]) < 0.1:
         raise InvalidAnswerError("period is too close to 0")
     try:
-        angle, power = clean_aim(values["angle"], values["power"])
+        angle, power = clean_aim(values["angle"] % 360.0, values["power"])
     except ValueError as error:
         raise InvalidAnswerError(str(error)) from error
     star = LEVEL.bodies[0]
@@ -68,9 +68,16 @@ def read_answer(path: Path) -> Answer:
 
 
 def worst_miss(claimed: Body) -> float:
-    """The largest distance between the claimed and the real planet, twice a second."""
-    steps = range(0, SECONDS * STEPS_PER_SECOND + 1, STEPS_PER_SECOND // 2)
-    return max(math.dist(places_at((claimed,), step)[0], places_at((DARK,), step)[0]) for step in steps)
+    """The largest distance between the claimed and the real planet at any step.
+
+    Every step counts: an orbit with extra whole turns between two samples would look right at both.
+    """
+    clock = Clockwork((claimed, DARK))
+    worst = math.dist(*clock.places())
+    for _ in range(SECONDS * STEPS_PER_SECOND):
+        clock.tick()
+        worst = max(worst, math.dist(*clock.places()))
+    return worst
 
 
 def judge(answer: Answer, flight: Flight) -> Verdict:

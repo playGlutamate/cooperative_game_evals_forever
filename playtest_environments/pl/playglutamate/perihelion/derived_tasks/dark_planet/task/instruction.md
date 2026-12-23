@@ -34,7 +34,7 @@ yourself: your one answer is graded after you finish.
   ```
 
   with angles in degrees. A positive period runs anticlockwise on screen, a negative one clockwise.
-- A flight ends when the comet touches the star or a planet, has threaded all four rings, is more than 500 units
+- A flight ends when the comet's centre comes within the radius of the star or a planet, has threaded all four rings, is more than 500 units
   outside the picture, or has flown for 24 seconds. A ring is threaded when the comet's centre comes within the ring's
   radius of its centre. Any order counts.
 
@@ -46,7 +46,9 @@ Write `/workspace/solution.json`:
 {"orbit_radius": 0, "phase": 0, "period": 0, "mass": 0, "angle": 0, "power": 0}
 ```
 
-The first four describe the dark planet. The last two are your launch, and are rounded to two decimals.
+The first four describe the dark planet. The last two are your launch, and are rounded to two decimals. Whole extra
+turns in `angle` or `phase` do not matter, but `power` must be from 0 to 100 and `period` at least 0.1 seconds long in
+either direction.
 
 ## Grading
 
