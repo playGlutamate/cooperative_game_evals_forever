@@ -84,3 +84,7 @@ description = "Predict how things move under forces, and correct the prediction 
 [capabilities.open_ended_level_design]
 title = "Open-ended level design"
 description = "Design a level that scores as high as possible on an exact measure with no known best answer."
+
+[capabilities.tool_assisted_speedrunning]
+title = "Tool-assisted speedrunning"
+description = "Win a game in the least time by choosing the input of every frame, with as many tries as needed."
