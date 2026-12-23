@@ -250,4 +250,7 @@ def test_the_page_always_has_a_next_goal():
     assert goal(stages=1, nights=((1, ""), (3, ""))) == (
         "keep the tide of night 2 away from the lighthouse at D4 and 1 more. A ring of dykes does it."
     )
+    far = ((1, ""),) * 8 + ((3, ""),)
+    grown = {"beds": True, "nights": far, "hands": 1, "food": 90}
+    assert goal(**grown).startswith("food for the next settler")
     assert goal(hands=12, food=90) == "keep all 12 fed and dry until night 9."

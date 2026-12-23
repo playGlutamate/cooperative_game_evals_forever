@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from keeper import Island, Job, make_island, order
+from keeper import Island, Job, make_island, order, search
 from neapholm.engine import NAMES, STAGES_PER_SHIP
 from neapholm.picture import draw_scene, night_sea
 from neapholm.scene import DAY_SEA, paint
@@ -20,6 +20,7 @@ SEED = 6
 GAME = Path(__file__).resolve().parent.parent
 STILL_SIZE = (960, 600)
 STILL_CROP = (30, 20, 1170, 732)
+MANY = range(1000, 1004)
 # On which night each still is taken, where it goes, and how dark it is.
 STILLS = {
     17: (GAME / "poster.jpg", 0.7),
@@ -41,6 +42,16 @@ def still(island: Island, tide: float, path: Path, dusk: float) -> None:
     picture.crop(STILL_CROP).resize(STILL_SIZE, Image.Resampling.LANCZOS).save(path, quality=88)
 
 
+def many(path: Path) -> None:
+    """Four islands that nobody had planned for, on their last morning."""
+    sheet = Image.new("RGB", STILL_SIZE)
+    wide, high = STILL_SIZE[0] // 2, STILL_SIZE[1] // 2
+    for i, seed in enumerate(MANY):
+        last = draw_scene(paint(search(seed, 60).island)).crop(STILL_CROP)
+        sheet.paste(last.resize((wide, high), Image.Resampling.LANCZOS), (i % 2 * wide, i // 2 * high))
+    sheet.save(path, quality=88)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -48,6 +59,8 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--stills", action="store_true", help="also draw the pictures of the gallery")
     args = parser.parse_args()
+    if args.stills:
+        many(GAME / "derived_tasks/plan_every_island/picture.jpg")
     calls = json.loads(SOLUTION.read_text(encoding="utf-8"))
     island = make_island(SEED)
     frames, times = [shoot(island)], [900]

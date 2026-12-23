@@ -305,6 +305,8 @@ $("tides").onpointerdown = (event) => {
 $("tides").onpointermove = (event) => { if (!busy) pickNight(event); };
 $("tides").onpointerleave = $("tides").onpointerup = $("tides").onpointercancel = () => { peek = null; };
 $("help").onclick = $("more").onclick = explain;
+// The title has the focus, so that a small screen starts at the top. Enter still means Start.
+$("rules").querySelector("h2").onkeydown = (event) => { if (event.key === "Enter") $("rules").close(); };
 $("end").onclose = () => {
   if ($("end").returnValue === "again") restart(view.seed);
   if ($("end").returnValue === "new") fresh();

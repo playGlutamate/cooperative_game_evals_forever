@@ -47,7 +47,7 @@ CONTENT_TYPES = {
 }
 REACH = 12
 DARK = 0.82
-SOON = 3
+SOON, IN_TIME = 3, 6
 RISING, STANDING, FALLING = 20, 10, 14
 
 
@@ -87,7 +87,14 @@ def next_goal(island: Island) -> str:
     fields = sum(t.built is Built.FIELD for t in island.tiles.values())
     income = fields * FIELD_FOOD
     danger, at_risk = _first_danger(island)
-    warning = f"keep the tide of night {danger} away from {at_risk}. A ring of dykes does it."
+    # A field is cheap to sow again, so a wall for it may not be worth the work.
+    way = (
+        "Raise dykes around it, or let it go."
+        if at_risk.startswith("the field")
+        else "A ring of dykes does it."
+    )
+    warning = f"keep the tide of night {danger} away from {at_risk}. {way}"
+    ahead_of_time = at_risk and danger - island.night <= IN_TIME
     house, field = f"A house costs {HOUSE_TIMBER} timber.", f"A field costs {FIELD_TIMBER} timber."
     if at_risk and danger - island.night <= SOON:
         return warning
@@ -108,7 +115,9 @@ def next_goal(island: Island) -> str:
         return f"a bed for the next settler. {house}"
     if income <= island.hands:
         return f"food for the next settler. {field}"
-    return warning if at_risk else f"room for {GOAL - island.hands} more people: beds, fields and dykes."
+    return (
+        warning if ahead_of_time else f"room for {GOAL - island.hands} more people: beds, fields and dykes."
+    )
 
 
 def _first_danger(island: Island) -> tuple[int, str]:
