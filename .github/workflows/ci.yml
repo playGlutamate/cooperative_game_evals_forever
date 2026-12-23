@@ -58,6 +58,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
+      - if: github.event_name == 'pull_request'
+        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh
@@ -72,6 +75,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      # Fails unless this is such a merge. Otherwise HEAD^1 would hide a part of the change.
+      - if: github.event_name == 'pull_request'
+        run: git rev-parse --verify HEAD^2
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: playtest_environments/pl/playglutamate/dendrology_battle/environment/emulator/build.sh

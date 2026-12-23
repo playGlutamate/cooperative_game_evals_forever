@@ -50,13 +50,17 @@ def changed_files(since: str) -> list[str]:
     return sorted({name for name in (different + new).split("\0") if name})
 
 
-def _covers(source: str, file: str) -> bool:
-    """Whether a Dockerfile that copies `source` copies this file, by itself or in a folder."""
+def _touches(source: str, file: str) -> bool:
+    """Whether a Dockerfile that copies `source` may copy something else after `file` changed.
+
+    Either `file` lies in what is copied, or the other way round: git names a submodule, or a folder that became
+    a link, by the folder alone.
+    """
     if "**" in source:
         return True
     pattern = posixpath.normpath(source.strip("/")).split("/")
     parts = file.split("/")
-    return len(parts) >= len(pattern) and all(map(fnmatchcase, parts, pattern))
+    return all(fnmatchcase(part, wanted) for part, wanted in zip(parts, pattern, strict=False))
 
 
 def _reaches_every_task(file: str) -> bool:
@@ -77,9 +81,9 @@ def affected(changed: Iterable[str], among: Sequence[Task]) -> tuple[list[Task],
     chosen: list[Task] = []
     root = tasks.ENVIRONMENTS.parent
     for task in among:
-        own = task.directory.relative_to(root).as_posix() + "/"
-        copied = [s for file in sorted(task.directory.rglob("Dockerfile")) for s in sources(file)]
-        if any(file.startswith(own) or any(_covers(s, file) for s in copied) for file in files):
+        used = [task.directory.relative_to(root).as_posix()]
+        used += [s for file in sorted(task.directory.rglob("Dockerfile")) for s in sources(file)]
+        if any(_touches(source, file) for source in used for file in files):
             chosen.append(task)
     names = ", ".join(task.path.name for task in chosen) or "none"
     return chosen, f"{len(chosen)} of {len(among)} tasks can be affected by this change: {names}"

@@ -39,6 +39,10 @@ def names(changed, among):
         (f"{GAME}/environment/rules/engine.py", ["count_up"]),
         (f"{GAME}/environment/rules/deep/er.py", ["count_up"]),
         (f"{GAME}/environment/level_2.txt", ["count_up"]),
+        # What git reports for a submodule that moved, or a folder that became a link.
+        (GAME, ["count_together", "count_up"]),
+        (f"{GAME}/environment", ["count_up"]),
+        (f"{GAME}/environment/rules", ["count_up"]),
         # A name that only begins the same.
         (f"{GAME}/environment/rules_of_golf.md", []),
         (f"{GAME}/environment/web/game.js", []),
