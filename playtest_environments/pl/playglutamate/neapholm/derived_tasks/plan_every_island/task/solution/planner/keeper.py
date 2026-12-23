@@ -9,6 +9,8 @@ import random
 from dataclasses import dataclass, replace
 
 from neapholm.engine import (
+    GREAT_NIGHT,
+    GREAT_PEOPLE,
     HEXES,
     MAX_STAGES,
     NEIGHBOURS,
@@ -37,6 +39,9 @@ class Style:
     look_ahead: int = 3
     spare_food: float = 1.0
     people: int = 14
+    # Whether to call in the great ship, and from which day on to make room for it.
+    beacon: bool = False
+    room_from: int = 14
     # Which craft to learn when there is a choice, the best first.
     crafts: tuple[Craft, ...] = tuple(Craft)
 
@@ -91,6 +96,9 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
             return Job.COMB, None
         return Job.FELL, min(trees, key=lambda at: (at not in wall, at not in style.patch, tiles[at].height))
 
+    if style.beacon and island.idle == 1 and can(Job.BEACON):
+        return Job.BEACON, None
+
     # Walls first, if the coming nights would get in.
     ahead = island.nights[island.night : island.night + style.look_ahead]
     for days, night in enumerate(ahead):
@@ -134,7 +142,8 @@ def next_order(island: Island, style: Style) -> tuple[Job, Hex | None]:
                 rocks, key=lambda at: (at not in wall, at in style.patch, tiles[at].height)
             )
 
-    if island.beds < min(style.people, island.hands + 3) and left > 1:
+    to_come = GREAT_PEOPLE if style.beacon and style.room_from <= island.night < GREAT_NIGHT else 3
+    if island.beds < min(style.people, island.hands + to_come) and left > 1:
         spots = [at for at in HEXES if at != style.site and at in style.patch and at not in danger]
         spots = [at for at in spots if tiles[at].ground is Ground.GRASS and not tiles[at].built]
         if spots:
@@ -193,5 +202,7 @@ def vary(style: Style, rng: random.Random) -> Style:
         look_ahead=rng.randrange(1, 7),
         spare_food=rng.choice((0.5, 0.7, 0.85, 1.0, 1.2)),
         people=rng.randrange(10, 60),
+        beacon=rng.random() < 0.7,
+        room_from=rng.randrange(8, 19),
         crafts=tuple(rng.sample(list(Craft), len(Craft))),
     )

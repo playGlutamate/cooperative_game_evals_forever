@@ -26,6 +26,14 @@ HALL_BEDS = 3
 HOUSE_BEDS = 2
 SALT_NIGHTS = 3
 
+# Gales come every fourth night, then every second, then every night.
+GALES_FROM, GALES_OFTEN_FROM, GALES_ALWAYS_FROM = 7, 12, 18
+
+# The great ship passes on this night, and a beacon calls it in.
+GREAT_NIGHT = 20
+GREAT_PEOPLE = 12
+BEACON_TIMBER = 60
+
 START_HANDS = 3
 START_FOOD = 8
 START_TIMBER = 4
@@ -86,6 +94,7 @@ class Job(StrEnum):
     DYKE = "dyke"
     TOWER = "tower"
     LEARN = "learn"
+    BEACON = "beacon"
     SLEEP = "sleep"
 
 
@@ -156,6 +165,7 @@ class Island:
     met: int = 0
     offer: tuple[Craft, ...] = ()
     known: tuple[Craft, ...] = ()
+    beacon: bool = False
     flooded: tuple[Hex, ...] = ()
     news: tuple[str, ...] = field(default=())
 
@@ -219,6 +229,8 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
         return "Nobody is idle. Sleep to end the day."
     if job is Job.COMB:
         return ""
+    if job is Job.BEACON:
+        return _refuse_beacon(island)
     if at is None or at not in island.tiles:
         return f"{job} needs a tile from A1 to {name_of(HEXES[-1])}."
     tile, name = island.tiles[at], name_of(at)
@@ -258,6 +270,14 @@ def refuse(island: Island, job: Job, at: Hex | None) -> str:
     return ""
 
 
+def _refuse_beacon(island: Island) -> str:
+    if island.night + 1 != GREAT_NIGHT:
+        return f"The great ship passes on night {GREAT_NIGHT}, so the beacon is for day {GREAT_NIGHT}."
+    if island.beacon:
+        return "The beacon is ready."
+    return "" if island.timber >= BEACON_TIMBER else f"{Job.BEACON} costs {BEACON_TIMBER} timber."
+
+
 def learn(island: Island, craft: Craft) -> None:
     """Takes no time. The master sails on, and the other craft comes back with the third master."""
     if problem := refuse(island, Job.LEARN, None):
@@ -280,6 +300,10 @@ def order(island: Island, job: Job, at: Hex | None = None) -> None:
     island.idle -= 1
     if job is Job.COMB:
         island.timber += island.comb_timber
+        return
+    if job is Job.BEACON:
+        island.timber -= BEACON_TIMBER
+        island.beacon = True
         return
     assert at is not None
     tiles, tile = island.tiles, island.tiles[at]
@@ -381,6 +405,9 @@ def _sleep(island: Island) -> None:
             tiles[at] = replace(tile, salt=tile.salt - 1)
 
     island.food += island.field_food * sum(t.built is Built.FIELD for t in tiles.values())
+    if island.beacon and island.night + 1 == GREAT_NIGHT:
+        island.hands += GREAT_PEOPLE
+        news.append(f"The great ship saw the beacon, and {GREAT_PEOPLE} people came ashore.")
     beds = island.beds
     if beds < island.hands:
         news.append(f"{island.hands - beds} left without a bed.")
@@ -406,7 +433,7 @@ def _next_offer(island: Island) -> tuple[Craft, ...]:
 
 
 def make_nights(rng: random.Random) -> tuple[Night, ...]:
-    """Spring and neap tides on a sea that rises by three in all. Gales come from the seventh night."""
+    """Spring and neap tides on a sea that rises by three in all, and gales that come more and more often."""
     nights: list[Night] = []
     phase = rng.randrange(3)
     winds = list(DIRECTIONS)
@@ -416,7 +443,8 @@ def make_nights(rng: random.Random) -> tuple[Night, ...]:
         spring = (n + phase) % 5 == 4
         tide = base + int(spring or n == NIGHTS - 2)
         gale = ""
-        if n >= 6 and (n + phase) % 4 == 1:
+        every = 4 if n + 1 < GALES_OFTEN_FROM else 2 if n + 1 < GALES_ALWAYS_FROM else 1
+        if n + 1 >= GALES_FROM and (n + phase) % every == 1 % every:
             gale = winds[(prevailing + rng.choice((-1, 0, 0, 1))) % len(winds)]
         nights.append(Night(tide, gale))
     return tuple(nights)

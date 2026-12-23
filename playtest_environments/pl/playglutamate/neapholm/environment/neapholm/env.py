@@ -42,6 +42,7 @@ def to_json(island: Island) -> JsonObject:
         "nights": [[n.tide, n.gale] for n in island.nights],
         **{key: getattr(island, key) for key in COUNTS},
         **{key: [craft.value for craft in getattr(island, key)] for key in CRAFTS},
+        "beacon": island.beacon,
         "flooded": [name_of(at) for at in island.flooded],
         "news": list(island.news),
         "status": status_of(island).value,
@@ -56,6 +57,7 @@ def from_json(state: JsonObject) -> Island:
         nights=tuple(Night(tide, gale) for tide, gale in state["nights"]),
         **{key: int(state[key]) for key in COUNTS},
         **{key: tuple(Craft(name) for name in state[key]) for key in CRAFTS},
+        beacon=bool(state["beacon"]),
         flooded=tuple(NAMES[name] for name in state["flooded"]),
         news=tuple(state["news"]),
     )
@@ -106,7 +108,7 @@ class Neapholm(GameEnvironment):
             learn(self.island, Craft(craft))
             return
         at = NAMES.get(tile.upper()) if isinstance(tile, str) else None
-        if craft is not None or (tile is not None and job in (Job.COMB, Job.SLEEP)):
+        if craft is not None or (tile is not None and job in (Job.COMB, Job.BEACON, Job.SLEEP)):
             raise OrderError(f"{job} takes nothing like that.")
         if tile is not None and at is None:
             raise OrderError("There is no such tile.")
