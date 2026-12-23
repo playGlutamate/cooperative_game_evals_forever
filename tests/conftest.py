@@ -1,6 +1,7 @@
 """A tiny repository in a temporary folder: one counting game, two tasks and one posted rollout."""
 
 import json
+import socket
 from types import SimpleNamespace
 
 import pytest
@@ -148,3 +149,22 @@ def repo(tmp_path, monkeypatch):
     write_json(rollout / "replay.json", play(game, ["add", "add", "undo", "add", "add"]))
     (rollout / "transcript.jsonl").write_text('{"role":"assistant","text":"I add."}\n', encoding="utf-8")
     return SimpleNamespace(task=task, rollout=rollout, environment=environment, game=game)
+
+
+@pytest.fixture
+def answers_too_early():
+    """Whether a server replies before the request's body has come. Windows then loses the reply."""
+
+    def ask(port, path, host=None):
+        head = f"POST {path} HTTP/1.1\r\nHost: {host or f'127.0.0.1:{port}'}\r\nContent-Length: 2\r\n\r\n"
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3) as client:
+            client.sendall(head.encode())
+            try:
+                return bool(client.recv(1))
+            except TimeoutError:
+                client.settimeout(10)
+                client.sendall(b"{}")
+                assert client.recv(1), "no reply at all"
+                return False
+
+    return ask

@@ -1,0 +1,10 @@
+{
+  "title": "The dark planet",
+  "start": [110, 790],
+  "bodies": [
+    {"x": 780, "y": 440, "radius": 72, "mass": 20000000.0, "look": "gold"},
+    {"x": 1370, "y": 640, "radius": 42, "mass": 6000000.0, "look": "rose"},
+    {"orbit": {"x": 780, "y": 440, "radius": 300, "phase": 125, "period": -14}, "radius": 30, "mass": 7000000.0, "look": "dark"}
+  ],
+  "rings": [[922, 167, 36], [444, 187, 36], [124, 509, 36], [62, 740, 36]]
+}
