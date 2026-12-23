@@ -72,6 +72,7 @@ code, pre { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 #checks li::before { content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 800; }
 #checks li.bad::before { content: "✗"; color: var(--bad); }
 #checks small { display: block; color: var(--soft); font-size: 14px; }
+#credit { margin-top: 28px; color: var(--soft); font-size: 14px; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
 /* Beside the board the story scrolls on its own, exactly as tall as the board and its controls. */
@@ -110,6 +111,7 @@ code, pre { font: .88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   </section>
   <section id="graded"><h2>How it was graded</h2><ul id="checks"></ul></section>
 </div>
+<p id="credit"></p>
 <script type="application/json" id="data">__DATA__</script>
 <script type="module">
 // Replay text comes from models, so it only ever reaches the page through textContent.
@@ -390,6 +392,7 @@ function describeResult() {
 
 function describe() {
   $("game").textContent = names.game;
+  $("credit").textContent = names.art ?? "";
   $("title").textContent = names.task ?? "A recorded game";
   document.title = `Replay: ${names.task ?? names.game}`;
   if (record) {
@@ -399,6 +402,7 @@ function describe() {
     const badge = element("b", !good ? "bad" : match ? "match" : "", !good ? "Not passed" : match ? "Match finished" : "Passed");
     const who = seats.length ? [] : [element("strong", "", record.model)];
     $("facts").append(badge, ...who, element("span", "", upper(verdict.summary)), element("span", "", `Took ${time}`));
+    if (record.status === "timeout") $("facts").append(element("strong", "", "Stopped at the time limit"));
     describeResult();
   } else {
     $("facts").textContent = `Outcome: ${outcome}`;

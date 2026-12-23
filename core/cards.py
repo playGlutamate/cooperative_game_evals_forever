@@ -6,6 +6,7 @@ import argparse
 import io
 import math
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -19,6 +20,8 @@ INK, PAPER, SOFT = "#0b0d12", "#fbf8ef", "#b5b8c2"
 WIN, FAIL, GOLD = "#46e08a", "#ff6b79", "#ffd23f"
 EDGE = 44
 PICTURE = (720, SIZE[1])
+# How a run ended, if not by itself. It is said even if what the agent left behind passed.
+ENDINGS = {"timeout": "Stopped at the time limit", "infra_error": "The run broke off"}
 TITLE_SIZES = (46, 40, 34)  # the first that needs at most four lines
 FOOTER = "cooperative_game_evals_forever"
 
@@ -104,12 +107,23 @@ def draw_card(replay: Replay, record: RolloutRecord, png: bytes) -> bytes:
     for player in _players(replay, record):
         write(player, 26, PAPER, 2, 2)
     y += 6
+    if record.status in ENDINGS:
+        write(ENDINGS[record.status], 24, GOLD, 2, 1)
     summary = record.verdict.summary
     write(summary[:1].upper() + summary[1:], 24, SOFT, 0, 3)
-    draw.text((left, SIZE[1] - EDGE), FOOTER, font=_font(19), fill=SOFT, anchor="ls")
+    footer = [*_wrap(names["art"] or "", _font(17), width), FOOTER]
+    for up, line in enumerate(reversed(footer)):
+        draw.text((left, SIZE[1] - EDGE - 25 * up), line, font=_font(17), fill=SOFT, anchor="ls")
     out = io.BytesIO()
     card.save(out, "PNG", optimize=True)
     return out.getvalue()
+
+
+def pick_step(pictures: Sequence[bytes]) -> int:
+    """The middle of the game, or the nearest moment that does not look like the start."""
+    middle = len(pictures) // 2
+    changed = [n for n, picture in enumerate(pictures) if picture != pictures[0]]
+    return min(changed, key=lambda n: abs(n - middle), default=middle)
 
 
 def cmd_card(args: argparse.Namespace) -> bool:
@@ -119,7 +133,7 @@ def cmd_card(args: argparse.Namespace) -> bool:
     if record is None:
         sys.exit(f"{args.path} has no rollout.json, so there is no result to put on a card")
     pictures = list(render_states(replay, saved_frames(args.path)))
-    step = len(pictures) // 2 if args.step is None else args.step
+    step = pick_step(pictures) if args.step is None else args.step
     if not 0 <= step < len(pictures):
         sys.exit(f"--step must be from 0 to {len(pictures) - 1}, got {step}")
     args.out.write_bytes(draw_card(replay, record, pictures[step]))

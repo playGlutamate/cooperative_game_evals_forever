@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from core import cards
-from core.replay import open_replay
+from core.replay import open_replay, render_states
 from interfaces import AgentUsage, Verdict
 
 
@@ -68,3 +68,16 @@ def test_long_names_and_summaries_stay_on_the_card(repo):
     with Image.open(io.BytesIO(cards.draw_card(replay, long, out.getvalue()))) as card:
         margin = card.convert("RGB").crop((cards.SIZE[0] - 30, 0, *cards.SIZE))
     assert margin.getcolors() == [(30 * cards.SIZE[1], (11, 13, 18))]
+
+
+def test_the_default_moment_does_not_look_like_the_start():
+    assert cards.pick_step([b"0", b"1", b"2", b"3", b"4"]) == 2
+    assert cards.pick_step([b"0", b"1", b"0", b"0", b"4"]) == 1
+    assert cards.pick_step([b"0", b"0", b"0"]) == 1
+
+
+def test_a_run_that_was_cut_off_looks_different(repo):
+    replay, record = open_replay(repo.rollout)
+    [picture] = [p for n, p in enumerate(render_states(replay)) if n == 1]
+    late = dataclasses.replace(record, status="timeout")
+    assert cards.draw_card(replay, late, picture) != cards.draw_card(replay, record, picture)

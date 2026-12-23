@@ -44,12 +44,24 @@ def test_html_draws_frames_when_there_is_no_renderer(repo):
 
 def test_the_page_says_what_people_call_the_game_and_the_task(repo):
     replay, record = viewer.open_replay(repo.rollout)
-    assert page_data(viewer.build_html(replay, record))["names"] == {"game": "Counter", "task": "Count"}
-    assert page_data(viewer.build_html(replay))["names"] == {"game": "Counter", "task": None}
+    assert page_data(viewer.build_html(replay, record))["names"] == {
+        "game": "Counter",
+        "task": "Count",
+        "art": None,
+    }
+    assert page_data(viewer.build_html(replay))["names"] == {"game": "Counter", "task": None, "art": None}
     moved = dataclasses.replace(record, task="someone/counter/gone")
     assert page_data(viewer.build_html(replay, moved))["names"]["task"] == "someone/counter/gone"
     (repo.task.path.parent / "count_together" / "task" / "task.toml").write_text("half = ", "utf-8")
     assert page_data(viewer.build_html(replay, record))["names"]["task"] == "Count"
+
+
+def test_the_art_is_credited(repo):
+    settings = repo.environment / "environment.toml"
+    credit = 'author = "someone"\nart_license = "CC-BY-NC-4.0"\n'
+    settings.write_text(settings.read_text("utf-8") + credit, "utf-8")
+    replay, record = viewer.open_replay(repo.rollout)
+    assert viewer.display_names(replay, record)["art"] == "Art by someone, CC BY-NC 4.0"
 
 
 def test_html_uses_the_environment_renderer_and_its_sprites(repo):
