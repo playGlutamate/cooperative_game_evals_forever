@@ -12,7 +12,14 @@ agents = ["claude-agent-sdk>=0.2.100"]
 playtester = ["claude-agent-sdk>=0.2.100", "mcp>=2.4"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3.6", "numpy>=2", "ruff>=0.8", "mypy>=1.13"]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.6",
+    "numpy>=2",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pygame-ce>=2.5",
+]
 
 [tool.uv]
 package = false
@@ -51,3 +58,8 @@ ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003
 strict = true
 files = ["interfaces", "core", "playtester"]
 exclude = ["^core/templates/", "^playtester/adapters/[^/]+/starter/"]
+
+# These two are found only while playtester plays a game.
+[[tool.mypy.overrides]]
+module = ["playtester_adapter", "playtester_pygame"]
+ignore_missing_imports = true
