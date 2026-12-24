@@ -1,0 +1,64 @@
+"""The files that the parts of `taste` hand to each other. Each lies in the folder of its run.
+
+    transcript.jsonl  -> judge   -> taste.json         what the player felt, and where
+    taste.json + code -> improve -> improvements.json  what to change in the game, most useful first
+
+Every quote is the player's own words, copied from the transcript. Nothing here is a measure of fun.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+TASTE_FILE, TASTE_SCHEMA = "taste.json", "playtester-taste/1"
+IMPROVEMENTS_FILE, IMPROVEMENTS_SCHEMA = "improvements.json", "playtester-improvements/1"
+
+# In transcript.jsonl, a player's reflection is a line of this kind, written by the taste mode.
+REFLECTION = "reflection"
+
+
+@dataclass(frozen=True, slots=True)
+class Moment:
+    """One emotional reaction. `quote` stands word for word in the transcript, or the moment is dropped."""
+
+    player: str
+    action: int
+    emotion: str  # a name from emotions.py
+    strength: float  # 0 to 1
+    quote: str
+    cause: str  # what in the game set it off, in one sentence
+    frame: str = ""  # path of the picture in the run's folder
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """One criterion of criteria.py, for the whole session."""
+
+    criterion: str
+    score: float | None  # 0 to 1, or None if the session does not show it
+    why: str
+    moments: tuple[int, ...] = ()  # places in the list of moments that support it
+
+
+@dataclass(frozen=True, slots=True)
+class Taste:
+    run: str
+    game: str
+    player_model: str
+    judge_model: str
+    summary: str
+    moments: tuple[Moment, ...]
+    verdicts: tuple[Verdict, ...]
+    dropped: int = 0  # moments whose quote was not in the transcript
+
+
+@dataclass(frozen=True, slots=True)
+class Improvement:
+    title: str
+    problem: str
+    change: str  # concrete enough to build
+    files: tuple[str, ...]  # that exist in the game's folder
+    moments: tuple[int, ...]  # evidence, places in Taste.moments
+    helps: tuple[str, ...]  # "people", "agents"
+    effort: str  # small, medium, large
+    check: str  # how the next playtest shows whether it worked

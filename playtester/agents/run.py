@@ -42,6 +42,7 @@ from playtester.agents.session import (
 from playtester.commands.run import WAYS
 from playtester.errors import PlaytesterError
 from playtester.game import Game, GameError, GameInfo
+from playtester.taste.reflect import REFLECT_EVERY
 
 if TYPE_CHECKING:
     from playtester.report.build import Report
@@ -63,6 +64,9 @@ class Plan:
     feelings: Sequence[str] = FEELINGS
     feelings_every: int = FEELINGS_EVERY
     feelings_when: str = DURING
+    taste: bool = False  # the player also reflects aloud on the criteria of taste/criteria.py
+    reflect_every: int = REFLECT_EVERY
+    goal: str = ""  # what the player goes for. Empty: what the game asks for
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -82,6 +86,7 @@ class Plan:
             ("max_minutes", self.max_minutes, 0.01),
             ("parallel", self.parallel, 1),
             ("feelings_every", self.feelings_every, 1),
+            ("reflect_every", self.reflect_every, 1),
         ):
             if value < least:
                 raise UsageError(f"{name} must be more than 0")
@@ -269,6 +274,7 @@ def play(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
+            taste=plan.taste and thinks, reflect_every=plan.reflect_every, goal=plan.goal,
             stopping=stopping,
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
@@ -305,7 +311,7 @@ def _always(game: Game) -> Callable[[], Game]:
 def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid: bool) -> None:
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
-        feelings=list(plan.feelings), feelings_when=plan.feelings_when,
+        feelings=list(plan.feelings), feelings_when=plan.feelings_when, taste=plan.taste, goal=plan.goal,
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -341,6 +347,8 @@ def make_folder(plan: Plan) -> Path:
             *folder.glob("report.*"),
             *folder.glob("frames/*"),
             *folder.glob("bugs/*"),
+            *folder.glob("taste.json"),
+            *folder.glob("improvements.*"),
             folder / TRANSCRIPT,
         ):
             old.unlink()
@@ -365,7 +373,19 @@ def _first_look(
     plan: Plan, persona: Persona, open_game: Callable[[], Game], seed: int, *, reset: bool = True
 ) -> Session:
     limits = Limits(plan.max_actions, plan.max_minutes)
-    session = Session(open_game, _Nowhere(), "first-look", persona, limits, seed, plan.ask, plan.show_state)
+    session = Session(
+        open_game,
+        _Nowhere(),
+        "first-look",
+        persona,
+        limits,
+        seed,
+        plan.ask,
+        plan.show_state,
+        taste=plan.taste,
+        reflect_every=plan.reflect_every,
+        goal=plan.goal,
+    )
     try:
         session.start(reset=reset)
     except BaseException:
@@ -613,6 +633,8 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,
         "feelings_when": agent_settings.feelings_when,
+        "taste": agent_settings.taste,
+        "reflect_every": agent_settings.reflect_every,
         "show_state": agent_settings.show_state,
         "replay": agent_settings.replay,
         "parallel": agent_settings.parallel,
@@ -628,12 +650,15 @@ def run(
     seed: int | None = None, parallel: int | None = None, out: str | Path | None = None,
     feelings: Sequence[str] | None = None, feelings_every: int | None = None,
     feelings_when: str | None = None, replay: bool | None = None,
+    taste: bool | None = None, reflect_every: int | None = None, goal: str | None = None,
 ) -> Report:  # fmt: skip
     """Has an agent play the game of playtester.toml, or `game`, and returns the report.
 
     `game` is what `open_game` takes: the path of a playtester.toml, or an object with reset, act and
     observe. With several players, give a function that makes such an object, so that each gets its own.
     With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
+    With `taste`, the player also reflects aloud on what the game is like to play, about every
+    `reflect_every` actions. `goal` is what it goes for.
     With `replay`, all actions are played again afterwards and must give the same game: see report.replay.
     """
     from playtester.settings import AgentSettings, load_settings
@@ -647,6 +672,7 @@ def run(
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
         "feelings": tuple(feelings) if feelings else None, "feelings_every": feelings_every,
         "feelings_when": feelings_when, "replay": replay,
+        "taste": taste, "reflect_every": reflect_every, "goal": goal,
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
@@ -688,6 +714,7 @@ def command(args: argparse.Namespace) -> int:
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "feelings_when": args.feelings_when, "replay": args.replay,
+        "taste": args.taste, "reflect_every": args.reflect_every, "goal": args.goal,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)

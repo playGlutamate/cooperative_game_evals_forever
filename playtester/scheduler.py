@@ -77,6 +77,12 @@ class _Words:
     """How many actions lie between two questions about enjoyment and confusion."""
     feelings_when: Literal["during", "after"] | None = None
     """during: asked part-way. after: only once the play is over, so that nothing interrupts it."""
+    taste: bool | None = None
+    """The player also reflects aloud on what the game is like to play, while it goes for the goal."""
+    reflect_every: int | None = None
+    """With taste: how many actions lie between two questions."""
+    goal: str | None = None
+    """What the player goes for, instead of what the game asks for."""
     replay: bool | None = None
     """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
@@ -282,6 +288,9 @@ def _plan(
         "feelings": _tuple(playtest.feelings) or None,
         "feelings_every": playtest.feelings_every,
         "feelings_when": playtest.feelings_when,
+        "taste": playtest.taste,
+        "reflect_every": playtest.reflect_every,
+        "goal": playtest.goal,
         "replay": playtest.replay,
     }
     root = settings.root if settings is not None else folder.resolve()

@@ -7,6 +7,7 @@ import re
 from playtester.agents.interface import JsonObject
 from playtester.agents.prices import money
 from playtester.report.build import HAVE_OPINIONS, count, replay_in_words
+from playtester.report.taste import taste_lines
 
 SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~])")
 ENDINGS = {"gave_up": "gave up", "saw_enough": "saw enough", "out_of_actions": "ran out of actions"}
@@ -116,6 +117,7 @@ def markdown(data: JsonObject) -> str:
         out += [f"### You asked: {safe(data['question'])}", ""]
         out += [f"- {safe(a['text'])} ({a['player']})" for a in data["answers"]] or ["Nobody answered."]
         out.append("")
+    out += taste_lines(data)
     out += _feelings(data)
     measured = [f for f in data["findings"] if f["basis"] == "measured"]
     said = [f for f in data["findings"] if f["basis"] == "said"]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from playtester import adapters, cli, engines
+from playtester import adapters, cli, engines, initialise
 from playtester.install import ADDRESS
 from playtester.settings import read_settings
 
@@ -74,7 +74,8 @@ def test_it_writes_everything_once(moonlight: Path, game: Path, capsys: pytest.C
     assert cli.run(["init", "--yes"]) == 0
     files = _files(game)
     assert set(files) == {
-        ".gitignore", "AGENTS.md", "addons/playtester/client.moon", "addons/playtester/deep/picture.png",
+        ".agents/skills/is-it-fun/SKILL.md", ".claude/skills/is-it-fun/SKILL.md", ".gitignore", "AGENTS.md",
+        "addons/playtester/client.moon", "addons/playtester/deep/picture.png",
         "game.moon", "playtester.toml",
     }  # fmt: skip
     assert files["game.moon"] == b"start\r\nuse playtester\r\n"
@@ -82,7 +83,7 @@ def test_it_writes_everything_once(moonlight: Path, game: Path, capsys: pytest.C
     said = capsys.readouterr().out
     assert "+use playtester" in said
     assert f"1. Open {game.name} and press the moon" in said
-    assert "2. playtester doctor" in said
+    assert "3. playtester doctor" in said
 
     assert cli.run(["init", "--yes"]) == 0
     assert _files(game) == files
@@ -130,6 +131,18 @@ def test_line_ends_from_git_on_windows_are_no_change(moonlight: Path, game: Path
     before = _files(game)
     cli.run(["init", "--yes"])
     assert _files(game) == before
+
+
+def test_the_skill_is_one_that_both_agents_load(moonlight: Path, game: Path) -> None:
+    """Codex refuses a name of over 64 letters and a description of over 1024."""
+    cli.run(["init", "--yes"])
+    codex, claude = ((game / one).read_text(encoding="utf-8") for one in initialise.SKILLS)
+    assert codex == claude
+    _, front, _ = codex.split("---\n", 2)
+    fields = dict(line.split(": ", 1) for line in front.splitlines())
+    assert set(fields) == {"name", "description"}
+    assert fields["name"] == initialise.SKILLS[0].parent.name
+    assert len(fields["description"]) <= 1024
 
 
 def test_a_repository_with_only_claude_md_gets_no_second_file(moonlight: Path, game: Path) -> None:
@@ -222,6 +235,20 @@ def test_the_screen_way_needs_no_engine(game: Path, target: str, expected: dict)
     # an address says it all; a command could also be a game with an adapter in it
     way = {"way": "screen"} if "command" in expected else {}
     assert written == {"name": game.name, **way, **expected}
+
+
+def test_the_screen_way_can_be_set_up_again_with_goals_filled_in(game: Path) -> None:
+    (game / "index.html").write_text("<title>Moon</title>", encoding="utf-8")
+    words = ["init", "--yes", "--screen", "index.html"]
+    assert cli.run(words) == 0
+    assert cli.run(words) == 0
+    file = game / "playtester.toml"
+    filled = file.read_text(encoding="utf-8").replace('short = ""', 'short = "Land on the moon."')
+    file.write_text(filled, encoding="utf-8")
+    assert cli.run(words) == 0
+    assert file.read_text(encoding="utf-8") == filled
+    file.write_text(filled.replace("index.html", "other.html"), encoding="utf-8")
+    assert cli.run(words) == 2
 
 
 def test_a_screen_program_must_exist(game: Path, capsys: pytest.CaptureFixture) -> None:

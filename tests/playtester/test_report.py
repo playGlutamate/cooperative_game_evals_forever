@@ -1,9 +1,12 @@
 """The report: what it counts, what it quotes, and that nobody's words can break it."""
 
+import contextlib
 import json
 import re
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -218,10 +221,9 @@ def test_words_of_games_and_models_stay_words(tmp_path: Path) -> None:
     assert "\\<img" in safe(NASTY) and safe("You win!") == "You win!"
 
 
-def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
+@contextlib.contextmanager
+def open_browser() -> Iterator[Any]:
     api = pytest.importorskip("playwright.sync_api")
-    plan = Plan("random", max_actions=60, seed=3, root=tmp_path)
-    report = play(plan, lambda: open_game(Lantern), say=lambda _: None)
     with api.sync_playwright() as p:
         ours = [
             None,
@@ -235,6 +237,14 @@ def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
                 continue
         else:
             pytest.skip("no browser here")
+        yield browser
+        browser.close()
+
+
+def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
+    plan = Plan("random", max_actions=60, seed=3, root=tmp_path)
+    report = play(plan, lambda: open_game(Lantern), say=lambda _: None)
+    with open_browser() as browser:
         page = browser.new_page(viewport={"width": 390, "height": 800})
         problems: list[str] = []
         page.on("pageerror", lambda error: problems.append(str(error)))
@@ -245,7 +255,6 @@ def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
         assert page.inner_text("#now").startswith("2.")
         assert page.eval_on_selector("#stage img", "image => image.naturalWidth") == 336
         assert page.evaluate("document.documentElement.scrollWidth") == 390
-        browser.close()
     assert problems == []
 
 
@@ -263,7 +272,8 @@ def test_report_json_has_the_shape_that_we_promise(tmp_path: Path) -> None:
     jsonschema.Draft202012Validator.check_schema(REPORT)
     jsonschema.validate(made, REPORT)
     # What the schema does not know could change without anybody noticing.
-    assert set(made) == set(REPORT["properties"])
+    # `taste` and `improvements` are there once the run was judged.
+    assert set(made) == set(REPORT["required"]) == set(REPORT["properties"]) - {"taste", "improvements"}
     assert set(made["players"][0]) == set(REPORT["properties"]["players"]["items"]["properties"])
 
 

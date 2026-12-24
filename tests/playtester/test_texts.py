@@ -18,7 +18,9 @@ PACKAGE = Path(playtester.__file__).parent
 README = PACKAGE / "README.md"
 WORKFLOW = PACKAGE / "templates" / "github-workflow.yml"
 AGENTS = PACKAGE / "templates" / "agents.md"
-PAGES = [README, WORKFLOW, AGENTS, *sorted(PACKAGE.glob("adapters/*/README.md"))]
+SKILL = PACKAGE / "templates" / "skill.md"
+FUN = PACKAGE.parent / "docs" / "is-it-fun.md"
+PAGES = [README, WORKFLOW, AGENTS, SKILL, FUN, *sorted(PACKAGE.glob("adapters/*/README.md"))]
 COMMAND = re.compile(r"(?:^|`|run: |(?<!!)-- )(playtester(?: [^`#\n]*)?)", re.MULTILINE)
 
 
@@ -34,7 +36,7 @@ def _blocks(page: Path, language: str) -> list[str]:
     )
 
 
-@pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(PACKAGE)))
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(PACKAGE.parent)))
 def test_every_command_on_a_page_exists(page: Path) -> None:
     for command in _commands(page):
         try:
