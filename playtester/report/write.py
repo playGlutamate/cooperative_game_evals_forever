@@ -11,7 +11,7 @@ from playtester.agents.interface import JsonObject, Picture
 from playtester.agents.pictures import for_report
 from playtester.agents.scripted import lines_of
 from playtester.report.build import Report, build
-from playtester.report.markdown import markdown, who_played
+from playtester.report.markdown import markdown, peaks, who_played
 
 MOST_BYTES = 18_000_000  # of pictures in one page, so that it can still be mailed
 SIZES = (960, 640, 400)
@@ -65,7 +65,8 @@ def page(folder: Path, data: JsonObject) -> str:
     frames = [line["frame"] for line in lines if line.get("frame")]
     important = {m["frame"] for f in data["findings"] for m in f["moments"] if m["frame"]}
     template = files("playtester.report").joinpath("page.html").read_text(encoding="utf-8")
-    whole = {"report": data, "lines": lines, "about": who_played(data)}
+    best = {p["id"]: [[title, scale, f] for title, scale, f in peaks(data, p["id"])] for p in data["players"]}
+    whole = {"report": data, "lines": lines, "about": who_played(data), "peaks": best}
     return template.replace("/*DATA*/null", _inside(whole)).replace(
         "/*PICTURES*/null", _inside(pictures(folder, frames, important))
     )

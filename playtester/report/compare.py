@@ -5,6 +5,7 @@ from __future__ import annotations
 from statistics import median
 
 from playtester.agents.interface import JsonObject
+from playtester.agents.session import FEELINGS
 from playtester.report.build import NUMBERS, count, same_topic
 from playtester.report.markdown import safe
 
@@ -39,6 +40,7 @@ def _numbers(data: JsonObject) -> JsonObject:
         "actions_to_win": median(wins) if wins else None,
         "refused_share": round(sum(p["refused"] for p in players) / acted, 3) if acted else None,
         "longest_quiet": max((p["longest_quiet"]["actions"] for p in players), default=0),
+        **{scale: data["felt"].get(scale) for scale in FEELINGS},
         "play_again": round(sum(again) / len(again), 1) if again else None,
     }
 
@@ -89,6 +91,8 @@ ROWS = (
     ("actions_to_win", "Actions until the win (median)"),
     ("refused_share", "Refused actions"),
     ("longest_quiet", "Most actions without anything new"),
+    ("enjoyment", "Enjoyment, 0 to 1 (mean)"),
+    ("confusion", "Confusion, 0 to 1 (mean)"),
     ("play_again", "Would play again, of 5 (mean)"),
 )
 
@@ -96,7 +100,7 @@ ROWS = (
 def _cell(name: str, value: float | None) -> str:
     if value is None:
         return "–"
-    return f"{100 * value:.0f}%" if name == "refused_share" else f"{value:g}"
+    return f"{100 * value:.0f}%" if name == "refused_share" else f"{round(value, 2):g}"
 
 
 def markdown(data: JsonObject) -> str:

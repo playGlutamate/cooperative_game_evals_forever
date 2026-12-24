@@ -10,6 +10,7 @@ from playtester.report.build import HAVE_OPINIONS, count
 
 SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~!])")
 ENDINGS = {"gave_up": "gave up", "saw_enough": "saw enough", "out_of_actions": "ran out of actions"}
+BARS = "▁▂▃▄▅▆▇█"
 MOST_STEPS = 30
 MOST_LOG = 15  # lines
 
@@ -105,6 +106,7 @@ def markdown(data: JsonObject) -> str:
         out += [f"### You asked: {safe(data['question'])}", ""]
         out += [f"- {safe(a['text'])} ({a['player']})" for a in data["answers"]] or ["Nobody answered."]
         out.append("")
+    out += _feelings(data)
     measured = [f for f in data["findings"] if f["basis"] == "measured"]
     said = [f for f in data["findings"] if f["basis"] == "said"]
     if measured:
@@ -129,6 +131,48 @@ def markdown(data: JsonObject) -> str:
     out += _reviews(data)
     out += _players(data)
     return "\n".join(out).rstrip() + "\n"
+
+
+def peaks(data: JsonObject, player: str) -> list[tuple[str, str, JsonObject]]:
+    """The moments worth a look: a name, the scale, and what was said there."""
+    said = [f for f in data["feelings"] if f["player"] == player]
+    if len(said) < 2:
+        return []
+    found = [
+        ("Best moment", "enjoyment", max(said, key=lambda f: float(f["enjoyment"]))),
+        ("Worst moment", "enjoyment", min(said, key=lambda f: float(f["enjoyment"]))),
+        ("Most confusing", "confusion", max(said, key=lambda f: float(f["confusion"]))),
+    ]
+    if found[0][2]["enjoyment"] == found[1][2]["enjoyment"]:
+        found = found[2:]
+    return [f for f in found if f[2][f[1]] > 0 or f[0] == "Worst moment"]
+
+
+def _feelings(data: JsonObject) -> list[str]:
+    if not data["feelings"]:
+        return []
+    out = ["### How it felt", "", "From 0 (none at all) to 1 (as much as can be), as the players said it "
+           "about themselves. This is no measurement.", ""]  # fmt: skip
+    out += ["| Player | Feeling | From start to end | Mean |", "|---|---|---|---|"]
+    for p in data["players"]:
+        said = [f for f in data["feelings"] if f["player"] == p["id"]]
+        for scale in data["scales"] if said else ():
+            bars = "".join(BARS[round(f[scale] * (len(BARS) - 1))] for f in said[-60:])
+            out.append(f"| {p['id']} | {scale} | {bars} | {p['felt'][scale]:.2f} |")
+    if sum(bool(p["felt"]) for p in data["players"]) > 1:
+        out += [f"| all | {scale} | | {data['felt'][scale]:.2f} |" for scale in data["scales"]]
+    out.append("")
+    for p in data["players"]:
+        for title, scale, felt in peaks(data, p["id"]):
+            why = f": {safe(felt['note'])}" if felt["note"] else ""
+            out.append(f"- {title} of {p['id']}: {scale} {felt[scale]:.1f} at action {felt['action']}{why}")
+    missed = sum(p["feelings_missed"] for p in data["players"])
+    if missed:
+        out += [
+            "",
+            f"{count(missed, 'time')} a player was asked and gave no usable answer. Nothing was filled in.",
+        ]
+    return [*out, ""]
 
 
 def _reviews(data: JsonObject) -> list[str]:

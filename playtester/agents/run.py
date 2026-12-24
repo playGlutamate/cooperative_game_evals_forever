@@ -29,13 +29,15 @@ from playtester.agents.prices import (
 )
 from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
-from playtester.agents.session import Limits, Session
+from playtester.agents.session import FEELINGS, FEELINGS_EVERY, FINISH_TOOL, Limits, Session
 from playtester.commands.run import WAYS
 from playtester.game import Game, GameError, GameInfo
 
 if TYPE_CHECKING:
     from playtester.report.build import Report
 
+MODES = ("single", "multi", "co-op")
+SCALE = re.compile(r"[a-z][a-z_]{1,30}")
 CLAUDE_FAMILY = re.compile(r"^(claude|opus|sonnet|haiku|fable)", re.IGNORECASE)
 
 
@@ -45,6 +47,10 @@ class Plan:
 
     agent: str
     players: Sequence[str] = (personas.DEFAULT,)
+    agents: Sequence[str] = ()  # one for each player, instead of `agent`. One alone counts for all
+    mode: str = "single"
+    feelings: Sequence[str] = FEELINGS
+    feelings_every: int = FEELINGS_EVERY
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -62,6 +68,7 @@ class Plan:
             ("max_actions", self.max_actions, 1),
             ("max_minutes", self.max_minutes, 0.01),
             ("parallel", self.parallel, 1),
+            ("feelings_every", self.feelings_every, 1),
         ):
             if value < least:
                 raise UsageError(f"{name} must be more than 0")
@@ -69,6 +76,26 @@ class Plan:
             raise UsageError("max_cost must be more than 0", "to spend nothing, use --agent random")
         if not self.players:
             raise UsageError("a run needs at least one player")
+        if self.mode not in MODES:
+            raise UsageError(f"there is no mode {self.mode!r}", f"choose one of: {', '.join(MODES)}")
+        for name in self.feelings:
+            if not SCALE.fullmatch(name) or name in FINISH_TOOL.schema["properties"]:
+                raise UsageError(
+                    f"{name!r} cannot be a feeling", "use one word in small letters, such as tension"
+                )
+        # The first two are always there, so that any two reports can be compared.
+        self.feelings = tuple(dict.fromkeys((*FEELINGS, *self.feelings)))
+
+    def lineup(self) -> list[tuple[str, str]]:
+        """The agent and the kind of player for each seat."""
+        agents, players = list(self.agents or (self.agent,)), list(self.players)
+        count = max(len(agents), len(players))
+        for given, what in ((agents, "agents"), (players, "players")):
+            if len(given) not in (1, count):
+                raise UsageError(
+                    f"there are {count} seats and {len(given)} {what}", "name one for each, or one for all"
+                )
+        return list(zip(agents * (count // len(agents)), players * (count // len(players)), strict=True))
 
 
 def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None, root: Path) -> Player:
@@ -140,62 +167,94 @@ Say = Callable[[str], None]
 Agree = Callable[[str], bool]
 
 
+OpenSeats = Callable[[int], Sequence[Game]]
+
+
+def offer(plan: Plan, open_game: Callable[[], Game]) -> tuple[str, Estimate | None]:
+    """What a run may cost, in words and in dollars. None if the price is unknown. Spends nothing."""
+    plan.check()
+    people, players = _people(plan, 0)
+    if not _paid(players):
+        return "This costs nothing.", Estimate(0, 0)
+    session = _first_look(plan, people[0], open_game, 0)
+    session.close()
+    return _offer(plan, players, session)
+
+
+def _people(plan: Plan, seed: int) -> tuple[list[Persona], list[Player]]:
+    people, players = [], []
+    for number, (agent, kind) in enumerate(plan.lineup()):
+        persona = personas.find(kind, plan.root)
+        people.append(persona)
+        rude = persona.name == "breaker"
+        players.append(
+            seat(agent, seed=seed + number, rude=rude, effort=plan.effort, price=plan.price, root=plan.root)
+        )
+    return people, players
+
+
+def _paid(players: Sequence[Player]) -> list[Player]:
+    return [p for p in players if (price := price_of(p)) is None or not price.free]
+
+
 def play(
-    plan: Plan, open_game: Callable[[], Game], *, say: Say = print, agree: Agree | None = None
-) -> Report:
+    plan: Plan, open_game: Callable[[], Game], *, say: Say = print, agree: Agree | None = None,
+    open_seats: OpenSeats | None = None,
+) -> Report:  # fmt: skip
     """Plays and reports. `agree` is asked before money is spent; without it, nothing is asked.
 
+    Every player gets a game of its own. With `open_seats`, all of them share one: it gets the number of
+    players, and returns a `Game` for each seat, which shows and does what that seat can.
     Raises PlaytesterError only if there was no playtest at all.
     """
     plan.check()
-    people = [personas.find(name, plan.root) for name in plan.players]
     seed = plan.seed if plan.seed is not None else int.from_bytes(os.urandom(3), "big")
-    players = [
-        seat(
-            plan.agent,
-            seed=seed + n,
-            rude=p.name == "breaker",
-            effort=plan.effort,
-            price=plan.price,
-            root=plan.root,
-        )
-        for n, p in enumerate(people)
-    ]
-    # Before a folder is made or a model is asked, the game must start.
+    people, players = _people(plan, seed)
+    shared = list(open_seats(len(people))) if open_seats else []
     opener = Opener(open_game)
-    open_game = opener.open
-    first = _first_look(plan, people[0], open_game, seed)
-    prices = [price_of(p) for p in players]
-    paid = [p for p in prices if p is None or not p.free]
-    if paid:
-        expected = sum((estimate(first, p) for p in paid if p), Estimate(0, 0))
-        text = _offer(plan, players[0], len(people), expected, known=None not in paid)
-        if agree is not None and not agree(text):
-            first.close()
-            raise UsageError("nothing was played, and nothing was spent")
-        if agree is None:
-            say(text)
-
+    # Before a folder is made or a model is asked, the game must start.
+    open_first = (lambda: shared[0]) if shared else opener.open
+    first = _first_look(plan, people[0], open_first, seed, reset=not shared)
+    paid = _paid(players)
     try:
+        if paid:
+            text, _ = _offer(plan, players, first)
+            if agree is not None and not agree(text):
+                raise UsageError("nothing was played, and nothing was spent")
+            if agree is None:
+                say(text)
         folder = make_folder(plan)
     except BaseException:
         first.close()
+        for game in shared:
+            game.close()
         raise
     recorder = Recorder(folder)
-    limits = Limits(plan.max_actions, plan.max_minutes, plan.max_cost / len(people) if paid else None)
     assert first.game is not None
-    can_seed = "seed" in first.game.info.can
-    opener.spare = first.game
     write_run(recorder, plan, first.game.info, seed, paid=bool(paid))
+    can_seed = "seed" in first.game.info.can
+    if not shared:
+        opener.spare = first.game
     seats = []
     for number, (persona, player) in enumerate(zip(people, players, strict=True), 1):
-        name = f"{number}-{persona.name}" if player.kind == "model" else f"{number}-{label(player.kind)}"
-        session = Session(open_game, recorder, name, persona, limits, seed, plan.ask, plan.show_state)
+        limits = Limits(
+            plan.max_actions, plan.max_minutes, plan.max_cost / len(paid) if player in paid else None
+        )
+        thinks = player.kind == "model"
+        name = f"{number}-{persona.name if thinks else label(player.kind)}"
+        if shared:
+            name = label(getattr(shared[number - 1], "seat", "") or name)
+        session = Session(
+            _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
+            plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
+            feelings_every=plan.feelings_every,
+        )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
-    interrupted = _all_play(seats, min(plan.parallel, len(seats)), say)
-    if not interrupted:
-        confirm([s.session for s in seats], open_game, seed if can_seed else None, recorder, folder, say)
+    interrupted = _all_play(seats, len(seats) if shared else min(plan.parallel, len(seats)), say)
+    if not interrupted and not shared:
+        # What several players did together cannot be repeated by one of them.
+        confirm([s.session for s in seats], opener.open, seed if can_seed else None, recorder, folder, say)
     recorder.write("done", interrupted=interrupted)
 
     from playtester.report.write import write_report
@@ -207,9 +266,14 @@ def play(
     return report
 
 
+def _always(game: Game) -> Callable[[], Game]:
+    return lambda: game
+
+
 def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid: bool) -> None:
     recorder.write(
-        "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask,
+        "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
+        feelings=list(plan.feelings),
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -265,30 +329,38 @@ class _Nowhere(Recorder):
         return ""
 
 
-def _first_look(plan: Plan, persona: Persona, open_game: Callable[[], Game], seed: int) -> Session:
+def _first_look(
+    plan: Plan, persona: Persona, open_game: Callable[[], Game], seed: int, *, reset: bool = True
+) -> Session:
     limits = Limits(plan.max_actions, plan.max_minutes)
     session = Session(open_game, _Nowhere(), "first-look", persona, limits, seed, plan.ask, plan.show_state)
     try:
-        session.start()
+        session.start(reset=reset)
     except BaseException:
         session.close()
         raise
     return session
 
 
-def _offer(plan: Plan, player: Player, count: int, expected: Estimate, *, known: bool) -> str:
-    who = f"{player.name} plays" if count == 1 else f"{count} players, each {player.name}, play"
-    each = "" if count == 1 else " each"
+def _offer(plan: Plan, players: Sequence[Player], first: Session) -> tuple[str, Estimate | None]:
+    paid = _paid(players)
+    prices = [price_of(p) for p in paid]
+    expected = None
+    if None not in prices:
+        expected = sum((estimate(first, p) for p in prices if p), Estimate(0, 0))
+    names = ", ".join(dict.fromkeys(p.name for p in paid))
+    who = f"{names} plays" if len(paid) == 1 else f"{len(paid)} players ({names}) play"
+    each = "" if len(paid) == 1 else " each"
     lines = [f"{who} at most {plan.max_actions} actions and {plan.max_minutes:g} minutes{each}."]
-    if known:
+    if expected is not None:
         low, high = money(min(expected.low, plan.max_cost)), money(min(expected.high, plan.max_cost))
         lines.append(f"Estimated cost: {low} to {high}." if low != high else f"Estimated cost: about {high}.")
     else:
         lines.append("We do not know the price of this model, so there is no estimate.")
     lines.append(f"It stops at {money(plan.max_cost)} (--max-cost).")
-    if type(player).__name__ == "ClaudePlayer":
+    if any(type(p).__name__ == "ClaudePlayer" for p in paid):
         lines.append("With a Claude plan it counts toward the plan's limits, not in dollars.")
-    return " ".join(lines)
+    return " ".join(lines), expected
 
 
 def _all_play(seats: list[Seated], parallel: int, say: Say) -> bool:
@@ -391,6 +463,8 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "price": price,
         "effort": agent_settings.effort,
         "ask": agent_settings.ask,
+        "feelings": agent_settings.feelings,
+        "feelings_every": agent_settings.feelings_every,
         "show_state": agent_settings.show_state,
         "parallel": agent_settings.parallel,
     }
@@ -402,6 +476,7 @@ def run(
     max_actions: int | None = None, max_minutes: float | None = None, max_cost: float | None = None,
     price: tuple[float, float] | None = None, effort: str | None = None, ask: str | None = None,
     seed: int | None = None, parallel: int | None = None, out: str | Path | None = None,
+    feelings: Sequence[str] | None = None, feelings_every: int | None = None,
 ) -> Report:  # fmt: skip
     """Has an agent play the game of playtester.toml, or `game`, and returns the report.
 
@@ -414,6 +489,7 @@ def run(
         "agent": agent, "players": tuple(players) if players else None, "max_actions": max_actions,
         "max_minutes": max_minutes, "max_cost": max_cost, "price": own_price(list(price)) if price else None,
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
+        "feelings": tuple(feelings) if feelings else None, "feelings_every": feelings_every,
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
@@ -459,22 +535,9 @@ def command(args: argparse.Namespace) -> int:
         plan.seed = settings.game.seed
     open_game = open_with(settings)
     if args.estimate:
-        print(_estimate_only(plan, open_game))
+        print(offer(plan, open_game)[0])
         return 0
     report = play(plan, open_game, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
     return 1 if report.crashed else 0
-
-
-def _estimate_only(plan: Plan, open_game: Callable[[], Game]) -> str:
-    plan.check()
-    people = [personas.find(name, plan.root) for name in plan.players]
-    player = seat(plan.agent, seed=0, rude=False, effort=plan.effort, price=plan.price, root=plan.root)
-    price = price_of(player)
-    if price is not None and price.free:
-        return f"{player.name} costs nothing."
-    session = _first_look(plan, people[0], open_game, 0)
-    session.close()
-    expected = sum((estimate(session, price) for _ in people if price), Estimate(0, 0))
-    return _offer(plan, player, len(people), expected, known=price is not None)
