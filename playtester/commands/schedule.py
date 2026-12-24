@@ -39,7 +39,7 @@ def _as_json(result: Result) -> dict[str, object]:
     return {
         "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
         "status": result.status, "crashed": result.crashed, "error": result.error,
-        "problems": result.problems,
+        "problems": result.problems, "errors": result.errors,
         "enjoyment": result.enjoyment, "confusion": result.confusion, "feelings": result.feelings,
         "actions": result.report.actions if result.report is not None else 0,
         "seconds": result.seconds, "cost": result.cost, "path": str(result.path) if result.path else None,

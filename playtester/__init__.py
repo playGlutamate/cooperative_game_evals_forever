@@ -49,7 +49,7 @@ _OFFERED: dict[str, str] = {
     ),
 }
 
-__all__ = ["__version__"]  # `import *` loads nothing else; `dir(playtester)` shows all names
+__all__ = ["__version__", *_OFFERED]  # noqa: PLE0604 - all of them are texts; a test compares both lists
 
 
 def __getattr__(name: str) -> Any:

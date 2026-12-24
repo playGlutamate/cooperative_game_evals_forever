@@ -62,6 +62,12 @@ def test_type_checkers_know_every_name_that_the_package_offers() -> None:
         assert getattr(playtester, name) is not None
 
 
+def test_a_star_import_brings_every_name() -> None:
+    names: dict = {}
+    exec("from playtester import *", names)
+    assert {"schedule", "Playtest", "run", "open_game"} <= set(names)
+
+
 def test_the_licence_is_the_same() -> None:
     assert (PACKAGE / "LICENSE").read_bytes() == (REPO / "LICENSE").read_bytes()
 
