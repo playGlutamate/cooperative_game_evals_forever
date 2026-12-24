@@ -178,6 +178,7 @@ TASTE = _object(
         "pictures": _list(
             _object({"player": TEXT, "action": COUNT, "frame": TEXT}), "What the judge has seen, if anything"
         ),
+        "titles": {"type": "object", "description": "What the criteria are called, by their names"},
         "pictures_taken": {**COUNT, "description": "How many different pictures there were to choose from"},
         "observations": _list(
             _object({"picture": COUNT, "criterion": TEXT, "what": TEXT, "where": TEXT}),

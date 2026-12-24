@@ -143,7 +143,7 @@ def _playtest(folder: Path, lines: list[JsonObject]) -> Trajectory:
                 done[player] = action
                 if isinstance(line.get("frame"), str):
                     written.see(player, action, line["frame"])
-                written.add(player, action, GAME, kind, _step(line))
+                written.add(player, action, GAME, kind, _step(line, part=bool(run.get("goal_name"))))
             case "crash" | "hang":
                 done[player] = action
                 written.add(player, action, GAME, kind, f"{line.get('action')}: {line.get('message')}")
@@ -175,12 +175,14 @@ def _given(arguments: Any) -> str:
     return json.dumps(arguments, ensure_ascii=False)[:LONGEST_ARGUMENTS] if arguments else ""
 
 
-def _step(line: JsonObject) -> str:
+def _step(line: JsonObject, *, part: bool) -> str:
     news = [f"{line.get('action')} {_given(line.get('arguments'))}".strip()]
     if line.get("ok") is False:
         news.append(f"refused: {line.get('error')}")
     if line.get("status") not in (None, "playing"):
-        news.append(f"the game is {line['status']}")
+        # Else a judge takes the end of a part for a weak ending of the game.
+        what = "the part of the game that this session plays" if part else "the game"
+        news.append(f"{what} is {line['status']}")
     news += [f"* {event}" for event in line.get("events") or ()]
     news.append(str(line.get("text") or ""))
     return "\n".join(news).strip()

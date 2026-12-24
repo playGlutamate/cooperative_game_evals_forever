@@ -74,9 +74,14 @@ env = { START_AT = "dusk" }    # what your game's program finds in its environme
 ```
 
 `playtester fun --goal first_night` plays it, and so do `playtester run --goal first_night` and `goal = "first_night"` in a `plan.toml` or a
-`Playtest`. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, and `report.json` names the
+`Playtest`. `goal = "all"` there plays each of them by itself, and `playtester play --goal first_night` lets you try one. How a part
+starts is up to you: by `env`, by a `command`, `url` or `python` of its own instead of the one under `[game]`, or by a `seed`. A `reset`
+has to come back to that start. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, or nothing if you leave `text` out, and `report.json` names the
 goal, so a run is compared with the last one that had the same goal. `playtester fun --no-improve` stops after the judge, which
 leaves out the dearest step.
+
+When a player wins or loses such a part, it is told that this is not the game's own ending, and so is the judge. Else both marked games
+down for an ending that they never had.
 
 To choose who plays and who judges for good, or to let only some models do it: [only some models](../playtester/agents/README.md#only-some-models).
 
@@ -100,6 +105,37 @@ the judge sees itself, such as a text that runs out of its box and that the play
 what is said about it. The model must be able to see pictures. One costs about as much as 4,000 to 7,000 characters of text, and the estimate counts it.
 
 A judge that sees judges differently from one that does not. Compare only runs that were judged in the same way.
+
+## Judge by your own criteria
+
+The judge goes by eight criteria that fit most games. Yours may stand for something else. Write a file beside `playtester.toml`:
+
+```toml
+# criteria.toml
+against = "A calm game for ten minutes in the evening. Nobody should ever feel hurried."
+ours = true    # the eight as well. Leave it out to go by yours alone
+
+[[criterion]]
+name = "calm"
+title = "Calm"
+look_for = "High: the player takes its time, and says so. Low: it hurries, or fears to miss something."
+anchors = [
+  { score = 0.2, means = "It hurries most of the time", example = "I have no time to look around" },
+  { score = 0.8, means = "It lingers without a reason to" },
+]
+```
+
+```toml
+# playtester.toml
+[judge]
+criteria = "criteria.toml"
+```
+
+Or for one reading: `playtester judge --criteria criteria.toml`. Only `name` and `look_for` have to be there. `group` is a word of yours to sort
+them by: nothing here reads it. Scores go from 0 to 1. The player is not told about these criteria.
+
+`taste.json` keeps the criteria as the judge got them, their `fingerprint`, and what the judge cost. **Compare the scores of two runs only if
+the fingerprint is the same**: after any change to the file, the judge was asked something else. Keep the pictures the same too.
 
 ## What it took us
 
@@ -139,8 +175,8 @@ A whole circle on a larger game, with twelve playtests and their numbers: [Is De
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one
 playtest is one opinion. Use it to find the moments worth a look, and to compare two versions of your game. Then ask people.
 
-**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, with pictures if you want that, and your game's code goes
-to the feedback agent. All three run on your own account.
+**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, with pictures if you want
+that, and your game's code goes to the feedback agent. All three run on your own account.
 
 **Not tried yet:** Codex as the agent that sets everything up. It reads the same instructions, from `.agents/skills/`. Its sandbox has
 no network at first, so it has to ask you before it can playtest. A ChatGPT login is not enough for the player: that needs a Claude

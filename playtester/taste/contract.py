@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from playtester.taste.criteria import Criterion
+
 TASTE_FILE, TASTE_SCHEMA = "taste.json", "playtester-taste/1"
 IMPROVEMENTS_FILE, IMPROVEMENTS_SCHEMA = "improvements.json", "playtester-improvements/1"
 
@@ -41,7 +43,7 @@ class Shot:
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
-    """One criterion of criteria.py, for the whole session."""
+    """One criterion, for the whole session."""
 
     criterion: str
     score: float | None  # 0 to 1, or None if the session does not show it
@@ -74,6 +76,10 @@ class Taste:
     pictures: tuple[Shot, ...] = ()  # that the judge has seen, in the order of the session
     pictures_taken: int = 0  # how many there were to choose from
     observations: tuple[Observed, ...] = ()
+    against: str = ""  # what the game was held against, in its maker's words
+    criteria: tuple[Criterion, ...] = ()  # as the judge got them
+    fingerprint: str = ""  # of these two. Compare the scores of two runs only if it is the same
+    cost: float | None = None  # dollars for the judge, as far as it is known
 
 
 @dataclass(frozen=True, slots=True)

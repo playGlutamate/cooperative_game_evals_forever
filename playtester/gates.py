@@ -140,13 +140,14 @@ def _missing(gates: Gates, plays: list[Kept]) -> Iterable[str]:
 def ready(playtests: Iterable[Playtest], history: str | Path, *, folder: str | Path = ".") -> list[Readiness]:
     """Whether each playtest passes its gates, by what `schedule(..., history=...)` kept.
 
-    Only whole plays count, and only by the agents that the playtest names: other players feel other things.
+    With the goal "all", each named goal has to pass by itself. Only whole plays count, and only
+    by the agents that the playtest names: other players feel other things.
     Nothing is played.
     """
-    from playtester.scheduler import seats_of, version_now
+    from playtester.scheduler import each_goal, seats_of, version_now
 
     out = []
-    for one in playtests:
+    for one in (each for playtest in playtests for each in each_goal(playtest, Path(folder))):
         gates = read_gates(one.gates)
         name, seats, error = seats_of(one, Path(folder))
         kept = [k for k in read(Path(folder) / history, name) if k.whole and k.agents in seats]

@@ -88,7 +88,7 @@ The answer to `reset`, `act` and `observe` is an observation. Only `id`, `ok` an
 | `text` | What a player can know now, in words | Yes |
 | `events` | What happened since the last answer, one short sentence each | Yes |
 | `screenshot` | A PNG or JPEG in base64, **at most 1280 pixels on its longest side**. The adapter makes a larger one smaller | Yes |
-| `time` | Seconds of game time since the last reset | Yes |
+| `time` | Seconds of game time since the last reset. In a run's `transcript.jsonl` it is `game_time` | Yes |
 | `state` | Any JSON object, for the game's maker and the report | **No**, unless the maker asks for that |
 | `problems` | Errors of the engine or the game's code since the last answer, as strings, with file and line if known | **No**. They go into the report |
 

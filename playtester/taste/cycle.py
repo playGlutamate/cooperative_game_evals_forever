@@ -29,7 +29,7 @@ PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
 STATE = "fun.json"  # in the folder of a run whose playing is done
 LIMITS = {"actions": "max_actions", "minutes": "max_minutes", "max_cost": "max_cost"}  # of a named goal
-NO_OPINION = ("random", "script:", "replay:")
+NO_OPINION = ("random", "idle", "script:", "replay:")
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,8 +131,10 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
         given = {ours: getattr(settings.agent, theirs) for ours, theirs in LIMITS.items()
                  if getattr(settings.named_goals[goal_name], theirs) is not None}  # fmt: skip
         length = dataclasses.replace(length, name=goal_name, **given)
+        own = own or "whatever the game itself asks for."  # The player is not told even that.
     else:
         own = str(getattr(settings.goals, length.name)).strip()
+    goal = own or ANY_GOAL[length.name]
     earlier = (
         None
         if args.new
@@ -140,7 +142,7 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
     )
     folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
     return Start(
-        settings, length, agent, judge, own or ANY_GOAL[length.name], bool(own), folder,
+        settings, length, agent, judge, goal, bool(own), folder,
         earlier is not None, args.max_cost, args.price or "", goal_name, args.improve,
     )  # fmt: skip
 

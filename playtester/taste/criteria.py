@@ -6,7 +6,18 @@ itself: it is not a measure of fun.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import json
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class Anchor:
+    """What a score stands for, so that two judges mean the same by it."""
+
+    score: float
+    means: str
+    example: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +26,8 @@ class Criterion:
     title: str
     question: str  # for the player, about the moments just past
     look_for: str  # for the judge
+    group: str = ""
+    anchors: tuple[Anchor, ...] = ()
 
 
 CRITERIA: tuple[Criterion, ...] = (
@@ -78,6 +91,35 @@ CRITERIA: tuple[Criterion, ...] = (
     ),
 )
 
+
+@dataclass(frozen=True, slots=True)
+class Rubric:
+    """All that a judge goes by: ours, or a game's own from rubric.py."""
+
+    criteria: tuple[Criterion, ...]
+    against: str = ""  # what the maker wants the game to be held against
+
+    @property
+    def names(self) -> list[str]:
+        return [c.name for c in self.criteria]
+
+    @property
+    def fingerprint(self) -> str:
+        """Another one means that the judge was asked something else, so the scores cannot be compared."""
+        whole = json.dumps(asdict(self), sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(whole.encode()).hexdigest()[:12]
+
+    def shown(self) -> str:
+        lines = []
+        for c in self.criteria:
+            lines.append(f"- {c.name} ({c.title}). {c.look_for}")
+            for a in c.anchors:
+                example = f". For example: {a.example}" if a.example else ""
+                lines.append(f"  - {a.score:g}: {a.means.rstrip('.')}{example}")
+        return "\n".join(lines)
+
+
+OURS = Rubric(CRITERIA)
 NAMES: tuple[str, ...] = tuple(each.name for each in CRITERIA)
 
 

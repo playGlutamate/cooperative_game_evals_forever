@@ -29,7 +29,7 @@ from playtester.agents.prices import (
     parse_price,
 )
 from playtester.agents.record import Recorder, label, new_folder, now
-from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
+from playtester.agents.scripted import IdlePlayer, RandomPlayer, replay, script, write_moves
 from playtester.agents.session import (
     DURING,
     FEELINGS,
@@ -78,6 +78,7 @@ class Plan:
     ask: str = ""
     seed: int | None = None
     show_state: bool = False
+    pictures: bool = True  # False: none is taken, so the report has none either
     replay: bool = False  # the rule: everything is played again afterwards, and must come out the same
     parallel: int = 4
     out: Path | None = None
@@ -137,6 +138,8 @@ def seat(
         )
     if typed == "random":
         return RandomPlayer(seed, rude)
+    if typed == "idle":
+        return IdlePlayer()
     if colon and rest and prefix == "script":
         return script(root / rest)
     if colon and rest and prefix == "replay":
@@ -290,8 +293,9 @@ def play(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
+            take_pictures=plan.pictures,
             taste=plan.taste and thinks, reflect_every=plan.reflect_every, goal=plan.goal,
-            stopping=stopping, guarded=thinks,
+            stopping=stopping, guarded=thinks, part=bool(plan.goal_name),
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
@@ -399,6 +403,7 @@ def _first_look(
         seed,
         plan.ask,
         plan.show_state,
+        take_pictures=plan.pictures,
         taste=plan.taste,
         reflect_every=plan.reflect_every,
         goal=plan.goal,
@@ -654,20 +659,11 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "taste": agent_settings.taste,
         "reflect_every": agent_settings.reflect_every,
         "show_state": agent_settings.show_state,
+        "pictures": agent_settings.pictures,
         "replay": agent_settings.replay,
         "parallel": agent_settings.parallel,
     }
     return Plan(**{**from_file, **{k: v for k, v in given.items() if v is not None}}, root=root)
-
-
-def _for_goal(settings: Settings, goal: str | None) -> tuple[Settings, str, str]:
-    """`Settings.for_goal`, also for a game in Python: only a program of its own has an environment."""
-    chosen, text, name = settings.for_goal(goal or "")
-    if chosen.game.env != settings.game.env and chosen.game.how == "python":
-        from playtester.scheduler import as_program
-
-        chosen = as_program(chosen)
-    return chosen, text, name
 
 
 def run(
@@ -705,7 +701,7 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
-        settings, given["goal"], given["goal_name"] = _for_goal(settings, goal)
+        settings, given["goal"], given["goal_name"] = settings.for_goal(goal or "")
         check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
@@ -733,7 +729,7 @@ def _agree(args: argparse.Namespace) -> Agree:
 def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
-    settings, goal, goal_name = _for_goal(load_settings(args.settings), args.goal)
+    settings, goal, goal_name = load_settings(args.settings).for_goal(args.goal or "")
     if args.container:
         settings = dataclasses.replace(
             settings, container=dataclasses.replace(settings.container, use="auto")
@@ -743,7 +739,7 @@ def command(args: argparse.Namespace) -> int:
         "players": tuple(args.player) if args.player else None,
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
-        "feelings_when": args.feelings_when, "replay": args.replay,
+        "feelings_when": args.feelings_when, "replay": args.replay, "pictures": args.pictures,
         "taste": args.taste, "reflect_every": args.reflect_every, "goal": goal, "goal_name": goal_name,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip

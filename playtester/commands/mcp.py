@@ -30,5 +30,6 @@ def add_command(commands: Commands) -> None:
     )  # fmt: skip
     parser.add_argument("--max-actions", type=int, metavar="N", help="for one playtest (60)")
     parser.add_argument("--max-minutes", type=float, metavar="N", help="for one playtest (15)")
+    parser.add_argument("--goal", metavar="TEXT", help="what to go for, or a goal of playtester.toml")
     parser.add_argument("--settings", metavar="FILE", help="another playtester.toml")
     parser.set_defaults(run=_run)

@@ -113,7 +113,8 @@ def markdown(data: JsonObject) -> str:
     if data.get("replay"):
         out += [f"**Replay {safe(replay_in_words(data['replay']))}.** {REPLAY}", ""]
     if (goal := data.get("goal") or {}).get("name"):
-        out += [f"The goal `{safe(goal['name'])}`: {safe(goal['text'])}", ""]
+        told = safe(goal["text"]) or "the player was told nothing about it."
+        out += [f"The goal `{safe(goal['name'])}`: {told}", ""]
     out += _since(data)
     if data["question"]:
         out += [f"### You asked: {safe(data['question'])}", ""]

@@ -233,6 +233,7 @@ playtester ready plan.toml        # plays nothing: ready or not, and every reaso
   up to date.
 - What is not known never passes. A run that broke off does not count, and neither does one by another player than the plan names, such
   as `--agent random`.
+- With `goal = "all"`, every named goal has results and a state of its own, and must pass the gates by itself.
 - Without `[gates]`, a playtest needs one whole play without a crash, a hang or a failed start.
 - In Python: `schedule(playtests, history="history")`, then `playtester.ready(playtests, "history")`.
 
@@ -275,6 +276,27 @@ def test_random_buttons_do_not_crash_it():
     report = playtester.run(agent="random", max_actions=200)
     assert not report.crashed
 ```
+
+## Can it be won, and not by doing nothing?
+
+A goal that nobody can reach, or that everybody reaches, says nothing about the player. So give each goal a file with the actions that
+win it, one on each line, such as `move direction=up`:
+
+```toml
+[game]
+command = "./build/night"
+
+[check]
+env = { EXACT = "1" }    # optional: only while a solution is played
+
+[goals.first_night]
+text = "Live through the first night."
+solution = "solutions/first_night.txt"
+```
+
+`playtester check` plays every solution, which must win, and then a player who only waits, who must not. It needs no model, takes no
+pictures and ends with 1 if something is wrong, so it can guard your repository. `solution` under `[check]` is for the whole game, and
+`idle = "wait.txt"` waits in your own way.
 
 ## In a container
 

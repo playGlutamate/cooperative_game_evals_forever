@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -15,9 +16,10 @@ from playtester.examples.lantern import Lantern
 from playtester.report.schema import REPORT
 from playtester.taste import judge as judging
 from playtester.taste.contract import Moment, Observed, Shot
-from playtester.taste.criteria import CRITERIA
+from playtester.taste.criteria import CRITERIA, OURS
 from playtester.taste.emotions import NAMES, TONES
 from playtester.taste.judge import Judgement, choose, find_quote, judge, load_taste
+from playtester.taste.rubric import load_rubric
 from playtester.taste.trajectory import GAME, parts, picture, read
 from tests.playtester.fake_model import FakeModel, call, one_after_the_other, says
 
@@ -204,6 +206,90 @@ def test_the_number_of_pictures_can_stand_in_the_settings(tmp_path: Path, server
         assert len(load_taste(run).pictures) == 1
         assert cli(["judge", str(run), "--model", "openai:small-one", "--pictures", "0"]) == 0
         assert load_taste(run).pictures == ()
+
+
+OWN = """
+against = "A calm game."
+
+[[criterion]]
+name = "calm"
+title = "Calm evenings"
+look_for = "High: it lingers. Low: it hurries."
+group = "mood"
+anchors = [{ score = 0.8, means = "It lingers" }, { score = 0, means = "It runs", example = "No time!" }]
+"""
+
+
+def test_a_game_can_be_judged_by_its_own_criteria(tmp_path: Path, server, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run = record(tmp_path / "one")
+    look_around(run)
+    (tmp_path / "own.toml").write_text(OWN, encoding="utf-8")
+    (tmp_path / "playtester.toml").write_text(
+        '[game]\npython = "cave:Cave"\n[judge]\ncriteria = "own.toml"\npictures = 2\n', encoding="utf-8"
+    )
+    monkeypatch.chdir(run)  # a path in the settings starts at the settings
+    verdict = {"criterion": "calm", "shown": True, "score": 0.7, "why": "It lingers.", "moments": []}
+    saw = {"picture": 0, "criterion": "calm", "what": "A wide, empty cave.", "where": "everywhere"}
+    marks = brain()
+    hands_in = says("", call("hand_in", summary="Calm.", verdicts=[verdict], observations=[saw]))
+    with server(lambda body: marks(body) if "mark_moments" in str(body["tools"]) else hands_in) as model:
+        assert cli(["judge", str(run), "--model", "openai:small-one"]) == 0
+    prompt = model.requests[-1]["messages"][1]["content"][0]["text"]
+    assert "held against this:\nA calm game.\n" in prompt and "each of the 1 criteria" in prompt
+    asked = (
+        "- calm (Calm evenings). High: it lingers. Low: it hurries.\n  - 0: It runs. For example: No time!\n"
+    )
+    assert asked + "  - 0.8: It lingers\n" in prompt and "- clarity" not in prompt
+    taste = load_taste(run)
+    rubric = load_rubric(tmp_path / "own.toml")
+    assert [v.criterion for v in taste.verdicts] == ["calm"] and taste.cost == 0
+    assert (taste.criteria, taste.against, taste.fingerprint) == (
+        rubric.criteria, "A calm game.", rubric.fingerprint)  # fmt: skip
+    words = (run / "report.md").read_text(encoding="utf-8")
+    assert "| Calm evenings | 0.7 |" in words and "- **Calm evenings** (action 0" in words
+
+
+def test_another_word_is_another_fingerprint(tmp_path: Path) -> None:
+    path = tmp_path / "own.toml"
+    seen = {OURS.fingerprint}
+    for text in (
+        OWN,
+        OWN.replace("lingers.", "lingers!"),
+        OWN.replace("A calm", "One calm"),
+        "ours = true\n" + OWN,
+    ):
+        path.write_text(text, encoding="utf-8")
+        seen.add(load_rubric(path).fingerprint)
+    assert len(seen) == 5
+    assert load_rubric(path).names == [*OURS.names, "calm"] and load_rubric(None) is OURS
+
+
+def test_the_criteria_on_the_page_can_be_read(tmp_path: Path) -> None:
+    page = (Path(__file__).parents[2] / "docs" / "is-it-fun.md").read_text(encoding="utf-8")
+    path = tmp_path / "criteria.toml"
+    path.write_text(page.split("```toml\n# criteria.toml\n")[1].split("```")[0], encoding="utf-8")
+    assert load_rubric(path).names == [*OURS.names, "calm"]
+
+
+@pytest.mark.parametrize(
+    ("text", "says_so"),
+    [
+        ("", "needs `criterion`"),
+        ("x = [", "cannot be read"),
+        ("criterion = [3]", "criterion 1 must have names"),
+        ('[[criterion]]\nname = "calm"', "criterion 1 needs `look_for`"),
+        ('[[criterion]]\nname = "So calm"\nlook_for = "x"', "small letters"),
+        ('[[criterion]]\nname = "calm"\nlook_for = "x"\nweight = 2', "no setting `weight`"),
+        (OWN.replace("0.8", "8"), "from 0 to 1"),
+        (OWN.replace("0.8", "true"), "must be a number"),
+        ("ours = true\n" + OWN.replace('"calm"', '"clarity"'), "two criteria called clarity"),
+    ],
+)
+def test_wrong_criteria_are_explained(tmp_path: Path, text: str, says_so: str) -> None:
+    path = tmp_path / "own.toml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(UsageError, match=re.escape(says_so)):
+        load_rubric(path)
 
 
 def test_a_text_of_the_game_stays_inside_its_line(tmp_path: Path, server) -> None:  # type: ignore[no-untyped-def]

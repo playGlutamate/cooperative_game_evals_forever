@@ -875,3 +875,21 @@ def test_an_address_that_the_game_has_not_shown_stays_out(tmp_path: Path) -> Non
 def test_moves_from_a_file_are_the_makers_own(tmp_path: Path) -> None:
     s = session(tmp_path, lambda: open_game(GuestBook))
     assert not s.call("sign", {"text": "me@mail.elsewhere.org"}).is_error
+
+
+def test_the_transcript_keeps_the_clock_of_the_game(tmp_path: Path) -> None:
+    class Clock:
+        actions = ({"name": "tick"},)
+
+        def reset(self) -> None:
+            self.now = 0.0
+
+        def act(self, name: str, arguments: dict) -> None:
+            self.now += 1.5
+
+        def observe(self) -> dict:
+            return {"text": "Tick.", "time": self.now}
+
+    playtester.run("random", game=Clock, max_actions=2, out=tmp_path / "out")
+    steps = [line for line in lines_of(tmp_path / "out") if line["type"] == "step"]
+    assert [step["game_time"] for step in steps] == [0, 1.5, 3]

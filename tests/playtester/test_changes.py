@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from playtester import Playtest, cli, schedule
+from playtester import Playtest, cli, ready, schedule
 from playtester.changes import Versions
 from playtester.errors import PlaytesterError
 from playtester.examples.lantern import Lantern
@@ -98,6 +98,26 @@ def test_a_named_goal_that_changes_is_played_again(here: Path) -> None:
         return schedule([one], history="kept", only_changed=True)[0].status
 
     assert [play("Wait."), play("Wait."), play("Wait long.")] == ["playing", "unchanged", "playing"]
+
+
+def test_each_part_of_a_game_is_kept_and_judged_by_itself(here: Path) -> None:
+    settings = here / "moon" / "playtester.toml"
+    parts = settings.read_text() + '[goals.day]\ntext = "Wait."\n[goals.night]\ntext = "{}"\n'
+    settings.write_text(parts.format("Sleep."))
+    whole = Playtest("moon", agents="random", max_actions=2, goal="all", watch="moon/*.py",
+                     gates={"current": True})  # fmt: skip
+
+    def play() -> list[str]:
+        return [one.status for one in schedule([whole], history="kept", only_changed=True)]
+
+    assert [one.ready for one in ready([whole], "kept")] == [False, False]
+    assert play() == ["playing", "playing"]
+    assert play() == ["unchanged", "unchanged"]
+    settings.write_text(parts.format("Dream."))
+    assert [(one.name, one.ready) for one in ready([whole], "kept")] == [
+        ("moon, day", True), ("moon, night", False),
+    ]  # fmt: skip
+    assert play() == ["unchanged", "playing"]
 
 
 def test_an_earlier_result_never_looks_like_a_new_one(here: Path) -> None:
