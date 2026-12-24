@@ -21,7 +21,7 @@ from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
 from playtester.settings import Settings, find_settings, load_settings
 from playtester.taste.contract import IMPROVEMENTS_FILE, TASTE_FILE
-from playtester.taste.lengths import ANY_GOAL, GO_ON, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
+from playtester.taste.lengths import ANY_GOAL, LENGTHS, Length, go_on
 
 PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
@@ -57,8 +57,8 @@ def limits(start: Start) -> dict[str, float]:
     """The most dollars that each step may cost which is still to do."""
     left = {} if start.played else {"run": start.length.max_cost}
     if not start.judged:
-        left["judge"] = JUDGE_COST
-    left["improve"] = IMPROVE_COST
+        left["judge"] = start.length.judge_cost
+    left["improve"] = start.length.improve_cost
     share = min(1.0, start.max_cost / sum(left.values())) if start.max_cost is not None else 1.0
     return {step: most * share for step, most in left.items()}
 
@@ -190,7 +190,7 @@ def priced(start: Start, model: str) -> list[str]:
 
 def play(start: Start, most: float) -> None:
     length = start.length
-    words = ["--taste", "--agent", start.agent, "--goal", start.goal + GO_ON,
+    words = ["--taste", "--agent", start.agent, "--goal", start.goal + go_on(length),
              "--reflect-every", str(length.reflect_every),
              "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
              "--max-cost", f"{most:.4f}", "--out", str(start.folder), "--yes",
