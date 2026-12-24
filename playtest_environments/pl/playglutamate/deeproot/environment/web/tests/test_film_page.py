@@ -248,3 +248,29 @@ def test_a_bot_that_only_waits_is_told_in_a_moment():
     starving, struck = json.loads(done.stdout)
     assert starving <= 3.01
     assert struck > 10, "whoever is attacked does not only wait"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_sick_ground_does_not_look_like_stone():
+    """Players dug it for stone, and got dirt. Seen from above it is nearer to earth than to anything grey."""
+    sources = "\n".join((WEB / "src" / name).read_text(encoding="utf-8") for name in ("math.js", "art.js"))
+    script = f"""{sources}
+    const mean = (name) => {{
+      const sum = [0, 0, 0];
+      for (let i = 0; i < TILE * TILE; i++) {{
+        const [r, g, b] = PAINT[name](i % TILE, Math.floor(i / TILE));
+        [r, g, b].forEach((v, k) => (sum[k] += v / TILE ** 2));
+      }}
+      return [name, sum];
+    }};
+    console.log(JSON.stringify(Object.fromEntries(["blight", "dirt", "stone", "cobble"].map(mean))));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    colour = json.loads(done.stdout)
+
+    def far(a, b):
+        return sum((p - q) ** 2 for p, q in zip(colour[a], colour[b], strict=True)) ** 0.5
+
+    assert far("blight", "dirt") < far("blight", "stone") / 2
+    assert far("blight", "dirt") < far("blight", "cobble") / 2
+    assert max(colour["blight"]) - min(colour["blight"]) > 20, "grey reads as stone"
