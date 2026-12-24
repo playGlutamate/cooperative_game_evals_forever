@@ -88,6 +88,9 @@ You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"
 *Two players of Claude Haiku 5.5 in a small co-op game made with three.js, each in a browser of its own. It took half a minute and about
 two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "You both win!".*
 
+If your game promises that the same seed and the same actions always give the same game, `playtester run --replay` plays them once more
+without a model and says `confirmed`, or at which action it differs. [How a game promises that](adapters/plain/README.md#the-rule-replay).
+
 ## Which games
 
 | Your game | For one player | For several players |

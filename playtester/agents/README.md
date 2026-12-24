@@ -73,6 +73,9 @@ any two runs. With one or two players a difference can be chance.
 
 `run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest.
 
+With `--replay`, or `replay = true` under `[agent]`, the report also says whether the same actions give the same game again. It is off by
+default, and only for games that [promise it](../adapters/plain/README.md#the-rule-replay).
+
 ## Your own agent plays
 
 `playtester mcp` offers the game to any agent that speaks MCP. Add it once, in your game's folder:
