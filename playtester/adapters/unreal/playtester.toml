@@ -1,0 +1,9 @@
+[game]
+engine = "unreal"
+# Unreal is found by itself. If not, set the variable UE_ROOT to its folder, the one that holds `Engine`.
+# To play a packaged build instead: command = "./Packaged/Linux/{name}.sh"
+start_seconds = 600    # the first start compiles shaders
+
+[agent]
+# What do you want to know? The report answers it first.
+# ask = "Was it clear what to do in the first minute?"
