@@ -44,6 +44,19 @@ There is nothing to copy or install for it: the module is there only while `play
 | `actions` | Your own actions. With `"press": ["space"], "seconds": 0.3` one is a name for keys. With `"do": function` it calls your code with the arguments |
 | `controls=False` | Only your own actions, without raw keys and mouse |
 
+**Several players at one keyboard.** Give each a name and actions of their own; they can act in the same frame:
+
+```python
+playtester_pygame.connect(
+    players={
+        "red": {"actions": [{"name": "jump", "press": ["w"]}, {"name": "duck", "press": ["s"]}]},
+        "blue": {"actions": [{"name": "jump", "press": ["up"]}, {"name": "duck", "press": ["down"]}]},
+    },
+)
+```
+
+Each may also have its own `observe`, with its own `status`. A complete game: [`two_boats.py`](../../examples/two_boats.py).
+
 [`starfall.py`](../../examples/starfall.py) is a whole game made this way.
 
 ## Good to know
