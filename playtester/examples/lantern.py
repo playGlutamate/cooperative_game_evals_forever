@@ -26,6 +26,7 @@ class Lantern:
     """
 
     name = "Lantern"
+    replay = True
     version = "1"
     actions = (
         {

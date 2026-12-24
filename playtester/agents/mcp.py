@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from playtester.agents import personas
+from playtester.agents.confirm import Replays
 from playtester.agents.interface import JsonObject, Reply, Tool, UsageError
 from playtester.agents.record import Recorder
 from playtester.agents.run import (
@@ -27,6 +28,7 @@ from playtester.agents.run import (
     make_folder,
     open_with,
     plan_from,
+    play_again,
     write_end,
     write_player,
     write_run,
@@ -152,6 +154,7 @@ class Table:
     session: Session | None = None
     _starting: threading.Thread | None = None
     _problem: PlaytesterError | None = None
+    _replays: Replays | None = None
     _asked: JsonObject = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -224,7 +227,8 @@ class Table:
         try:
             if self.settings is not None:
                 check_ready(self.settings)
-            game = self.open_game()
+            self._replays = Replays(self.open_game) if plan.replay else None
+            game = self._replays.open() if self._replays is not None else self.open_game()
             recorder = Recorder(make_folder(plan))
             write_run(recorder, plan, game.info, seed, paid=False)
             limits = Limits(plan.max_actions, plan.max_minutes)
@@ -310,6 +314,8 @@ class Table:
         write_end(session)
         folder = session.recorder.folder
         seed = session.seed if can_seed else None
+        if self._replays is not None:
+            play_again(self._replays, session.recorder, lambda _: None)
         confirm([session], self.open_game, seed, session.recorder, folder, lambda _: None)
         session.recorder.write("done", interrupted=False)
         report = write_report(folder)

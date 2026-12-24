@@ -35,6 +35,7 @@ import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Union, get_args, get_origin
 
+from playtester.adapters.python.environment import HeadlessGame, is_game_environment
 from playtester.adapters.python.playtester_adapter import Refused
 from playtester.errors import PlaytesterError
 
@@ -59,6 +60,7 @@ TURNS = ("turn", "current_player", "active_player")
 OTHERS = (
     "players",
     "act_together",
+    "replay",
     "winner",
     "screenshot",
     "state",
@@ -100,6 +102,8 @@ def _is_environment(thing: Any) -> bool:
 
 
 def _wrapped(thing: Any, make: Callable[[], Any] | None) -> Any:
+    if is_game_environment(thing):
+        return HeadlessGame(thing)
     return Environment(thing) if _is_environment(thing) else PlainGame(thing, make)
 
 
@@ -231,6 +235,7 @@ class PlainGame:
         kind = thing if self._module else type(thing)
         self.name = str(getattr(thing, "name", "") or getattr(kind, "__name__", "game").rpartition(".")[2])
         self.about = str(getattr(thing, "about", "") or inspect.cleandoc(kind.__doc__ or ""))
+        self.replay = getattr(thing, "replay", None) is True
         self._methods = self._find_methods()
         if not self._methods:
             raise PlaytesterError(

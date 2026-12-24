@@ -55,6 +55,8 @@ def add_command(commands: Commands) -> None:
     )
     add("--effort", metavar="LEVEL", help="how hard the model thinks, if it can choose: low, medium, high")
     add("--seed", type=int, metavar="N", help="the same game again, if the game can do that")
+    add("--replay", action="store_true", default=None, help="play all actions again afterwards, without a "
+        "model, and say whether the game came out the same. For games that promise it")  # fmt: skip
     add("--parallel", type=int, metavar="N", help="how many play at the same time (4)")
     add("--out", metavar="FOLDER", help="where the report goes, instead of .playtester/runs/")
     add("--container", action="store_true", help="run the game in a container")

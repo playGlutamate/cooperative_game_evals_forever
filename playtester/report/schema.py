@@ -155,6 +155,22 @@ REPORT: JsonObject = {
             "question": TEXT,
             "answers": _list(_object({"player": TEXT, "text": TEXT})),
             "mode": {"enum": ["single", "multi", "co-op"]},
+            "replay": {
+                "description": "All actions played again in a fresh game, if the rule asked for it, else "
+                "null. `action` is the first that led to something else, 0 the start",
+                "anyOf": [
+                    {"type": "null"},
+                    _object(
+                        {
+                            "result": {"enum": ["confirmed", "differs", "not checked"]},
+                            "actions": COUNT,
+                            "action": {"type": ["integer", "null"]},
+                            "fields": _list(TEXT),
+                            "why": TEXT,
+                        }
+                    ),
+                ],
+            },
             "scales": _list(TEXT, "The feelings that were asked for"),
             "feelings_when": {
                 "enum": ["during", "after"],

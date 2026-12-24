@@ -76,6 +76,8 @@ class _Words:
     """How many actions lie between two questions about enjoyment and confusion."""
     feelings_when: Literal["during", "after"] | None = None
     """during: asked part-way. after: only once the play is over, so that nothing interrupts it."""
+    replay: bool | None = None
+    """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
     name: str = ""
 
@@ -128,6 +130,11 @@ class Result:
     def status(self) -> str:
         """won, lost, over or playing: the best that a player reached. `failed` without a playtest."""
         return self.report.status if self.report is not None else "failed"
+
+    @property
+    def replay(self) -> str:
+        """`confirmed`, `differs at action 7: state`, `not checked: why`, or empty without that rule."""
+        return self.report.replay if self.report is not None else ""
 
     @property
     def path(self) -> Path | None:
@@ -252,6 +259,7 @@ def _plan(
         "feelings": _tuple(playtest.feelings) or None,
         "feelings_every": playtest.feelings_every,
         "feelings_when": playtest.feelings_when,
+        "replay": playtest.replay,
     }
     root = settings.root if settings is not None else folder.resolve()
     return plan_from(settings.agent if settings is not None else AgentSettings(), root, given)
