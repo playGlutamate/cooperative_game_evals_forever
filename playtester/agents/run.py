@@ -283,7 +283,7 @@ def play(
 
     report = write_report(folder)
     problems = [s.problem for s in seats if s.problem]
-    if len(problems) == len(seats) and not any(s.session.actions for s in seats):
+    if not interrupted and len(problems) == len(seats) and not any(s.session.actions for s in seats):
         say(f"\n{report.headline}\n\nReport: {report.path / 'report.html'}\n")
         raise problems[0]
     return report
@@ -677,4 +677,8 @@ def command(args: argparse.Namespace) -> int:
     report = play_source(plan, settings, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
+    if not report.data["complete"]:
+        return (
+            130  # Ctrl+C, as every shell has it. What was broken off must not look like a finished playtest.
+        )
     return 1 if report.crashed or report.differs else 0

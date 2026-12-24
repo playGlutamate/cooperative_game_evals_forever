@@ -93,7 +93,7 @@ def add_command(commands: Commands) -> None:
         "schedule", help="play many playtests from a plan, several at once",
         description=EXAMPLE,
         epilog="Ends with 0 if all were made, 1 if a game crashed, hung or broke its promise "
-        "of a replay, 2 if one could not be made.",
+        "of a replay, 2 if one could not be made, and 130 after Ctrl+C.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     parser.add_argument("plan", help="the file, such as plan.toml. Paths in it start at its folder")

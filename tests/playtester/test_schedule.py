@@ -294,6 +294,19 @@ def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:
     assert time.monotonic() - began < 8
 
 
+def test_ctrl_c_ends_the_command_with_130(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def interrupt(*args: object, **more: object) -> None:
+        raise KeyboardInterrupt
+
+    plan = tmp_path / "plan.toml"
+    plan.write_text('[[playtest]]\ngame = "playtester.examples.lantern:Lantern"\nagents = ["random"]\n')
+    monkeypatch.setattr("playtester.scheduler.wait", interrupt)
+    monkeypatch.setattr("sys.argv", ["playtester", "schedule", str(plan)])
+    with pytest.raises(SystemExit) as ended:
+        cli.main()
+    assert ended.value.code == 130
+
+
 def test_a_schedule_in_the_background_can_be_stopped() -> None:
     quick, slow = Playtest(Lantern, agents="random", max_actions=2), Playtest(Slow, agents="random", runs=3)
     began = time.monotonic()

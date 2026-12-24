@@ -72,7 +72,7 @@ If the same players have played the game before, the report begins with what has
 any two runs. With one or two players a difference can be chance.
 
 `run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest,
-as when the model used no tool at all.
+as when the model used no tool at all. After Ctrl+C it ends with 130, and the report covers what was played until then.
 
 With `--replay`, or `replay = true` under `[agent]`, the report also says whether the same actions give the same game again. It is off by
 default, and only for games that [promise it](../adapters/plain/README.md#the-rule-replay).
