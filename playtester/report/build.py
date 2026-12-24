@@ -61,6 +61,30 @@ class Report:
         return sum(p["actions"] for p in self.data["players"])
 
     @property
+    def cost(self) -> float | None:
+        """Dollars that were spent, at the API's prices. None if that is not known."""
+        cost: float | None = self.data["cost"]
+        return cost
+
+    @property
+    def feelings(self) -> list[JsonObject]:
+        """What the players said they felt, from 0 to 1, in order. Empty without a model."""
+        return list(self.data["feelings"])
+
+    @property
+    def enjoyment(self) -> float | None:
+        """The mean over the session. With several players, the mean of their means. None if nobody said."""
+        return self._felt("enjoyment")
+
+    @property
+    def confusion(self) -> float | None:
+        return self._felt("confusion")
+
+    def _felt(self, scale: str) -> float | None:
+        value: float | None = self.data["felt"].get(scale)
+        return value
+
+    @property
     def findings(self) -> list[JsonObject]:
         return list(self.data["findings"])
 
@@ -104,6 +128,7 @@ def build(folder: Path) -> JsonObject:
     ]
     for number, finding in enumerate(findings, 1):
         finding["id"] = f"f{number}"
+    scales = list(run.get("feelings") or ())
     talkers = [p["id"] for p in players if p["kind"] in HAVE_OPINIONS]
     data: JsonObject = {
         "schema": SCHEMA,
@@ -119,6 +144,10 @@ def build(folder: Path) -> JsonObject:
         "answers": [
             {"player": p["id"], "text": p["review"]["answer"]} for p in players if p["review"].get("answer")
         ],
+        "mode": run.get("mode", "single"),
+        "scales": scales,
+        "feelings": _feelings(by_player),
+        "felt": {scale: _mean([p["felt"].get(scale) for p in players]) for scale in scales},
         "players": players,
         "with_opinions": len(talkers),
         "findings": findings,
@@ -126,6 +155,32 @@ def build(folder: Path) -> JsonObject:
     }
     data["headline"] = _headline(data)
     return data
+
+
+def _mean(values: Iterable[float | None]) -> float | None:
+    known = [v for v in values if v is not None]
+    return round(sum(known) / len(known), 3) if known else None
+
+
+def _feelings(by_player: dict[str, list[JsonObject]]) -> list[JsonObject]:
+    return [
+        {
+            "player": player,
+            "action": line["step"],
+            "time": line["time"],
+            **line["values"],
+            "note": line["note"],
+        }
+        for player, mine in by_player.items()
+        for line in mine
+        if line["type"] == "feel"
+    ]
+
+
+def _felt(mine: list[JsonObject]) -> JsonObject:
+    """The mean of each scale, over what this player said."""
+    said = [line["values"] for line in mine if line["type"] == "feel"]
+    return {scale: _mean([values.get(scale) for values in said]) for scale in (said[0] if said else ())}
 
 
 def _sum(costs: Iterable[float | None]) -> float | None:
@@ -172,6 +227,8 @@ def _player(player: str, mine: list[JsonObject]) -> JsonObject:
         "input_tokens": spent.get("input_tokens", 0),
         "output_tokens": spent.get("output_tokens", 0),
         "cost": spent.get("cost") if paid else 0.0,
+        "felt": _felt(mine),
+        "feelings_missed": sum(line["type"] in ("feel_missed", "feel_wrong") for line in mine),
         "review": {k: v for k, v in review.items() if k not in ("type", "player", "at", "step")},
     }
 
