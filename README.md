@@ -60,33 +60,29 @@ uv sync
 uv run python -m core.cli gallery    # every game on one page, to watch and to play
 ```
 
-<img src="docs/media/games/teach_a_worm.webp" width="48%" align="right" alt="Two worms in dark soil. The first one stays where it was born, and the trained one crawls to a fruit">
-
-**Or teach a worm to crawl**, in a minute or two on four cores: `uv run python -m core.cli train teach_a_worm`. Left, the first
-worm, whose 109 numbers are dice. Right, after 6, 15 and 57 seconds of training. A real recording, sped up.<br clear="right">
+Teach a worm to crawl in a minute or two:
 
 ```bash
-uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
-uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli new ada/moon_garden      # start your own game, under your GitHub name
+uv run python -m core.cli train teach_a_worm
 ```
 
-Something not working? `uv run python -m core.cli doctor` says what is missing, such as the emulator for Dendrology Battle, and
-how to fix it. On Windows, clone into a short folder such as `C:\src`. Coding agents follow [AGENTS.md](AGENTS.md).
+<img src="docs/media/games/teach_a_worm.webp" width="480" alt="Two worms in dark soil. The first one stays where it was born, and the trained one crawls to a fruit">
+
+*Left, a new worm. Right, the same one after 6, 15 and 57 seconds of training on four cores. A real recording, sped up.*
+
+Something not working? `uv run python -m core.cli doctor` says what is missing, and how to fix it: Dendrology Battle needs an emulator. On Windows, clone into a short folder such as `C:\src`. Coding agents follow [AGENTS.md](AGENTS.md).
 
 ## Join in
 
 **Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you can
-save, or a sheep level that takes more than 341 moves. Search programs hold all four records. You, or your coding agent, need
-one command and one small file: [here is how](docs/records.md).
-
-Or pick another way in, the quickest first:
+save, or a sheep level that takes more than 341 moves. Search programs hold all four records. [One command](docs/records.md) leads
+you, or your coding agent, through it. Or pick another way in:
 
 - **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
-- **Design a level** in a text file, [for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md) or
-  [for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md). A program proves it can be won.
-- **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
-  license of your art.
+- **Make a level.** [Drag planets around for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md#the-quick-way-on-the-page), or
+  [write a text file for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
+- **Put your own game up.** `uv run python -m core.cli new ada/moon_garden` starts one that already works.
+  [Your first task](docs/first-task.md) takes it from there.
 
 You can also [write a bot](docs/first-bot.md) or [fix something small](docs/first-contributions.md).
 [CONTRIBUTING](CONTRIBUTING.md) has the rules. It all began as [a prompt](CONSTITUTION.md).
