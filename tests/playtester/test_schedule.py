@@ -323,7 +323,9 @@ def test_ctrl_c_during_the_turns_of_two_models_leaves_two_reports(
     monkeypatch.setattr("playtester.scheduler.wait", interrupt)
     plan = tmp_path / "plan.toml"
     game = 'game = "playtester.examples.lantern:Lantern"'
-    plan.write_text(f'[[playtest]]\n{game}\nagents = ["openai:small"]\nruns = 3\nmax_cost = 0.3\n')
+    plan.write_text(
+        f'[[playtest]]\n{game}\nagents = ["openai:small"]\nruns = 3\nmax_cost = 0.3\n', encoding="utf-8"
+    )
     monkeypatch.setattr("sys.argv", ["playtester", "schedule", str(plan), "--parallel", "2", "--yes"])
     with FakeModel(brain) as model:
         monkeypatch.setenv("OPENAI_BASE_URL", model.url)
@@ -334,7 +336,9 @@ def test_ctrl_c_during_the_turns_of_two_models_leaves_two_reports(
         answer.set()
     assert ended.value.code == 130
     assert took < 5
-    reports = [json.loads(one.read_text()) for one in tmp_path.glob(".playtester/runs/*/report.json")]
+    reports = [
+        json.loads(one.read_text(encoding="utf-8")) for one in tmp_path.glob(".playtester/runs/*/report.json")
+    ]
     assert len(reports) == 2
     for report in reports:
         assert not report["complete"]
@@ -358,7 +362,9 @@ def test_ctrl_c_ends_the_command_with_130(monkeypatch: pytest.MonkeyPatch, tmp_p
         raise KeyboardInterrupt
 
     plan = tmp_path / "plan.toml"
-    plan.write_text('[[playtest]]\ngame = "playtester.examples.lantern:Lantern"\nagents = ["random"]\n')
+    plan.write_text(
+        '[[playtest]]\ngame = "playtester.examples.lantern:Lantern"\nagents = ["random"]\n', encoding="utf-8"
+    )
     monkeypatch.setattr("playtester.scheduler.wait", interrupt)
     monkeypatch.setattr("sys.argv", ["playtester", "schedule", str(plan)])
     with pytest.raises(SystemExit) as ended:

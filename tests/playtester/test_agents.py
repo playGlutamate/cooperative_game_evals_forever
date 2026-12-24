@@ -536,7 +536,7 @@ def test_a_model_that_stops_talking_is_reminded_then_let_go(monkeypatch, models_
 def test_a_model_that_only_writes_has_made_no_playtest(monkeypatch, tmp_path, capsys) -> None:
     """As small models do on a server without tool calls. In CI this must not look like a good playtest."""
     settings = tmp_path / "playtester.toml"
-    settings.write_text('[game]\npython = "playtester.examples.lantern:Lantern"\n')
+    settings.write_text('[game]\npython = "playtester.examples.lantern:Lantern"\n', encoding="utf-8")
     with FakeModel(lambda body: says('{"name": "move", "arguments": {"direction": "up"}}')) as model:
         serve(monkeypatch, model)
         code = command_line(
@@ -554,11 +554,11 @@ def test_a_model_that_only_writes_has_made_no_playtest(monkeypatch, tmp_path, ca
     assert code == 2
     assert len(model.requests) == 3  # reminded twice, like any other
     printed = capsys.readouterr()
-    for text in (printed.out, printed.err, (tmp_path / "r" / "report.md").read_text()):
+    for text in (printed.out, printed.err, (tmp_path / "r" / "report.md").read_text(encoding="utf-8")):
         assert "used no tool at all" in text
         assert "may not support tool calls" in text
         assert "No crash" not in text
-    data = json.loads((tmp_path / "r" / "report.json").read_text())
+    data = json.loads((tmp_path / "r" / "report.json").read_text(encoding="utf-8"))
     assert data["headline"].startswith("There was no playtest: the model used no tool at all")
     assert data["players"][0]["ended"] == "the model used no tool at all"
     assert "report.html" in printed.out
@@ -599,7 +599,7 @@ def test_ctrl_c_during_a_models_turn_ends_soon_and_keeps_what_was_used(monkeypat
 
     monkeypatch.setattr("playtester.agents.run.time.sleep", interrupted)
     settings = tmp_path / "playtester.toml"
-    settings.write_text('[game]\npython = "playtester.examples.lantern:Lantern"\n')
+    settings.write_text('[game]\npython = "playtester.examples.lantern:Lantern"\n', encoding="utf-8")
     out = tmp_path / "r"
     with FakeModel(brain) as model:
         serve(monkeypatch, model)
@@ -608,8 +608,8 @@ def test_ctrl_c_during_a_models_turn_ends_soon_and_keeps_what_was_used(monkeypat
         )
         answer.set()
     assert code == 130
-    assert "was stopped before its end" in (out / "report.md").read_text()
-    data = json.loads((out / "report.json").read_text())
+    assert "was stopped before its end" in (out / "report.md").read_text(encoding="utf-8")
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
     player = data["players"][0]
     assert not data["complete"]
     assert player["ended"] == "stopped by the person who started it"
