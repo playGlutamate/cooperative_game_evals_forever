@@ -127,10 +127,10 @@ uv run python -m core.cli train deeproot
 
 ![Six lives of one bot in the same world. Before training it falls in the first night. After round 1 it makes tools and starves, after round 5 it has iron, after round 11 it reaches the Rootworld, after round 17 the worm kills it, and after round 25 it kills the worm and the tree blooms](media/deeproot_training.webp)
 
-*Recorded lives from one real training on seed 0, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
+*Recorded lives from one real training on seed 0, with an earlier version of the trainer, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
 bright part of the bar is what you see of it. On 200 worlds that it never trained on, this bot won none after 8 rounds and four minutes, and 157
-after 30 rounds. That is one of the better ones: with other seeds it ended at 157, 137, 122 and only 61. Two more won 226 and 348 of 400 other
-worlds. They go up and down on the way ([what to expect](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
+after 30 rounds. With other seeds that version won only 61, 68 or 71. Today's trainer won 148, 165, 144, 154, 187 and 164 in the six trainings that
+we did with it. They go up and down on the way ([what to expect](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
@@ -146,6 +146,7 @@ These are programs, not models. The rules are in the [game's README](../playtest
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/help_a_stranger/picture.jpg" width="200" alt=""> | [`help_a_stranger`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/help_a_stranger)<br>Write a partner that wins beside players it has never met. | None yet |
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/night_bot/picture.jpg" width="200" alt=""> | [`night_bot`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/night_bot)<br>Repair a small bot until it survives its first night. | None yet |
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/safe_till_dawn/picture.jpg" width="200" alt=""> | [`safe_till_dawn`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/safe_till_dawn)<br>Find the one mistake of a bot that hides from monsters. **A good first task.** | None yet |
+| <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_island/picture.jpg" width="200" alt=""> | [`strange_island`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_island)<br>Write a bot that finds out the rules of every island while it plays. | None yet |
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms/picture.jpg" width="200" alt=""> | [`strange_worms`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms)<br>Write a learner that beats a new worm after a few practice fights. | None yet |
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm/picture.jpg" width="200" alt=""> | [`teach_a_worm`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm)<br>Train a worm that cannot crawl yet. | None yet |
 | <img src="../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells/picture.jpg" width="200" alt=""> | [`twelve_wells`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/twelve_wells)<br>Find water in twelve fields as a team of four. | None yet |

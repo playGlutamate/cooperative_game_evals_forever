@@ -76,6 +76,7 @@ body.idle footer, body.idle #brand { opacity: 0; }
 #tag2 { background: #b8423c; }
 .split .tag { display: block; top: 50%; right: calc(50% + 14px); } .split #tag2 { right: auto; left: calc(50% + 14px); }
 .said { translate: -50% -100%; display: grid; justify-items: center; padding: 6px 13px 5px; border-radius: 12px 12px 12px 3px; border: 2.5px solid #2f8f8f; background: var(--ink); color: #221a35; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.called #card { visibility: hidden; }
 #say2 { border-color: #b8423c; border-radius: 12px 12px 3px; } .said.on { opacity: 1; } .said small { color: #6a5f7d; font-size: 11px; font-weight: 500; }
 .duo #keepers { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: end; }
 .duo #status2 { flex-direction: row-reverse; } .duo #status2 .bag { justify-content: flex-start; } .duo .bag li { width: 32px; height: 32px; }
@@ -129,8 +130,9 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #goal { top: 92px; left: 20px; margin: 0; max-width: 34ch; font-size: 13px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 #goal strong { display: block; color: var(--gold); }
 #say { left: 50%; bottom: 150px; translate: -50%; margin: 0; padding: 6px 14px; border-radius: 6px; background: #0d0b1acc; opacity: 0; transition: opacity .2s; pointer-events: none; }
-#say.on { opacity: 1; }
+#say.on { opacity: 1; } #say.bad { background: #7c2430f2; font-weight: 600; }
 #slow { position: fixed; z-index: 2; top: 16px; left: 50%; translate: -50%; width: min(460px, calc(100vw - 28px)); margin: 0; padding: 10px 14px; border: 1px solid #fff3; border-radius: 8px; background: #0d0b1ae6; font-size: 14px; } #slow button { margin-top: 8px; display: block; }
+@media (min-width: 761px) and (max-width: 1160px) { #slow { left: 316px; translate: none; width: min(460px, calc(100vw - 400px)); } }
 #empty p { max-width: 46ch; }
 #craft, #help, #end { background: #0d0b1ae6; border: 1px solid #fff3; border-radius: 10px; padding: 14px; }
 #craft h2, #help h2, #end h2 { margin: 0 0 10px; font-size: 17px; }
@@ -149,6 +151,11 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #pad .w { grid-area: w; } #pad .a { grid-area: a; } #pad .s { grid-area: s; } #pad .d { grid-area: d; } #pad .x { grid-area: x; } #pad .b { grid-area: b; }
 #pad .x, #pad .b { font-size: 14px; } #pad button { padding: 0; touch-action: none; user-select: none; }
 .touch { display: none; }
+#starting { background: var(--gold); color: #33200b; border-color: var(--gold); }
+#first p { margin: 0 0 10px; line-height: 1.45; } #first .still { color: var(--gold); } #first #about { margin: 0 0 12px; color: #fff7eccc; font-size: 14px; }
+/* Over the thing that the hint names, or at the edge of the picture on its side. */
+#point { position: fixed; z-index: 1; left: -13px; top: -22px; width: 26px; height: 22px; background: var(--gold); clip-path: polygon(0 0, 50% 28%, 100% 0, 50% 100%); filter: drop-shadow(0 1px 2px #000); pointer-events: none; animation: nod 1.1s ease-in-out infinite alternate; } #point.out { top: -11px; }
+@keyframes nod { from { margin-top: -5px; } to { margin-top: 3px; } } @media (prefers-reduced-motion: reduce) { #point { animation: none; } }
 @media (pointer: coarse) { #pad { display: grid; } #craft:not([hidden]) ~ #pad { display: none; } .touch { display: block; } }
 @media (max-height: 480px) { #pad { bottom: 62px; grid-template-rows: 44px 44px; } #help { max-height: calc(100dvh - 12px); padding: 8px 14px; } #help h2 { margin-bottom: 4px; font-size: 15px; } #help dl { margin-bottom: 6px; gap: 2px 14px; font-size: 13px; } }
 @media (max-width: 640px) {
@@ -185,7 +192,7 @@ body.live .said { max-width: 230px; white-space: normal; text-align: center; } b
   #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
 }
 /* What the game says stands clear of the arrows. */
-@media (pointer: coarse) and (max-width: 640px) and (min-height: 481px) { #say { bottom: 330px; } }
+@media (pointer: coarse) and (max-width: 640px) and (min-height: 481px) { #say { bottom: 330px; } body.live #card { bottom: 336px; } }
 .company #tools .wait { display: none; } #tools button[aria-pressed="false"] { border-color: #fff5; color: inherit; } #tools button[aria-pressed="true"] { background: #fff7ec; color: #221a35; }
 /* While you look for a recipe on a small screen, nothing of the bot may lie over it. */
 @media (max-width: 900px), (max-height: 480px) { #craft:not([hidden]) ~ #company { display: none; } }

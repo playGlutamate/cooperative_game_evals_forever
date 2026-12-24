@@ -200,3 +200,6 @@ worm with a search until it crawls.
 
 In [`help_a_stranger`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/help_a_stranger) your bot fights beside players it
 has never met, and has to find out what they need.
+
+In [`strange_island`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_island) every island has recipes of its own, and
+your bot has to find them out while it plays.

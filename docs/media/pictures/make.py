@@ -551,11 +551,22 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
+def strange_island(folder: Path) -> Image.Image:
+    """The solution's first try at an ingot on open island 4, in the page with the notebook."""
+    task = ROOT / "derived_tasks" / "strange_island"
+    html = module(task / "watch", "page").life(4, task / "task" / "solution" / "bot")
+    script = """document.getElementById("opening").hidden = true;
+      const { timeline, film } = deeproot, note = TOLD.notes.find((n) => n.craft === "ingot").step;
+      deeproot.seek(timeline.second(note)); notebook.show(note); deeproot.draw(1);
+      document.getElementById("found-out").style.cssText = "opacity: 1; transition: none";"""
+    return Image.open(shoot(html, folder / "island.png", "still&motion", script, (1120, 700)))
+
+
 TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, safe_till_dawn, help_a_stranger,
          teach_a_worm, where_was_this, what_went_wrong, draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
          extract_first_frame, extract_sprites, extract_audio,
-         through_the_wood, best_line, two_walkers, halfway_bot, build_the_walker]  # fmt: skip
+         through_the_wood, best_line, two_walkers, halfway_bot, build_the_walker, strange_island]  # fmt: skip
 
 
 def deeproot(folder: Path) -> Image.Image:

@@ -36,7 +36,7 @@ class Company {
     this.hearts = make("span", { className: "vitals health" }); this.doing = make("p", { id: "doing", role: "status" }); this.place = make("small");
     this.talk = make("div", { id: "talk", ariaLabel: "Say to the bot" }); this.talk.setAttribute("role", "group");
     this.chips = Object.fromEntries([...new Set(Object.values(TALK).flat())].map((word) => [word, chip(ORDERS[word]?.[0] ?? { yours: "You hold, I strike", mine: "I hold, you strike", now: "Hold it now!" }[word], () => this.tell(word), ORDERS[word] ? `Key ${ORDERS[word][1].toUpperCase()}` : "")]));
-    this.pass = chip("Let time pass", () => this.passing(!live.passing), "Wait until you do something, so that the bot can work");
+    this.pass = chip("Let time pass", () => this.passing(!live.passing), "Until something happens, or the bot says something");
     this.hold = make("button", { type: "button", id: "hold", textContent: "Hold the root", title: "Key G. Keep it pressed" });
     this.hold.addEventListener("pointerdown", (e) => { e.preventDefault(); live.keys.add("g"); live.tapped.add("g"); });
     for (const kind of ["pointerup", "pointerleave", "pointercancel"]) this.hold.addEventListener(kind, () => live.keys.delete("g"));
@@ -79,7 +79,7 @@ class Company {
   // What was said in a new frame, and whether time should stop passing.
   hear(frame, before) {
     frame.players.forEach((p, who) => { if (p.said) this.words[who] = { text: p.said, until: performance.now() + (who ? 5200 : 2200) }; });
-    if (this.live.passing && (frame.players[0].health < before.health || frame.events?.some((e) => ["milestone", "boss", "death"].includes(e.kind)))) this.passing(false);
+    if (this.live.passing && (frame.players[0].health < before.health || frame.events?.some((e) => ["dusk", "dawn", "milestone", "boss", "death"].includes(e.kind)) || Boolean(frame.players[1].said))) this.passing(false);
   }
 
   draw() {
@@ -88,6 +88,8 @@ class Company {
     const f = live.timeline.frame(live.second), you = film.playerAt(f), bot = film.partner.playerAt(f);
     this.icons.forEach((icon, i) => { icon.className = bot.health >= i * 2 + 2 ? "full" : bot.health > i * 2 ? "half" : ""; });
     this.place.textContent = this.where(you.pos, bot.pos);
+    // Its call before the night is worth more than the title of a milestone.
+    document.body.classList.toggle("called", ["dig", "wait"].includes(live.news.partner?.shelter.phase) && performance.now() < (this.words[1]?.until ?? 0));
     [you, bot].forEach((p, who) => this.bubble($(who ? "say2" : "say1"), this.words[who], p.pos));
   }
 
@@ -110,6 +112,12 @@ class Company {
     const half = e.offsetWidth / 2 + 10;
     // Out of sight: at the top, clear of the name and the goal.
     if (x < box.left || x > box.right || y < box.top || y > box.bottom) { x = box.left + box.width / 2; y = 0; }
+    // What stands at the edge stays readable: beside it if there is room, or else below.
+    for (const edge of [$("goal"), this.box]) {
+      const { right, top, bottom } = edge.getBoundingClientRect(), left = clamp(x, box.left + half, Math.max(box.left + half, box.right - half)) - half, foot = clamp(y, box.top + e.offsetHeight + 12, box.bottom - 90);
+      if (left > right || foot < top || foot - e.offsetHeight > bottom) continue;
+      if (right + 2 * half <= box.right) x = right + half; else y = bottom + e.offsetHeight + 12;
+    }
     e.style.left = `${clamp(x, box.left + half, Math.max(box.left + half, box.right - half))}px`;
     e.style.top = `${clamp(y, box.top + e.offsetHeight + 12, box.bottom - 90)}px`;
   }
