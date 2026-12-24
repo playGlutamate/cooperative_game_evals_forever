@@ -371,6 +371,23 @@ def test_a_game_started_by_hand(tmp_path) -> None:
     thread.join()
 
 
+def test_an_object_can_offer_an_action_later() -> None:
+    class Shop:
+        actions = ({"name": "enter"},)
+        did = ""
+
+        def act(self, name, arguments):
+            self.did = name
+
+        def observe(self):
+            return {"text": self.did, "actions": [{"name": "buy"}] if self.did == "enter" else ["enter"]}
+
+    with playtester.open_game(Shop) as game:
+        game.act("enter")
+        assert game.act("buy").text == "buy"
+        assert not game.act("buy").ok
+
+
 def test_the_settings_can_name_the_game_and_say_what_it_is_about(open_program) -> None:
     info = open_program(SERVE_LANTERN, 'name = "Deep Cave"\n').info
     assert info.name == "Deep Cave" and info.about.startswith("You are in a dark cave")

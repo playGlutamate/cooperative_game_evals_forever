@@ -20,10 +20,12 @@ __init__.py of the same folder, as functions that change nothing. Each is option
 They use the standard library only:
 
     def changes(root: Path) -> list[Change]                         # files of the game as they should be
+    def copies(root: Path) -> list[tuple[str, str]]                 # more [[copy]], where the place differs
     def find(folder: Path) -> Path | None                           # the game in just this folder
     def name(root: Path) -> str | None                              # what the project calls itself
     def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
+    def environment(settings: Settings) -> dict[str, str]   # added to a [game] command
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
 """
 
@@ -105,7 +107,8 @@ class Engine:
 
     def copies(self, root: Path) -> Iterator[tuple[Path, Path]]:
         """Each file of the adapter, and where it goes. Leaves out a file that is the person's own by now."""
-        for one in self.copy:
+        more = self.function("copies")
+        for one in (*self.copy, *(Copy(*pair) for pair in (more(root) if more is not None else ()))):
             start, target = self.folder / one.source, root / one.target
             if start.is_file():
                 files = [(start, target)]

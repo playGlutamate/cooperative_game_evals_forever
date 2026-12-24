@@ -1,5 +1,8 @@
 """The box, the workspace and the grader, both in a container and directly on this machine."""
 
+import contextlib
+import http.client
+import json
 import os
 import signal
 import socket
@@ -7,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import uuid
 from contextlib import closing
 from pathlib import Path
@@ -296,9 +300,16 @@ def test_more_files_can_be_shown(game, isolation, tmp_path) -> None:
     tool.write_text('#!/bin/sh\necho "the tool runs in $PWD with $1"\n')
     tool.chmod(0o755)
     command = [str(tool), str(game / "probe.py")]
-    with open_box(command, folder=game, isolation=isolation, image="base", mounts=[tool]) as box:
+    with open_box(command, folder=game, isolation=isolation, image="base") as box:
         assert box.wait(30) == 0
         assert "the tool runs in /game with /game/probe.py" in printed(box, "runs")
+    # The same through a variable, and with a folder that is not a program.
+    (tool.parent / "data.txt").write_text("some data")
+    command = ["sh", "-c", '"$TOOL" you; cat "$1/data.txt"', "sh", str(tool.parent)]
+    more = {"env": {"TOOL": str(tool)}, "mounts": [tool.parent]}
+    with open_box(command, folder=game, isolation=isolation, image="base", **more) as box:
+        assert box.wait(30) == 0
+        assert "with you" in printed(box, "some data")
 
 
 @in_containers
@@ -344,6 +355,7 @@ def test_no_link_or_pipe_comes_out_of_a_workspace(game, isolation, tmp_path) -> 
         space.bash("ln -s /etc folder")
         assert space.copy_out("out", tmp_path / "out")
         assert not space.copy_out("folder", tmp_path / "folder")
+        assert not space.copy_out("out/link", tmp_path / "link")
     assert [p.name for p in (tmp_path / "out").rglob("*")] == ["deep", "a"]
 
 
@@ -384,3 +396,21 @@ def test_nothing_is_left_behind(isolation) -> None:
     while subprocess.run(listing, capture_output=True, text=True).stdout.strip():
         assert time.monotonic() < end
         time.sleep(0.5)
+
+
+@in_containers
+def test_the_browser_image_draws_a_page_of_the_game(game, isolation) -> None:
+    (game / "index.html").write_text(
+        "<title>no</title><canvas id=c></canvas><script>"
+        "const g = c.getContext('webgl'); document.title = g.getParameter(g.VERSION)</script>"
+    )
+    command = ["chromium", "--remote-debugging-port=9222", "file:///game/index.html"]
+    with open_box(command, folder=game, isolation=isolation, image="browser") as box:
+        address = f"http://127.0.0.1:{box.port(9222)}/json"
+        title, end = "", time.monotonic() + 40
+        while "WebGL" not in title:
+            assert time.monotonic() < end, f"{title!r}; {box.log()}"
+            time.sleep(0.2)
+            with contextlib.suppress(OSError, IndexError, http.client.HTTPException):
+                title = json.load(urllib.request.urlopen(address, timeout=5))[0]["title"]
+        assert "WebGL 1.0" in title
