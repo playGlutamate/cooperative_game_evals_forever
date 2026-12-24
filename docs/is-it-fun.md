@@ -74,6 +74,12 @@ and 14 actions. The judge and the feedback agent (Claude Opus 5.6) took 69 secon
 changes and had the game played again: the second player also fell, but no longer called it a riddle. The new red rim was one, since
 nothing explained it. With one player before and one after, both can be chance.
 
+A long playtest of the same game, to win three rounds, ran for 10 minutes and 120 actions and then reached the limit of money that we had
+set: 75 cents for the player. Each action costs more than the one before, because the player reads everything again. We have not yet
+seen one go on for the whole 30 minutes.
+
+A whole circle on a larger game, with twelve playtests and their numbers: [Is Deeproot fun?](fun-runs-deeproot.md)
+
 ## What it is not
 
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one
