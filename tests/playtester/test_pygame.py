@@ -161,7 +161,7 @@ def test_nothing_happens_when_nobody_tests(tmp_path) -> None:
 
     code = "import sys, sitecustomize, pygame; "
     code += "print('playtester_pygame' in sys.modules, pygame.time.Clock.__module__)"
-    start = STARFALL.parents[1] / "adapters" / "pygame" / "start"
+    start = STARFALL.parents[1] / "adapters" / "python" / "start"
     done = subprocess.run(
         [sys.executable, "-c", code],
         env={"PYTHONPATH": str(start)},
