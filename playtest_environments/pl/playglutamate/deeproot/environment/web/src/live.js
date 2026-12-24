@@ -41,6 +41,7 @@ class LiveTimeline {
   behind(now) { return this.at.at(-1) + PACE_LIVE - now; }
 }
 
+const CLEAR = 2.2; // blocks around the keeper in which no leaf hides anything
 const SECTION = { kind: "section" }; // lit as the films light a cut
 
 class Live extends Player {
@@ -247,6 +248,14 @@ class Live extends Player {
     this.once = ["place", { block, at: hit.free }];
   }
 
+  // Leaves that the picture leaves out, so that a press goes to what is seen behind them.
+  #clearedLeaf(q, eye) {
+    if (!this.world.looks[this.world.get(...q.map(Math.floor))]?.leafy) return false;
+    if (len3(sub3(q, eye)) < 3) return true;
+    const d = sub3(add3(this.film.playerAt(this.timeline.frame(this.second)).pos, [0, 1, 0]), eye), v = sub3(q, eye), t = (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / len3(d) ** 2;
+    return t < 1.05 && len3(sub3(q, add3(eye, d, t))) < CLEAR * mix(0.35, 1, clamp(t));
+  }
+
   // What the mouse is on: a creature, or a block and the free cell in front of it.
   #pick(e) {
     const lens = this.renderer.lens;
@@ -260,6 +269,7 @@ class Live extends Player {
       const mob = mobs.find((m) => Math.abs(q[0] - m.pos[0]) < 0.5 && Math.abs(q[2] - m.pos[2]) < 0.5 && q[1] > m.pos[1] && q[1] < m.pos[1] + (m.kind === "husk" ? 2 : 1));
       if (mob) return { mob: mob.id };
       const [x, y, z] = cell;
+      if (this.#clearedLeaf(q, lens.eye)) continue;
       if (x < 0 || z < 0 || y < 0 || x >= world.X || z >= world.Z || y >= world.Y) continue;
       const shape = world.shape[world.shown[world.at(x, y, z)]];
       if (shape === "none" || shape === "water") { free = cell; continue; }
@@ -450,8 +460,7 @@ class Live extends Player {
     if (far) player = { ...player, pos: add3(heart, [0, 5, 0]) };
     const view = super.manualView(player);
     if (far) return { ...view, eye: add3(view.target, sub3(view.eye, view.target), 34 / len3(sub3(view.eye, view.target))), shot: "bloom", free: true };
-    // Come closer rather than look through leaves, unless they are so near that the keeper would fill the picture.
-    if (!this.isCut) return { ...view, shot: this.manual, throughLeaves: this.world.reach(view.target, view.eye) < 3 };
+    if (!this.isCut) return { ...view, shot: this.manual, throughLeaves: true, clear: CLEAR };
     // Cut on the side that the camera looks from, right in front of the keeper. The other way only once the camera has
     // clearly turned, and seen nearly from the front, or the walls of a shaft would hide who stands in it.
     const { turn, tilt, far: back } = this.manual, sin = Math.sin(turn), cos = Math.cos(turn);
@@ -459,7 +468,7 @@ class Live extends Player {
     const { across } = this, axis = across ? 0 : 2, side = Math.sign(across ? sin : cos) || 1, front = across ? (side * Math.PI) / 2 : side > 0 ? 0 : Math.PI;
     const aside = Math.atan2(Math.sin(turn - front), Math.cos(turn - front)) * 0.35, a = front + aside;
     const eye = add3(view.target, [Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)], back);
-    return { ...view, eye, shot: SECTION, free: true, slice: { axis, side, at: Math.floor(player.pos[axis]) } };
+    return { ...view, eye, shot: SECTION, free: true, clear: CLEAR, slice: { axis, side, at: Math.floor(player.pos[axis]) } };
   }
 
   hud(f, player, day) {

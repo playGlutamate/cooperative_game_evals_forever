@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -65,12 +66,16 @@ def play():
     server = live.make_server(0, seed=7)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def run(body, options=KEYS, has=None, steps=0, nearly_dead=False):
+    def run(body, options=KEYS, has=None, steps=0, nearly_dead=False, place=None):
         session = server.session
         for _ in range(steps):
             session.step("wait", {})
         while nearly_dead and session.game.players[0].health > 4:
             session.step("wait", {})
+        if place:
+            keeper = session.game.players[0]
+            keeper.x, keeper.y, keeper.z = place
+            session.recorder = live.Recorder(session.game)
         if has:
             cut_a_log(session)
             session.game.players[0].inventory = dict(has)
@@ -235,3 +240,32 @@ def test_a_hole_opens_the_island_by_itself_and_a_pit_does_not(play):
         """
     )
     assert told == [False, True, True, False, True, False]
+
+
+def test_leaves_make_room_for_the_keeper(play, tmp_path):
+    """Under a tree, a phone shows the keeper, and a press goes through the leaves that are left out."""
+    picture = tmp_path / "tree.png"
+    told, _ = play(
+        f"""
+        await page.tap("#help >> text=Start");
+        await page.evaluate(() => {{ deeproot.manual.turn = -Math.PI / 2; }});
+        await page.waitForTimeout(1500);
+        const {{ pos }} = (await last()).player;
+        told.push(await page.evaluate((to) => {{
+          const {{ eye }} = deeproot.renderer.lens, {{ world }} = deeproot;
+          const leaf = (q) => world.looks[world.get(...q)]?.leafy;
+          let leaves = 0;
+          for (let s = 0; s < 1; s += 0.02) leaves += leaf(mix3(eye, to, s).map(Math.floor)) ? 1 : 0;
+          return leaves; }}, [pos[0], pos[1] + 0.8, pos[2]]));
+        told.push(...await page.evaluate(([x, y, z]) => {{
+          const spot = deeproot.onScreen([x, y + 0.8, z]); return [spot.x, spot.y]; }}, pos));
+        await page.screenshot({{ path: {json.dumps(str(picture))} }});
+        """,
+        options=TOUCH,
+        place=(62, 29, 33),
+    )
+    leaves, x, y = told
+    assert leaves > 3, "this place no longer has leaves between the camera and the keeper"
+    with Image.open(picture) as image:
+        red, green, blue = image.convert("RGB").resize((390, 844)).getpixel((round(x), round(y)))
+    assert blue > red + 20 and blue > green * 0.8, "the keeper's blue coat is seen, and not a leaf"
