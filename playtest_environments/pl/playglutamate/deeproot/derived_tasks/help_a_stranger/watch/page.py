@@ -60,5 +60,5 @@ def page_of(folder: Path, note: str) -> str:
         beside=[row for row in beside if row["fights"]],
         habit=[name.replace("_", " "), about[name]],
         # The seed decides which of the two is the stranger, as the grader does it.
-        parts=two_parts(film, run["seed"] % 2, ("stranger", "partner"), CLAIMS),
+        parts=two_parts(film, run["seed"] % 2, ("the stranger", "the partner"), CLAIMS),
     )

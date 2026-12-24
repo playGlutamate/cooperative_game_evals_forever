@@ -236,7 +236,7 @@ def test_the_page_of_an_attempt_shows_the_best_fight(loaded, play, tmp_path):
     assert "slow striker" in html and "An attempt" in html
     told = json.loads(re.search(r'id="attempt">(.*?)</script>', html, re.S)[1])
     assert told["parts"]["seats"][0] == played[best].seat and told["parts"]["won"]
-    assert told["parts"]["steps"] == len(played[best].actions)
+    assert told["parts"]["end"] == len(played[best].actions)
     assert told["parts"]["turns"][0]["fits"], "the solution finds its part"
     assert sum(len(row["fights"]) for row in told["beside"]) == 4
     assert [f["shown"] for row in told["beside"] for f in row["fights"]].count(True) == 1
