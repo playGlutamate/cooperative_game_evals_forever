@@ -18,7 +18,7 @@ from typing import Any
 
 from ..controls import BUTTONS
 from .body import Body, CannotStart, Ended, Pad
-from .devtools import Browser, BrowserGone, DevtoolsError, find_browser
+from .devtools import Browser, BrowserGone, DevtoolsError, browsers
 from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
@@ -32,6 +32,10 @@ _HANGS = f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endle
 _REPEAT_AFTER, _REPEAT_EVERY = 0.5, 0.05  # seconds, as a keyboard does when a key is held
 _CONTROLS = 'window[Symbol.for("playtester")]'
 _VOICE = 'window[Symbol.for("playtester.page")]'
+_SANDBOX = (
+    "This browser may not build its sandbox here. Ubuntu 24.04 and later allow that only to browsers from a "
+    "package that asks for it. Install Google Chrome from google.com/chrome, or use --container"
+)
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 8, "right_alt": 1, "right_ctrl": 2, "right_shift": 8}
 _BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
 _MOST_PROBLEMS = 50
@@ -98,13 +102,7 @@ class Page(Body):
         url = self._address()
         self._start_server(url)
         if self._browser is None:
-            path = find_browser()
-            if path is None:
-                raise CannotStart(
-                    "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into "
-                    "PLAYTESTER_BROWSER."
-                )
-            self._browser = Browser(path, self._on_event, websocket=self._websocket)
+            self._browser = self._open_browser()
             self._ask_browser("Target.setDiscoverTargets", {"discover": True})
         elif self._context:
             self._ask_browser("Target.disposeBrowserContext", {"browserContextId": self._context})
@@ -135,6 +133,23 @@ class Page(Body):
             self._check()
         self._wait_for_picture()
         self._passed = time.monotonic() - began
+
+    def _open_browser(self) -> Browser:
+        """The first browser on this machine that starts."""
+        failures = []
+        for path in browsers():
+            try:
+                return Browser(path, self._on_event, websocket=self._websocket)
+            except BrowserGone as error:
+                failures.append(f"{path}: {error}")
+                if "no usable sandbox" in str(error).lower():
+                    failures.append(_SANDBOX)
+        if failures:
+            raise CannotStart("No browser on this machine would start.\n" + "\n".join(failures))
+        raise CannotStart(
+            "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into "
+            "PLAYTESTER_BROWSER."
+        )
 
     def _begin_anew(self) -> None:
         with self._lock:
@@ -357,10 +372,8 @@ class Page(Body):
             length = min(end + 1e-6 - self._passed, 6 * self._step * _FRAME)
             if self._held:
                 # A held key repeats itself, and some games rely on it.
-                until = min(self._held.values()) - self._passed
-                if until <= 1e-6:
+                while (until := min(self._held.values()) - self._passed) <= 1e-6:
                     self._repeat()
-                    until = _REPEAT_EVERY
                 length = min(length, until)
             pictures = max(1, round(length / _FRAME / self._step))
             if self._stops:
@@ -399,7 +412,7 @@ class Page(Body):
         name = list(self._held)[-1]  # only the last key that was pressed repeats
         for other in list(self._held)[:-1]:
             self._held[other] = float("inf")
-        self._held[name] = self._passed + _REPEAT_EVERY
+        self._held[name] += _REPEAT_EVERY  # from when it was due, so that a slow machine sends as many
         self._dispatch_key(name, "keyDown", repeat=True)
 
     # ---- eyes ----

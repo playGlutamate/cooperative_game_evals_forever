@@ -23,7 +23,7 @@ draw();
 const leaf = { name: "leaf" }; leaf.self = leaf;
 const shopping = [{ name: "buy", arguments: { type: "object", required: ["count"],
   properties: { count: { type: "integer", minimum: 1 } } }, do({ count }) {
-    if (count > coins) throw new playtester.Refused("You cannot pay for that.");
+    if (count > coins) throw playtester.refuse("You cannot pay for that.");
     coins -= count;
 } }];
 const playing = [
@@ -94,7 +94,7 @@ def test_the_usual_controls_stay_unless_the_page_says_no(open_page) -> None:
     assert game.info.name == "Frog" and {"press", "click", "hop"} <= set(names)
     seen = game.act("press", {"keys": ["space"]})
     assert seen.text.startswith("Hops 1") and "secret" not in (seen.state or {})
-    assert "circular" in seen.problems[0]
+    assert "playtester: state cannot be shown" in seen.problems[0]
 
 
 def test_an_adapter_without_a_mistake(open_page, tmp_path) -> None:
