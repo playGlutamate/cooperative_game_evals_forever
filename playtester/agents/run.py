@@ -35,6 +35,7 @@ from playtester.agents.session import (
     FEELINGS_EVERY,
     FEELINGS_WHEN,
     FINISH_TOOL,
+    STOPPED,
     Limits,
     Session,
 )
@@ -216,16 +217,18 @@ def _paid(players: Sequence[Player]) -> list[Player]:
 def play(
     plan: Plan, open_game: Callable[[], Game], *, say: Say = print, agree: Agree | None = None,
     open_seats: OpenSeats | None = None,
-    replays: Replays | None = None,
+    replays: Replays | None = None, stopping: threading.Event | None = None,
 ) -> Report:  # fmt: skip
     """Plays and reports. `agree` is asked before money is spent; without it, nothing is asked.
 
     Every player gets a game of its own. With `open_seats`, all of them share one: it gets the number of
     players, and returns a `Game` for each seat, which shows and does what that seat can.
     With the rule `replay`, `replays` has opened these games: see `play_source`, which does that.
+    Whoever sets `stopping` ends it from another thread as Ctrl+C does, and may close the games after that.
     Raises PlaytesterError only if there was no playtest at all.
     """
     plan.check()
+    stopping = stopping or threading.Event()
     seed = plan.seed if plan.seed is not None else int.from_bytes(os.urandom(3), "big")
     people, players = _people(plan, seed)
     shared = list(open_seats(len(people))) if open_seats else []
@@ -266,25 +269,33 @@ def play(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
+            stopping=stopping,
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
-    interrupted = _all_play(seats, len(seats) if shared else min(plan.parallel, len(seats)), say)
+    interrupted = _all_play(seats, len(seats) if shared else min(plan.parallel, len(seats)), say, stopping)
     if replays is not None and not interrupted:
         # before a crash is tried again, which is no part of the play
-        play_again(replays, recorder, say)
+        play_again(replays, recorder, say, stopping)
     if not interrupted and not shared:
         # What several players did together cannot be repeated by one of them.
-        confirm([s.session for s in seats], opener.open, seed if can_seed else None, recorder, folder, say)
+        confirm([s.session for s in seats], opener.open, seed if can_seed else None, recorder, folder, say,
+                stopping)  # fmt: skip
+    interrupted = interrupted or stopping.is_set()
     recorder.write("done", interrupted=interrupted)
 
     from playtester.report.write import write_report
 
     report = write_report(folder)
     problems = [s.problem for s in seats if s.problem]
-    if len(problems) == len(seats) and not any(s.session.actions for s in seats):
+    if not interrupted and len(problems) == len(seats) and not any(s.session.actions for s in seats):
+        say(f"\n{report.headline}\n\nReport: {report.path / 'report.html'}\n")
         raise problems[0]
     return report
+
+
+def _actions(number: int) -> str:
+    return f"{number} action{'s' * (number != 1)}"
 
 
 def _always(game: Game) -> Callable[[], Game]:
@@ -372,7 +383,7 @@ def _offer(plan: Plan, players: Sequence[Player], first: Session) -> tuple[str, 
     names = ", ".join(dict.fromkeys(p.name for p in paid))
     who = f"{names} plays" if len(paid) == 1 else f"{len(paid)} players ({names}) play"
     each = "" if len(paid) == 1 else " each"
-    lines = [f"{who} at most {plan.max_actions} actions and {plan.max_minutes:g} minutes{each}."]
+    lines = [f"{who} at most {_actions(plan.max_actions)} and {plan.max_minutes:g} minutes{each}."]
     if expected is not None:
         low, high = money(min(expected.low, plan.max_cost)), money(min(expected.high, plan.max_cost))
         lines.append(f"Estimated cost: {low} to {high}." if low != high else f"Estimated cost: about {high}.")
@@ -384,7 +395,7 @@ def _offer(plan: Plan, players: Sequence[Player], first: Session) -> tuple[str, 
     return " ".join(lines), expected
 
 
-def _all_play(seats: list[Seated], parallel: int, say: Say) -> bool:
+def _all_play(seats: list[Seated], parallel: int, say: Say, stopping: threading.Event) -> bool:
     """True if the person stopped it. What was seen until then is still reported."""
     room = threading.Semaphore(parallel)
     threads = [threading.Thread(target=_one_plays, args=(s, room, say), daemon=True) for s in seats]
@@ -392,13 +403,16 @@ def _all_play(seats: list[Seated], parallel: int, say: Say) -> bool:
         for thread in threads:
             thread.start()
         while any(t.is_alive() for t in threads):
+            if stopping.is_set():
+                raise KeyboardInterrupt
             time.sleep(0.05)
     except KeyboardInterrupt:
         say("Stopping. The report covers what was played so far.")
+        stopping.set()
         for s in seats:
-            s.session.end("stopped by the person who started it")
+            s.session.close()  # First, since `end` waits for an action that is still going on.
         for s in seats:
-            s.session.close()
+            s.session.end(STOPPED)
         for thread in threads:
             thread.join(5)
         return True
@@ -408,7 +422,9 @@ def _all_play(seats: list[Seated], parallel: int, say: Say) -> bool:
 def _one_plays(seated: Seated, room: threading.Semaphore, say: Say) -> None:
     session, name = seated.session, seated.id
     with room:
-        if session.over:
+        if session.stopping.is_set():
+            session.end(STOPPED)
+            write_end(session)
             return
         session.on_step = lambda line: say(f"{name}  {line}")
         try:
@@ -416,25 +432,36 @@ def _one_plays(seated: Seated, room: threading.Semaphore, say: Say) -> None:
             session.recorder.write("told", name, text=session.prompt)
             seated.player.play(session)
         except PlayerError as error:
+            if session.stopping.is_set():
+                session.end(STOPPED)
+                return
             seated.problem = error
             session.end(f"the player could not go on: {error.message}")
         except GameError as error:
+            if session.stopping.is_set():
+                session.end(STOPPED)
+                return
             seated.problem = PlayerError(f"the game did not start: {error.message}", error.fix)
             session.recorder.write("no_start", name, message=error.message, log=error.log)
             session.end("the game did not start")
         except Exception as error:  # noqa: BLE001 - one player's bad luck must not end the others' session
+            if session.stopping.is_set():
+                session.end(STOPPED)
+                return
             seated.problem = PlayerError(f"{type(error).__name__}: {error}")
             session.end(f"the tool failed: {type(error).__name__}: {error}")
         finally:
             session.end("finished")
             session.close()
             write_end(session, seated.problem)
-            say(f"{name}  {session.over}, after {session.actions} actions")
+            say(f"{name}  {session.over}, after {_actions(session.actions)}")
 
 
-def play_again(replays: Replays, recorder: Recorder, say: Say) -> None:
+def play_again(replays: Replays, recorder: Recorder, say: Say, stopping: threading.Event) -> None:
     say("Playing the same actions again, without a model...")
     found = replays.check()
+    if stopping.is_set():
+        return  # The games were closed under it, which says nothing about them.
     recorder.write("replay", **found.to_json())
     say(f"Replay: {found}")
 
@@ -446,6 +473,7 @@ def confirm(
     recorder: Recorder,
     folder: Path,
     say: Say,
+    stopping: threading.Event,
 ) -> None:
     """Tries the crashes again, each kind of crash once."""
     seen: set[tuple[str, str, str]] = set()
@@ -460,6 +488,8 @@ def confirm(
             number += 1
             say(f"Trying the {failure.kind} of {session.player} again, without a model...")
             found = Confirmer(open_game, seed).check(failure)
+            if stopping.is_set():
+                return
             path = folder / "bugs" / f"{number}.txt"
             path.parent.mkdir(exist_ok=True)
             path.write_text(write_moves(found.steps), encoding="utf-8")
@@ -514,12 +544,14 @@ def play_source(
     say: Say = print,
     agree: Agree | None = None,
     watch: Watch = lambda games: None,
+    stopping: threading.Event | None = None,
 ) -> Report:
     """`play` for whatever `open_game` takes, in the mode of the plan."""
     if plan.mode == "single":
         opener = open_with(source, watch)
         replays = Replays(opener) if plan.replay else None
-        return play(plan, replays.open if replays else opener, say=say, agree=agree, replays=replays)
+        return play(plan, replays.open if replays else opener, say=say, agree=agree, replays=replays,
+                    stopping=stopping)  # fmt: skip
     from playtester.games import open_game
     from playtester.settings import Settings
     from playtester.together import open_seats
@@ -552,7 +584,8 @@ def play_source(
     watch(seats)
     if count == 1:
         plan = dataclasses.replace(plan, agents=agents * len(seats))
-    return play(plan, lambda: seats[0], say=say, agree=agree, open_seats=lambda _: seats, replays=replays)
+    return play(plan, lambda: seats[0], say=say, agree=agree, open_seats=lambda _: seats, replays=replays,
+                stopping=stopping)  # fmt: skip
 
 
 def check_ready(settings: Settings) -> None:
@@ -671,4 +704,8 @@ def command(args: argparse.Namespace) -> int:
     report = play_source(plan, settings, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
+    if not report.data["complete"]:
+        return (
+            130  # Ctrl+C, as every shell has it. What was broken off must not look like a finished playtest.
+        )
     return 1 if report.crashed or report.differs else 0
