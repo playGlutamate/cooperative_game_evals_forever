@@ -62,3 +62,38 @@ def test_one_file_comes_out_under_the_name_that_we_give(workspace, tmp_path):
 def test_what_cannot_be_collected_counts_as_missing(workspace, tmp_path, path):
     assert not workspace.copy_out(path, tmp_path / "x")
     assert not (tmp_path / "x").exists()
+
+
+# Each name says what main's first version of this code, which posted every attempt until then, made of it.
+EDGES = r"""
+umask 022; most=268435456; mkdir /tmp/edges && cd /tmp/edges
+truncate -s $most taken-file; truncate -s $((most + 1)) refused-file
+for name in taken refused; do mkdir $name-folder $name-folder/in; done
+room=$((most - $(du -sb taken-folder | cut -f1)))
+truncate -s $room taken-folder/in/file; truncate -s $((room + 1)) refused-folder/in/file
+mkdir taken-second-names; truncate -s 200M taken-second-names/a; ln taken-second-names/a taken-second-names/b
+chain() { mkdir $1; (cd $1; for i in $(seq $2); do mkdir d; cd d; done; eval "$3"); }
+chain taken-63-deep 63; chain refused-64-deep 64; chain refused-link-64-deep 63 'ln -s x link'
+mkdir taken-crowd; cd taken-crowd; seq 20001 | xargs touch
+"""
+
+
+@pytest.fixture(scope="module")
+def edges(workspace):
+    assert workspace.bash(EDGES) == (0, "")
+    return workspace
+
+
+@needs_docker
+@pytest.mark.parametrize(
+    "name",
+    ["taken-file", "refused-file", "taken-folder", "refused-folder", "taken-second-names", "taken-63-deep",
+     "refused-64-deep", "refused-link-64-deep", "taken-crowd"],
+)  # fmt: skip
+def test_the_limits_are_where_they_always_were(edges, tmp_path, name):
+    """An attempt that hands in something large must not depend on when it was made."""
+    target = tmp_path / "x"
+    assert edges.copy_out(f"/tmp/edges/{name}", target) == name.startswith("taken")
+    assert target.exists() == name.startswith("taken")
+    if name == "taken-crowd":
+        assert sum(1 for _ in target.iterdir()) == 20_001

@@ -154,10 +154,13 @@ def test_a_stream_through_a_link_writes_into_no_other_folder(tmp_path):
     assert not (tmp_path / "b").exists()
 
 
-def test_second_names_of_a_file_count_in_full(tmp_path):
+def test_second_names_of_a_file_take_no_room_but_are_counted(tmp_path):
     many = [(f"x/{n}", HARD, "x/first", 0o644) for n in range(50)]
+    members = [("x/first", FILE, b"0" * 900, 0o644), *many]
+    assert unpack(tar(*members), tmp_path / "got", most_bytes=1000)
+    assert {p.stat().st_ino for p in (tmp_path / "got").iterdir()} == {(tmp_path / "got/first").stat().st_ino}
     with pytest.raises(TooMuchError):
-        unpack(tar(("x/first", FILE, b"0" * 100, 0o644), *many), tmp_path / "got", most_bytes=1000)
+        unpack(tar(*members), tmp_path / "again", most_bytes=1000, most_files=50)
 
 
 @pytest.mark.parametrize("ending", ["sys.exit(1)", "sys.exit(0)"])

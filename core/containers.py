@@ -22,6 +22,16 @@ from playtester.containers.workspace import ContainerShell, judge
 
 LIMITS = ("--network", "none", "--memory", "768m", "--cpus", "1", "--pids-limit", "256", "--label", "cge=1")
 DOCKER = Engine("docker")
+MAX_DEPTH = 64
+MAX_COPY_BYTES = 256 * 1024 * 1024
+# Whether a submission can be collected. It is asked in the container, as for every posted attempt, because
+# what `du` counts depends on the image. An agent can put a `du` of its own there, so the engine looks once
+# more while it copies, and takes no more than this either way.
+CAN_BE_COPIED = """
+test -f "$1" || test -d "$1" || exit 1
+test -z "$(find "$1/" -mindepth "$2" -print -quit 2>/dev/null)" || exit 1
+test "$(du -sb "$1" | cut -f1)" -le "$3"
+"""
 
 
 def docker(*args: str, timeout: float = 120) -> Output:
@@ -68,8 +78,6 @@ class Session:
 class Workspace(ContainerShell):
     """A container with a shell for the agent, who is root in it, as in every posted attempt."""
 
-    most_files = None  # Tasks never had a limit on the number of files, only on their size.
-
     def __init__(self, image: str, workdir: str) -> None:
         super().__init__(DOCKER, f"cge-workspace-{uuid.uuid4().hex[:10]}", workdir, owner=0)
         self._image = image
@@ -79,8 +87,15 @@ class Workspace(ContainerShell):
                self._image, "sleep", "infinity")  # fmt: skip
         return self
 
-    def copy_out(self, source: str, target: Path, most_bytes: int = 256 * 1024 * 1024) -> bool:
+    # No rule of a task, only a guard for our disk: a build or its packages may well be left in a submission.
+    most_files = 1_000_000
+
+    def copy_out(self, source: str, target: Path, most_bytes: int = MAX_COPY_BYTES) -> bool:
         """False when the agent never made the file, or made something that cannot be collected."""
+        limits = [str(MAX_DEPTH), str(most_bytes)]
+        found = self._exec(["sh", "-c", CAN_BE_COPIED, "copy", source, *limits], 30)
+        if found is None or found.returncode != 0:
+            return False
         try:
             return super().copy_out(source, target, most_bytes)
         except TooMuchError:
