@@ -185,6 +185,7 @@ A run is one JSON file, so the player needs no rules and no world generation:
 ```bash
 uv run python obey.py --seeds 1-10          # needs Node with Playwright, some minutes
 uv run python obey.py --seeds 3 --log       # every hint of one game
+uv run python obey.py --together            # with the bot beside it
 ```
 
 A script plays the real page and does what the hint says, word for word. It walks around things and turns to look for
@@ -203,6 +204,19 @@ what it does not see, keeps out of the glowing ember and strikes back when told.
 Ten of ten was luck, too: of the next twenty worlds, 9011 to 9030, it won 14 and lost six to the worm. The old hints stopped
 at "Craft an iron helm, plate and boots", and the script does not work out for itself what that takes. A person would. So
 this measures the hints, and not how a person fares.
+
+With the bot beside it, in the worlds 9101 to 9110, also set aside beforehand:
+
+| Reached in ten worlds, together | Before | After |
+|---|---|---|
+| Stone tools | 10 | 10 |
+| First night | 7 | 8 |
+| First ingot | 7 | 8 |
+| Iron armour for both | 4 | 7 |
+| The Rootworld | 4 | 7 |
+| The worm dead, and the tree in bloom | 0 | 5 |
+
+Of twenty more, 9111 to 9130, it won 14 together. For two the game is harder: one fall ends it for both.
 
 ## Files
 

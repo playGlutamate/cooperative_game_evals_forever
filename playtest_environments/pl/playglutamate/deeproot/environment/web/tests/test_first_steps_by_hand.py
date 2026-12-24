@@ -492,3 +492,15 @@ def test_the_hints_alone_lead_past_the_first_tools(play):
             pytest.skip("no Playwright or no browser here")
         raise
     assert [m["name"] for m in game["told"]] == ["wood", "workbench", "stone_tools"]
+
+
+def test_the_hints_alone_lead_two_past_the_first_tools():
+    if not shutil.which("node"):
+        pytest.skip("no node here")
+    try:
+        game = obey.play(1, 200, together=True)
+    except RuntimeError as error:
+        if "playwright" in str(error).lower():
+            pytest.skip("no Playwright or no browser here")
+        raise
+    assert [m["name"] for m in game["told"]] == ["wood", "workbench", "stone_tools"]

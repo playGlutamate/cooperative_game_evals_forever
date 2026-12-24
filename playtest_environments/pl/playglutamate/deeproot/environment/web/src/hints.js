@@ -183,7 +183,7 @@ class Guide {
     if (this.has("plank") >= n) return "";
     if (this.has("log")) return `Craft planks: ${this.has("plank")} of ${n}, for ${what}.`;
     this.#logs();
-    return `Cut another log: ${this.has("plank")} of ${n} planks, for ${what}.`;
+    return `${this.under ? `Climb out with ${KEY.up}, and cut` : "Cut"} another log: ${this.has("plank")} of ${n} planks, for ${what}.`;
   }
 
   // Stands beside it, or says how to get there. A furnace and a workbench can be carried and put down anywhere.

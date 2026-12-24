@@ -113,6 +113,7 @@ window.obey = async (most) => {
   const RULES = [
     [/stand in ember/, async () => { const [x, y, z] = pos(); for (const [a, b] of [...SIDES, ...SIDES]) for (const up of [0, 1]) if (passes([x + a, y + up, z + b]) && name(x + a, y + up, z + b) !== "ember" && passes([x + a, y + up + 1, z + b]) && (await act("move", { dir: DIRECTIONS[`${a},${b}`] })) && name(...pos()) !== "ember") return true; return climb(); }],
     [/is upon you/, () => act("attack")],
+    [/^One workbench is enough/, () => act("craft", { item: "workbench" })], // the page before said no more than that
     [/Go in after it|Go on down the stair/, async () => { const cell = live.aim; if (!cell) return act("wait"); const path = way((c) => String(c) === String(cell)); return path?.length ? walk(path) : act("wait"); }],
     [/eighteen blocks to the side/, async () => { if (++run % 30 === 0) course = (course + 1) % 4; return (await tunnel(SIDES[course])) || ((course = (course + 1) % 4), true); }],
     [/hold the root now/, () => press("g")],
@@ -146,6 +147,7 @@ window.obey = async (most) => {
     [/Bring it to|go to the sapling|Go to it, where the mark/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
     [/Cut the (galls|last gall)|glowcap|look for the heartroot/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
     [/through the dark rock|Dig on down/, digDown],
+    [/limb out with \w+, and cut/, climb],
     [/tree trunk|log[:.]|another log/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) ? mine(cell) : true; }],
     [/limb out/, climb],
     [/ut the (workbench|furnace) down/, async () => {
