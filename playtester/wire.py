@@ -274,6 +274,7 @@ class Listener:
     def __init__(self, hello_seconds: float = HELLO_SECONDS) -> None:
         self._hello_seconds = hello_seconds
         self._silent: set[socket.socket] = set()
+        self._gave_up = False  # on a program that connected and stayed silent
         self.token = secrets.token_urlsafe(24)
         self._server = socket.create_server(("127.0.0.1", 0))
         self.address = f"127.0.0.1:{self._server.getsockname()[1]}"
@@ -288,7 +289,7 @@ class Listener:
     @property
     def has_silent(self) -> bool:
         """Whether a program is connected that has not said hello yet."""
-        return bool(self._silent)
+        return self._gave_up or bool(self._silent)
 
     def _accept(self) -> None:
         while True:
@@ -306,7 +307,7 @@ class Listener:
         except BadMessage as error:
             self.turned_away.append(str(error))
         except NoAnswer:
-            self.turned_away.append("it never said hello")
+            self._gave_up = True
         except ConnectionLost:
             pass
         finally:
