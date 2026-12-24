@@ -1,0 +1,8 @@
+title = "a game made with Pygame"
+# Tools for a game in another engine may use Pygame too.
+fallback = true
+order = 80
+
+[[detect]]
+file = "*.py"
+contains = '(?m)^\s*(import|from)\s+pygame\b'
