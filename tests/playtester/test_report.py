@@ -173,8 +173,25 @@ def test_a_claimed_win_is_not_a_win(tmp_path: Path) -> None:
     tape.player("1-a")
     tape.end("1-a", 3, ending="won", summary="I won!")
     report = tape.report()
-    assert report.status == "playing" and "won" not in report.headline
+    assert report.status == "playing"
+    assert "neither a win nor a loss" in report.headline and "The player says that it won." in report.headline
     assert "the game did not say so" in (report.path / "report.md").read_text(encoding="utf-8")
+
+
+def test_a_game_that_tells_no_result_is_not_called_lost(tmp_path: Path) -> None:
+    tape = Tape(tmp_path)
+    for name in ("red", "blue"):
+        tape.player(name)
+        tape.end(name, 9, ending="won", summary="We did it.")
+    headline = tape.report().headline
+    assert headline.endswith("neither a win nor a loss in 18 actions. Both players say that they won.")
+
+    lost = Tape(tmp_path, "lost")
+    for name in ("red", "blue"):
+        lost.player(name)
+        lost.step(name, 4, "go", "dark", status="lost")
+        lost.end(name, 4, ending="lost", summary="Dark.")
+    assert "0 of 2 players won" in lost.report().headline and "say" not in lost.report().headline
 
 
 def test_a_record_that_breaks_off_can_be_read(tmp_path: Path) -> None:
