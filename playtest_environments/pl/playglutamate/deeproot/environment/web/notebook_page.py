@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from attempt_page import WEB, build
+from deeproot.blocks import FOOD
 from deeproot.film import Recorder
 
 PICKS = ("iron_pick", "stone_pick", "wood_pick")
@@ -90,18 +91,23 @@ def ranges_of(ranges: Any) -> Json:
     return told
 
 
+def known_from_the_start(island: Any) -> Json:
+    """What can differ, and by how much. `island` is the module with the ranges."""
+    return {
+        "ranges": ranges_of(island.RANGES),
+        # One of these always goes in.
+        "mains": {item: list(r.main) for item, r in island.RANGES.items()},
+        "tiers": {name: list(tier) for name, tier in island.TIERS.items()},
+        "feeds": list(island.FEEDS),
+        "foods": list(FOOD),
+    }
+
+
 def page(
     film: Json, notes: list[Json], island: Any, rules: Any, record: Json, title: str, **more: Any
 ) -> str:
     """`island` is the module with the ranges, and `record` is as in a rollout: model, task and verdict."""
-    told = {
-        "notes": notes,
-        "ranges": ranges_of(island.RANGES),
-        "tiers": {name: list(tier) for name, tier in island.TIERS.items()},
-        "feeds": list(island.FEEDS),
-        "ill": list(island.MAY_MAKE_ILL),
-        "truth": rules.to_json(),
-    }
+    told = known_from_the_start(island) | {"notes": notes, "truth": rules.to_json()}
     whole = build(film, record, title, **more)
     facts = json.dumps(told).replace("<", "\\u003c")
     style = f"<style>\n{(WEB / 'notebook.css').read_text(encoding='utf-8')}</style>\n</head>"

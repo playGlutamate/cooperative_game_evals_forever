@@ -11,13 +11,6 @@ const SAID = {
   ...WORDS, come: "Come here.", stay: "Wait here.", "go on": "Go on.", yours: "You hold the root, I strike.", mine: "I hold the root, you strike.",
   take: "My hands slipped. Take over!",
 };
-const TOGETHER = {
-  workbench: "One workbench is enough for both.",
-  armour: "You both need an iron helm, plate and boots. Neither can give the other anything.",
-  rootworld: "With an iron pick, dig through the dark rock at the bottom. Wait for the bot if it has no armour yet.",
-  boss_down: "Cut the galls, the last one when the bot waits at the heartroot. Then hold the root whenever it calls.",
-  bloom: "Whoever has the heartseed plants it at the sapling.",
-};
 
 // What the help card says first when you play together.
 const DUTIES = [
