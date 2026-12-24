@@ -161,7 +161,7 @@ class PageServer(ThreadingHTTPServer):
             self.notice = "To see your last change, stop the game in the terminal and start it again."
             return
         mine = {
-            name: module for name, module in sys.modules.items()
+            name: module for name, module in list(sys.modules.items())
             if name != "__main__" and (file := getattr(module, "__file__", None))
             and Path(file).resolve().is_relative_to(self.folder)
         }  # fmt: skip
