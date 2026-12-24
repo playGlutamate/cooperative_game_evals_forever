@@ -62,8 +62,8 @@ const Worm = (() => {
   }
 
   class Burrow {
-    // `scale`: screen pixels for one unit of the world, if the picture is 640 wide.
-    constructor(canvas, { scale = 33 } = {}) { this.canvas = canvas; this.g = canvas.getContext("2d"); this.scale = scale; this.dark = sheet(1, 1); this.trails = new Map(); this.told = -1; }
+    // `scale`: screen pixels for one unit of the world, if the picture is 640 wide. `fixed`: a canvas that keeps its size, for a video.
+    constructor(canvas, { scale = 33, fixed = false } = {}) { this.canvas = canvas; this.fixed = fixed; this.g = canvas.getContext("2d"); this.scale = scale; this.dark = sheet(1, 1); this.trails = new Map(); this.told = -1; }
 
     show(life) { this.life = life; this.trails.clear(); this.told = -1; this.eye = null; this.meals = life.steps.flatMap((s, n) => (n && s.eaten > life.steps[n - 1].eaten ? [n] : [])); }
 
@@ -83,7 +83,7 @@ const Worm = (() => {
 
     // `at` may lie between two steps. `dt` is the time since the last picture, or 0 after a jump.
     draw(at, dt = 0, time = 0) {
-      const { canvas, g, life } = this, box = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2), wide = Math.round((box.width || canvas.width) * ratio), high = Math.round((box.height || canvas.height) * ratio);
+      const { canvas, g, life } = this, box = this.fixed ? canvas : canvas.getBoundingClientRect(), ratio = this.fixed ? 1 : Math.min(devicePixelRatio || 1, 2), wide = Math.round((box.width || canvas.width) * ratio), high = Math.round((box.height || canvas.height) * ratio);
       if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
       const last = life.steps.length - 1, n = Math.min(last, Math.floor(at)), part = Math.min(1, at - n), now = life.steps[n], next = life.steps[Math.min(last, n + 1)];
       const body = now.body.map(([x, y], i) => [mix(x, next.body[i][0], part), mix(y, next.body[i][1], part)]), { food } = now;

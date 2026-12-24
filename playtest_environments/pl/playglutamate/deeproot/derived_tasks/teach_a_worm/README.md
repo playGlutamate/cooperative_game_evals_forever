@@ -7,7 +7,7 @@ milliseconds, and two hours. It hands in 109 numbers, the weights of a small fix
 [Night bot](../night_bot), ask for a program with rules that one can read and repair. Here thinking alone gets part of the way:
 the nerves are crossed, one joint is limp and the worm is not told which, and it has no sense of time.
 
-## Train one in a minute, and watch it crawl
+## Train one in a minute or two, and watch it crawl
 
 ```bash
 uv run python -m core.cli train teach_a_worm
