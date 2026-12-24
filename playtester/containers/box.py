@@ -27,6 +27,7 @@ from playtester.containers.engine import LABEL, Engine, Output, find_engine, thi
 from playtester.containers.errors import ContainerError, ProgramNotStartedError
 from playtester.containers.files import copy_in, everybody_can_read, pack
 from playtester.containers.images import OURS, ensure_image, say_on_stderr
+from playtester.screen.words import startable
 
 Isolation = Literal["auto", "docker", "podman", "none"]
 
@@ -236,8 +237,8 @@ class LocalBox(Box):
             whole = {**whole, **found, **env}
         try:
             self._process = subprocess.Popen(
-                command, cwd=folder, env=whole, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, start_new_session=True,
+                startable(command, whole.get("PATH")), cwd=folder, env=whole, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
             )  # fmt: skip
         except OSError as error:
             self.close()

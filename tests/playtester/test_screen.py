@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+import playtester
+from playtester import wire
 from playtester.messages import argument_fault
 from playtester.screen.actions import Refused, offered, steps_for
 from playtester.screen.body import CannotStart, Ended
@@ -272,8 +274,11 @@ def seen(body):
 
 
 @needs_browser
-def test_a_page_stands_still_between_two_actions(page):
+def test_a_page_stands_still_between_two_actions(page, monkeypatch):
     game, body = page
+    # A slow machine gets fewer pictures for the same time, on purpose. Here we count every one of them.
+    monkeypatch.setattr(body, "_measure", lambda cost: None)
+    monkeypatch.setattr(body, "_step", 1)
     before, picture = seen(body), body.shot()
     time.sleep(1)
     assert body.shot().changed(picture) == 0
@@ -412,3 +417,26 @@ def test_the_example_in_the_description_of_do_is_accepted() -> None:
     [do] = [one for one in offered((1280, 720), gamepad=False) if one["name"] == "do"]
     steps = json.loads(re.search(r"\[\{.*\}\]", do["description"])[0])
     assert argument_fault(do["arguments"], {"steps": steps}, "do") is None
+
+
+def test_a_slow_machine_gets_fewer_pictures_for_the_same_time():
+    body = Page("game.html")
+    for _ in range(30):
+        body._measure(0.2)
+    assert body.measures()["frames_per_second"] == 20
+    for _ in range(30):
+        body._measure(0.01)
+    assert body.measures()["frames_per_second"] == 60
+
+
+@needs_browser
+def test_a_page_may_take_longer_to_start_than_a_program_has_to_say_hello(tmp_path, monkeypatch):
+    monkeypatch.setattr(wire, "HELLO_PATIENCE", 0.5)
+    (tmp_path / "index.html").write_text(
+        "<p>Slow</p><script>const e = Date.now() + 1500; while (Date.now() < e);</script>"
+    )
+    (tmp_path / "playtester.toml").write_text(
+        '[game]\nurl = "index.html"\nway = "screen"\n[container]\nuse = "none"\n'
+    )
+    with playtester.open_game(tmp_path) as game:
+        assert "Slow" in game.reset().text

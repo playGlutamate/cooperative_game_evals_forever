@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -45,6 +46,10 @@ def test_a_project_without_autoloads_gets_the_section():
 
 
 def _fake(folder: Path, name: str, version: str) -> Path:
+    if sys.platform == "win32":
+        file = folder / f"{name}.cmd"
+        file.write_text(f"@echo {version}\n")
+        return file
     file = folder / name
     file.write_text(f"#!/bin/sh\necho {version}\n")
     file.chmod(0o755)
@@ -56,7 +61,8 @@ def test_it_takes_the_godot_that_fits_the_project(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     (tmp_path / "project.godot").write_text('config_version=5\nconfig/features=PackedStringArray("4.4")\n')
-    monkeypatch.setattr(engine, "_places", lambda: [str(tmp_path / n) for n in ("a", "b", "c")])
+    end = ".cmd" if sys.platform == "win32" else ""
+    monkeypatch.setattr(engine, "_places", lambda: [str(tmp_path / f"{n}{end}") for n in ("a", "b", "c")])
     with pytest.raises(engine.GodotError, match="not found"):
         engine.find(tmp_path)
     _fake(tmp_path, "a", "4.2.stable.official.x")

@@ -23,6 +23,7 @@ from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
 from .tree import end_tree
+from .words import startable
 
 Json = dict[str, Any]
 
@@ -190,7 +191,9 @@ class Page(Body):
             return
         self._stop_server()
         try:
-            self._server = subprocess.Popen(self._server_command, cwd=self._folder, stdin=subprocess.DEVNULL)
+            self._server = subprocess.Popen(
+                startable(self._server_command), cwd=self._folder, stdin=subprocess.DEVNULL
+            )
         except OSError as error:
             raise CannotStart(f"The page's server cannot be started: {error}") from error
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
