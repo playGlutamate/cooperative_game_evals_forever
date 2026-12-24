@@ -76,6 +76,7 @@ body.idle footer, body.idle #brand { opacity: 0; }
 #tag2 { background: #b8423c; }
 .split .tag { display: block; top: 50%; right: calc(50% + 14px); } .split #tag2 { right: auto; left: calc(50% + 14px); }
 .said { translate: -50% -100%; display: grid; justify-items: center; padding: 6px 13px 5px; border-radius: 12px 12px 12px 3px; border: 2.5px solid #2f8f8f; background: var(--ink); color: #221a35; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.called #card { visibility: hidden; }
 #say2 { border-color: #b8423c; border-radius: 12px 12px 3px; } .said.on { opacity: 1; } .said small { color: #6a5f7d; font-size: 11px; font-weight: 500; }
 .duo #keepers { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: end; }
 .duo #status2 { flex-direction: row-reverse; } .duo #status2 .bag { justify-content: flex-start; } .duo .bag li { width: 32px; height: 32px; }
@@ -131,6 +132,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #say { left: 50%; bottom: 150px; translate: -50%; margin: 0; padding: 6px 14px; border-radius: 6px; background: #0d0b1acc; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #say.on { opacity: 1; } #say.bad { background: #7c2430f2; font-weight: 600; }
 #slow { position: fixed; z-index: 2; top: 16px; left: 50%; translate: -50%; width: min(460px, calc(100vw - 28px)); margin: 0; padding: 10px 14px; border: 1px solid #fff3; border-radius: 8px; background: #0d0b1ae6; font-size: 14px; } #slow button { margin-top: 8px; display: block; }
+@media (min-width: 761px) and (max-width: 1160px) { #slow { left: 316px; translate: none; width: min(460px, calc(100vw - 400px)); } }
 #empty p { max-width: 46ch; }
 #craft, #help, #end { background: #0d0b1ae6; border: 1px solid #fff3; border-radius: 10px; padding: 14px; }
 #craft h2, #help h2, #end h2 { margin: 0 0 10px; font-size: 17px; }

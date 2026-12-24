@@ -48,8 +48,10 @@ const { chromium } = require("playwright");
   await page.addInitScript(() => {
     let frames = 0;
     window.clock = 0; performance.now = () => window.clock;
-    const next = (draw) => setTimeout(() => { window.clock += 16; draw(window.clock); });
-    window.requestAnimationFrame = (draw) => { if (frames++ < 6) next(draw); return 0; };
+    window.requestAnimationFrame = (draw) => {
+      if (frames++ < 6) setTimeout(() => { window.clock += 16; draw(window.clock); });
+      return 0;
+    };
   });
   await page.goto(url); await page.waitForSelector("html[data-ready=yes]", { timeout: 120000 });
   await page.addScriptTag({ path: OBEY });
