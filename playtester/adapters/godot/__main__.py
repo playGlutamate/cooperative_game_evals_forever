@@ -1,7 +1,8 @@
 """Starts a Godot project for a playtest: `python -m playtester.adapters.godot <folder>`.
 
-It builds and imports what changed, finds a screen, and gives the game a home of its own, so that every playtest is
-that of a new player and the maker's own saved games stay as they are. What it prints goes into the tester's log.
+It builds and imports what changed, finds a screen, and gives the game a home of its own, so that every
+playtest is that of a new player and the maker's saved games stay as they are. What it prints goes into the
+tester's log.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ def _newest(root: Path) -> float:
 
 
 def prepare(program: engine.Program, root: Path) -> None:
-    """What the editor does when it opens a project. Without it, pictures, sounds and new classes are missing."""
+    """What the editor does when it opens a project. Without it, pictures and new classes are missing."""
     stamp = root / STAMP
     if stamp.is_file() and stamp.stat().st_mtime > _newest(root):
         return
@@ -65,8 +66,9 @@ def prepare(program: engine.Program, root: Path) -> None:
         errors="replace",
     )
     # Hundreds of lines of progress would hide what matters.
-    lines = done.stdout.splitlines()
-    print("\n".join(line for line in lines if re.match(r"\s*(SCRIPT |USER )?ERROR|\s+at: ", line)), flush=True)
+    for line in done.stdout.splitlines():
+        if re.match(r"\s*(SCRIPT |USER )?ERROR|\s+at: ", line):
+            print(line, flush=True)
     if done.returncode != 0:
         say(f"the import ended with code {done.returncode}. Trying to play all the same")
     stamp.parent.mkdir(exist_ok=True)

@@ -62,6 +62,7 @@ var _slow_frames := 0
 var _film: Array = []
 var _film_every := 0
 var _film_count := 0
+var _film_frame := 0
 
 
 #region For the game's maker
@@ -188,6 +189,12 @@ func _play() -> void:
 	_fast = OS.has_environment("PLAYTESTER_FAST")
 	# In this mode Godot draws only when something changed, and we would wait for ever.
 	OS.low_processor_usage_mode = false
+	if DisplayServer.get_name() == "headless":
+		# Without a screen the window is 64 by 64 pixels, and nearly the whole interface would lie outside.
+		get_tree().root.size = Vector2i(
+			ProjectSettings.get_setting("display/window/size/viewport_width", 1152),
+			ProjectSettings.get_setting("display/window/size/viewport_height", 648)
+		)
 
 	if not _connect_to(OS.get_environment("PLAYTESTER_ADDRESS")):
 		_quit("playtester: no answer at %s, so the game ends." % OS.get_environment("PLAYTESTER_ADDRESS"))
@@ -277,6 +284,7 @@ func _answer(request: Dictionary) -> Dictionary:
 			_film_count = int(request.get("frames", 0)) if _screen.can_draw() else 0
 			_film = []
 			_film_every = 3
+			_film_frame = 0
 			var refused: String = await _act(
 				str(request.get("name")), arguments if arguments is Dictionary else {}
 			)
@@ -518,9 +526,10 @@ func _run_frames(count: int) -> void:
 	var last := false
 	while not last:
 		await get_tree().process_frame
-		var filming := _film_count > 0 and frame % _film_every == 0
-		if filming and frame > 0 and not _skip_drawing:
-			_keep_picture()
+		if _film_count > 0:
+			_film_frame += 1
+			if _film_frame % _film_every == 0:
+				_keep_picture()
 		frame += 1
 		var step := 1.0 / _fps if _fixed else get_process_delta_time()
 		passed += step

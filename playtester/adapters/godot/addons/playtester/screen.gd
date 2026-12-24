@@ -146,9 +146,8 @@ func read() -> String:
 
 
 func _walk(node: Node, found: Array) -> void:
-	if node is CanvasItem and (not node.visible or node.modulate.a < 0.05 or node.self_modulate.a < 0.05):
-		if not node.visible or node.modulate.a < 0.05:
-			return
+	if node is CanvasItem and (not node.visible or node.modulate.a < 0.05):
+		return
 	elif node is CanvasLayer and not node.visible:
 		return
 	elif node is Node3D and not node.visible:

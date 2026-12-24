@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -43,8 +44,9 @@ def with_autoload(text: str) -> str:
 
 def start(settings: Settings) -> tuple[list[str], dict[str, str]]:
     # -P: a folder of the game that is called `playtester` must not take the place of this package.
-    root = settings.root / (settings.game.folder or ".")
-    return [sys.executable, "-P", "-m", "playtester.adapters.godot", str(root)], {}
+    command = [sys.executable, "-P", "-m", "playtester.adapters.godot", str(settings.folder)]
+    package = str(Path(__file__).resolve().parents[3])
+    return command, {"PYTHONPATH": os.pathsep.join(filter(None, [package, os.environ.get("PYTHONPATH")]))}
 
 
 def needs(root: Path) -> list[Need]:
@@ -53,14 +55,16 @@ def needs(root: Path) -> list[Need]:
     found = []
     try:
         program = engine.find(root)
-        found.append(Need("Godot", True, f"{program.version} at {program.path}"))
+        found.append(Need("Godot", ok=True, detail=f"{program.version} at {program.path}"))
     except engine.GodotError as error:
-        found.append(Need("Godot", False, error.message, error.fix))
+        found.append(Need("Godot", ok=False, detail=error.message, fix=error.fix))
     present = "Playtester=" in (root / "project.godot").read_text(encoding="utf-8-sig")
     present = present and (root / "addons/playtester/playtester.gd").is_file()
     found.append(Need("The add-on in the game", present, "", "" if present else "playtester init"))
     if sys.platform == "linux":
         screen = engine.has_xvfb() or engine.has_display()
         detail = "" if screen else "without it the agent gets text and no pictures"
-        found.append(Need("A screen", screen, detail, "" if screen else "sudo apt install xvfb", optional=True))
+        found.append(
+            Need("A screen", screen, detail, "" if screen else "sudo apt install xvfb", optional=True)
+        )
     return found

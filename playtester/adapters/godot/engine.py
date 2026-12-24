@@ -74,7 +74,13 @@ def _places() -> Iterator[str]:
             yield from map(str, sorted(folder.glob("Godot_v4*.exe"), reverse=True))
             yield from map(str, sorted(folder.glob("Godot_v4*/Godot_v4*.exe"), reverse=True))
     else:
-        for folder in (home / "Downloads", home / "Applications", home / ".local/bin", home, Path("/opt/godot")):
+        for folder in (
+            home / "Downloads",
+            home / "Applications",
+            home / ".local/bin",
+            home,
+            Path("/opt/godot"),
+        ):
             yield from map(str, sorted(folder.glob("Godot_v4*linux*64"), reverse=True))
             yield from map(str, sorted(folder.glob("Godot_v4*/Godot_v4*linux*64"), reverse=True))
         yield str(home / ".steam/steam/steamapps/common/Godot Engine/godot.x11.opt.tools.64")
@@ -123,7 +129,7 @@ def _checked(program: Program, *, csharp: bool, wanted: tuple[int, int] | None) 
     if csharp and not program.csharp:
         raise GodotError(
             f"the game uses C#, and {program.path} is the Godot without .NET",
-            "install the .NET version from https://godotengine.org/download, and set the variable GODOT to it",
+            "install the .NET version from https://godotengine.org/download, and set GODOT to it",
         )
     if wanted and program.number < wanted:
         major, minor = wanted
