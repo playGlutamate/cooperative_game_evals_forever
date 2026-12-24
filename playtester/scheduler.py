@@ -46,6 +46,7 @@ MODES: tuple[Mode, ...] = get_args(Mode)
 FREE_AGENTS = ("random", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
 STOP_SEC = 10  # to let the players come to an end
+NOT_BEGUN = "not begun: the schedule was stopped"
 LEAST_MONEY = 0.01  # dollars. With less, a paid playtest would end before it began
 
 
@@ -110,7 +111,17 @@ class Result:
     def ok(self) -> bool:
         """The playtest was made to its end, and the game stood it: no crash, and no replay that differs."""
         report = self.report
-        return report is not None and not self.crashed and not report.differs and not self.problems
+        return (
+            report is not None
+            and not self.crashed
+            and not report.differs
+            and not (self.problems or self.stopped)
+        )
+
+    @property
+    def stopped(self) -> bool:
+        """Somebody broke it off while it was played. The report covers what was played until then."""
+        return self.report is not None and not self.report.data.get("complete", True)
 
     @property
     def errors(self) -> list[str]:
@@ -129,8 +140,11 @@ class Result:
 
     @property
     def status(self) -> str:
-        """won, lost, over or playing: the best that a player reached. `failed` without a playtest."""
-        return self.report.status if self.report is not None else "failed"
+        """won, lost, over or playing: the best that a player reached. `failed` without a playtest,
+        and `not begun` if the schedule was stopped before its turn."""
+        if self.report is None:
+            return "not begun" if self.error == NOT_BEGUN else "failed"
+        return self.report.status
 
     @property
     def replay(self) -> str:
@@ -165,11 +179,16 @@ class Result:
         who = " + ".join(self.agents) or "nobody"
         start = f"{self.name}  [{self.mode}, {who}]"
         if self.report is None:
-            return f"{start}  FAILED: {self.error}"
+            return f"{start}  {self.error if self.error == NOT_BEGUN else f'FAILED: {self.error}'}"
         means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
         felt = [f"{name} {value:.2f}" for name, value in means.items() if value is not None]
         number = self.report.actions
-        words = ["CRASHED" if self.crashed else self.status, f"{number} action{'s' * (number != 1)}", *felt]
+        status = "CRASHED" if self.crashed else self.status
+        words = [f"{number} action{'s' * (number != 1)}", *felt]
+        if self.stopped:
+            words.insert(0, "STOPPED")
+        if not self.stopped or status != "playing":
+            words.insert(0, status)
         if self.replay:
             words.append(f"replay {self.replay}")
         if count := len(self.errors):
@@ -381,10 +400,10 @@ class _Stage:
 
     def check(self) -> None:
         if self.stopped.is_set():
-            raise PlaytesterError("The schedule was stopped.")
+            raise PlaytesterError(NOT_BEGUN)
 
     def stop(self) -> None:
-        """Closes every game, so that whoever plays one comes to an end."""
+        """Ends every playtest as Ctrl+C does, and closes every game."""
         self.stopped.set()
         with self._lock:
             games = list(self._games)
@@ -434,7 +453,7 @@ def _play(job: _Job, stage: _Stage, plan: Plan) -> Report:
         stage.check()
         from playtester.agents.run import play_source
 
-        return play_source(plan, source, say=say, watch=stage.watch)
+        return play_source(plan, source, say=say, watch=stage.watch, stopping=stage.stopped)
 
 
 def _run(job: _Job, stage: _Stage) -> Result:
@@ -452,12 +471,14 @@ def _run(job: _Job, stage: _Stage) -> Result:
                 return job.result(error="The money of this schedule (max_cost) is used up.")
             plan = dataclasses.replace(plan, max_cost=taken)
             spent = None  # Until the report says it, all of it counts as spent.
+            stage.check()  # It may have waited long for the money.
         report = _play(job, stage, plan)
         spent = report.data.get("cost")
         return job.result(report=report, seconds=round(time.monotonic() - began, 1))
     except PlaytesterError as error:
         spent = 0.0  # `play` raises it only if there was no playtest at all.
-        return job.result(error=_say(error), seconds=round(time.monotonic() - began, 1))
+        why = NOT_BEGUN if stage.stopped.is_set() else _say(error)
+        return job.result(error=why, seconds=round(time.monotonic() - began, 1))
     except Exception as error:  # noqa: BLE001 - one failure must not stop the others
         return job.result(error=_say(error), seconds=round(time.monotonic() - began, 1))
     finally:
@@ -471,7 +492,7 @@ class Schedule:
     running = schedule([...], wait=False)
     running.done                    # the results that are there already
     results = running.results()     # waits for all of them
-    running.stop()                  # closes all games. What was not played comes back with an error
+    running.stop()                  # ends them now. What was under way has a report, the rest was not begun
 
     A script that ends before `results()` has returned ends the playtests too.
     """

@@ -38,7 +38,8 @@ Plays every playtest of a plan, several at the same time. A plan looks like this
 def _as_json(result: Result) -> dict[str, object]:
     return {
         "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
-        "status": result.status, "crashed": result.crashed, "replay": result.replay, "error": result.error,
+        "status": result.status, "stopped": result.stopped, "crashed": result.crashed,
+        "replay": result.replay, "error": result.error,
         "problems": result.problems, "errors": result.errors,
         "enjoyment": result.enjoyment, "confusion": result.confusion, "feelings": result.feelings,
         "actions": result.report.actions if result.report is not None else 0,

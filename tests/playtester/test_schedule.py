@@ -15,9 +15,11 @@ from pathlib import Path
 import pytest
 
 import playtester
-from playtester import Playtest, Result, cli, schedule
+from playtester import Playtest, Result, cli, schedule, scheduler
 from playtester.examples.lantern import Lantern
+from playtester.game import Game, GameError
 from playtester.scheduler import ScheduleError, read_plan
+from tests.playtester.fake_model import FakeModel, call, says, turn
 
 GAME = """\
 class Moon:
@@ -294,8 +296,65 @@ def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:
     assert time.monotonic() - began < 8
 
 
-def test_ctrl_c_ends_the_command_with_130(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_ctrl_c_during_the_turns_of_two_models_leaves_two_reports(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two play, a third waits for its turn. Each game is a program of its own, and none may stay behind."""
+    asked, answer = threading.Semaphore(0), threading.Event()
+
+    def brain(body: dict) -> dict:
+        if not turn(body):
+            return says("", call("listen"))
+        asked.release()
+        answer.wait(30)
+        return says("too late")
+
     def interrupt(*args: object, **more: object) -> None:
+        monkeypatch.setattr("playtester.scheduler.wait", real)
+        assert asked.acquire(timeout=30) and asked.acquire(timeout=30)
+        interrupted.append(time.monotonic())
+        raise KeyboardInterrupt
+
+    interrupted: list[float] = []
+    real = scheduler.wait
+    games: list[Game] = []
+    watch = scheduler._Stage.watch
+    monkeypatch.setattr(scheduler._Stage, "watch", lambda stage, new: (games.extend(new), watch(stage, new)))
+    monkeypatch.setattr("playtester.scheduler.wait", interrupt)
+    plan = tmp_path / "plan.toml"
+    game = 'game = "playtester.examples.lantern:Lantern"'
+    plan.write_text(f'[[playtest]]\n{game}\nagents = ["openai:small"]\nruns = 3\nmax_cost = 0.3\n')
+    monkeypatch.setattr("sys.argv", ["playtester", "schedule", str(plan), "--parallel", "2", "--yes"])
+    with FakeModel(brain) as model:
+        monkeypatch.setenv("OPENAI_BASE_URL", model.url)
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-secret")
+        with pytest.raises(SystemExit) as ended:
+            cli.main()
+        took = time.monotonic() - interrupted[0]
+        answer.set()
+    assert ended.value.code == 130
+    assert took < 5
+    reports = [json.loads(one.read_text()) for one in tmp_path.glob(".playtester/runs/*/report.json")]
+    assert len(reports) == 2
+    for report in reports:
+        assert not report["complete"]
+        assert report["players"][0]["ended"] == "stopped by the person who started it"
+        assert report["players"][0]["input_tokens"] == 100
+        assert not report["findings"]  # Our closing the game is no crash.
+    said = capsys.readouterr().out
+    assert said.count("STOPPED") == 2 and said.count("not begun") == 1 and "FAILED" not in said
+    assert len(games) == 2
+    for one in games:
+        with pytest.raises(GameError):
+            one.act("listen")
+
+
+def test_ctrl_c_ends_the_command_with_130(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    real = scheduler.wait
+
+    def interrupt(*args: object, **more: object) -> None:
+        # Only once: the command still waits for its players, or they would print into the next test.
+        monkeypatch.setattr("playtester.scheduler.wait", real)
         raise KeyboardInterrupt
 
     plan = tmp_path / "plan.toml"
@@ -319,7 +378,7 @@ def test_a_schedule_in_the_background_can_be_stopped() -> None:
     results = running.results()
     assert running.finished and len(results) == 4 and results[0].ok
     assert not any(one.ok and one.report.actions >= 2000 for one in results[1:])
-    assert results[-1].error == "The schedule was stopped."
+    assert results[-1].status == "not begun" and "FAILED" not in str(results[-1])
     assert time.monotonic() - began < 8
 
 
