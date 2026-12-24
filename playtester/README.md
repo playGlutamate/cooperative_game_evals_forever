@@ -19,8 +19,8 @@ playtester run
 - **`init`** finds out which engine your game uses, writes `playtester.toml`, copies a small adapter into your game, and prints
   the one thing that is left for you to do. It never changes a file that you already have without asking.
 - **`doctor`** starts your game, tries one action and says `ready`, or what is missing and how to fix it.
-- **`run`** lets an agent play. It uses your Claude login or `ANTHROPIC_API_KEY`, says before it starts which model it will use
-  and how many actions it may take, and prints each move. At the end it prints where the report is.
+- **`run`** lets an agent play. It uses your Claude login or `ANTHROPIC_API_KEY`. Before it starts, it says which model plays and
+  what that costs at most, and asks. Then it prints each move. At the end it prints where the report is.
 
 Then open `.playtester/runs/<run>/report.html`, or type `playtester report`:
 
