@@ -220,8 +220,9 @@ def _open_game_box(
     beside: Box | None = None,
 ) -> Box:
     game, container = settings.game, settings.container
-    # the screen driver makes a screen of its own
-    screen = "" if game.how == "screen" else settings.screen.size
+    # the screen driver makes a screen of its own, and so do some engines
+    own_screen = game.how == "screen" or _of_engine(settings, "OWN_SCREEN")
+    screen = "" if own_screen else settings.screen.size
     if screen and container.use == "none" and sys.platform == "linux" and shutil.which("Xvfb") is None:
         screen = ""
     limits = Limits(
@@ -275,6 +276,21 @@ def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
     )
 
 
+def _of_engine(settings: Settings, name: str) -> Any:
+    """What the engine's adapter says about its own start, or None."""
+    game = settings.game
+    known = {engine.name for engine in engines.engines()}
+    if game.how != "adapter" or game.command or game.engine not in known:
+        return None
+    return engines.engine(game.engine).function(name)
+
+
+def _contained(settings: Settings) -> Settings:
+    """An engine may need more in a container, such as the engine itself."""
+    contain = _of_engine(settings, "contain") if settings.container.use != "none" else None
+    return settings if contain is None else contain(settings)
+
+
 def _screen_command(settings: Settings) -> list[str]:
     game, screen = settings.game, settings.screen
     flags = {
@@ -293,6 +309,7 @@ def _screen_command(settings: Settings) -> list[str]:
 
 
 def _start_program(settings: Settings, notice: Notice, beside: Box | None = None) -> Start:
+    settings = _contained(settings)
     game = settings.game
     command, env = program(settings)
 
