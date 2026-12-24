@@ -138,6 +138,11 @@ Numbers with names make a poor learning task, because their meaning can be reaso
 | The plan of a bot that plays all of Deeproot, won of 400 | 330 after 4 looks | 226 to 348 |
 | The 62 numbers of a Wickerwood walker, in a wood with changed cards, won of 1,000 | 702 after 3 looks, 768 after 11 | 814 to 855 in an hour |
 
+A fixed design with a fast simulator at hand is no better, because blind trying beats thinking. We dropped a garden of 60 blocks that had to keep
+monsters away from a sleeper: a night took about 10 ms to play, and a random search of about 30 lines won 94% of new nights after two minutes, while the best
+of our hand-made gardens won 51%. Give the agent a budget that it cannot get around, as in
+[Strange worms](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_worms), or things that it meets only in the grader.
+
 So try the lazy ways before you build: reason, copy what the repository has, and take the best of many random tries. Decide the limit first.
 
 ## Make it hard to fake
