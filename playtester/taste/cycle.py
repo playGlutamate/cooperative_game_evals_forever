@@ -14,14 +14,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from playtester.agents.prices import Estimate, money
+from playtester.agents.prices import Estimate, money, parse_price
 from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
 from playtester.settings import Settings, find_settings, load_settings
 from playtester.taste.contract import IMPROVEMENTS_FILE, TASTE_FILE
-from playtester.taste.lengths import ANY_GOAL, LENGTHS, Length
+from playtester.taste.lengths import ANY_GOAL, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
 
-PLAYER = "claude-haiku-5-5"
+PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
+TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
 STATE = "fun.json"  # in the folder of a run whose playing is done
 NO_OPINION = ("random", "script:", "replay:")
 
@@ -33,10 +34,13 @@ class Start:
     settings: Settings
     length: Length
     agent: str
+    judge: str  # who judges, and suggests improvements
     goal: str
     own_goal: bool  # the game's own, from [goals]
     folder: Path  # of the run
     played: bool  # an earlier start got that far
+    max_cost: float | None  # dollars for all that is left to do
+    price: str  # of a model that is not Claude, as in 2.50/10
 
     @property
     def judged(self) -> bool:
@@ -45,6 +49,16 @@ class Start:
     @property
     def improved(self) -> bool:
         return (self.folder / IMPROVEMENTS_FILE).is_file()
+
+
+def limits(start: Start) -> dict[str, float]:
+    """The most dollars that each step may cost which is still to do."""
+    left = {} if start.played else {"run": start.length.max_cost}
+    if not start.judged:
+        left["judge"] = JUDGE_COST
+    left["improve"] = IMPROVE_COST
+    share = min(1.0, start.max_cost / sum(left.values())) if start.max_cost is not None else 1.0
+    return {step: most * share for step, most in left.items()}
 
 
 def call(name: str, *words: str) -> int:
@@ -84,6 +98,8 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
     agent = args.agent or settings.agent.model or PLAYER
     if agent.startswith(NO_OPINION):
         raise PlaytesterError(f"{agent} has no opinion about a game.", f"Name a model: --agent {PLAYER}")
+    if args.max_cost is not None and not args.max_cost > 0:
+        raise PlaytesterError("--max-cost must be more than 0.")
     if len(settings.game.players) > 1:
         raise PlaytesterError(
             "`playtester fun` is for a game that one player can play.",
@@ -95,8 +111,13 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
     earlier = None if args.new else unfinished(settings.root, length.name, agent)
     folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
     return Start(
-        settings, length, agent, own or ANY_GOAL[length.name], bool(own), folder, earlier is not None
-    )
+        settings, length, agent, args.judge or JUDGE, own or ANY_GOAL[length.name], bool(own), folder,
+        earlier is not None, args.max_cost, args.price or "",
+    )  # fmt: skip
+
+
+def capped(guess: Estimate, limit: float) -> Estimate:
+    return Estimate(min(guess.low, limit), min(guess.high, limit))
 
 
 def offer(start: Start) -> str:
@@ -104,27 +125,36 @@ def offer(start: Start) -> str:
     from playtester.agents.run import offer as offer_of_run
     from playtester.agents.run import open_with, plan_from
     from playtester.taste.improve import estimate as improving
+    from playtester.taste.improve import price_of
     from playtester.taste.judge import estimate as judging
 
     parts: list[str] = []
-    total: Estimate | None = Estimate(0, 0)
+    most = limits(start)
+    given_price = parse_price(start.price) if start.price else None
+    price = price_of(start.judge, given_price)
+    after = {"judge": judging, "improve": improving}
+    guesses: list[Estimate | None] = [
+        capped(after[step](start.length.actions, price), limit) if price is not None else None
+        for step, limit in most.items() if step in after
+    ]  # fmt: skip
     if not start.played:
         length = start.length
         given = {"agent": start.agent, "max_actions": length.actions, "max_minutes": length.minutes,
-                 "max_cost": length.max_cost}  # fmt: skip
+                 "max_cost": most["run"], "price": given_price}  # fmt: skip
         plan = plan_from(start.settings.agent, start.settings.root, given)
-        _, total = offer_of_run(plan, open_with(start.settings))
-        if total is not None:
-            total = Estimate(min(total.low, length.max_cost), min(total.high, length.max_cost))
+        _, guess = offer_of_run(plan, open_with(start.settings))
+        guesses.append(guess and capped(Estimate(guess.low, guess.high * TALKS), most["run"]))
         parts.append(f"{start.agent} plays at most {length.minutes:g} minutes and {length.actions} actions")
     if not start.judged:
-        total = total and total + judging(start.length.actions)
-        parts.append("a judge reads its thoughts")
-    total = total and total + improving(start.length.actions)
-    parts.append("a feedback agent reads your code and suggests changes")
-    cost = "We do not know the price of this model, so there is no estimate."
-    if total is not None:
-        cost = f"Estimated cost of all of it: {money(total.low)} to {money(total.high)}."
+        parts.append(f"{start.judge} judges its thoughts")
+    parts.append(f"{start.judge} reads your code and suggests changes")
+    known = [guess for guess in guesses if guess is not None]
+    if len(known) == len(guesses):
+        total = sum(known, Estimate(0, 0))
+        cost = f"Estimated cost of all of it: {money(total.low)} to {money(total.high)}. "
+        cost += f"It stops at {money(sum(most.values()))} (--max-cost)."
+    else:
+        cost = "We do not know the price of every model here, so there is no estimate."
     return (
         f"{', '.join(parts)}. {cost} With a Claude plan it counts toward the plan's limits, not in dollars. "
         "Pictures and words of the game go to these models, and the feedback agent reads the game's files."
@@ -151,12 +181,18 @@ def set_up(*, yes: bool) -> Settings:
     return load_settings()
 
 
-def play(start: Start) -> None:
+def priced(start: Start, model: str) -> list[str]:
+    """We know what Claude models cost, so the price that was given is for the others."""
+    return ["--price", start.price] if start.price and model.startswith("openai:") else []
+
+
+def play(start: Start, most: float) -> None:
     length = start.length
     words = ["--taste", "--agent", start.agent, "--goal", start.goal,
              "--reflect-every", str(length.reflect_every),
              "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
-             "--max-cost", f"{length.max_cost:g}", "--out", str(start.folder), "--yes"]  # fmt: skip
+             "--max-cost", f"{most:.4f}", "--out", str(start.folder), "--yes",
+             *priced(start, start.agent)]  # fmt: skip
     code = call("run", *words)
     if code not in (0, 1):  # 1 is a game that crashed, which is worth a judge's look too
         raise PlaytesterError("The playtest was broken off.", "Start again: playtester fun --new")
@@ -164,11 +200,13 @@ def play(start: Start) -> None:
     (start.folder / STATE).write_text(json.dumps(state, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def then(name: str, folder: Path, file: str, again: str) -> None:
+def then(name: str, start: Start, most: float, file: str, again: str) -> None:
     """A paid step behind the playing. A failure says that what came before is kept."""
     kept = f"What was done so far is kept, and is not paid for again. Go on with: {again}"
+    folder = start.folder
     try:
-        call(name, str(folder), "--yes")
+        call(name, str(folder), "--model", start.judge, "--max-cost", f"{most:.4f}", "--yes",
+             *priced(start, start.judge))  # fmt: skip
     except PlaytesterError as error:
         raise PlaytesterError(error.message, f"{error.fix} {kept}".strip()) from error
     if not (folder / file).is_file():
@@ -207,22 +245,26 @@ def command(args: argparse.Namespace) -> int:
     if not agreed(yes=args.yes):
         print("Nothing was played, and nothing was spent.")
         return 1
+    most = limits(start)
     again = " ".join(["playtester fun --yes", *_same(args)])
     if not start.played:
         say(2, f"{start.agent} plays and thinks aloud")
-        play(start)
+        play(start, most["run"])
     if not start.judged:
         say(3, "A judge reads every thought of the player")
-        then("judge", start.folder, TASTE_FILE, again)
+        then("judge", start, most["judge"], TASTE_FILE, again)
     say(4, "A feedback agent looks for what to change in your code")
-    then("improve", start.folder, IMPROVEMENTS_FILE, again)
+    then("improve", start, most["improve"], IMPROVEMENTS_FILE, again)
     _finish(start)
     return 0
 
 
 def _same(args: argparse.Namespace) -> Sequence[str]:
-    length = [] if args.length == "short" else ["--length", args.length]
-    return [*length, *(["--agent", args.agent] if args.agent else [])]
+    words = [] if args.length == "short" else ["--length", args.length]
+    for flag in ("agent", "judge", "price", "max_cost"):
+        value = getattr(args, flag)
+        words += [f"--{flag.replace('_', '-')}", str(value)] if value is not None else []
+    return words
 
 
 def _finish(start: Start) -> None:

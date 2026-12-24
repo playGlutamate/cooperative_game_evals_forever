@@ -97,9 +97,10 @@ def test_a_finding_becomes_an_improvement_with_its_proof(
 ) -> None:
     run = a_run(tmp_path / "one")
     aside = {"moments": [0], "whose": "player", "why": "It did not look."}
+    keep = {"moments": [0], "whose": "keep", "why": "The digging itself."}
     look = says("", call("look_at_moment", moment=0), call("search", words="# HARD"), call("list_files"))
     server = ask(
-        monkeypatch, run, game, look, READ, hand_in(idea(files=["./src/hole.py"]), set_aside=(aside,))
+        monkeypatch, run, game, look, READ, hand_in(idea(files=["./src/hole.py"]), set_aside=(aside, keep))
     )
     (one,) = load_improvements(run)
     assert one.files == ("src/hole.py",) and one.moments == (0,) and one.effort == "small"
@@ -108,6 +109,7 @@ def test_a_finding_becomes_an_improvement_with_its_proof(
     assert data["set_aside"][0]["whose"] == "player" and data["dropped"] == []
     text = (run / "improvements.md").read_text()
     assert "Say why the spade stops" in text and "not a measure of fun" in text and "It did not look." in text
+    assert "## What to keep\n\nThe digging itself." in text
     prompt = server.requests[0]["messages"][1]["content"]
     assert "Why does nothing happen?" in prompt and "The spade is silent." in prompt and "src/" in prompt
     around = server.requests[1]["messages"][3:]

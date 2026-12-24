@@ -19,6 +19,8 @@ class Length:
 
 SHORT = Length("short", minutes=5, actions=60, max_cost=1.0, reflect_every=8)
 LONG = Length("long", minutes=30, actions=300, max_cost=5.0, reflect_every=15)
+# Dollars at most for the two steps behind the player.
+JUDGE_COST, IMPROVE_COST = 2.0, 3.0
 LENGTHS = {length.name: length for length in (SHORT, LONG)}
 
 # For a game whose [goals] nobody has written yet.

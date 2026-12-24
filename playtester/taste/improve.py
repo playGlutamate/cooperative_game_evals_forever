@@ -46,6 +46,7 @@ AROUND = 4  # actions on each side of a moment
 LONGEST_TEXT = 1200  # characters of one screen's text
 EFFORTS = {"small": 1.0, "medium": 1.25, "large": 1.5}  # what a finding is divided by
 WHOM = ("people", "agents")
+WHOSE = ("player", "harness", "unclear", "keep")
 # With these alone, the playtest changes and not the game.
 NOT_THE_GAME = ("playtester.toml", "readme.md", "agents.md", "claude.md")
 TOO_COMMON = frozenset(("the", "and", "self", "this", "true", "false", "none", "null", "return"))
@@ -69,6 +70,7 @@ misled or bored the player. `player`: it misread what the game showed clearly. `
 limits or the pictures of the playtest itself were in the way. Only a fault of the game becomes an \
 improvement. Put the others into set_aside, with the reason. If you cannot tell, set it aside as \
 `unclear`.
+Name there as `keep` what the player liked and no change may harm.
 4. Call hand_in once.
 
 What makes a good improvement:
@@ -89,7 +91,7 @@ class SetAside:
     """Something the player felt that is no fault of the game."""
 
     moments: tuple[int, ...]
-    whose: str  # player, harness or unclear
+    whose: str  # one of WHOSE. `keep` is what the player liked, and no change may harm
     why: str
 
 
@@ -250,13 +252,13 @@ _SET_ASIDE: JsonObject = {
     "type": "object",
     "properties": {
         "moments": _NUMBERS,
-        "whose": {"type": "string", "enum": ["player", "harness", "unclear"]},
+        "whose": {"type": "string", "enum": list(WHOSE)},
         "why": _TEXT,
     },
     "required": ["moments", "whose", "why"],
     "additionalProperties": False,
 }
-_ASIDE = "what the player felt that is no fault of the game"
+_ASIDE = "what the player felt that is no fault of the game, and what it liked"
 HAND_IN = _tool(
     "hand_in", "Your answer. Call it once, at the end. The list may be empty.", ("improvements", "set_aside"),
     improvements={"type": "array", "items": _IMPROVEMENT, "maxItems": MOST_IMPROVEMENTS},
@@ -680,10 +682,12 @@ def markdown(data: JsonObject) -> str:
         text.append(f"**Files.** {', '.join(f'`{f}`' for f in one['files'])}")
         text.append(f"**How to tell.** {one['check']}")
         text.append(_quotes(one["evidence"]))
-    if data["set_aside"]:
-        text.append("## Not the game's fault, or not clear")
-        for one in data["set_aside"]:
-            text.append(f"**{one['whose'].capitalize()}.** {one['why']}\n\n{_quotes(one['evidence'])}")
+    for title, whose in (("What to keep", WHOSE[3:]), ("Not the game's fault, or not clear", WHOSE[:3])):
+        some = [one for one in data["set_aside"] if one["whose"] in whose]
+        text += [f"## {title}"] if some else []
+        for one in some:
+            whom = "" if one["whose"] == "keep" else f"**{one['whose'].capitalize()}.** "
+            text.append(f"{whom}{one['why']}\n\n{_quotes(one['evidence'])}")
     if data["dropped"]:
         text.append("## Left out, because it failed the checks twice")
         text.append("\n".join(f"- {_line(d)}" for d in data["dropped"]))

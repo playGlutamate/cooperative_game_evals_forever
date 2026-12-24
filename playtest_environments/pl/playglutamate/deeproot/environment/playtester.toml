@@ -1,0 +1,12 @@
+# AI players in Deeproot's own 3D page: `uv run playtester run --settings <this file>`. See web/README.md, "Playtests".
+[game]
+name = "Deeproot"
+command = "python web/playtest.py"
+seed = 7
+
+[agent]
+model = "claude-haiku-5-5"
+
+[goals]
+short = "Craft a stone pick. On the way you need wood, planks, a workbench, a wood pick and some stone."
+long = "Live through the first night, then smelt your first iron ingot. Go on towards the iron armour if there is time."
