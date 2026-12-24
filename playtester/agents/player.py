@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
 from contextlib import suppress
 from typing import Any
 
@@ -37,9 +37,11 @@ Loop = Callable[[Request, Partner], Coroutine[Any, Any, None]]
 class SessionPartner(Partner):
     """Between a model and the session that it plays in."""
 
-    def __init__(self, session: Session, price: Price | None, asked: str = "") -> None:
+    def __init__(
+        self, session: Session, price: Price | None, asked: str = "", allowed: Sequence[str] = ()
+    ) -> None:
         self.session, self.price = session, price
-        self.answering = Answering(asked)
+        self.answering = Answering(asked, allowed)
         self.reminders = 0
         self.tried = False  # Whether the model has asked for any tool, also in vain.
         # What a conversation has cost so far, for the Agent SDK, which corrects it with sums of its own.
@@ -155,7 +157,14 @@ def _image(picture: Picture) -> Image:
 
 
 def play_with(
-    loop: Loop, session: Session, model: str, effort: str, price: Price | None, *, shown: bool = True
+    loop: Loop,
+    session: Session,
+    model: str,
+    effort: str,
+    price: Price | None,
+    allowed: Sequence[str] = (),
+    *,
+    shown: bool = True,
 ) -> None:
     """Has a model play a session to its end. Runs in the player's own thread.
 
@@ -170,12 +179,15 @@ def play_with(
         name="game", folder="playtester-", client="playtester",
         thoughts=session.taste,
     )  # fmt: skip
-    asyncio.run(_until_over(loop(request, SessionPartner(session, price, model)), session))
+    partner = SessionPartner(session, price, model, allowed)
+    asyncio.run(_until_over(loop(request, partner), session))
     if session.over == SILENT:
         raise PlayerError(
             f"{SILENT}, so it did not play. Its server may not support tool calls",
             "choose a model that supports them, and switch them on in your server if it has a setting for it",
         )
+    if session.spent.turns:
+        partner.answering.check_known()
 
 
 async def _until_over(talk: Coroutine[Any, Any, None], session: Session) -> None:

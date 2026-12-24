@@ -63,6 +63,23 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
+A larger game has more than two parts worth playing. Give each a goal with a name of its own:
+
+```toml
+[goals.first_night]
+text = "Live through the first night."
+max_actions = 120
+max_minutes = 10
+env = { START_AT = "dusk" }    # what your game's program finds in its environment, to start in the right place
+```
+
+`playtester fun --goal first_night` plays it, and so do `playtester run --goal first_night` and `goal = "first_night"` in a `plan.toml` or a
+`Playtest`. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, and `report.json` names the
+goal, so a run is compared with the last one that had the same goal. `playtester fun --no-improve` stops after the judge, which
+leaves out the dearest step.
+
+To choose who plays and who judges for good, or to let only some models do it: [only some models](../playtester/agents/README.md#only-some-models).
+
 **5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
 done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it
 always ended early all the same, see below. So `long` means a larger goal and more room, not half an hour of play.

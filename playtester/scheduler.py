@@ -86,7 +86,7 @@ class _Words:
     reflect_every: int | None = None
     """With taste: how many actions lie between two questions."""
     goal: str | None = None
-    """What the player goes for, instead of what the game asks for."""
+    """What the player goes for, instead of what the game asks for. Or a goal's name in playtester.toml."""
     replay: bool | None = None
     """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
@@ -264,7 +264,7 @@ def _say(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"
 
 
-def _program(settings: Settings) -> Settings:
+def as_program(settings: Settings) -> Settings:
     """A game in Python as a program of its own: two folders may both have a module `playtester_game`."""
     game = settings.game
     if game.how != "python":
@@ -293,7 +293,7 @@ def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
             settings = load_settings(path)
     else:
         return None, game
-    settings = _program(settings)
+    settings = as_program(settings)
     return settings, settings
 
 
@@ -318,7 +318,6 @@ def _plan(
         "feelings_when": playtest.feelings_when,
         "taste": playtest.taste,
         "reflect_every": playtest.reflect_every,
-        "goal": playtest.goal,
         "replay": playtest.replay,
     }
     root = settings.root if settings is not None else folder.resolve()
@@ -340,6 +339,10 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
     given = playtest.seats
     try:
         settings, source = _source(playtest.game, folder)
+        goal, goal_name = playtest.goal, ""
+        if settings is not None and goal:
+            settings, goal, goal_name = settings.for_goal(goal)
+            source = settings
         if playtest.container:
             if settings is None:
                 raise ScheduleError("A Python object cannot run in a container.", "Give its folder instead.")
@@ -350,9 +353,12 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
             raise ScheduleError("Nobody was chosen to play.", 'Say it, such as agents=["random"].')
         each = [(seat,) for seat in seats] if playtest.mode == "single" else [seats]
         name = _name_of(playtest, settings)
+        if goal_name and not playtest.name:
+            name = f"{name}, {goal_name}"  # each has results of its own
 
         def job(agents: tuple[str, ...], run: int) -> _Job:
             plan = _plan(playtest, settings, folder, agents, run)
+            plan.goal, plan.goal_name = goal or "", goal_name
             return _Job(playtest, name, agents, run, settings, source, plan)
 
         return [job(agents, run) for run in range(1, playtest.runs + 1) for agents in each]
