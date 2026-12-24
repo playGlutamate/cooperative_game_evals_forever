@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from playtester.settings import Settings as Settings
     from playtester.settings import load_settings as load_settings
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 # What `import playtester` offers, and the module that has it. Loaded when it is first used, so that the
 # command line stays quick.

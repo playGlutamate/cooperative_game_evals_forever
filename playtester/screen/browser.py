@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from ..controls import BUTTONS
+from ..programs import startable
 from .body import Body, CannotStart, Ended, Pad
-from .devtools import Browser, BrowserGone, DevtoolsError, find_browser
+from .devtools import Browser, BrowserGone, DevtoolsError, browsers
 from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
@@ -31,14 +32,19 @@ _ANSWER = 30.0  # seconds that a page may need for one small piece of work befor
 _HANGS = f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?"
 _REPEAT_AFTER, _REPEAT_EVERY = 0.5, 0.05  # seconds, as a keyboard does when a key is held
 _CONTROLS = 'window[Symbol.for("playtester")]'
+_VOICE = 'window[Symbol.for("playtester.page")]'
+_SANDBOX = (
+    "This browser may not build its sandbox here. Ubuntu 24.04 and later allow that only to browsers from a "
+    "package that asks for it. Install Google Chrome from google.com/chrome, or use --container"
+)
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 8, "right_alt": 1, "right_ctrl": 2, "right_shift": 8}
 _BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
 _MOST_PROBLEMS = 50
 
 
 @cache
-def _script(name: str) -> str:
-    return Path(__file__).with_name(name).read_text(encoding="utf-8")
+def _clock_script() -> str:
+    return Path(__file__).with_name("clock.js").read_text(encoding="utf-8")
 
 
 class Page(Body):
@@ -92,13 +98,7 @@ class Page(Body):
         url = self._address()
         self._start_server(url)
         if self._browser is None:
-            path = find_browser()
-            if path is None:
-                raise CannotStart(
-                    "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into "
-                    "PLAYTESTER_BROWSER."
-                )
-            self._browser = Browser(path, self._on_event, websocket=self._websocket)
+            self._browser = self._open_browser()
             self._ask_browser("Target.setDiscoverTargets", {"discover": True})
         elif self._context:
             self._ask_browser("Target.disposeBrowserContext", {"browserContextId": self._context})
@@ -118,9 +118,8 @@ class Page(Body):
         )
         self._ask("Emulation.setFocusEmulationEnabled", {"enabled": True})
         if self._stops:
-            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("clock.js")})
-        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("words.js")})
-        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("page.js")})
+            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _clock_script()})
+        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _voice_script()})
         self._loaded.clear()
         began = time.monotonic()
         failure = self._ask("Page.navigate", {"url": url}, seconds=self._start_seconds).get("errorText")
@@ -130,6 +129,24 @@ class Page(Body):
             self._check()
         self._wait_for_picture()
         self._passed = time.monotonic() - began
+
+    def _open_browser(self) -> Browser:
+        """The first browser on this machine that starts."""
+        failures = []
+        for path in browsers():
+            try:
+                return Browser(path, self._on_event, websocket=self._websocket)
+            except BrowserGone as error:
+                failures.append(f"{path}: {error}")
+                # Without the sentence, the place where it ended says the same.
+                if "No usable sandbox" in str(error) or "ZygoteHostImpl::Init" in str(error):
+                    failures.append(_SANDBOX)
+        if failures:
+            raise CannotStart("No browser on this machine would start.\n" + "\n".join(failures))
+        raise CannotStart(
+            "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into "
+            "PLAYTESTER_BROWSER."
+        )
 
     def _begin_anew(self) -> None:
         with self._lock:
@@ -169,7 +186,9 @@ class Page(Body):
             return
         self._stop_server()
         try:
-            self._server = subprocess.Popen(self._server_command, cwd=self._folder, stdin=subprocess.DEVNULL)
+            self._server = subprocess.Popen(
+                startable(self._server_command), cwd=self._folder, stdin=subprocess.DEVNULL
+            )
         except OSError as error:
             raise CannotStart(f"The page's server cannot be started: {error}") from error
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -192,10 +211,10 @@ class Page(Body):
             self._server = None
 
     def _wait_for_picture(self) -> None:
-        """Until the page has shown something and stands still for a second, or has moved for three."""
+        """Until the page has shown something and stands still for most of a second, or has moved for two."""
         blank_until = time.monotonic() + min(20.0, self._start_seconds / 4)
         last, still, seen = self.quick_shot(), 0, 0
-        while seen < 15 and still < 5:
+        while seen < 8 and still < 4:
             time.sleep(0.2)
             self._check()
             now = self.quick_shot()
@@ -352,10 +371,8 @@ class Page(Body):
             length = min(end + 1e-6 - self._passed, 6 * self._step * _FRAME)
             if self._held:
                 # A held key repeats itself, and some games rely on it.
-                until = min(self._held.values()) - self._passed
-                if until <= 1e-6:
+                while (until := min(self._held.values()) - self._passed) <= 1e-6:
                     self._repeat()
-                    until = _REPEAT_EVERY
                 length = min(length, until)
             pictures = max(1, round(length / _FRAME / self._step))
             if self._stops:
@@ -394,7 +411,7 @@ class Page(Body):
         name = list(self._held)[-1]  # only the last key that was pressed repeats
         for other in list(self._held)[:-1]:
             self._held[other] = float("inf")
-        self._held[name] = self._passed + _REPEAT_EVERY
+        self._held[name] += _REPEAT_EVERY  # from when it was due, so that a slow machine sends as many
         self._dispatch_key(name, "keyDown", repeat=True)
 
     # ---- eyes ----
@@ -413,61 +430,39 @@ class Page(Body):
     def _capture(self, how: Json) -> bytes:
         return base64.b64decode(self._guarded("Page.captureScreenshot", how)["data"])
 
-    # ---- what the page says itself ----
-
-    def _voices(self, name: str, call: str) -> Iterator[Json]:
-        """The answers of the page and of the pages within it."""
-        with self._lock:
-            worlds = list(self._worlds)
-        for world in worlds:
-            code = f'window[Symbol.for("playtester.{name}")]?.{call}'
-            what = {"expression": code, "contextId": world, "awaitPromise": True, "returnByValue": True}
-            try:
-                answer = self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
-            except DevtoolsError:
-                continue  # The page has moved on to another one in the meantime.
-            if isinstance(answer, dict):
-                yield answer
-
-    def _words(self, call: str) -> Json:
-        """The answer of the page, or of the page within it, that has called `connect`."""
-        return next(self._voices("words", call), {})
-
-    def about(self) -> Json:
-        return self._words("about()")
-
-    def look(self) -> Json:
-        """What the game says itself comes first. What stands on the page is read where it says no text."""
-        said = self._words("look()")
-        shown = list(self._voices("page", "look()"))
-        texts = [str(said.get("text") or "") or "\n".join(one["text"] for one in shown if one["text"])]
-        for one in shown:
-            if one["status"] != "playing" and said.get("status", "playing") == "playing":
-                said["status"] = one["status"]
-                texts.append(one["ending"])
-        said["text"] = "\n".join(filter(None, texts))
-        said["events"] = [*(said.get("events") or ()), *(event for one in shown for event in one["events"])]
-        three = next((one["three"] for one in shown if one.get("three")), None)
-        if three and isinstance(said.get("state") or {}, dict):
-            said["state"] = {"three": three, **(said.get("state") or {})}
-        return said
-
-    def act(self, name: str, arguments: Json) -> dict[str, str]:
-        return self._words(f"act({json.dumps(name)}, {json.dumps(arguments)})")
-
-    def acted(self) -> dict[str, str] | None:
-        found = self._words("acted()")
-        return None if found.get("pending") else found
-
-    def title(self) -> str:
-        found = self._guarded("Runtime.evaluate", {"expression": "document.title", "returnByValue": True})
-        return str(found.get("result", {}).get("value") or "").strip()
-
     def news(self) -> list[str]:
         return _emptied(self._news)
 
     def problems(self) -> list[str]:
         return _emptied(self._problems)
+
+    # ---- the page's own voice ----
+
+    def _voice(self, code: str) -> Json:
+        """The answer of the page, or of a page within it that has called `connect`."""
+        with self._lock:
+            worlds = list(self._worlds)
+        if len(worlds) > 1:
+            speaks = [world for world in worlds if self._evaluate(f"{_VOICE}?.isConnected()", world) is True]
+            worlds = speaks or worlds
+        value = self._evaluate(f"{_VOICE}?.{code}", worlds[0]) if worlds else None
+        return value if isinstance(value, dict) else {}
+
+    def _evaluate(self, code: str, world: int) -> object:
+        what = {"expression": code, "contextId": world, "awaitPromise": True, "returnByValue": True}
+        try:
+            return self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
+        except DevtoolsError:
+            return None  # The page is moving on to another one.
+
+    def look(self) -> Json:
+        return self._voice("look()")
+
+    def act(self, name: str, arguments: Json) -> Json:
+        return self._voice(f"act({json.dumps(name)}, {json.dumps(arguments)})") or {"done": True}
+
+    def progress(self) -> Json:
+        return self._voice("progress()") or {"done": True}
 
     # ---- hands ----
 

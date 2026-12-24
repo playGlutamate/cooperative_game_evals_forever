@@ -11,6 +11,7 @@ import pytest
 
 import playtester
 from playtester.cli import build_parser
+from playtester.install import ADDRESS, NAME, package
 from playtester.settings import load_settings
 
 PACKAGE = Path(playtester.__file__).parent
@@ -86,6 +87,49 @@ def test_the_python_on_the_first_page_uses_real_names() -> None:
     assert {name for name in used if not hasattr(playtester, name)} == set()
 
 
+# What follows a command that installs or runs a package: options, then the package, in quotes or not.
+INSTALLS = re.compile(
+    r"(?:pip install|pipx install|pipx run|uvx|uv add|uv tool install|uv tool run|--with|--from)\b"
+    r"(?:[ ]--?[\w-]+(?:[ ][\d.]+)?)*[ ]+(\"[^\"\n]*\"?|[^\s`\"]+)([^\s`]*)"
+)
+WRITTEN = {".md", ".py", ".toml", ".yml", ".html", ".txt", ".cs", ".gd"}
+
+
+def _wrong(text: str) -> list[str]:
+    """What is installed by a name that is not ours, or not yet, or cannot be typed as it stands."""
+    wrong = []
+    for named, rest in INSTALLS.findall(text.replace("${extra:-}", "")):
+        if "{" in named or ("playtester" not in named and NAME not in named):
+            continue
+        bare = re.sub(r"\[[a-z,]+\]", "", named.strip('"'), count=1)
+        right = f"{NAME} @ {ADDRESS}" if ADDRESS else NAME
+        if bare != right or rest.strip(".,;:)"):
+            wrong.append(named + rest)
+    return wrong
+
+
+def test_every_install_command_names_the_right_place() -> None:
+    texts = [f for f in PACKAGE.rglob("*") if f.suffix in WRITTEN]
+    found = {str(f.relative_to(PACKAGE)): _wrong(f.read_text(encoding="utf-8")) for f in texts}
+    assert {name: lines for name, lines in found.items() if lines} == {}
+
+
+def test_a_wrong_install_command_would_be_found() -> None:
+    for text in (
+        'uv tool install "playtester[claude]"',
+        "pip install playtester",
+        "uv add --dev playtester",
+        "uvx playtester",
+        # A search and replace once left this in a text that agents follow.
+        f'uv tool install "playtester @ {ADDRESS}"[claude] @ {ADDRESS}"',
+        f'pip install "playtester @ {ADDRESS}"',
+    ):
+        assert _wrong(text), text
+    assert bool(_wrong(f"pip install {NAME}")) is bool(ADDRESS)
+    for text in (f"uv tool install {package('claude')}", f"uvx --from {package()} playtester run"):
+        assert _wrong(text) == []
+
+
 def test_links_on_the_first_page_lead_somewhere() -> None:
     links = re.findall(r"\]\((?!http)([^)#]+)", README.read_text(encoding="utf-8"))
     assert [link for link in links if not (PACKAGE / link).exists()] == []
@@ -96,7 +140,6 @@ def test_the_workflow_keeps_keys_away_from_strangers() -> None:
     assert "pull_request_target" not in text.replace("never `pull_request_target`", "")
     assert re.search(r"^permissions: \{\}$", text, re.MULTILINE)
     assert all(re.search(r"@[0-9a-f]{40} # v", line) for line in text.splitlines() if "uses:" in line)
-    assert "PLAYTESTER_VERSION" in text
 
 
 def test_the_text_for_coding_agents_can_be_replaced_later() -> None:

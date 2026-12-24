@@ -27,6 +27,7 @@ from playtester.containers.engine import LABEL, Engine, Output, find_engine, thi
 from playtester.containers.errors import ContainerError, ProgramNotStartedError
 from playtester.containers.files import copy_in, everybody_can_read, pack
 from playtester.containers.images import OURS, ensure_image, say_on_stderr
+from playtester.programs import startable
 
 Isolation = Literal["auto", "docker", "podman", "none"]
 
@@ -66,6 +67,28 @@ class Limits:
     processes: int = 512
     seconds: float = 3600
     network: bool = False
+
+
+HINTS = [
+    (
+        re.compile(r"EROFS|Read-only file system|read-only file system"),
+        "the game writes into its own folder: set writable = true under [container], which gives it a copy",
+    ),
+    (
+        re.compile(r"libhostfxr|You must install (or update )?\.NET"),
+        "the container has no .NET: run `dotnet publish -c Release -r linux-x64 --self-contained -o build` "
+        "first, and name the program in `build` as `command`",
+    ),
+    (
+        re.compile(r"error while loading shared libraries|cannot open shared object file"),
+        "a library is missing: add its Ubuntu package to `packages` under [container]",
+    ),
+    (
+        re.compile(r"version `GLIBC(XX)?_[\d.]+' not found"),
+        "the program was built on a newer Linux than the container's Ubuntu 24.04: build it there, or use an "
+        "image of your own under [container]",
+    ),
+]
 
 
 class Log:
@@ -123,6 +146,15 @@ class Box(ABC):
     def reason(self) -> str:
         """Why the program was ended from outside, such as too much memory or time. Empty if it was not."""
         return self._reason
+
+    @property
+    def hint(self) -> str:
+        """What to do about a program that failed, if its last lines show a usual reason. Else empty."""
+        said = self.log(200)
+        for sign, advice in HINTS:
+            if (sign.search(said)) and (self.isolated or "container" not in advice):
+                return advice
+        return ""
 
     def log(self, lines: int = 50) -> str:
         """The last lines that the program printed, output and errors together."""
@@ -205,8 +237,8 @@ class LocalBox(Box):
             whole = {**whole, **found, **env}
         try:
             self._process = subprocess.Popen(
-                command, cwd=folder, env=whole, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, start_new_session=True,
+                startable(command, whole.get("PATH")), cwd=folder, env=whole, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
             )  # fmt: skip
         except OSError as error:
             self.close()
@@ -244,7 +276,7 @@ class LocalBox(Box):
 
 
 def _watch_over(processes: Sequence[subprocess.Popen[bytes]]) -> subprocess.Popen[bytes] | None:
-    """Ends the programs if we are killed and cannot. A game's server would else run on, and keep its port."""
+    """Ends the programs if we are killed. A game's server would else run on, and keep its port."""
     if os.name == "nt":
         return None
     groups = " ".join(f"-{process.pid}" for process in processes)

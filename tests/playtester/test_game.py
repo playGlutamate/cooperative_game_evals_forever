@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -346,8 +347,9 @@ def test_a_websocket_without_the_token_is_turned_away() -> None:
         raw.close()
 
 
-def test_a_game_started_by_hand(tmp_path) -> None:
-    (tmp_path / "playtester.toml").write_text('[game]\ncommand = "unused"\n')
+@pytest.mark.parametrize(("text", "listen"), [('command = "unused"', True), ("by_hand = true", False)])
+def test_a_game_started_by_hand(tmp_path, text: str, listen: bool) -> None:
+    (tmp_path / "playtester.toml").write_text(f"[game]\n{text}\n")
 
     def editor() -> None:
         file = tmp_path / ".playtester" / "connect.json"
@@ -364,7 +366,7 @@ def test_a_game_started_by_hand(tmp_path) -> None:
     thread = threading.Thread(target=editor)
     thread.start()
     said: list[str] = []
-    game = playtester.open_game(tmp_path, listen=True, notice=said.append)
+    game = playtester.open_game(tmp_path, listen=listen, notice=said.append)
     assert game.info.name == "Wire" and "start your game" in said[0]
     assert not (tmp_path / ".playtester" / "connect.json").exists()
     game.close()
@@ -398,7 +400,8 @@ def test_an_observation_prints_only_what_is_there() -> None:
         assert repr(game.act("move")) == (
             "Observation(status='playing', ok=False, error='\"direction\" is missing.')"
         )
-        assert "screenshot=<PNG, 1 KB>" in repr(game.reset(screenshot=True))
+        # not every system packs a picture equally small
+        assert re.search(r"screenshot=<PNG, \d KB>", repr(game.reset(screenshot=True)))
 
 
 def test_an_error_shows_the_lines_of_the_game_and_not_ours() -> None:

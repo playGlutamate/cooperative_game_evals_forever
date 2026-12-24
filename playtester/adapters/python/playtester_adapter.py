@@ -35,8 +35,13 @@ class Refused(Exception):
 
 
 def where(error: BaseException) -> str:
-    """The error, and the lines of the game that led to it, without the ones in this file."""
-    frames = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename != __file__]
+    """The error, and the lines of the game that led to it, without our own."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    ours = {os.path.abspath(__file__), os.path.join(here, "plain.py")}
+    ours.add(os.path.join(os.path.dirname(os.path.dirname(here)), "games.py"))
+    frames = [
+        one for one in traceback.extract_tb(error.__traceback__) if os.path.abspath(one.filename) not in ours
+    ]
     lines = traceback.format_list(frames[-4:]) + traceback.format_exception_only(error)
     return "".join(lines).strip()
 

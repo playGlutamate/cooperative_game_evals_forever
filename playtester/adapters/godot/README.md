@@ -8,7 +8,7 @@ changes in the game that you ship.
 You need Godot 4.3 or later. In the folder with your `project.godot`:
 
 ```bash
-uv tool install "playtester[claude]"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 playtester doctor
 ```
@@ -89,7 +89,7 @@ to a C# project. You need the .NET version of Godot.
 
 Paste this:
 
-> Set up `playtester` for this Godot game. Run `uv tool install "playtester[claude]"`, `playtester init --yes` and `playtester doctor`, and
+> Set up `playtester` for this Godot game. Run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes` and `playtester doctor`, and
 > fix what `doctor` names until its first line is `ready`. Then read `addons/playtester/playtester.gd` and offer this game's own actions,
 > its goal and its end with the calls described there, in 10 to 30 lines. Offer only what a player can do and tell only what a player
 > can know. Run `playtester doctor` again, then `playtester run --agent random`, and show me the report. Ask me before you run

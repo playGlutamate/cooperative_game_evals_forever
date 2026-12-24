@@ -12,7 +12,7 @@ or both.
 In the folder of your project, the one that holds `Assets`:
 
 ```bash
-uv tool install "playtester[claude]"    # or: pip install "playtester[claude]"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 ```
 

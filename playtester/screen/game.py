@@ -6,7 +6,7 @@ import base64
 from typing import Any
 
 from ..controls import key_name
-from .actions import LONGEST, TAP, Refused, Step, offered, steps_for
+from .actions import Refused, Step, offered, steps_for
 from .body import Body, Ended, Shot
 
 Json = dict[str, Any]
@@ -26,31 +26,42 @@ class ScreenGame:
         self._moves = False
         self._quiet = 0
         self._over = False
-        self._ended = "playing"  # or how the game itself says that it has ended
-        self._about: Json = {}
-        self._offers: list[Json] = []
-        self._own_problems: list[str] = []
         self._fresh = False
         self._zero = 0.0  # when the player's time began: after the loading
         self._events: list[str] = []
         self._told: set[str] = set()
+        self._ending = "playing"  # what the game itself says
+        self._own: dict[str, Json] = {}
+        self._listed: list[Json] = []
+        self._sent: list[Json] = []  # what the tester knows
+        self._first: list[Json] = []
+        self._unfinished = False
+        self.name = self.about = ""
 
     def actions(self) -> list[Json]:
-        """The usual controls and the game's own actions, of which the game may have only one kind."""
-        about = self._about
-        own = [
-            {key: one[key] for key in ("name", "description", "arguments")}
-            for one in about.get("actions", ())
-        ]
-        if not about.get("controls", True) and own:
-            return own
-        names = {one["name"] for one in own}
-        usual = offered(self._size, gamepad=self._body.has_gamepad)
-        return [one for one in usual if one["name"] not in names] + own
+        return self._listed or offered(self._size, gamepad=self._body.has_gamepad)
 
-    @property
-    def about(self) -> Json:
-        return self._about
+    def hello_actions(self) -> list[Json]:
+        self._sent = self._first = self.actions()
+        return self._sent
+
+    def _look(self) -> Json:
+        """What the game says about itself, and what can be done in it now."""
+        said = self._body.look()
+        self.name, self.about = said.get("name") or self.name, said.get("about") or self.about
+        self._ending = said.get("status") or "playing"
+        own = [one for one in said.get("actions") or [] if one.get("name")]
+        self._own = {one["name"]: one for one in own}
+        general = [
+            one for one in offered(self._size, gamepad=self._body.has_gamepad) if one["name"] not in self._own
+        ]
+        # Whoever names the game's own actions wants those to be used, and says which others are to stay.
+        kept = said.get("controls")
+        if kept is None or kept is True:
+            kept = [] if own and kept is None else [one["name"] for one in general]
+        shown = [{key: one[key] for key in ("name", "description", "arguments")} for one in own]
+        self._listed = shown + [one for one in general if one["name"] in kept]
+        return said
 
     def start(self) -> None:
         self._over, self._quiet = False, 0
@@ -60,9 +71,6 @@ class ScreenGame:
         self._body.freeze()
         self._fresh = True
         self._zero = self._body.time()
-        self._ended = "playing"
-        self._about = self._body.about()
-        self._offers = self.actions()
 
     def answer(self, request: Json) -> Json:
         """The answer to one request, without its id. Raises Ended if the program crashed."""
@@ -80,20 +88,25 @@ class ScreenGame:
 
     @property
     def _status(self) -> str:
-        return "over" if self._over else self._ended
+        return "over" if self._over else self._ending
 
     def _act(self, request: Json) -> Json:
         name, arguments = str(request.get("name")), request.get("arguments") or {}
         try:
             if self._over:
                 raise Refused("The program has ended. Start it again.")
-            if self._ended != "playing":
-                raise Refused("The game has ended.")
+            if self._ending != "playing":
+                raise Refused("The game has ended. Start it again.")
             if not isinstance(arguments, dict):
                 raise Refused("The arguments must be an object.")
-            steps = self._own_steps(name, arguments) or steps_for(
-                name, arguments, self._body.size, gamepad=self._body.has_gamepad
-            )
+            own = self._own.get(name)
+            if own is None:
+                steps = steps_for(name, arguments, self._body.size, gamepad=self._body.has_gamepad)
+            elif own.get("press"):
+                held = {"keys": [key_name(key) for key in own["press"]], "seconds": own.get("seconds") or 0.1}
+                steps = steps_for("press", held, self._body.size, gamepad=False)
+            else:
+                steps = self._begin(name, arguments, own)
         except Refused as error:
             return {"ok": False, "status": self._status, "error": str(error)}
 
@@ -133,37 +146,27 @@ class ScreenGame:
             answer["frames"] = [_text(shot.packed(self._picture)) for shot in _spread(frames, wanted)]
         return answer
 
-    def _own_steps(self, name: str, arguments: Json) -> list[Step]:
-        """For an action that the game itself has named. Empty for the usual ones."""
-        if name not in {one["name"] for one in self._offers}:
-            real = ", ".join(one["name"] for one in self._offers)
-            raise Refused(f"There is no action {name}. The actions are: {real}.")
-        action = next((one for one in self._about.get("actions", ()) if one["name"] == name), None)
-        if action is None:
-            return []
-        seconds = float(action.get("seconds") or TAP)
-        if action.get("press"):
-            keys = [key_name(key) for key in action["press"]]
-            return steps_for("press", {"keys": keys, "seconds": seconds}, self._body.size, gamepad=False)
-        done = self._body.act(name, arguments)
-        if done.get("refused"):
-            raise Refused(done["refused"])
-        if done.get("problem"):
-            self._own_problems.append(done["problem"])
-        return [Step(self._until_done if done.get("pending") else lambda body: None, seconds)]
+    def _begin(self, name: str, arguments: Json, own: Json) -> list[Step]:
+        """One of the game's own actions. If the game refuses it, no time has passed."""
+        answer = self._body.act(name, arguments)
+        if answer.get("refused"):
+            raise Refused(str(answer["refused"]))
+        self._unfinished = not answer.get("done")
+        return [Step(lambda body: None, float(own.get("seconds") or 0))]
 
-    def _until_done(self, body: Body) -> None:
-        """An action of the game's own that takes time, such as one that waits for a timer."""
-        end = body.time() + LONGEST
-        while (done := body.acted()) is None and body.time() < end:
-            body.run(_SLICE)
-        # Too late for a refusal: time has passed. The player is told all the same.
-        if done and done.get("refused"):
-            self._events.append(done["refused"])
-        if done and done.get("problem"):
-            self._own_problems.append(done["problem"])
-        if done is None:
-            self._own_problems.append(f"An action was not done after {LONGEST:g} seconds of game time.")
+    def _finish(self, name: str) -> None:
+        """An action of the game's own that waits, for an animation for example, gets the time for it."""
+        left = _LONGEST_OWN
+        while self._unfinished and left > 0:
+            self._body.run(_SLICE)
+            left -= _SLICE
+            answer = self._body.progress()
+            self._unfinished = not answer.get("done")
+            if answer.get("refused"):
+                self._events.append(str(answer["refused"]))
+        if self._unfinished:
+            self._unfinished = False
+            self._events.append(f"{name} was not finished after {_LONGEST_OWN:g} seconds.")
 
     def _wait_until_still(self, before: Shot, *, waited: bool) -> Shot:
         """Give the game time to show what the input did. A game that moves by itself gets no more than a
@@ -196,35 +199,20 @@ class ScreenGame:
             self._told.add(notice)
             events.append(notice)
         movement = "The picture moves by itself." if self._moves else "The picture is still."
-        said = {} if self._over else self._body.look()
-        if said.get("status") in ("playing", "won", "lost", "over"):
-            self._ended = said["status"]
-        events += [str(event) for event in said.get("events") or ()]
         answer: Json = {
             "ok": True,
             "status": self._status,
-            "text": "\n".join(filter(None, [str(said.get("text") or ""), f"{text} {movement}".strip()])),
+            "text": f"{said.get('text') or ''}\n{text} {movement}".strip(),
             "events": events,
-            "state": {**self._body.measures(), **self._own_state(said)},
+            "state": {**self._body.measures(), **(said.get("state") or {})},
             "time": round(self._body.time() - self._zero, 2),
         }
-        problems, self._own_problems = [*self._own_problems, *self._body.problems()], []
-        problems += [str(problem) for problem in said.get("problems") or ()]
+        problems = self._body.problems()
         if problems:
             answer["problems"] = problems
         if request.get("screenshot"):
             answer["screenshot"] = _text(shot.packed(self._picture))
-        if not self._over:
-            # a page may name its actions late, or others for each of its screens
-            self._about = self._body.about()
-            if (now := self.actions()) != self._offers:
-                self._offers = answer["actions"] = now
         return answer
-
-    @staticmethod
-    def _own_state(said: Json) -> Json:
-        state = said.get("state")
-        return state if isinstance(state, dict) else {} if state is None else {"state": state}
 
 
 def _text(data: bytes) -> str:

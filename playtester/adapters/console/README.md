@@ -3,7 +3,7 @@
 A game that uses `print()` and `input()` needs no change. In its folder:
 
 ```bash
-uv tool install playtester    # or: pip install playtester
+uv tool install "cooperative-game-evals-forever @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 playtester doctor
 ```

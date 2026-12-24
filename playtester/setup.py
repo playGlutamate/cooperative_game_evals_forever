@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from playtester import __version__
 from playtester.engines import Change, Engine, Found, choose, engines, find_games
 from playtester.errors import PlaytesterError
 
@@ -107,9 +106,7 @@ def _workflow(root: Path) -> Step | None:
     path = _repository(root) / WORKFLOW
     if path.exists():
         return None  # The person may have changed it, as its first line invites them to.
-    return _text_step(
-        path, text.replace("PLAYTESTER_VERSION", __version__), "playtests on GitHub, when asked"
-    )
+    return _text_step(path, text, "playtests on GitHub, when asked")
 
 
 def _inside(root: Path, change: Change) -> Path:
@@ -166,6 +163,11 @@ def _toml(value: str | list[str]) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+BY_ITS_PICTURE = """\
+# The agent sees pictures of the game's window, and has keys and a mouse.
+way = "screen\""""
+
+
 def screen_settings(target: str, root: Path) -> str:
     if _is_address(target):
         if not target.startswith("http"):
@@ -175,13 +177,11 @@ def screen_settings(target: str, root: Path) -> str:
             target = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
         how = f"url = {_toml(target)}"
     else:
-        how = f"command = {_toml(_command(target, root))}"
+        how = f"command = {_toml(_command(target, root))}\n{BY_ITS_PICTURE}"
     return f"""\
 [game]
 name = {_toml(root.name)}
 {how}
-# The agent sees only pictures, and has a keyboard and a mouse. The game needs no change.
-way = "screen"
 """
 
 
@@ -206,7 +206,8 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
         steps.insert(0, Step(file, settings.encode(), None, "the settings"))
     elif args.screen and not _same(file.read_bytes(), settings.encode()):
         raise PlaytesterError(
-            f"{file} is there already, and stays as it is.", 'Write way = "screen" under [game] in it.'
+            f"{file} is there already, and stays as it is.",
+            f"Write this in it, or move it away and run this again:\n{settings}",
         )
     extra = [_agents_text(root), _ignore(root), _workflow(root) if args.github else None]
     return Plan(root, [*steps, *(step for step in extra if step is not None)], kept, following)

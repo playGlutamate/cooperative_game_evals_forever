@@ -8,7 +8,7 @@ game, so this works with every engine. All you need is a web page, or a build fo
 In the folder of your game, with the address of the page, an HTML file, or the program:
 
 ```bash
-uv tool install "playtester[claude]"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init --screen index.html                   # or http://localhost:8000, or ./build/MoonGarden.x86_64
 playtester doctor
 ```
@@ -62,7 +62,7 @@ picture = "jpeg"       # or "png": sharper small text, larger files
 ```
 
 For a page, write `url = "index.html"` or `url = "http://localhost:8000"` and leave out `command`. If the page needs its own server, give
-both, with `way = "screen"`: the command starts the server. An HTML file is served with the headers that builds from Unity and Godot want.
+both: the command starts the server. An HTML file is served with the headers that builds from Unity and Godot want.
 
 ## Good to know
 
@@ -70,12 +70,15 @@ both, with `way = "screen"`: the command starts the server. An HTML file is serv
 - **What the report cannot know:** who won. The agent only sees pictures, so read its words. An [adapter](../README.md) knows it.
 - **A crash, a hang and a black picture** are noticed and told. Errors in the console of a page are listed in the report.
 - **The agent hears nothing.** Sound that is needed to play is a problem worth knowing about.
+- **On Ubuntu 24.04 and later,** use Google Chrome or a container. A Chromium that was only unpacked may not start there.
+- **Long actions hide what happens on the way:** the agent sees the picture at the end. Several short actions show more.
 - **Gamepad:** on web pages, yes. For programs, no.
 - **What cannot wait:** web workers, network connections, and programs that are linked statically or are 32-bit. The agent is told when
   a program's clock could not be held. Games that take their time from the music may drift.
 - **Without a graphics card,** 3D is drawn by the processor. It works, but a heavy page may need a second for each picture.
 
-**Tried on Linux:** SuperTux, Freedoom and Neverball, a 3D page with WebGL, both containers. **Not tried:** builds from Unity and Unreal,
+**Tried on Linux:** SuperTux (also by a model, 16 actions, about $0.01), Freedoom and Neverball, pages with WebGL and
+three.js, both containers. **Not tried:** builds from Unity and Unreal,
 macOS, Windows, ARM.
 
 ## For your coding agent
@@ -83,7 +86,7 @@ macOS, Windows, ARM.
 Paste this:
 
 > Set up `playtester` for this game without changing its code. Find or make a web build or a Linux build. Run
-> `uv tool install "playtester[claude]"`, `playtester init --yes --screen <the page, address or program>` and `playtester doctor`, and fix
+> `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes --screen <the page, address or program>` and `playtester doctor`, and fix
 > what `doctor` names until its first line is `ready`. Write `about` in `playtester.toml`: the goal and the controls, only what a player
 > is told. Check with `playtester play "wait 1" --pictures shots` that the picture shows the game. Then run
 > `playtester run --agent random` and show me the report. Ask me before you run `playtester run`: that uses my plan or credits.

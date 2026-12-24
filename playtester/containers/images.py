@@ -22,8 +22,11 @@ from playtester.containers.errors import ContainerError
 FOLDER = Path(__file__).parent / "images"
 CLOCK = Path(__file__).parents[1] / "screen" / "clock.c"
 # What each image takes on the disk and to build, so that nobody wonders whether it hangs.
-OURS = {"base": "about 150 MB, half a minute", "screen": "about 700 MB, one to three minutes",
-        "browser": "about 600 MB, one to three minutes"}  # fmt: skip
+OURS = {
+    "base": "about 170 MB, half a minute",
+    "screen": "about 640 MB, one to three minutes",
+    "browser": "about 600 MB, one to two minutes",
+}
 GODOT = re.compile(r"^godot:(4\.\d+(?:\.\d+)?(?:-[a-z]+\d*)?)$")
 OUR_NAME = re.compile(r"^playtester/(\w+)(?::[\w.-]+)?$")
 PACKAGE = re.compile(r"^[a-z0-9][a-z0-9.+:=~-]*$")
@@ -61,6 +64,10 @@ def _digest(*parts: bytes) -> str:
     return whole.hexdigest()[:12]
 
 
+def platform_of(arguments: Sequence[str]) -> str:
+    return next((word for word in arguments if word.startswith("linux/")), "another processor")
+
+
 def _build(
     engine: Engine, tags: Sequence[str], context: Path, dockerfile: Path, more: Sequence[str],
     say: Callable[[str], None],
@@ -71,6 +78,12 @@ def _build(
         command += ["-t", tag]
     started = time.monotonic()
     done = engine.follow([*command, str(context)], lambda _: None, env)
+    if b"exec format error" in done.stdout:
+        raise ContainerError(
+            f"the game is built for {platform_of(more)}, and this machine cannot run such programs yet",
+            f"{engine.name} run --privileged --rm docker.io/tonistiigi/binfmt --install all, "
+            f"or export the game for {engine.architecture}",
+        )
     if done.returncode != 0:
         raise ContainerError(
             f"the image {tags[0]} could not be built:\n{done.stdout.decode(errors='replace')[-3000:]}",

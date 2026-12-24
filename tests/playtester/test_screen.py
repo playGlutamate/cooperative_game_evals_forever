@@ -227,6 +227,18 @@ def test_a_program_that_ends_well_is_over(program):
 
 
 @needs_display
+def test_a_program_that_hangs_is_reported_once(program):
+    game, body = program()
+    if not body._display.counts_frames:
+        pytest.skip("libXdamage is not installed")
+    act(game, "press", keys=["h"])
+    answer = act(game, "press", keys=["j"], seconds=5)
+    assert "seems to hang" in answer["problems"][0]
+    assert any("It may hang" in event for event in answer["events"])
+    assert "problems" not in act(game, "press", keys=["j"], seconds=1)
+
+
+@needs_display
 def test_a_program_without_a_window_is_explained():
     body = Program(
         [sys.executable, "-c", "import time; time.sleep(60)"], folder=HERE, size=SIZE, start_seconds=1
@@ -334,6 +346,37 @@ def test_a_websocket_does_as_well_as_a_pipe():
         game.start()
         assert act(game, "type_text", text="ok")["ok"]
         assert seen(body)["text"] == "ok"
+    finally:
+        body.close()
+
+
+@pytest.fixture(params=["[1:FATAL:zygote.cc(1)] No usable sandbox!", "#5 content::ZygoteHostImpl::Init()"])
+def broken_browser(tmp_path, request):
+    """As an unpacked Chromium behaves on Ubuntu 24.04."""
+    path = tmp_path / "chromium"
+    noise = "echo noise; " * 500
+    path.write_text(f"#!/bin/sh\necho '{request.param}' >&2\n{noise}\nexit 1\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+@pytest.mark.parametrize("websocket", [False, True])
+def test_a_browser_that_does_not_start_says_why(broken_browser, monkeypatch, websocket):
+    monkeypatch.setenv("PLAYTESTER_BROWSER", broken_browser)
+    body = Page("screen_page.html", folder=HERE, size=SIZE, websocket=websocket)
+    with pytest.raises(CannotStart, match=r"(No usable sandbox!|ZygoteHostImpl)(.|\n)*Install Google Chrome"):
+        body.start()
+    body.close()
+
+
+@needs_browser
+def test_the_next_browser_is_taken_if_one_does_not_start(broken_browser, monkeypatch):
+    monkeypatch.setattr("playtester.screen.browser.browsers", lambda: [broken_browser, find_browser()])
+    body = Page("screen_page.html", folder=HERE, size=SIZE)
+    try:
+        body.start()
+        assert not body.shot().is_blank()
     finally:
         body.close()
 

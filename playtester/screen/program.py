@@ -25,6 +25,7 @@ _LEAST_FRAMES = (
     2  # so many pictures must be drawn before a key is let go: a game reads its keys once for each picture
 )
 _SLOWEST = 0.05
+_HANGS_AFTER = 4.0  # seconds without a new picture, although keys were pressed
 _GOOD_RATE = 30.0  # pictures for each second of game time, below which the clock is slowed down
 _TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 
@@ -120,6 +121,10 @@ class Program(Body):
         self._speed = speed or 1.0
         self._rate = 0.0
         self._measured = (0.0, 0, 0)
+        self._last_sign = (0, 0.0)  # how many pictures there were, and for how long there has been no new one
+        self._touched = False  # whether a key or a button was pressed since the last new picture
+        self._told_of_hang = False
+        self._drew_steadily = False
 
     # ---- start and end ----
 
@@ -133,6 +138,8 @@ class Program(Body):
                 raise CannotStart(str(error)) from error
             self._ours = {self._display.pid}
         self._area = (0, 0, *self._size)
+        self._last_sign, self._touched, self._told_of_hang = (0, 0.0), False, False
+        self._drew_steadily = False
         self._display.let_go()
         self._display.move(self._size[0] // 2, self._size[1] // 2)
         self._home = Path(tempfile.mkdtemp(prefix="playtester-home-"))
@@ -316,7 +323,32 @@ class Program(Body):
         draws = self._display.counts_frames and self._rate > 2
         while draws and self._display.frames() - frames < _LEAST_FRAMES and time.monotonic() - started < 1.5:
             self._nap(0.005)
+        self._look_for_signs(time.monotonic() - started)
         self._look_at_windows()
+
+    def _look_for_signs(self, real_seconds: float) -> None:
+        assert self._display is not None
+        frames, silent = self._display.frames(), self._last_sign[1]
+        if frames != self._last_sign[0]:
+            self._last_sign, self._touched = (frames, 0.0), False
+        elif self._touched:
+            self._last_sign = (frames, silent + real_seconds)
+
+    @property
+    def _hangs(self) -> bool:
+        """It drew pictures all the time, and now draws none, whatever the player does. A program that
+        draws only when something changes is not meant."""
+        assert self._display is not None
+        counts = self._display.counts_frames and self._drew_steadily
+        return counts and self._last_sign[1] > _HANGS_AFTER
+
+    def problems(self) -> list[str]:
+        if not self._hangs or self._told_of_hang:
+            return []
+        self._told_of_hang = True
+        return [
+            f"The program seems to hang: no new picture in {self._last_sign[1]:.0f} seconds, despite input."
+        ]
 
     def _nap(self, real_seconds: float) -> None:
         end = time.monotonic() + real_seconds
@@ -341,6 +373,7 @@ class Program(Body):
             return
         self._start_measuring()
         self._rate = (self._measured[1] - frames) / length
+        self._drew_steadily = self._drew_steadily or self._rate > 5
         busy = (self._measured[2] - used) / _TICKS / length
         if self._fixed_speed is not None or not self._display.counts_frames:
             return
@@ -375,6 +408,8 @@ class Program(Body):
         return self._picture()
 
     def notice(self) -> str:
+        if self._hangs:
+            return "The game has drawn nothing new for some seconds, whatever you did. It may hang."
         if not self._stops:
             return ""
         if self._clock is not None and self._clock.in_use:
@@ -397,6 +432,7 @@ class Program(Body):
         return self._display
 
     def key(self, name: str, *, down: bool) -> None:
+        self._touched = True
         self._hands.key(name, down=down)
 
     def character(self, letter: str, *, down: bool) -> None:
@@ -409,6 +445,7 @@ class Program(Body):
         self._hands.move_by(right, down)
 
     def button(self, name: str, *, down: bool, clicks: int = 1) -> None:
+        self._touched = True
         self._hands.button(BUTTONS[name], down=down)
 
     def wheel(self, right: int, down: int) -> None:
