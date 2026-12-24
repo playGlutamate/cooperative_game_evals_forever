@@ -559,18 +559,18 @@ def open_box(
     for place in ("/tmp", HOME):
         options += ["--tmpfs", f"{place}:rw,exec,nosuid,nodev,mode=1777"]
     ports = [address_port(address)] if address is not None else []
-    inside = {name: _inside(value, places) for name, value in given.items()}
-    if "PYTHONPATH" in inside:
+    seen = {name: _inside(value, places) for name, value in given.items()}
+    if "PYTHONPATH" in seen:
         # Folders of this machine mean nothing there, and our own package always comes first.
-        kept = [part for part in inside["PYTHONPATH"].split(os.pathsep) if part.startswith((GAME, "/mnt/"))]
-        inside["PYTHONPATH"] = ":".join([LIBRARY, *kept])
+        kept = [part for part in seen["PYTHONPATH"].split(os.pathsep) if part.startswith((GAME, "/mnt/"))]
+        seen["PYTHONPATH"] = ":".join([LIBRARY, *kept])
     plan = {
         "command": [_inside(argument, places) for argument in command],
         "cwd": GAME,
         "env": {
             "HOME": HOME, "USER": "player", "LOGNAME": "player",
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/games",
-            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **inside,
+            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **seen,
         },
         "ports": ports,
         "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
