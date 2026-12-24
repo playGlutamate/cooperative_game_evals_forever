@@ -11,7 +11,7 @@ __version__ = "0.1.0.dev0"
 # command line stays quick.
 _OFFERED: dict[str, str] = {
     "Refused": "playtester.adapters.python.playtester_adapter",
-    "open_game": "playtester.opening",
+    "open_game": "playtester.games",
     "Settings": "playtester.settings",
     "load_settings": "playtester.settings",
     **dict.fromkeys(

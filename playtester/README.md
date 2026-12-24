@@ -19,8 +19,8 @@ playtester run
 - **`init`** finds out which engine your game uses, writes `playtester.toml`, copies a small adapter into your game, and prints
   the one thing that is left for you to do. It never changes a file that you already have without asking.
 - **`doctor`** starts your game, tries one action and says `ready`, or what is missing and how to fix it.
-- **`run`** lets an agent play. It uses your Claude login or `ANTHROPIC_API_KEY`, says before it starts which model it will use
-  and how many actions it may take, and prints each move. At the end it prints where the report is.
+- **`run`** lets an agent play. It uses your Claude login or `ANTHROPIC_API_KEY`. Before it starts, it says which model plays and
+  what that costs at most, and asks. Then it prints each move. At the end it prints where the report is.
 
 Then open `.playtester/runs/<run>/report.html`, or type `playtester report`:
 
@@ -35,7 +35,7 @@ ends, and costs nothing.
 
 | | What you do | What the agent gets |
 |---|---|---|
-| **Adapter**: Godot, Unity, MonoGame, Unreal | Name the actions of your game, in 10 to 30 lines | Your actions, your text, pictures. Your game waits while it thinks |
+| **Adapter**: Godot, Unity, MonoGame, Unreal | Nothing at first. Later, name your game's actions in 10 to 30 lines | Pictures, keys and mouse, then your own actions and text. Your game waits while the agent thinks |
 | **Screen**: any Linux build or web page | Nothing. Give the command or the address | Pictures, a keyboard and a mouse, like a person |
 | **Python** | Give an object with `reset`, `act` and `observe` | Whatever that object says |
 

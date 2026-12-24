@@ -1,1 +1,1 @@
-"""What goes into a game so that it speaks the protocol: one folder for each engine."""
+"""One folder for each engine: what is copied into a game, and adapter.toml, which tells `init` how."""

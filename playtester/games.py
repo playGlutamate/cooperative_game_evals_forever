@@ -8,13 +8,14 @@ import json
 import os
 import sys
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from playtester import engines
 from playtester.adapters.python.playtester_adapter import Host
 from playtester.game import Game, GameNotStarted
-from playtester.launch import Box, LocalBox
+from playtester.launch import Box, LocalBox, command_words
 from playtester.session import ProtocolGame, Running, Start
 from playtester.settings import Settings, load_settings
 from playtester.wire import ConnectionLost, Listener
@@ -122,14 +123,48 @@ def _prepare(settings: Settings, notice: Notice) -> None:
         box.close()
 
 
+def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
+    """The command that speaks the protocol, and its own environment variables."""
+    game = settings.game
+    if game.how == "screen":
+        return _screen_command(settings), dict(game.env)
+    if game.command:
+        return command_words(game.command), dict(game.env)
+    if game.engine in {engine.name for engine in engines.engines()}:
+        start = engines.engine(game.engine).function("start")
+        if start is not None:
+            command, env = start(settings)
+            return command, {**env, **game.env}
+    raise GameNotStarted(
+        "playtester.toml does not say how to start the game.",
+        'Add command = "..." under [game], with the program.',
+    )
+
+
+def _screen_command(settings: Settings) -> list[str]:
+    game, screen = settings.game, settings.screen
+    flags = {
+        "--command-json": json.dumps(command_words(game.command)) if game.command else "",
+        "--url": game.url,
+        "--name": game.name,
+        "--about": game.about,
+        "--size": screen.size,
+        "--time": screen.time,
+        "--speed": screen.speed,
+        "--settle": screen.settle,
+        "--picture": screen.picture,
+    }
+    given = [word for flag, value in flags.items() if value != "" for word in (flag, str(value))]
+    return ["python3", "-m", "playtester.screen", *given]
+
+
 def _start_program(settings: Settings, notice: Notice) -> Start:
     game = settings.game
+    command, env = program(settings)
 
     def start() -> Running:
         with Listener() as listener:
-            box: Box = LocalBox(
-                game.command, folder=settings.folder, env={**game.env, **listener.environment}
-            )
+            box: Box = LocalBox(command, folder=settings.folder, env={**env, **listener.environment})
             try:
                 notice("Waiting for the game to start.")
                 connection = listener.wait(game.start_seconds, lambda: box.exit_code is not None)
