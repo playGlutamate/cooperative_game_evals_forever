@@ -24,8 +24,10 @@ CLOCK = Path(__file__).parents[1] / "screen" / "clock.c"
 # What each image takes on the disk and to build, so that nobody wonders whether it hangs.
 OURS = {"base": "about 150 MB, half a minute", "screen": "about 700 MB, one to three minutes",
         "browser": "about 600 MB, one to three minutes"}  # fmt: skip
+GODOT = re.compile(r"^godot:(4\.\d+(?:\.\d+)?(?:-[a-z]+\d*)?)$")
 OUR_NAME = re.compile(r"^playtester/(\w+)(?::[\w.-]+)?$")
 PACKAGE = re.compile(r"^[a-z0-9][a-z0-9.+:=~-]*$")
+RUN = "RUN --mount=type=secret,id=ca,mode=0444"
 _building = threading.Lock()
 
 
@@ -116,33 +118,55 @@ def ensure_image(
 ) -> str:
     """The name of an image that is ready to run. Builds what is missing and says so.
 
-    `image` is `base`, `screen`, `browser` or any image that holds python3. `packages` are Ubuntu packages to
-    add.
+    `image` is `base`, `screen`, `browser`, `godot:4.5.1` (or another version: `screen` with that engine), or
+    any image that holds python3. `packages` are Ubuntu packages to add.
     A `dockerfile` of your own replaces `image`, and may start with `FROM playtester/screen`.
     """
     if dockerfile is not None:
         return _from_dockerfile(engine, dockerfile, platform, say)
-    name = _ours(engine, image, platform, say) if image in OURS else image
+    godot = GODOT.match(image)
+    name = _ours(engine, "screen" if godot else image, platform, say) if godot or image in OURS else image
+    if godot:
+        steps = f"COPY fetch_godot.py /tmp/\n{RUN} python3 /tmp/fetch_godot.py {godot[1]}\n"
+        say_what = f"Fetching Godot {godot[1]} for the image, only this once."
+        name = _on_top(engine, name, "godot", steps, platform, say, say_what)
     if not packages:
         return name
     if wrong := [p for p in packages if not PACKAGE.match(p)]:
         raise ContainerError(f"{wrong[0]!r} is not the name of an Ubuntu package", "correct `packages`")
-    if image not in OURS:
+    if not godot and image not in OURS:
         raise ContainerError(
             f"`packages` can only be added to {', '.join(OURS)}", "install them in your own image"
         )
-    wanted = " ".join(sorted(packages))
-    text = f"FROM {name}\nRUN --mount=type=secret,id=ca,mode=0444 playtester-packages {wanted}\n"
-    more_name = f"playtester/{image}-more:{_digest(text.encode())}"
+    steps = f"{RUN} playtester-packages {' '.join(sorted(packages))}\n"
+    say_what = f"Adding {', '.join(packages)} to the image, only this once."
+    return _on_top(engine, name, "more", steps, platform, say, say_what)
+
+
+def _on_top(
+    engine: Engine,
+    start: str,
+    name: str,
+    steps: str,
+    platform: str,
+    say: Callable[[str], None],
+    say_what: str,
+) -> str:
+    """One of our images with a few steps more."""
+    text = f"FROM {start}\n{steps}"
+    files = {f.name: f.read_bytes() for f in FOLDER.glob("*.py")}
+    whole = f"playtester/{name}:{_digest(text.encode(), *files.values())}"
     with _building:
-        if not engine.has_image(more_name):
-            say(f"Adding {', '.join(packages)} to the image, only this once.")
+        if not engine.has_image(whole):
+            say(say_what)
             with tempfile.TemporaryDirectory(prefix="playtester-build-") as folder:
-                file = Path(folder).resolve() / "Dockerfile"
-                file.write_text(text, encoding="utf-8")
+                context = Path(folder).resolve()
+                for file, data in files.items():
+                    (context / file).write_bytes(data.replace(b"\r\n", b"\n"))
+                (context / "Dockerfile").write_text(text, encoding="utf-8")
                 more = ["--platform", platform] if platform else []
-                _build(engine, [more_name], file.parent, file, more, say)
-    return more_name
+                _build(engine, [whole], context, context / "Dockerfile", more, say)
+    return whole
 
 
 def _from_dockerfile(engine: Engine, dockerfile: Path, platform: str, say: Callable[[str], None]) -> str:

@@ -573,7 +573,7 @@ def open_box(
             "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **seen,
         },
         "ports": ports,
-        "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
+        "screen": screen,
     }  # fmt: skip
     return ContainerBox(engine, image, options, plan, limits, {p: p for p in ports}, files)
 
