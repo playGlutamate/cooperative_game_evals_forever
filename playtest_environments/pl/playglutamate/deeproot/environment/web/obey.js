@@ -143,7 +143,7 @@ window.obey = async (most) => {
     [/: (Wait|let time pass)[,.]|[Ll]et time pass|bot comes to take you in/, async () => { live.waitButton.click(); const words = counted(goal()); for (let k = 0; k < 4000 && live.passing && counted(goal()) === words; k++) await pump(0.3); if (live.passing) live.waitButton.click(); return true; }],
     [/Plant the heartseed/, () => press("p")],
     [/You have the heartseed. Climb|Come along: climb/, climb],
-    [/Bring it to|go to the sapling/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
+    [/Bring it to|go to the sapling|Go to it, where the mark/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
     [/Cut the (galls|last gall)|glowcap|look for the heartroot/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
     [/through the dark rock|Dig on down/, digDown],
     [/tree trunk|log[:.]|another log/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) ? mine(cell) : true; }],

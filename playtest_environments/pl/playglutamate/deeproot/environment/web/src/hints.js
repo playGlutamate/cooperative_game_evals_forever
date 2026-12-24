@@ -23,11 +23,27 @@ class Guide {
   get frame() { return this.live.film.frames.at(-1); }
   get here() { return this.frame.player.pos.map(Math.floor); }
   // Under the ground, though there may be room for a whole herd.
-  get under() { return this.live.inHole || this.here[1] <= 20; }
+  get under() {
+    const [x, y, z] = this.here;
+    if (this.live.inHole || y <= 20) return true;
+    for (let up = y + 2; y < 26 && up < y + 9; up++) if (["stone", "dirt", "grass"].includes(this.name(x, up, z))) return true;
+    return false;
+  }
   get alone() { return !this.live.film.partner; }
   get wait() { return this.alone ? "Wait" : "let time pass"; } // the name of the button
   has(item) { return this.bag[item] ?? 0; }
   #made(item) { return this.live.film.events.some((e) => e.kind === "craft" && e.name === item && !e.player); }
+  // The workbenches and furnaces that you put down yourself and that still stand, the nearest first. Those of the bot are its own.
+  #own(what, within) {
+    const { film, world } = this.live, { frames, inventories } = film;
+    if (this.film !== film) Object.assign(this, { film, upTo: 1, put: [] });
+    for (; this.upTo < frames.length; this.upTo++) for (const [x, y, z, id] of frames[this.upTo].set ?? []) {
+      const name = world.names[id];
+      if (PUT_DOWN.includes(name) && (inventories[this.upTo][name] ?? 0) < (inventories[this.upTo - 1][name] ?? 0)) this.put.push([name, x, y, z]);
+    }
+    const far = (c) => Math.hypot(...sub3(c, this.here));
+    return this.put.filter(([name, ...c]) => name === what && this.name(...c) === what && far(c) <= within).map(([, ...c]) => c).sort((a, b) => far(a) - far(b));
+  }
   recipe(item) { return this.live.news.recipes.find((r) => r.item === item); }
   name(x, y, z) { const { world } = this.live; return world.names[world.get(x, y, z)]; }
   // Something of this kind has been in the picture and is still there.
@@ -45,6 +61,7 @@ class Guide {
     if (phase === "fight") return this.#fightTogether(meal);
     const upon = meal || (worm === "charge" || worm === "stunned" ? this.#fight() : this.#upon() || this.#fight()); if (upon) return upon;
     const hungry = this.#food(night); if (hungry) return hungry;
+    const help = this.#help(); if (help) return help;
     const led = this.#led(); if (led) return led;
     if (open && now >= DUSK - 60 && now < DAWN && !this.armoured) return this.#shelter(now);
     const rest = this.#rest(); if (rest) return rest;
@@ -79,8 +96,11 @@ class Guide {
     const { calls, slipped } = this.live.news.partner, head = (this.frame.mobs ?? []).find((m) => m.kind === "gnaw"), root = this.#root, away = root && this.#far(root) > 2;
     if (root) this.mark(null, "", root);
     if (calls && !slipped) return away ? "The bot calls for you. Go back to the glowing root, and hold it." : `The bot strikes: hold the root now. ${FINGERS ? "Keep the yellow button pressed" : "Keep G pressed"}.`;
-    if (meal) return meal;
-    if (head?.act === "charge") return FIGHT.charge;
+    // It goes for whoever is nearer. The other one may stay where they are.
+    const gap = (p) => (head ? Math.abs(head.pos[0] - p[0]) + Math.abs(head.pos[2] - p[2]) : Infinity), mine = gap(this.frame.player.pos) <= gap(this.live.film.partner.frames.at(-1).player.pos) + 3;
+    if (head?.act === "charge" && mine) return FIGHT.charge;
+    const upon = meal || this.#upon(); if (upon) return upon;
+    if (root) this.mark(null, "", root);
     if (slipped) return "Your hands have slipped and need rest. Stay near the root, three blocks away from the worm.";
     return away ? "Go back to the glowing root, but keep three blocks away from the worm." : "Stay at the root, three blocks away from the worm, until the bot calls.";
   }
@@ -103,6 +123,16 @@ class Guide {
     if (pos[1] < SEAL) { this.mark(["glowcap"]); return "You are hungry, and wounds do not heal. Pick a glowcap, a mushroom that shines: it can be eaten."; }
     this.mark(["berry_bush"], "puffling");
     return `You are hungry, and wounds do not heal. ${this.under ? `Climb out with ${KEY.up}, then pick` : "Pick"} a bush with red berries, or strike a puffling${FINGERS ? "" : " with F"} for its meat.`;
+  }
+
+  // One fall ends the game for both. Whoever is well and wears iron can help the other out.
+  #help() {
+    const { partner } = this.live.film, bot = partner?.frames.at(-1).player;
+    if (!bot || bot.health > 9 || this.frame.player.health < 12 || !this.armoured) return "";
+    const near = (m) => Math.hypot(...sub3(m.pos, bot.pos)) < 6;
+    if (!(this.frame.mobs ?? []).some((m) => HOSTILE.includes(m.kind) && near(m)) || Math.hypot(...sub3(bot.pos, this.here)) < 4) return "";
+    this.mark(null, "", bot.pos.map(Math.floor));
+    return "The bot is badly hurt and under attack. Go to it, where the mark points, and strike what is there.";
   }
 
   // With the bot beside you, its plan for the night is the plan. Alone again only if it is far away.
@@ -161,8 +191,8 @@ class Guide {
     const { near } = this.recipe(station === "furnace" ? "ingot" : "wood_pick");
     if (near) return "";
     if (this.has(station)) return this.#putDown(station);
-    const [cell] = this.live.blocksNear([station], WORK.packing);
-    if (cell) { this.surface = cell?.[1] > 24; this.mark([station]); return `Go back to the ${station} and ${what}.${this.live.inHole ? ` ${KEY.up} puts a block under your feet, and lifts you out of a hole.` : ""}`; }
+    const [cell] = this.#own(station, WORK.packing);
+    if (cell) { this.surface = cell[1] > 24; this.mark(null, "", cell); return `Go back to the ${station} and ${what}.${this.live.inHole ? ` ${KEY.up} puts a block under your feet, and lifts you out of a hole.` : ""}`; }
     if (station === "workbench") return this.#wood(6, "a new workbench") || "Craft a workbench.";
     return this.#stones(10, "a new furnace") || this.#at("workbench", "craft a furnace") || "Craft a furnace.";
   }
@@ -177,8 +207,8 @@ class Guide {
   // Both come along: down there it is far back to the first workbench.
   #pack(...others) {
     for (const what of ["workbench", ...others]) {
-      const [cell] = this.has(what) ? [] : this.live.blocksNear([what], WORK.packing);
-      if (cell && Math.hypot(...sub3(cell, this.here)) < 9) { this.mark([what]); return `Take the ${what} with you, you need it below. ${KEY.hold} it until it comes off.`; }
+      const [cell] = this.has(what) ? [] : this.#own(what, WORK.packing);
+      if (cell && Math.hypot(...sub3(cell, this.here)) < 9) { this.mark(null, "", cell); return `Take the ${what} with you, you need it below. ${KEY.hold} it until it comes off.`; }
     }
     return "";
   }
@@ -186,7 +216,7 @@ class Guide {
   // What is still missing of so many stones. The way back up to the workbench takes blocks, too, and a shaft yields no more
   // than it costs, so the rest has to come out of its walls.
   #stones(needed, what) {
-    const [x, y, z] = this.here, [bench] = this.has("workbench") ? [] : this.live.blocksNear(["workbench"], 30), climb = bench ? Math.max(0, bench[1] - y) : 0;
+    const [x, y, z] = this.here, [bench] = this.has("workbench") ? [] : this.#own("workbench", 40), climb = bench ? Math.max(0, bench[1] - y) : 0;
     const spare = Object.entries(this.bag).reduce((sum, [name, n]) => sum + (this.live.rules.placeable.includes(name) && !DEAR.includes(name) && name !== "stone" ? n : 0), 0), stone = this.has("stone"), all = needed + Math.max(0, climb - spare);
     if (stone >= all) return "";
     const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => [0, 1].some((up) => this.name(x + a, y + up, z + b) === "stone"));
