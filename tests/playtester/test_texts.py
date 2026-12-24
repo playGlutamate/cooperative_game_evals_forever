@@ -16,7 +16,7 @@ README = PACKAGE / "README.md"
 WORKFLOW = PACKAGE / "templates" / "github-workflow.yml"
 AGENTS = PACKAGE / "templates" / "agents.md"
 PAGES = [README, WORKFLOW, AGENTS, *sorted(PACKAGE.glob("adapters/*/README.md"))]
-COMMAND = re.compile(r"(?:^|`|run: |-- )(playtester(?: [^`#\n]*)?)", re.MULTILINE)
+COMMAND = re.compile(r"(?:^|`|run: |(?<!!)-- )(playtester(?: [^`#\n]*)?)", re.MULTILINE)
 
 
 def _commands(page: Path) -> list[str]:

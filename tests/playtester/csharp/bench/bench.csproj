@@ -1,0 +1,14 @@
+<!-- A game without an engine. It tests the part of the C# adapter that Unity and MonoGame share. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../playtester/adapters/csharp/*.cs" LinkBase="adapter" />
+  </ItemGroup>
+</Project>
