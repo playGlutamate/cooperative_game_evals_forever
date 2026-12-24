@@ -1,7 +1,7 @@
 """Copies the records that the "Is it fun?" trailer shows into out/fun/, and makes films of the runs.
 
     uv run python design/video/src/fun/gather.py --run haiku_1=RUN_FOLDER --diff COMMIT --pull NUMBER
-    uv run python design/video/src/fun/gather.py --list haiku_1  # what was said and felt, with the film's frames
+    uv run python design/video/src/fun/gather.py --list haiku_1  # words and felt, with frame numbers
 
 It copies and never writes a word of its own. story.js compares what the film says with these copies.
 """
