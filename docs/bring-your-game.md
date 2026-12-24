@@ -1,6 +1,8 @@
 # Bring a game you already have
 
 You have a small game in Python, and it is not made for this repository. This page puts it in, up to a task that passes `check`.
+To playtest it where it is, without this repository, take [`playtester`](../playtester/README.md). This page is for a game in the gallery.
+
 Is it made in Unity, Godot or anything else? Then rebuild one small level in Python first, which is often enough to learn what is
 fun. Or drive the real program from Python, as
 [Dendrology Battle](../playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md) does with its Game Boy Advance ROM.
