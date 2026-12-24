@@ -19,7 +19,7 @@ from playtester.taste.contract import REFLECTION
 
 MOST_BYTES = 18_000_000  # of pictures in one page, so that it can still be mailed
 SIZES = (960, 640, 400)
-SHOWN = ("step", "note", "said", "crash", "hang", "limit", "review", "malformed", REFLECTION)
+SHOWN = ("step", "note", "said", "crash", "hang", "limit", "review", "malformed", "thinking", REFLECTION)
 
 
 def _earlier(folder: Path, data: JsonObject) -> JsonObject | None:

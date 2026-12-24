@@ -169,7 +169,7 @@ for (const p of R.players) {
         error: line.message, status: "", text: line.log || "", events: [], problems: [], frame: last ? last.step.frame : null };
       moments.push({ step, notes: [], before: words });
       words = [];
-    } else if (line.type === "said") words.push(line.text);
+    } else if (line.type === "said" || line.type === "thinking") words.push(line.text);
     else if (line.type === "note" && moments.length) moments[moments.length - 1].notes.push({ ...line, words });
     else if (line.type === "reflection" && moments.length) (moments[moments.length - 1].reflections ||= []).push(line.text);
     if (line.type === "note") words = [];

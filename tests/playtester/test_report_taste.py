@@ -43,6 +43,7 @@ def judged(folder: Path, improved: bool = True) -> Tape:
             game.act("move", {"direction": list(STEPS)[number // 5 % 4]})
         tape.step("1-a", number, "go", f"room {number}", frame=frame)
         if number == 9:
+            tape.out.write("thinking", "1-a", step=9, text="TEST DATA: Perhaps from the left.")
             tape.out.write("reflection", "1-a", step=9, text="TEST DATA: The lever is a riddle to me.")
     tape.end("1-a", 20, ending="saw_enough", summary="TEST DATA")
     moments = [
@@ -154,5 +155,7 @@ def test_the_page_leads_from_a_dot_to_its_moment(tmp_path: Path, width: int) -> 
         page.click(".chosen .thumb")
         assert page.inner_text("#now").startswith("9.")
         assert "The lever is a riddle to me." in page.inner_text("#moment")
+        page.click("#on")
+        assert "Perhaps from the left." in page.inner_text("#moment")
         assert page.evaluate("document.documentElement.scrollWidth") == width
         assert problems == []
