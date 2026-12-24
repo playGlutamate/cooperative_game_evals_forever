@@ -423,18 +423,25 @@ def _find_program(command: Sequence[str], folder: Path) -> list[str]:
     program = Path(command[0])
     if not program.is_absolute() and (folder / program).is_file():
         return [str(folder / program), *command[1:]]
+    if command[0] in ("python", "python3"):
+        # The Python that runs us, so that a game finds the same packages. A container has its own.
+        return [sys.executable, *command[1:]]
     return list(command)
+
+
+def _shown(program: Path, places: Sequence[Path]) -> bool:
+    return any(place in (program, *program.parents, *program.resolve().parents) for place in places)
 
 
 def _inside(argument: str, places: Mapping[Path, str]) -> str:
     """The same path as the container sees it, if it lies in something that is mounted."""
     path = Path(argument)
-    if not path.is_absolute():
-        return argument
     for outside, inside in places.items():
-        for whole in (path, path.resolve()):
+        for whole in (path, path.resolve()) if path.is_absolute() else ():
             if whole == outside or outside in whole.parents:
                 return str(PurePosixPath(inside, *whole.relative_to(outside).parts))
+        # Also in the middle, as in --path=/home/me/game or in a list written as JSON.
+        argument = re.sub(re.escape(str(outside)) + r"(?=[/\"']|$)", inside, argument)
     return argument
 
 
@@ -488,7 +495,8 @@ def open_box(
 
     `folder` is the only thing of yours that a container sees, at `/game`, and it cannot change it. With
     `writable` it gets a copy that it can change and that is thrown away. `mounts` are more files or folders
-    to show, such as an engine's own program; use their paths on this machine in `command`.
+    to show; use their paths on this machine in `command`. A program that `command` names with its whole path,
+    such as an engine's own, is shown by itself.
 
     `isolation="none"` starts the program directly on this machine; show `notice` to the person then.
     `screen` is the size of a virtual screen, or empty for none.
@@ -510,6 +518,9 @@ def open_box(
     )
     if command[0] == sys.executable:
         command, built_for = ["python3", *command[1:]], ""
+    elif (program := Path(command[0])).is_absolute() and not _shown(program, [folder, *mounts]):
+        # A program of this machine that the command names, such as the engine itself.
+        mounts = [*mounts, Path(command[0])]
     engine = find_engine(isolation)
     platform = f"linux/{built_for}" if built_for and built_for != engine.architecture else ""
     if platform:

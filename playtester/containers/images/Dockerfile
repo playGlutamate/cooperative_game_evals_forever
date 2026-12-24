@@ -1,7 +1,8 @@
 # The images that games run in, one stage each: base, screen and browser. `playtester` builds them on your machine the
 # first time that it needs one. Ubuntu 24.04, because Unity and Unreal support it and it lives until 2029.
 
-FROM ubuntu:24.04 AS base
+FROM docker.io/library/ubuntu:24.04 AS base
+LABEL playtester=image
 COPY packages.sh /usr/local/sbin/playtester-packages
 # The libraries that engines look for even when they draw nothing. libicu74 and libssl3 are for .NET games.
 RUN --mount=type=secret,id=ca,mode=0444 playtester-packages \
@@ -30,7 +31,7 @@ RUN --mount=type=secret,id=ca,mode=0444 playtester-packages \
 COPY --from=clock /usr/local/lib/playtester/ /usr/local/lib/playtester/
 
 # Chromium without windows, for games on a web page. It draws WebGL in software.
-FROM chromedp/headless-shell:stable@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0 AS chromium
+FROM docker.io/chromedp/headless-shell:stable@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0 AS chromium
 
 FROM base AS browser
 RUN --mount=type=secret,id=ca,mode=0444 playtester-packages \
