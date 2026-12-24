@@ -191,9 +191,10 @@ def usefulness(improvement: Improvement, evidence: Sequence[Evidence]) -> float:
 # What it may cost, said before anything is spent
 
 
-def estimate(actions: int) -> Estimate:
-    """For the default model, after a session of about so many actions that has not been played yet."""
-    price = claude_price(MODEL)
+def estimate(actions: int, price: Price | None = None) -> Estimate:
+    """After a session of about so many actions, which need not have been played yet. For the default model,
+    unless there is another price."""
+    price = price or claude_price(MODEL)
     assert price is not None
     return _cost(price, round(actions * MOMENTS_PER_ACTION))
 
