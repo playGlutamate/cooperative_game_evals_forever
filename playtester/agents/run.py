@@ -29,7 +29,7 @@ from playtester.agents.prices import (
     parse_price,
 )
 from playtester.agents.record import Recorder, label, new_folder, now
-from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
+from playtester.agents.scripted import IdlePlayer, RandomPlayer, replay, script, write_moves
 from playtester.agents.session import (
     DURING,
     FEELINGS,
@@ -78,6 +78,7 @@ class Plan:
     ask: str = ""
     seed: int | None = None
     show_state: bool = False
+    pictures: bool = True  # False: none is taken, so the report has none either
     replay: bool = False  # the rule: everything is played again afterwards, and must come out the same
     parallel: int = 4
     out: Path | None = None
@@ -137,6 +138,8 @@ def seat(
         )
     if typed == "random":
         return RandomPlayer(seed, rude)
+    if typed == "idle":
+        return IdlePlayer()
     if colon and rest and prefix == "script":
         return script(root / rest)
     if colon and rest and prefix == "replay":
@@ -290,6 +293,7 @@ def play(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
+            take_pictures=plan.pictures,
             taste=plan.taste and thinks, reflect_every=plan.reflect_every, goal=plan.goal,
             stopping=stopping, guarded=thinks,
         )  # fmt: skip
@@ -399,6 +403,7 @@ def _first_look(
         seed,
         plan.ask,
         plan.show_state,
+        take_pictures=plan.pictures,
         taste=plan.taste,
         reflect_every=plan.reflect_every,
         goal=plan.goal,
@@ -654,6 +659,7 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "taste": agent_settings.taste,
         "reflect_every": agent_settings.reflect_every,
         "show_state": agent_settings.show_state,
+        "pictures": agent_settings.pictures,
         "replay": agent_settings.replay,
         "parallel": agent_settings.parallel,
     }
@@ -733,7 +739,7 @@ def command(args: argparse.Namespace) -> int:
         "players": tuple(args.player) if args.player else None,
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
-        "feelings_when": args.feelings_when, "replay": args.replay,
+        "feelings_when": args.feelings_when, "replay": args.replay, "pictures": args.pictures,
         "taste": args.taste, "reflect_every": args.reflect_every, "goal": goal, "goal_name": goal_name,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip

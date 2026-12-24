@@ -29,7 +29,7 @@ PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
 STATE = "fun.json"  # in the folder of a run whose playing is done
 LIMITS = {"actions": "max_actions", "minutes": "max_minutes", "max_cost": "max_cost"}  # of a named goal
-NO_OPINION = ("random", "script:", "replay:")
+NO_OPINION = ("random", "idle", "script:", "replay:")
 
 
 @dataclass(frozen=True, slots=True)

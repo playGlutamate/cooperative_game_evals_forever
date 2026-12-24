@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 ORDER = 40
 WAYS = (
     "random                 presses buttons at random: free, no account\n"
+    "  idle                   only waits. A goal that it reaches is no goal\n"
     "  claude-haiku-5-5       a Claude model, with your login or ANTHROPIC_API_KEY\n"
     "  openai:<name>          OpenAI, or any server that speaks its API (OPENAI_BASE_URL)\n"
     "  script:<file>          the actions in a file, one on each line\n"
@@ -72,6 +73,8 @@ def add_command(commands: Commands) -> None:
     add("--seed", type=int, metavar="N", help="the same game again, if the game can do that")
     add("--replay", action="store_true", default=None, help="play all actions again afterwards, without a "
         "model, and say whether the game came out the same. For games that promise it")  # fmt: skip
+    add("--no-pictures", dest="pictures", action="store_false", default=None,
+        help="take none, for a player that needs none")  # fmt: skip
     add("--parallel", type=int, metavar="N", help="how many play at the same time (4)")
     add("--out", metavar="FOLDER", help="where the report goes, instead of .playtester/runs/")
     add("--container", action="store_true", help="run the game in a container")
