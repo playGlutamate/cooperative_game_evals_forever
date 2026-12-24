@@ -25,6 +25,7 @@ import live
 
 HERE = Path(__file__).resolve().parent
 FINAL = range(9001, 9011)
+FINAL_TOGETHER = range(9101, 9111)  # the same with the bot beside it, fixed before those hints were mended
 MOST_STEPS = 6000
 MINUTES = 20
 MILESTONES = (
@@ -61,8 +62,8 @@ const { chromium } = require("playwright");
 """
 
 
-def play(seed: int, most: int = MOST_STEPS) -> dict[str, Any]:
-    server = live.make_server(0, seed=seed)
+def play(seed: int, most: int = MOST_STEPS, *, together: bool = False) -> dict[str, Any]:
+    server = live.make_server(0, seed=seed, together=together)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     script = NODE.replace("OBEY", json.dumps(str(HERE / "obey.js")))
     command = ["node", "-e", script, f"http://127.0.0.1:{server.server_port}/", str(most)]
@@ -99,13 +100,15 @@ def main() -> None:
     parser.add_argument("--seeds", type=seeds, default=seeds("1-10"), help="such as 1-10")
     parser.add_argument("--final", action="store_true", help="the ten worlds kept for the last count")
     parser.add_argument("--steps", type=int, default=MOST_STEPS, help="when a game is stopped")
+    parser.add_argument("--together", action="store_true", help="with the bot beside it")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--log", action="store_true", help="also every hint, with its step and place")
     args = parser.parse_args()
-    worlds = FINAL if args.final else args.seeds
+    kept = FINAL_TOGETHER if args.together else FINAL
+    worlds = kept if args.final else args.seeds
     with ThreadPoolExecutor(args.jobs) as pool:
         results = []
-        for result in pool.map(lambda seed: play(seed, args.steps), worlds):
+        for result in pool.map(lambda seed: play(seed, args.steps, together=args.together), worlds):
             results.append(result)
             reached = len(result["told"])
             print(
