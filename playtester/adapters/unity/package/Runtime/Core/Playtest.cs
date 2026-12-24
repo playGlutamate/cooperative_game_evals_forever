@@ -21,6 +21,7 @@ namespace Playtester
         internal Func<bool> ResetDone;
         readonly Dictionary<string, List<string>> events = new Dictionary<string, List<string>>();
         readonly List<string> problems = new List<string>();
+        readonly List<int> repeats = new List<int>(); // for each problem, how often it came again
 
         public Playtest() { Players(); }
 
@@ -148,8 +149,16 @@ namespace Playtester
             if (problem.Length > LongestProblem) problem = problem.Substring(0, LongestProblem) + " ...";
             lock (problems)
             {
-                if (problems.Count < MostProblems) problems.Add(problem);
-                else if (problems.Count == MostProblems) problems.Add("There were more, which are left out here.");
+                // An error in Update comes 60 times a second. Once is enough to read.
+                int known = problems.IndexOf(problem);
+                if (known >= 0)
+                {
+                    repeats[known]++;
+                    return;
+                }
+                if (problems.Count > MostProblems) return;
+                problems.Add(problems.Count < MostProblems ? problem : "There were more, which are left out here.");
+                repeats.Add(0);
             }
         }
 
@@ -168,7 +177,18 @@ namespace Playtester
         public static CannotDoException CannotDo(string sentence) { return new CannotDoException(sentence); }
 
         internal List<string> TakeEvents(string player) { return Take(events[player]); }
-        internal List<string> TakeProblems() { return Take(problems); }
+
+        internal List<string> TakeProblems()
+        {
+            lock (problems)
+            {
+                List<string> taken = Take(problems);
+                for (int i = 0; i < taken.Count; i++)
+                    if (repeats[i] > 0) taken[i] += "\n(" + (repeats[i] + 1) + " times)";
+                repeats.Clear();
+                return taken;
+            }
+        }
 
         static List<string> Take(List<string> list)
         {
