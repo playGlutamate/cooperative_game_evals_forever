@@ -22,7 +22,7 @@ Success: the first line of `doctor` is `ready`.
 | Anywhere with Docker | `--container` brings its own browser | `--container` brings the screen |
 
 On macOS and Windows, a game that has no Linux or web build needs the adapter for its engine: see the
-[list](../README.md#which-way-fits-your-game).
+[list](../README.md#which-games).
 
 ## 2. Get a report
 
