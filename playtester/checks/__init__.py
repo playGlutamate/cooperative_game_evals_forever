@@ -1,0 +1,36 @@
+"""One file for each group of things that `playtester doctor` looks at. A new file here is a new group.
+
+A check has:
+
+    TITLE = "Containers"
+    ORDER = 30                                                      # optional: its place in the list
+    def needs(place: Place) -> list[Need]: ...
+
+Report only what this game needs: a game without a container needs no Docker, or needs it as `optional`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from playtester.settings import Settings
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where the person is. `settings` is None if there is no playtester.toml, or it cannot be read."""
+
+    folder: Path
+    settings: Settings | None
+
+
+@dataclass(frozen=True)
+class Need:
+    """One thing that playtesting depends on. `fix` is the exact command, or what to do."""
+
+    name: str
+    ok: bool
+    detail: str = ""
+    fix: str = ""
+    optional: bool = False

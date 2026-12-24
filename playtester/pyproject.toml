@@ -1,0 +1,56 @@
+# The package that people install: `pip install playtester`. The pyproject.toml one folder up is for this
+# repository's own tools and is never published. tests/playtester/test_package.py checks what the wheel holds.
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "playtester"
+dynamic = ["version"]
+description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+# Keep this short. What only one kind of agent or game needs belongs in an extra.
+dependencies = ["tomli>=2; python_version < '3.11'"]
+
+[project.optional-dependencies]
+claude = ["claude-agent-sdk>=0.2.100"]
+# Speaks the OpenAI API with what Python has already. The extra exists so that its name works.
+openai = []
+mcp = ["mcp>=1.10"]
+browser = ["playwright>=1.45"]
+all = ["playtester[claude,openai,mcp,browser]"]
+
+[project.scripts]
+playtester = "playtester.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester"
+Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
+
+[tool.hatch.version]
+path = "__init__.py"
+
+# This folder is the package itself, so its files go under `playtester/` in the wheel.
+[tool.hatch.build]
+exclude = ["*.local.*", "/dist", "__pycache__"]
+
+[tool.hatch.build.targets.wheel]
+include = ["**"]
+exclude = ["/pyproject.toml", "/PKG-INFO", "/.gitignore"]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "playtester"
