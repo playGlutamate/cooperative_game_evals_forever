@@ -93,7 +93,7 @@ def prepare(data: bytes, *, blindness: str | None = None, longest: int = MOST_PI
 
 
 def alike(a: bytes, b: bytes) -> bool:
-    return sum(abs(x - y) for x, y in zip(a, b, strict=True)) <= SAME * len(a)
+    return a == b or sum(abs(x - y) for x, y in zip(a, b, strict=True)) <= SAME * len(a)
 
 
 def for_report(data: bytes, longest: int = 960) -> Picture | None:

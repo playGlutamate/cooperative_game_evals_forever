@@ -10,8 +10,9 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from playtester.agents.interface import GameLike, JsonObject
+from playtester.agents.interface import JsonObject
 from playtester.agents.session import Failure, failure_kind
+from playtester.game import Game, GameError, UnknownAction
 
 MOST_TRIES = 40
 MOST_SECONDS = 90.0
@@ -28,7 +29,7 @@ class Confirmed:
 
 @dataclass(slots=True)
 class Confirmer:
-    open_game: Callable[[], GameLike]
+    open_game: Callable[[], Game]
     seed: int | None
     most_seconds: float = MOST_SECONDS
     tries: int = 0
@@ -79,15 +80,11 @@ class Confirmer:
             for number, step in enumerate(steps, 1):
                 try:
                     game.act(step["name"], step["arguments"])
-                except Exception as error:
-                    found = failure_kind(error)
-                    if found is None:
-                        raise
+                except GameError as error:
                     # A crash before the last action is another crash.
-                    return found == kind and number == len(steps)
-        except Exception as error:
-            if failure_kind(error) is None:
-                raise
+                    return failure_kind(error) == kind and number == len(steps)
+        except (GameError, UnknownAction):
+            return False
         finally:
             if game is not None:
                 game.close()

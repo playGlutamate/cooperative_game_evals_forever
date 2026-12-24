@@ -101,7 +101,7 @@ class RandomPlayer:
             tool, arguments = self._choose(session.possible, session, dice, tried)
             session.call(tool, arguments)
             if session.over or session.closing:
-                session.end(session.closing or "finished")
+                session.end((session.closing or "finished").rstrip("."))
                 return
 
     def _choose(
@@ -166,7 +166,7 @@ class ScriptedPlayer:
             before = len(session.failures)
             session.call(name, arguments)
             if session.over or session.closing:
-                session.end(session.closing or "finished")
+                session.end((session.closing or "finished").rstrip("."))
                 return
             if len(session.failures) > before:
                 session.end("the game failed, so the rest of the moves would mean something else")

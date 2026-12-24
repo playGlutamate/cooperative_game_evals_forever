@@ -1,16 +1,7 @@
 """`playtester report` is in playtester.report.command."""
 
-from __future__ import annotations
+from playtester.report.command import add_command
 
-from typing import TYPE_CHECKING
-
-from playtester.commands import _later
-
-if TYPE_CHECKING:
-    from playtester.commands import Commands
+__all__ = ["ORDER", "add_command"]
 
 ORDER = 50
-
-
-def add_command(commands: Commands) -> None:
-    _later.add(commands, "report", "playtester.report.command", "show the report of a run")

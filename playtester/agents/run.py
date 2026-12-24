@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from playtester.agents import personas
 from playtester.agents.confirm import MOST_FAILURES, Confirmer
-from playtester.agents.interface import GameLike, JsonObject, Player, PlayerError, UsageError
+from playtester.agents.interface import JsonObject, Player, PlayerError, UsageError
 from playtester.agents.personas import Persona
 from playtester.agents.prices import (
     FREE,
@@ -29,7 +29,8 @@ from playtester.agents.prices import (
 )
 from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
-from playtester.agents.session import Limits, Session, failure_kind
+from playtester.agents.session import Limits, Session
+from playtester.game import Game, GameError, GameInfo
 
 if TYPE_CHECKING:
     from playtester.report.build import Report
@@ -130,12 +131,12 @@ class Seated:
 class Opener:
     """Opens games, and hands on the one that is open already, since some take minutes to start."""
 
-    def __init__(self, open_game: Callable[[], GameLike]) -> None:
+    def __init__(self, open_game: Callable[[], Game]) -> None:
         self._open = open_game
         self._lock = threading.Lock()
-        self.spare: GameLike | None = None
+        self.spare: Game | None = None
 
-    def open(self) -> GameLike:
+    def open(self) -> Game:
         with self._lock:
             game, self.spare = self.spare, None
         return game if game is not None else self._open()
@@ -146,7 +147,7 @@ Agree = Callable[[str], bool]
 
 
 def play(
-    plan: Plan, open_game: Callable[[], GameLike], *, say: Say = print, agree: Agree | None = None
+    plan: Plan, open_game: Callable[[], Game], *, say: Say = print, agree: Agree | None = None
 ) -> Report:
     """Plays and reports. `agree` is asked before money is spent; without it, nothing is asked.
 
@@ -182,34 +183,25 @@ def play(
             say(text)
 
     try:
-        folder = _folder(plan)
+        folder = make_folder(plan)
     except BaseException:
         first.close()
         raise
     recorder = Recorder(folder)
     limits = Limits(plan.max_actions, plan.max_minutes, plan.max_cost / len(people) if paid else None)
     assert first.game is not None
-    info = first.game.info
+    can_seed = "seed" in first.game.info.can
     opener.spare = first.game
-    recorder.write(
-        "run", run=folder.name, began=now(), seed=seed, question=plan.ask, show_state=plan.show_state,
-        game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
-        actions=[a.name for a in info.actions], can=sorted(info.can),
-        limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
-                "cost": plan.max_cost if paid else 0},
-    )  # fmt: skip
+    write_run(recorder, plan, first.game.info, seed, paid=bool(paid))
     seats = []
     for number, (persona, player) in enumerate(zip(people, players, strict=True), 1):
         name = f"{number}-{persona.name}" if player.kind == "model" else f"{number}-{label(player.kind)}"
         session = Session(open_game, recorder, name, persona, limits, seed, plan.ask, plan.show_state)
         seats.append(Seated(name, persona, player, session))
-        recorder.write(
-            "player", name, persona=persona.name, title=persona.title, agent=player.name, kind=player.kind,
-            effort=plan.effort, blindness=persona.blindness,
-        )  # fmt: skip
+        write_player(recorder, name, persona, player, plan.effort)
     interrupted = _all_play(seats, min(plan.parallel, len(seats)), say)
     if not interrupted:
-        _confirm(seats, open_game, seed if "seed" in info.can else None, recorder, folder, say)
+        confirm([s.session for s in seats], open_game, seed if can_seed else None, recorder, folder, say)
     recorder.write("done", interrupted=interrupted)
 
     from playtester.report.write import write_report
@@ -221,7 +213,31 @@ def play(
     return report
 
 
-def _folder(plan: Plan) -> Path:
+def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid: bool) -> None:
+    recorder.write(
+        "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask,
+        show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
+        game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
+        limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
+                "cost": plan.max_cost if paid else 0},
+    )  # fmt: skip
+
+
+def write_player(recorder: Recorder, name: str, persona: Persona, player: Player, effort: str = "") -> None:
+    recorder.write(
+        "player", name, persona=persona.name, title=persona.title, agent=player.name, kind=player.kind,
+        effort=effort, blindness=persona.blindness,
+    )  # fmt: skip
+
+
+def write_end(session: Session, problem: PlayerError | None = None) -> None:
+    session.recorder.write(
+        "end", session.player, reason=session.over, actions=session.actions, status=session.status,
+        problem=problem.message if problem else None, spent=dataclasses.asdict(session.spent),
+    )  # fmt: skip
+
+
+def make_folder(plan: Plan) -> Path:
     if plan.out is None:
         return new_folder(plan.root)
     folder = plan.root / plan.out
@@ -255,7 +271,7 @@ class _Nowhere(Recorder):
         return ""
 
 
-def _first_look(plan: Plan, persona: Persona, open_game: Callable[[], GameLike], seed: int) -> Session:
+def _first_look(plan: Plan, persona: Persona, open_game: Callable[[], Game], seed: int) -> Session:
     limits = Limits(plan.max_actions, plan.max_minutes)
     session = Session(open_game, _Nowhere(), "first-look", persona, limits, seed, plan.ask, plan.show_state)
     try:
@@ -315,30 +331,23 @@ def _one_plays(seated: Seated, room: threading.Semaphore, say: Say) -> None:
         except PlayerError as error:
             seated.problem = error
             session.end(f"the player could not go on: {error.message}")
+        except GameError as error:
+            seated.problem = PlayerError(f"the game did not start: {error.message}", error.fix)
+            session.recorder.write("no_start", name, message=error.message, log=error.log)
+            session.end("the game did not start")
         except Exception as error:  # noqa: BLE001 - one player's bad luck must not end the others' session
-            if failure_kind(error) is None:
-                seated.problem = PlayerError(f"{type(error).__name__}: {error}")
-                session.end(f"the tool failed: {type(error).__name__}: {error}")
-            else:
-                seated.problem = PlayerError(f"the game did not start: {error}")
-                session.recorder.write(
-                    "no_start", name, message=str(error), log=str(getattr(error, "log", ""))
-                )
-                session.end("the game did not start")
+            seated.problem = PlayerError(f"{type(error).__name__}: {error}")
+            session.end(f"the tool failed: {type(error).__name__}: {error}")
         finally:
             session.end("finished")
             session.close()
-            spent = dataclasses.asdict(session.spent)
-            session.recorder.write(
-                "end", name, reason=session.over, actions=session.actions, status=session.status,
-                problem=seated.problem.message if seated.problem else None, spent=spent,
-            )  # fmt: skip
+            write_end(session, seated.problem)
             say(f"{name}  {session.over}, after {session.actions} actions")
 
 
-def _confirm(
-    seats: list[Seated],
-    open_game: Callable[[], GameLike],
+def confirm(
+    sessions: list[Session],
+    open_game: Callable[[], Game],
     seed: int | None,
     recorder: Recorder,
     folder: Path,
@@ -347,21 +356,21 @@ def _confirm(
     """Tries the crashes again, each kind of crash once."""
     seen: set[tuple[str, str, str]] = set()
     number = 0
-    for seated in seats:
-        for failure in seated.session.failures:
+    for session in sessions:
+        for failure in session.failures:
             last = failure.steps[-1]["name"] if failure.steps else ""
             kind = (failure.kind, failure.message, last)
             if kind in seen or number >= MOST_FAILURES or not failure.steps:
                 continue
             seen.add(kind)
             number += 1
-            say(f"Trying the {failure.kind} of {seated.id} again, without a model...")
+            say(f"Trying the {failure.kind} of {session.player} again, without a model...")
             found = Confirmer(open_game, seed).check(failure)
             path = folder / "bugs" / f"{number}.txt"
             path.parent.mkdir(exist_ok=True)
             path.write_text(write_moves(found.steps), encoding="utf-8")
             recorder.write(
-                "confirmed", seated.id, step=failure.number, kind=failure.kind, tries=found.tries,
+                "confirmed", session.player, step=failure.number, kind=failure.kind, tries=found.tries,
                 happened=found.happened, steps=found.steps, shortened=found.shortened,
                 file=f"bugs/{number}.txt", seed=seed,
             )  # fmt: skip
@@ -370,17 +379,13 @@ def _confirm(
 # The command line, and the same from Python
 
 
-def _open_with(settings: Any) -> Callable[[], GameLike]:
-    from playtester import open_game
+def open_with(source: Any) -> Callable[[], Game]:
+    from playtester.games import open_game
 
-    def start() -> GameLike:
-        game: GameLike = open_game(settings)
-        return game
-
-    return start
+    return lambda: open_game(source)
 
 
-def _plan(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
+def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
     """What was said on the command line, then playtester.toml, then our own defaults."""
     price = own_price(list(agent_settings.price)) if agent_settings.price else None
     from_file: JsonObject = {
@@ -409,29 +414,24 @@ def run(
     `game` is what `open_game` takes: the path of a playtester.toml, or an object with reset, act and
     observe. With several players, give a function that makes such an object, so that each gets its own.
     """
-    from playtester.settings import load_settings
-
-    in_file = game is None or isinstance(game, str | Path)
-    settings = load_settings(game) if in_file else None
-    from playtester.settings import AgentSettings
+    from playtester.settings import AgentSettings, load_settings
 
     given: JsonObject = {
         "agent": agent, "players": tuple(players) if players else None, "max_actions": max_actions,
         "max_minutes": max_minutes, "max_cost": max_cost, "price": own_price(list(price)) if price else None,
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
     }  # fmt: skip
-    if settings is not None:
-        plan = _plan(settings.agent, settings.root, given)
-        if seed is None:
-            plan.seed = getattr(settings.game, "seed", None)
-        return play(plan, _open_with(settings), say=lambda _: None)
-    plan = _plan(AgentSettings(), Path(), given)
-    makes = callable(game) and not hasattr(game, "act")
-
-    def open_mine() -> GameLike:
-        return _open_with(game() if makes else game)()
-
-    return play(plan, open_mine, say=lambda _: None)
+    if game is None or isinstance(game, str | Path):
+        settings = load_settings(game)
+        plan = plan_from(settings.agent, settings.root, given)
+        plan.seed = settings.game.seed if seed is None else seed
+        return play(plan, open_with(settings), say=lambda _: None)
+    plan = plan_from(AgentSettings(), Path(), given)
+    if len(plan.players) > 1 and not callable(game):
+        raise UsageError(
+            "several players need a game each", "give the class, or a function that makes a game"
+        )
+    return play(plan, open_with(game), say=lambda _: None)
 
 
 def _agree(args: argparse.Namespace) -> Agree:
@@ -460,10 +460,10 @@ def command(args: argparse.Namespace) -> int:
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
-    plan = _plan(settings.agent, settings.root, given)
+    plan = plan_from(settings.agent, settings.root, given)
     if plan.seed is None:
-        plan.seed = getattr(settings.game, "seed", None)
-    open_game = _open_with(settings)
+        plan.seed = settings.game.seed
+    open_game = open_with(settings)
     if args.estimate:
         print(_estimate_only(plan, open_game))
         return 0
@@ -473,7 +473,7 @@ def command(args: argparse.Namespace) -> int:
     return 1 if report.crashed else 0
 
 
-def _estimate_only(plan: Plan, open_game: Callable[[], GameLike]) -> str:
+def _estimate_only(plan: Plan, open_game: Callable[[], Game]) -> str:
     plan.check()
     people = [personas.find(name, plan.root) for name in plan.players]
     player = seat(plan.agent, seed=0, rude=False, effort=plan.effort, price=plan.price, root=plan.root)

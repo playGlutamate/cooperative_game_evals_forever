@@ -12,6 +12,8 @@ __version__ = "0.1.0.dev0"
 _OFFERED: dict[str, str] = {
     "Refused": "playtester.adapters.python.playtester_adapter",
     "open_game": "playtester.games",
+    "Report": "playtester.report.build",
+    "run": "playtester.agents.run",
     "Settings": "playtester.settings",
     "load_settings": "playtester.settings",
     **dict.fromkeys(

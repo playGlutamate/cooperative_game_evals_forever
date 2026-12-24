@@ -16,9 +16,9 @@ def command(args: argparse.Namespace) -> int:
     from playtester.report import compare
 
     root = Path()
-    after = write_report(find_run(args.after or args.run, root))
+    after = write_report(find_run(args.after or args.first, root))
     if args.after:
-        before = write_report(find_run(args.run, root))
+        before = write_report(find_run(args.first, root))
         data = compare.compare(before.data, after.data)
         text = compare.markdown(data)
         stem = after.path / f"compared-with-{before.path.name}"
@@ -44,7 +44,9 @@ def add_command(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -
         "report", help="open the last report, or compare two runs",
         description="Opens the report of a run. With two runs, compares them, before and after a change.",
     )  # fmt: skip
-    parser.add_argument("run", nargs="?", default="last", help="its name or folder (the last one)")
+    parser.add_argument(
+        "first", metavar="run", nargs="?", default="last", help="its name or folder (the last one)"
+    )
     parser.add_argument("after", nargs="?", help="a second run, to compare the first one with")
     parser.add_argument("--markdown", action="store_true", help="print it, for a pull request")
     parser.add_argument("--json", action="store_true", help="print it, for a program")

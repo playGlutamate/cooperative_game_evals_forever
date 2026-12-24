@@ -9,6 +9,7 @@ from playtester.agents.prices import money
 from playtester.report.build import HAVE_OPINIONS, count
 
 SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~!])")
+ENDINGS = {"gave_up": "gave up", "saw_enough": "saw enough", "out_of_actions": "ran out of actions"}
 MOST_STEPS = 30
 MOST_LOG = 15  # lines
 
@@ -40,7 +41,13 @@ def who(finding: JsonObject, data: JsonObject) -> str:
 
 
 def where(finding: JsonObject) -> str:
-    return ", ".join(f"{m['player']} at action {m['step']}" for m in finding["moments"][:4])
+    """`1-first-timer at action 4 and 9; 2-breaker at action 7`."""
+    steps: dict[str, list[str]] = {}
+    for moment in finding["moments"]:
+        mine = steps.setdefault(moment["player"], [])
+        if str(moment["step"]) not in mine:
+            mine.append(str(moment["step"]))
+    return "; ".join(f"{player} at action {' and '.join(mine[:3])}" for player, mine in steps.items())
 
 
 def again(finding: JsonObject) -> str:
@@ -57,12 +64,30 @@ def again(finding: JsonObject) -> str:
     return f"**It happens every time** with the same actions ({tries}).{shorter}"
 
 
+def results(player: JsonObject) -> str:
+    """Each kind of end, with the first time it was reached."""
+    out = []
+    for status, steps in _by_status(player).items():
+        times = f" {len(steps)} times, first" if len(steps) > 1 else ""
+        out.append(f"{'reached an end' if status == 'over' else status}{times} at action {steps[0]}")
+    return ", ".join(out)
+
+
+def _by_status(player: JsonObject) -> dict[str, list[int]]:
+    found: dict[str, list[int]] = {}
+    for outcome in player["outcomes"]:
+        found.setdefault(outcome["status"], []).append(outcome["step"])
+    return found
+
+
 def who_played(data: JsonObject) -> str:
     agents = ", ".join(dict.fromkeys(p["agent"] for p in data["players"]))
     number = len(data["players"])
     if not data["with_opinions"]:
         return f"Played by {count(number, 'player')} without a model ({agents}), so nobody had an opinion."
     few = "One player is" if number == 1 else f"{number} players are"
+    if any(p["kind"] == "outside" for p in data["players"]):
+        few = f"It could have read the game's code, so what it finds easy may not be easy. {few}"
     return (
         f"Played by {count(number, 'AI player')} ({agents}). What they say is their opinion, and they can be "
         f"wrong. {few} a first look and not a survey, and an AI is not a person."
@@ -107,7 +132,7 @@ def markdown(data: JsonObject) -> str:
 
 def _measured(finding: JsonObject, data: JsonObject) -> list[str]:
     seen = who(finding, data)
-    first = finding["detail"].splitlines()[0] if finding["detail"] else ""
+    first = finding["detail"].splitlines()[0].replace("`", "") if finding["detail"] else ""
     # The first line of an error is its title already.
     title = finding["title"].replace("`", "")
     out = [f"- **{safe(title)}**{f' ({seen})' if seen else ''}. {safe(first)} <sub>{where(finding)}</sub>"]
@@ -137,11 +162,19 @@ def _players(data: JsonObject) -> list[str]:
         "|---|---|---|---|---|",
     ]
     for p in data["players"]:
-        reached = ", ".join(dict.fromkeys(f"{o['status']} at action {o['step']}" for o in p["outcomes"]))
+        reached = results(p)
         review = p["review"]
         liked = f"{review['play_again']} of 5" if review.get("play_again") else ""
         words = safe(review.get("summary", "")) if p["kind"] in HAVE_OPINIONS else "has no opinions"
-        cells = [p["id"], reached or safe(p["ended"]), str(p["actions"]), liked, words or "no review"]
+        if p["claims_a_win"]:
+            reached = f"says it won, but the game did not say so{f' ({reached})' if reached else ''}"
+        cells = [
+            p["id"],
+            reached or ENDINGS.get(review.get("ending", ""), safe(p["ended"])),
+            str(p["actions"]),
+            liked,
+            words or "no review",
+        ]
         out.append(f"| {' | '.join(cells)} |")
     cost = data["cost"]
     if cost is None:

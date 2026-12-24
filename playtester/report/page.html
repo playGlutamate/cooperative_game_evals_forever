@@ -195,8 +195,10 @@ function marks() {
 }
 
 function go(id, index) { stop(); show(id, index); }
-function jump(moment) {
+function jump(moment, kind) {
   const moments = sessions[moment.player] || [];
+  const failed = kind === "crash" || kind === "hang" ? moments.findIndex(m => m.step.failed && m.step.step === moment.step) : -1;
+  if (failed >= 0) { go(moment.player, failed); $("viewer").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
   let index = moments.findIndex(m => m.step.step >= moment.step);
   // Looking around costs no action, so several moments can have the same number. The last one was noted.
   while (index >= 0 && index + 1 < moments.length && moments[index + 1].step.step === moment.step) index++;
@@ -219,7 +221,7 @@ function again(f) {
   return "It happens every time with the same actions (" + a.tries + " of " + a.tries + " tries).";
 }
 function jumps(f) {
-  return el("div", {}, f.moments.slice(0, 6).map(m => el("button", { class: "jump", on: () => jump(m) },
+  return el("div", {}, f.moments.slice(0, 6).map(m => el("button", { class: "jump", on: () => jump(m, f.kind) },
     (R.players.length > 1 ? nameOf(m.player) + ", " : "") + "action " + m.step)));
 }
 function card(f) {
@@ -228,7 +230,7 @@ function card(f) {
   const agreed = total > 1 ? " · " + f.players.length + " of " + total + " players" : "";
   const body = el("div", {}, el("div", { class: "tag " + tone }, label + agreed), el("h3", {}, f.title.replaceAll("`", "")));
   if (f.quotes) for (const q of f.quotes) body.append(el("p", {}, f.quotes.length > 1 ? el("span", { class: "quote" }, nameOf(q.player) + ": ") : null, q.text));
-  else body.append(el("p", {}, f.detail));
+  else body.append(el("p", {}, f.detail.replaceAll("`", "")));
   if (f.steps) {
     body.append(el("p", {}, el("b", {}, again(f))));
     const lines = f.steps.map((s, i) => (i + 1) + ". " + s.name + " " + given(s.arguments)).join("\n");
@@ -239,7 +241,7 @@ function card(f) {
   if (f.log) body.append(el("details", {}, el("summary", {}, "The end of the game's log"), el("pre", {}, f.log)));
   body.append(jumps(f));
   const m = f.moments.find(m => m.frame && PICTURES[m.frame]);
-  const thumb = m ? el("button", { class: "thumb", "aria-label": "Show this moment", on: () => jump(m) }, el("img", { src: PICTURES[m.frame], alt: "" })) : null;
+  const thumb = m ? el("button", { class: "thumb", "aria-label": "Show this moment", on: () => jump(m, f.kind) }, el("img", { src: PICTURES[m.frame], alt: "" })) : null;
   return el("article", { class: "card" }, el("div", { class: "row" }, thumb, body));
 }
 
@@ -276,10 +278,10 @@ const REVIEW = [["summary", "In short"], ["fun", "Fun"], ["confusing", "Confusin
 $("players").append(el("h2", {}, R.players.length > 1 ? "The players" : "The player"));
 for (const p of R.players) {
   const facts = [plural(p.actions, "action"), p.refused ? p.refused + " refused" : null, p.restarts ? plural(p.restarts, "restart") : null, Math.round(p.seconds / 6) / 10 + " minutes",
-    ...p.outcomes.slice(0, 3).map(o => o.status + " at action " + o.step), p.review.play_again ? "would play again: " + p.review.play_again + " of 5" : null,
+    ...["won", "lost", "over"].flatMap(k => { const o = p.outcomes.filter(o => o.status === k); return o.length ? [(k === "over" ? "reached an end" : k) + (o.length > 1 ? " " + o.length + " times, first" : "") + " at action " + o[0].step] : []; }), p.review.play_again ? "would play again: " + p.review.play_again + " of 5" : null,
     p.cost ? "about $" + p.cost.toFixed(2) : null].filter(Boolean).join(" · ");
   const review = el("dl", {}, REVIEW.filter(([k]) => p.review[k]).flatMap(([k, label]) => [el("dt", {}, label), el("dd", {}, p.review[k])]));
-  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + " · " + facts), el("p", {}, "Ended: " + p.ended), review));
+  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
 }
 
 $("slider").addEventListener("input", e => go(current, Number(e.target.value)));

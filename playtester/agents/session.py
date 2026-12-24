@@ -15,16 +15,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from playtester.agents.interface import (
-    ActionLike,
-    GameLike,
     JsonObject,
-    ObservationLike,
     Reply,
     Tool,
 )
 from playtester.agents.personas import Persona
-from playtester.agents.pictures import Seen, alike, prepare
+from playtester.agents.pictures import SAME, Seen, alike, prepare
 from playtester.agents.record import Recorder, plain
+from playtester.game import Action, Game, GameError, GameHung, Observation, UnknownAction
 
 LOOK, AGAIN, NOTE, FINISH = "see_game", "start_again", "write_note", "finish_playtest"
 OTHER = "do_new_action"
@@ -138,21 +136,17 @@ def wrong_arguments(schema: JsonObject, arguments: JsonObject) -> str | None:
     return None
 
 
-def _as_tool(name: str, action: ActionLike) -> Tool:
+def _as_tool(name: str, action: Action) -> Tool:
     return Tool(name, action.description or action.name, dict(action.arguments) or Tool("", "").schema)
 
 
-def failure_kind(error: Exception) -> str | None:
-    """By name, so that this file needs nothing from the part that starts games."""
-    names = {c.__name__ for c in type(error).__mro__}
-    if "GameHung" in names:
-        return "hang"
-    return "crash" if "GameCrashed" in names or "GameError" in names else None
+def failure_kind(error: GameError) -> str:
+    return "hang" if isinstance(error, GameHung) else "crash"
 
 
 @dataclass(slots=True)
 class Session:
-    open_game: Callable[[], GameLike]
+    open_game: Callable[[], Game]
     recorder: Recorder
     player: str
     persona: Persona
@@ -163,7 +157,7 @@ class Session:
     pictures: bool = True  # whether this player can see pictures at all
 
     on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
-    game: GameLike | None = None
+    game: Game | None = None
     actions: int = 0
     over: str | None = None  # why nothing more can be done
     closing: str | None = None  # why only notes and the review are still possible
@@ -177,11 +171,12 @@ class Session:
 
     _began: float = field(default_factory=time.monotonic)
     _closed_at: float | None = None
-    _tools: dict[str, ActionLike] = field(default_factory=dict)
+    _tools: dict[str, Action] = field(default_factory=dict)
     _now: set[str] = field(default_factory=set)
     _since_start: list[JsonObject] = field(default_factory=list)
     _seen: Seen | None = None
-    _thumbs: list[bytes] = field(default_factory=list)
+    _thumbs: list[tuple[int, bytes]] = field(default_factory=list)  # each with its brightness
+    _picture_number: int = 0
     _lock: threading.RLock = field(default_factory=threading.RLock)
 
     # What a player gets to know
@@ -313,11 +308,11 @@ class Session:
         return self.seed if self._can("seed") else None
 
     @staticmethod
-    def _tool_name(action: ActionLike) -> str:
+    def _tool_name(action: Action) -> str:
         ours = (LOOK, AGAIN, NOTE, FINISH, OTHER)
         return f"{action.name}_in_game" if action.name in ours else action.name
 
-    def _action(self, tool: str) -> ActionLike:
+    def _action(self, tool: str) -> Action:
         now = {self._tool_name(a): a for a in (self.game.actions() if self.game else ())}
         return now.get(tool) or self._tools[tool]
 
@@ -370,52 +365,52 @@ class Session:
                 seen = game.observe(screenshot=picture)
             elif tool == AGAIN:
                 self._since_start = []
-                seen = self._start_again(game, picture=picture)
+                seen = game.reset(self._seed(), screenshot=picture)
             else:
                 self._since_start.append({"name": name, "arguments": sent})
                 seen = game.act(name, sent, screenshot=picture)
-        except Exception as error:
-            kind = failure_kind(error)
-            if kind is None:
-                raise
-            return self._failed(kind, error, name, sent)
+        except UnknownAction as error:
+            self.actions -= 1
+            self._since_start.pop()
+            return self._refuse(str(error))
+        except GameError as error:
+            return self._failed(failure_kind(error), error, name, sent)
         return self._take(seen, name, sent, seconds=time.monotonic() - began)
 
-    def _start_again(self, game: GameLike, *, picture: bool) -> ObservationLike:
-        if self._can("reset"):
-            return game.reset(self._seed(), screenshot=picture)
-        game.close()
-        self.game = self.open_game()
-        return self.game.reset(self._seed(), screenshot=picture)
-
-    def _failed(self, kind: str, error: Exception, name: str, arguments: JsonObject) -> Reply:
+    def _failed(self, kind: str, error: GameError, name: str, arguments: JsonObject) -> Reply:
         """A crash or a hang is something that the maker wants to know, and the playtest goes on."""
         self.recorder.write(
-            kind, self.player, step=self.actions, action=name, arguments=arguments, message=str(error),
-            log=str(getattr(error, "log", "") or ""), exit_code=getattr(error, "exit_code", None),
+            kind, self.player, step=self.actions, action=name, arguments=arguments, message=error.message,
+            log=error.log, exit_code=error.exit_code,
             steps=list(self._since_start),
         )  # fmt: skip
-        self.failures.append(Failure(kind, str(error), list(self._since_start), self.actions))
+        self.failures.append(Failure(kind, error.message, list(self._since_start), self.actions))
         self._since_start = []
         what = "crashed" if kind == "crash" else "stopped answering"
-        if self.game is not None:
-            self.game.close()
         if len(self.failures) >= MOST_STARTS_AFTER_FAILURE:
             self._close(f"the game {what} {len(self.failures)} times.")
             return Reply(
                 f"The game {what} again, and will not be started once more. Call `{FINISH}`.", is_error=True
             )
         try:
-            self.game = self.open_game()
+            assert self.game is not None
             reply = self._take(self.game.reset(self._seed(), screenshot=self._can("screenshot")), "start", {})
-        except Exception as again:
-            if failure_kind(again) is None:
-                raise
-            self.recorder.write("no_start", self.player, message=str(again))
+        except GameError as again:
+            self.recorder.write("no_start", self.player, message=again.message, log=again.log)
             self._close(f"the game {what} and could not be started again.")
             return Reply(f"The game {what} and cannot be started again. Call `{FINISH}`.", is_error=True)
         news = f"The game {what}. Its maker will be told. It was started again from the beginning."
         return Reply(f"{news}\n\n{reply.text}", reply.picture)
+
+    def _number(self, thumb: bytes) -> int:
+        """The same number for pictures that look the same."""
+        light = sum(thumb)
+        for number, (other_light, other) in enumerate(self._thumbs):
+            # The first test is quick, and rules out most of them.
+            if abs(light - other_light) <= SAME * len(thumb) and alike(thumb, other):
+                return number
+        self._thumbs.append((light, thumb))
+        return len(self._thumbs) - 1
 
     def _changed_actions(self) -> list[str]:
         """Says which actions work now, whenever that has changed."""
@@ -431,7 +426,7 @@ class Session:
             lines += [f"- {a.name}: {a.description} {json.dumps(dict(a.arguments))}" for a in new]
         return lines
 
-    def _in_game_pixels(self, action: ActionLike, arguments: JsonObject) -> JsonObject:
+    def _in_game_pixels(self, action: Action, arguments: JsonObject) -> JsonObject:
         """The player points at the picture that it got, which can be smaller than the game's."""
         if self._seen is None or (self._seen.shrunk_x == 1 and self._seen.shrunk_y == 1):
             return arguments
@@ -453,25 +448,21 @@ class Session:
         converted: JsonObject = convert(arguments, dict(action.arguments))
         return converted
 
-    def _take(self, seen: ObservationLike, action: str, arguments: JsonObject, seconds: float = 0.0) -> Reply:
+    def _take(self, seen: Observation, action: str, arguments: JsonObject, seconds: float = 0.0) -> Reply:
         """Writes the moment down in full, and returns the part of it that the player may know."""
         frame = None
-        new_picture = False
         if seen.screenshot:
             self._seen = prepare(seen.screenshot, blindness=self.persona.blindness)
             if self._seen is not None:
                 frame = self.recorder.frame(self._seen.picture.data, self._seen.picture.media_type)
                 self.size = self._seen.size
-                new_picture = not any(alike(self._seen.thumb, t) for t in self._thumbs)
-                if new_picture:
-                    self._thumbs.append(self._seen.thumb)
+                self._picture_number = self._number(self._seen.thumb)
         problems, events = list(seen.problems or ()), list(seen.events or ())
         before, self.status = self.status, seen.status
         # Without a text, what is visible is the picture, and nearly the same picture is the same place.
-        number = 0
-        if self._seen is not None:
-            number = next((i for i, t in enumerate(self._thumbs) if alike(self._seen.thumb, t)), 0)
-        self.place = f"{seen.status}|{seen.text}|{number}"
+        place_before = self.place
+        if seen.ok:  # A refusal changes nothing, and often comes without a text.
+            self.place = f"{seen.status}|{seen.text}|{self._picture_number}"
         place = hashlib.sha256(self.place.encode(errors="replace")).hexdigest()[:12]
         self.recorder.write(
             "step", self.player, step=self.actions, action=action, arguments=arguments, ok=seen.ok,
@@ -486,6 +477,8 @@ class Session:
             lines.append({"won": "YOU WON.", "lost": "YOU LOST."}.get(seen.status, "THE GAME HAS ENDED."))
             lines.append(f"You can call `{AGAIN}` to play once more, or `{FINISH}`.")
         lines += [f"* {event}" for event in events]
+        if seen.ok and self.place == place_before and not events and action not in (LOOK, AGAIN, "start"):
+            lines.append("(Nothing that you can see has changed.)")
         if seen.text:
             lines.append(seen.text)
         lines += self._changed_actions()

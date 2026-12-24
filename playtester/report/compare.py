@@ -110,8 +110,7 @@ def markdown(data: JsonObject) -> str:
         f"**{count(len(data['gone']), 'finding')} did not come up again, {len(data['still'])} still there, "
         f"{len(data['new'])} new.** Crashes and hangs: {failed}.",
         "",
-        f"{few}, a difference can be chance. "
-        '"Not seen again" does not prove that something is fixed.',
+        f'{few}, a difference can be chance. "Not seen again" does not prove that something is fixed.',
         "",
     ]
     out += [f"- {w}" for w in data["alike"]] + ([""] if data["alike"] else [])

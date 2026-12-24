@@ -162,6 +162,7 @@ def _player(player: str, mine: list[JsonObject]) -> JsonObject:
         "ended": end.get("reason") or "the record breaks off here",
         "problem": end.get("problem"),
         "outcomes": outcomes,
+        "claims_a_win": review.get("ending") == "won" and all(o["status"] != "won" for o in outcomes),
         "actions": end.get("actions", max((s["step"] for s in steps), default=0)),
         "refused": sum(not s["ok"] for s in acted),
         "restarts": sum(s["action"] == AGAIN for s in steps) + failed,
@@ -236,6 +237,8 @@ def _failures(by_player: dict[str, list[JsonObject]]) -> Iterator[JsonObject]:
         )
         what = "crashed" if kind == "crash" else "stopped answering"
         code = f" (exit code {line['exit_code']})" if line.get("exit_code") is not None else ""
+        if "exit code" in line["message"]:
+            code = ""
         moments = [_moment(by_player[who], who, each["step"]) for who, each in group]
         yield _finding(
             kind, "measured", f"The game {what} on `{action}`", f"{line['message']}{code}", moments,
@@ -279,6 +282,7 @@ def _idle_actions(by_player: dict[str, list[JsonObject]]) -> Iterator[JsonObject
                 if step["place"] != before or step["events"]:
                     worked.add(action)
             before = step["place"]
+        worked |= {line["action"] for line in mine if line["type"] in ("crash", "hang")}
     for action, times in tried.items():
         if times >= TRIED and action not in worked:
             text = f"It was tried {times} times, and nothing that a player can see changed."
@@ -348,21 +352,23 @@ def _headline(data: JsonObject) -> str:
     actions = sum(p["actions"] for p in players)
     winners = sum(any(o["status"] == "won" for o in p["outcomes"]) for p in players)
     if len(players) == 1:
-        p = players[0]
-        reached = {o["status"] for o in p["outcomes"]}
-        end = (
-            "won"
-            if winners
-            else "lost"
-            if "lost" in reached
-            else "reached an end"
-            if reached
-            else "did not finish"
-        )
-        if p["review"].get("ending") == "gave_up":
-            end = "gave up"
-        who = "The player"
-        result = f"{who} {end} after {count(actions, 'action')}."
+        result = f"The player {_result(players[0])}."
     else:
         result = f"{winners} of {len(players)} players won, with {count(actions, 'action')} in all."
     return worst + result
+
+
+def _result(player: JsonObject) -> str:
+    """How it went for one player, after "The player"."""
+    actions = count(player["actions"], "action")
+    won = [o["step"] for o in player["outcomes"] if o["status"] == "won"]
+    lost = sum(o["status"] == "lost" for o in player["outcomes"])
+    if won:
+        return f"won after {count(won[0], 'action')}"
+    if player["review"].get("ending") == "gave_up":
+        return f"gave up after {actions}"
+    if lost > 1:
+        return f"lost {lost} times and never won, in {actions}"
+    if lost:
+        return f"lost after {actions}"
+    return f"{'reached an end' if player['outcomes'] else 'did not finish'} after {actions}"
