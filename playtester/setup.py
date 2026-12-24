@@ -170,6 +170,11 @@ def _toml(value: str | list[str]) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+BY_ITS_PICTURE = """\
+# The agent sees pictures of the game's window, and has keys and a mouse.
+way = "screen\""""
+
+
 def screen_settings(target: str, root: Path) -> str:
     if _is_address(target):
         if not target.startswith("http"):
@@ -179,11 +184,12 @@ def screen_settings(target: str, root: Path) -> str:
             target = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
         how = f"url = {_toml(target)}"
     else:
-        how = f"command = {_toml(_command(target, root))}"
-    text = f"[game]\nname = {_toml(root.name)}\n{how}\n"
-    if not _is_address(target) and not how.startswith("url"):
-        text += SCREEN_WAY
-    return text
+        how = f"command = {_toml(_command(target, root))}\n{BY_ITS_PICTURE}"
+    return f"""\
+[game]
+name = {_toml(root.name)}
+{how}
+"""
 
 
 def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
