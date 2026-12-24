@@ -174,7 +174,7 @@ class Page {
     }
     this.arrange(); this.firsts.next();
     if (story.rounds.length) this.films.offer(story.rounds);
-    this.plan(); this.words(); this.curve(); crowd.draw(); this.swarm.draw();
+    this.plan(); this.words(); this.curve(); crowd.draw(); this.swarm.draw(); this.count(); // when nothing moves, nobody else counts
   }
 
   // The first life of a new plan, on the map of the world in which all new plans of the round live.

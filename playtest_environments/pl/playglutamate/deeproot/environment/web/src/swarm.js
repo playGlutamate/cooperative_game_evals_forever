@@ -96,6 +96,8 @@ class Swarm {
       const step = l.age * PACE_OF_LIFE, best = all && this.kept.has(l.id);
       if (best) {
         const [x, y] = spot(l.end), r = side * 1.5, again = this.#again(l); g.drawImage(this.lamp, x - r, y - r, r * 2, r * 2);
+        // Where nothing moves, the whole way is there at once.
+        if (again < 0 && this.over(l)) { g.strokeStyle = "rgba(255,212,94,.2)"; g.beginPath(); for (let step = 0; step < l.steps; step += l.every) g.lineTo(...spot(this.#at(l, step))); g.lineTo(...spot(l.end)); g.stroke(); }
         if (again >= 0 && again < l.steps + 700) {
           g.strokeStyle = "rgba(255,212,94,.5)"; g.beginPath(); for (let step = Math.max(0, again - 700); step < Math.min(again, l.steps); step += l.every) g.lineTo(...spot(this.#at(l, step))); g.lineTo(...spot(this.#at(l, Math.min(again, l.steps)))); g.stroke();
           if (again < l.steps) { const [u, v] = spot(this.#at(l, again)); g.drawImage(this.lamp, u - r * 1.2, v - r * 1.2, r * 2.4, r * 2.4); }
