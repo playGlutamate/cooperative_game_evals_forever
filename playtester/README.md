@@ -3,7 +3,7 @@
 **Schedule AI agents to playtest your game: alone, against each other, or together. They tell you what was fun and what was
 confusing, and how much, from 0 to 1, all the way through.**
 
-For three.js and any other web page, MonoGame, Godot, Unity and any Python code. You stay in your game's own repository. The agent plays
+For three.js and any other web page, MonoGame, Godot, Unity, Unreal and any Python code. You stay in your game's own repository. The agent plays
 like a new player: it sees the screen, presses keys, and your game waits while it thinks.
 
 ```python
@@ -16,8 +16,8 @@ results = schedule(
         Playtest(Raft, mode="co-op", agents="claude-haiku-5-5"),  # a Python class of your own
     ],
     parallel=4,
-    max_cost=2.0,
-)  # dollars, for all of them together
+    max_cost=2.0,  # dollars, for all of them together
+)
 
 for result in results:
     print(result.name, result.status, result.enjoyment, result.confusion, result.path)
@@ -70,6 +70,11 @@ In Python, `result.feelings` is a list with one entry for each time that an agen
 
 You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"]` under `[agent]` in `playtester.toml`.
 
+<img src="../docs/media/playtester/how_it_felt.webp" width="800" alt="Two curves for each of two players, red and blue. Enjoyment rises from 0.3 to 0.7. Confusion starts at 0.6.">
+
+*Two players of Claude Haiku 5.5 in a small co-op game made with three.js, each in a browser of its own. It took half a minute and about
+two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "You both win!".*
+
 ## Which games
 
 | Your game | For one player | For several players |
@@ -79,6 +84,7 @@ You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"
 | **[MonoGame](adapters/monogame/README.md)** | Nothing: `init` copies an adapter and changes one line | Name the players and their keys, in about ten lines |
 | **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | Not tried yet |
 | **[Unity](adapters/unity/README.md)** | `init` copies a package. **Not yet tried in Unity itself** | The same |
+| **[Unreal](adapters/unreal/README.md)** | `init` copies a plugin. **Not yet tried in Unreal itself** | Not tried yet |
 | **Any other Linux program** | Nothing: `playtester init --screen ./build/MyGame` | Not tried yet |
 
 In every engine, a few lines that name your game's own actions make better reports. The page of each engine shows how. An engine that is
@@ -116,8 +122,11 @@ class Nim:
         return f"{self.stones} stones are left."
 ```
 
+Try both with `playtester run --agent random --mode multi`. `--mode co-op` is for players who win together.
+
 In a game without turns, all players choose first, and then everything happens at the same moment. So a quick model has no advantage. In
-co-op, agents can also talk to each other.
+co-op, agents can also talk to each other. One thing to know about a web game with a server: the browsers stand still while the agents
+think, and your server does not.
 
 ## Many playtests, and regular ones
 
