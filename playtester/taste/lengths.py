@@ -37,9 +37,10 @@ ANY_GOAL = {
 def go_on(length: Length) -> str:
     """Said behind every goal. Else players went home after a loss or two, with most of their time left."""
     return (
-        f" This session is meant to last about {length.minutes:g} minutes. If you lose, try again. When you "
-        "have reached the goal, go on with whatever interests you most. If you would rather stop, that is worth "
-        "knowing: say so in a note, with the reason, and then play on until your time or your actions are up."
+        f" This session is meant to last about {length.minutes:g} minutes. If you lose, try again. "
+        "When you have reached the goal, go on with whatever interests you most. "
+        "If you would rather stop, that is worth knowing: say so in a note, with the reason, "
+        "and then play on until your time or your actions are up."
     )
 
 
