@@ -64,6 +64,10 @@ def _digest(*parts: bytes) -> str:
     return whole.hexdigest()[:12]
 
 
+def platform_of(arguments: Sequence[str]) -> str:
+    return next((word for word in arguments if word.startswith("linux/")), "another processor")
+
+
 def _build(
     engine: Engine, tags: Sequence[str], context: Path, dockerfile: Path, more: Sequence[str],
     say: Callable[[str], None],
@@ -74,6 +78,12 @@ def _build(
         command += ["-t", tag]
     started = time.monotonic()
     done = engine.follow([*command, str(context)], lambda _: None, env)
+    if b"exec format error" in done.stdout:
+        raise ContainerError(
+            f"the game is built for {platform_of(more)}, and this machine cannot run such programs yet",
+            f"{engine.name} run --privileged --rm docker.io/tonistiigi/binfmt --install all, or export the game "
+            f"for {engine.architecture}",
+        )
     if done.returncode != 0:
         raise ContainerError(
             f"the image {tags[0]} could not be built:\n{done.stdout.decode(errors='replace')[-3000:]}",

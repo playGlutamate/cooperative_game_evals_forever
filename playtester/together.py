@@ -412,8 +412,10 @@ class ClientSeat(Seat):
         return _at_once({who: one(who, name, given) for who, (name, given) in moves.items()})
 
     def _end(self) -> None:
-        self._game.close()
+        """A person who has had enough leaves the game open, so the others do not play on with somebody gone."""
         if not self._table.here:
+            for game in self._games.values():
+                game.close()
             self._after()
 
 

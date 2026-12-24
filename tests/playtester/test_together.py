@@ -200,6 +200,10 @@ def test_a_server_with_a_program_for_each_player(use, tmp_path):
         assert (first.text, second.text) == ("ann: pong ann, total 0", "bob: pong bob, total 0")
         at_once(lambda: ann.act("step", {"by": 5}), lambda: bob.act("step", {"by": 2}))
         assert ann.observe().text == "ann: pong ann, total 7"
+        # Who has had enough leaves the program open, and only the last one ends all of it.
+        bob.close()
+        assert bob._game.observe().text == "bob: pong bob, total 7"
+        assert ann.act("step", {"by": 1}).text == "ann: pong ann, total 8"
     finally:
         ann.close()
         bob.close()
