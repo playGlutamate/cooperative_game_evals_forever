@@ -1,0 +1,173 @@
+{
+ "islands": [
+  2000,
+  2199
+ ],
+ "bots": {
+  "given": {
+   "wins": 0,
+   "milestones": 1.14,
+   "reward": 0.0,
+   "reached": [
+    200,
+    28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "spoiled": 56.3,
+   "steps": 841,
+   "ends": {
+    "husk": 185,
+    "bad food": 15
+   }
+  },
+  "by the book": {
+   "wins": 0,
+   "milestones": 1.14,
+   "reward": 0.0,
+   "reached": [
+    200,
+    28,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "spoiled": 63.8,
+   "steps": 867,
+   "ends": {
+    "husk": 199,
+    "bad food": 1
+   }
+  },
+  "generous": {
+   "wins": 0,
+   "milestones": 1.51,
+   "reward": 0.0,
+   "reached": [
+    200,
+    97,
+    4,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "spoiled": 19.8,
+   "steps": 947,
+   "ends": {
+    "husk": 197,
+    "bad food": 2,
+    "time": 1
+   }
+  },
+  "in turn": {
+   "wins": 9,
+   "milestones": 4.45,
+   "reward": 0.17,
+   "reached": [
+    200,
+    200,
+    172,
+    146,
+    126,
+    18,
+    9,
+    9,
+    9
+   ],
+   "spoiled": 9.0,
+   "steps": 6540,
+   "ends": {
+    "husk": 94,
+    "time": 83,
+    "hunger": 14
+   }
+  },
+  "small first": {
+   "wins": 0,
+   "milestones": 2.25,
+   "reward": 0.01,
+   "reached": [
+    200,
+    199,
+    26,
+    21,
+    5,
+    0,
+    0,
+    0,
+    0
+   ],
+   "spoiled": 28.6,
+   "steps": 1492,
+   "ends": {
+    "husk": 190,
+    "time": 6,
+    "bad food": 2,
+    "hunger": 1,
+    "fall": 1
+   }
+  },
+  "adapts": {
+   "wins": 135,
+   "milestones": 7.49,
+   "reward": 0.72,
+   "reached": [
+    200,
+    200,
+    197,
+    176,
+    163,
+    145,
+    144,
+    137,
+    135
+   ],
+   "spoiled": 14.6,
+   "steps": 3167,
+   "ends": {
+    "husk": 53,
+    "gnaw": 5,
+    "hunger": 4,
+    "ember": 1,
+    "bad food": 1,
+    "time": 1
+   }
+  },
+  "knows": {
+   "wins": 149,
+   "milestones": 7.82,
+   "reward": 0.79,
+   "reached": [
+    200,
+    200,
+    194,
+    180,
+    169,
+    159,
+    159,
+    153,
+    149
+   ],
+   "spoiled": 0.0,
+   "steps": 2260,
+   "ends": {
+    "husk": 42,
+    "gnaw": 6,
+    "hunger": 2,
+    "rootling": 1
+   }
+  }
+ }
+}
