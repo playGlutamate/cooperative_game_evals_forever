@@ -16,7 +16,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from live import Game, Recorder, build_page  # noqa: E402
+from live import Game, Recorder, build_page
 
 
 def read_run(run: Path, player: str = "") -> list[tuple[int, list[dict[str, Any]]]]:
@@ -79,7 +79,8 @@ def main() -> None:
     if args.actions:
         args.actions.write_text(json.dumps(steps), encoding="utf-8")
     result = film["result"]
-    print(f"Seed {seed}, {result['steps']} steps, {result['status']}: {', '.join(result['milestones']) or 'nothing yet'}")
+    reached = ", ".join(result["milestones"]) or "nothing yet"
+    print(f"Seed {seed}, {result['steps']} steps, {result['status']}: {reached}")
 
 
 if __name__ == "__main__":

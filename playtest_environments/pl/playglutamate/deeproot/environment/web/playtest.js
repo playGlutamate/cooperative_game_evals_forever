@@ -18,6 +18,7 @@
     if (this.due === undefined) {
       this.due = NEW;
       this.calm = true;
+      this.looks = SLOW.looks; // no advice about slow browsers: that is for a person
       this.renderer.setQuality({ ...this.renderer.quality, scale: 0.8, shadow: 1024 });
     }
     if (this.due > 0) draw.call(this, this.due-- === NEW ? SETTLED : dt);
@@ -36,6 +37,9 @@
   async function order(name, args = {}) {
     const live = page();
     while (live.busy) await new Promise((next) => requestAnimationFrame(next));
+    // What was announced after the last order has been read. Only what is new stands over the picture.
+    live.second += 4;
+    live.say.classList.remove("on");
     const answer = await fetchOrder(live, { name, args });
     while (live.timeline.behind(live.second) > 0) await new Promise((next) => requestAnimationFrame(next));
     await redraw();
@@ -77,7 +81,7 @@
     ].filter(Boolean).join("\n");
   }
 
-  const about = `${STORY} You see the world from behind the keeper, the small figure in the middle. The page shows what to do next, and a mark points to it. Its hints speak of keys: X is the action \`dig\` down, B is \`climb\`, C is \`craft\`, F is \`attack\`, E is \`eat\`, and right-click is \`place\`.`;
+  const about = `${STORY} You see the world from behind the keeper, the small figure in the middle. The page shows what to do next, and a mark points to it. Its hints speak of keys and the mouse: X is the action \`dig\` down, B is \`climb\`, C is \`craft\`, F is \`attack\`, E is \`eat\`, and right-click is \`place\`.`;
 
   const actions = {
     walk: ["Walk in a direction, as you look at the picture. Climbs single blocks. Stops when something is in the way or happens", { direction: SIDES, blocks: count(12, 4, "How far") }, ({ direction, blocks = 4 }) => order("walk", { way: compass(direction), blocks })],

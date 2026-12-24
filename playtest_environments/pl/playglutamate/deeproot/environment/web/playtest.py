@@ -1,10 +1,11 @@
-"""Deeproot for `playtester`: an AI player gets the page of `live.py`, as a person does, and coarser actions than keys.
+"""Deeproot for `playtester`: an AI player gets the page of `live.py`, as a person does.
 
-    uv run playtester run --settings playtest_environments/pl/playglutamate/deeproot/environment/playtester.toml
+    uv run playtester run --settings <this game>/environment/playtester.toml
 
-`playtester` starts this file. It serves the page on a free port, so that several can play at once, and hands it to
-`playtester.screen`, which shows it to the player. Each action is made of the game's own steps, and the transcript keeps
-them under `state`, so `playtest_film.py` can make a film of the run.
+`playtester` starts this file. It serves the page on a free port, so that several can play at once, and hands
+it to `playtester.screen`, which shows it to the player. The actions are coarser than keys, but each is
+made of the game's own steps. The transcript keeps them under `state`, and `playtest_film.py` makes
+a film of them.
 """
 
 from __future__ import annotations
@@ -18,9 +19,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import live  # noqa: E402
-from deeproot.blocks import AIR, BLOCKS, EMBER, ID, LAYER, PALETTE, ROW, SOLID, WATER  # noqa: E402
-from deeproot.engine import DIRECTIONS, STRIKE  # noqa: E402
+import live
+from deeproot.blocks import AIR, EMBER, ID, LAYER, PALETTE, ROW, SOLID, WATER
+from deeproot.engine import DIRECTIONS, STRIKE
 
 WEB = Path(__file__).resolve().parent
 DEFAULT_SEED = 7
@@ -72,7 +73,8 @@ class PlaytestSession(live.Session):
     def order(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
         orders = {
             "walk": self._walk, "go": self._go, "dig": self._dig, "place": self._put, "climb": self._climb,
-            "craft": self._craft, "attack": self._attack, "eat": self._eat, "wait": self._pass, "plant": self._plant,
+            "craft": self._craft, "attack": self._attack, "eat": self._eat, "wait": self._pass,
+            "plant": self._plant,
         }  # fmt: skip
         if name not in orders:
             raise ValueError(f"unknown order {name!r}")
@@ -284,7 +286,9 @@ class PlaytestSession(live.Session):
             if block in STATIONS and where == "down":
                 self.message = f"you stand on your {PALETTE[block]}. Step aside to dig"
                 return got
-            if where == "down" and (self._drop(x, y - 1, z) > SAFE_FALL or self._block((x, y - 2, z)) == EMBER):
+            if where == "down" and (
+                self._drop(x, y - 1, z) > SAFE_FALL or self._block((x, y - 2, z)) == EMBER
+            ):
                 self.message = "below that block is a deep drop or ember"
                 return got
             if not SOLID[block]:
@@ -320,7 +324,7 @@ class PlaytestSession(live.Session):
             have = self.game.players[0].inventory
             block = next((name for name in LIFTS if have.get(name)), None)
             if block is None:
-                return f"You climbed {climbed} blocks. There are no blocks in your bag to put under your feet."
+                return f"You climbed {climbed} blocks. No blocks in your bag are left to stand on."
             if self._stopped:
                 break
             if not self._do("place", block=block, at=[x, y, z]):
@@ -341,7 +345,9 @@ class PlaytestSession(live.Session):
 
     def _attack(self) -> str:
         p = self.game.players[0]
-        near = [m for m in self.game.mobs if m.kind != "glowmoth" and self._gap((m.x, m.y, m.z), self.here) < 150]
+        near = [
+            m for m in self.game.mobs if m.kind != "glowmoth" and self._gap((m.x, m.y, m.z), self.here) < 150
+        ]
         if not near:
             return "There is no creature near you."
         foe = min(near, key=lambda m: self._gap((m.x, m.y, m.z), self.here))
@@ -358,7 +364,10 @@ class PlaytestSession(live.Session):
                 if not ways:
                     return f"You cannot get to the {name}."
                 there = foe.x, foe.y, foe.z
-                self._do("move", dir=min(ways, key=lambda w: self._gap(self._next(self.here, w) or self.here, there)))
+                self._do(
+                    "move",
+                    dir=min(ways, key=lambda w: self._gap(self._next(self.here, w) or self.here, there)),
+                )
             # Whoever fights goes on when hit, but not until death.
             if self.game.status != "playing" or p.health <= 6:
                 break
@@ -384,7 +393,11 @@ class PlaytestHandler(live.Handler):
         if path != "/api/order":
             return super()._answer(path, data)
         session, name, args = self.server.session, data.get("name"), data.get("args") or {}
-        if not isinstance(session, PlaytestSession) or not isinstance(name, str) or not isinstance(args, dict):
+        if (
+            not isinstance(session, PlaytestSession)
+            or not isinstance(name, str)
+            or not isinstance(args, dict)
+        ):
             raise ValueError('expected {"name": string, "args": object}')
         return {"frames": session.order(name, args), "news": session.news()}
 
