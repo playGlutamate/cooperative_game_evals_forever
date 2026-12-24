@@ -107,13 +107,14 @@ def cmd_new(args: argparse.Namespace) -> bool:
         print(f"  uv run pytest {home.relative_to(root).as_posix()}")
         print(f"  {CLI} check {task}    (needs Docker)")
         print(f"\nThen make the game yours, starting in environment/{home.name}/env.py.")
+        print("docs/first-task.md leads you through it in small steps.")
     else:
         rules = f"task/shared/{task}_rules.py"
         print(f"\nThree things are yours to write before `{CLI} check {task}` passes:")
         print(f"  {SOLUTION.as_posix()}    actions that win, as in the other tasks")
         print("  task/instruction.md    what the agent is told")
         print(f"  {rules}    `progress`, for partial credit")
-    print("docs/authoring-tasks.md explains the rest.")
+        print("docs/authoring-tasks.md explains the rest.")
     return True
 
 

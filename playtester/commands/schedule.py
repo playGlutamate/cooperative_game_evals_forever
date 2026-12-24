@@ -38,7 +38,8 @@ Plays every playtest of a plan, several at the same time. A plan looks like this
 def _as_json(result: Result) -> dict[str, object]:
     return {
         "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
-        "status": result.status, "crashed": result.crashed, "replay": result.replay, "error": result.error,
+        "status": result.status, "stopped": result.stopped, "crashed": result.crashed,
+        "replay": result.replay, "error": result.error,
         "problems": result.problems, "errors": result.errors,
         "enjoyment": result.enjoyment, "confusion": result.confusion, "feelings": result.feelings,
         "actions": result.report.actions if result.report is not None else 0,
@@ -93,7 +94,7 @@ def add_command(commands: Commands) -> None:
         "schedule", help="play many playtests from a plan, several at once",
         description=EXAMPLE,
         epilog="Ends with 0 if all were made, 1 if a game crashed, hung or broke its promise "
-        "of a replay, 2 if one could not be made.",
+        "of a replay, 2 if one could not be made, and 130 after Ctrl+C.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     parser.add_argument("plan", help="the file, such as plan.toml. Paths in it start at its folder")

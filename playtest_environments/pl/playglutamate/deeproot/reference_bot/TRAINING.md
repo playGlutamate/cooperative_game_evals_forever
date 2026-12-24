@@ -40,17 +40,29 @@ which is the default now. The test worlds are the same 200 every time, and no tr
 | 1 | 157 | 157 |
 | 2 | 184 | 137 |
 
-Later another agent, on another machine, trained once with a seed that nobody had used, 7. It won **122** after 30 rounds. Only that one
-test was made, and its rounds are not in the file below.
+Later, other agents trained with four seeds that nobody had used, on other machines. Each was tested once, after 30 rounds. These are all
+the seeds that we know of, and their rounds are not in the file below:
+
+| `--seed` | Won after 30 rounds |
+|---|---|
+| 3 | 226 of 400, on other new worlds (41000 to 41399) |
+| 4 | 348 of 400, on the same worlds as seed 3 |
+| 7 | 122 of 200, on the worlds of the first table |
+| 21 | **61 of 200**, on the worlds of the first table |
+
+**So expect anything from a bot that mostly loses to one that wins almost nine games in ten.** Chance in the training decides, and we have not
+found a way to make it steadier yet.
 
 On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
-training of the fight. So a plan learned from nothing can come close to ours, but does not do so every time.
+training of the fight. So a plan learned from nothing can come close to ours, but often does not.
 
-- **It takes about 20 minutes** for 25 rounds on four cores, and 25 for 30, with the test. Most milestones come early: after five
-  minutes the three reached 6.7, 6.4 and 5.3 of the 9 on average. Their first wins came after 11, 13 and 14 minutes.
+- **It takes 14 to 21 minutes on four cores**, with the test: 19, 21 and 20 minutes for seeds 0, 1 and 2 on one machine, 14 for seed 0
+  and 16 for seed 21 on others. On one core, seeds 3 and 4 took 56 and 74 minutes,
+  while the machine was busy with other things. Most milestones come early: after five
+  minutes seeds 0, 1 and 2 reached 4.9, 6.4 and 5.3 of the 9 on average. Their first wins came after 9, 12 and 14 minutes.
 - **It goes up and down.** Seed 2 fell from 184 to 137 wins in its last five rounds. A round compares plans in 5 worlds, and that is not
   many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
-- `--rounds 8` is over in about five minutes, and shows most of the way but no win.
+- `--rounds 8` is over in about five minutes, and shows most of the way. Seeds 0, 1 and 2 had won no check world by then.
 
 [`training/whole_game.json`](training/whole_game.json) has every round of the three, and the numbers of the six bots tested. To see one
 play: `run.py --checkpoint` with its `numbers` in a file.

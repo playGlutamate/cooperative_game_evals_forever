@@ -5,8 +5,13 @@ from __future__ import annotations
 import argparse
 import io
 import os
+import signal
 import sys
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
+import time
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from http.server import HTTPServer
 from pathlib import Path
 from socketserver import TCPServer
@@ -33,10 +38,19 @@ from core.affected import affected, changed_attempts, changed_files
 from core.errors import InfraError, UsageError, suggest
 from core.models import refuse_unknown_family
 from core.probes import UnavailableError, probe_environment, probe_sandbox
-from core.runner import check, describe_outcome, differences, finish_rollout, record_rollout, regrade
+from core.runner import (
+    check,
+    describe_outcome,
+    differences,
+    finish_rollout,
+    record_rollout,
+    regrade,
+    stop_all,
+)
 from core.submissions import SUBMISSION
 from core.tasks import REPO, Task, all_tasks, benchmark_tasks, find_task
 from interfaces import Check
+from playtester.ending import closes_games_on_sigterm
 
 START = f"""New here? None of these need Docker, a key or an account:
   {doctor.CLI} doctor    what works on this machine and what is missing
@@ -59,6 +73,50 @@ def _select(name: str) -> list[Task]:
 def _say(text: str) -> None:
     """For people and agents who wait. Kept apart from the results, which go to standard output."""
     print(text, file=sys.stderr, flush=True)
+
+
+@contextmanager
+def _undisturbed() -> Iterator[None]:
+    """`uv run` passes signals on, so each may come twice. The second must not cut the tidying short."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = {number: signal.signal(number, signal.SIG_IGN) for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def _each[T](work: Callable[[Task], T], chosen: Sequence[Task], parallel: int) -> Iterator[T]:
+    """The results as they come. Ctrl+C, or a time limit of whoever started us, ends what is going on.
+
+    A model that goes on playing after Ctrl+C would cost its owner money for nothing.
+    """
+    pool = ThreadPoolExecutor(max_workers=parallel)
+    waiting: set[Future[T]] = set()
+    with closes_games_on_sigterm():
+        try:
+            for task in chosen:
+                waiting.add(pool.submit(work, task))
+            while waiting:
+                # In short waits, because Windows shows Ctrl+C to Python only between them.
+                done, waiting = wait(waiting, timeout=0.5, return_when=FIRST_COMPLETED)
+                for one in done:
+                    yield one.result()
+        except (KeyboardInterrupt, SystemExit):
+            with _undisturbed():
+                _say("Stopping. What has not ended yet is not recorded.")
+                pool.shutdown(wait=False, cancel_futures=True)
+                waiting = {one for one in waiting if not one.cancelled()}
+                # Again and again, because an attempt may be about to begin.
+                while stop_all() or waiting:
+                    waiting = wait(waiting, timeout=0.5).not_done if waiting else set()
+                    time.sleep(0.05)
+            raise
+        finally:
+            pool.shutdown(cancel_futures=True)
 
 
 def _report(checks: list[Check]) -> bool:
@@ -116,10 +174,9 @@ def cmd_check(args: argparse.Namespace) -> bool:
     chosen.sort(key=lambda task: -task.verifier_timeout_sec)
     doctor.require("check")
     _say("Building and running containers. The first time can take several minutes.")
-    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        for done in as_completed([pool.submit(one, task) for task in chosen]):
-            ok &= _report(done.result())
-            sys.stdout.flush()
+    for checks in _each(one, chosen, args.parallel):
+        ok &= _report(checks)
+        sys.stdout.flush()
     return ok
 
 
@@ -140,11 +197,10 @@ def cmd_run(args: argparse.Namespace) -> bool:
         except InfraError as error:
             print(f"INFRA {task.id}: {error}", file=sys.stderr)
             return False
-        print(finish_rollout(task, record, folder, post=args.post))
+        print(finish_rollout(task, record, folder, post=args.post), flush=True)
         return True
 
-    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        return all(list(pool.map(one, chosen)))
+    return all(list(_each(one, chosen, args.parallel)))
 
 
 def _ask_to_look(folder: Path, why: str) -> None:
@@ -333,6 +389,8 @@ def main() -> int:
         return 0
     try:
         return 0 if args.run(args) else 1
+    except KeyboardInterrupt:
+        return 130
     except (UsageError, InfraError, UnavailableError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

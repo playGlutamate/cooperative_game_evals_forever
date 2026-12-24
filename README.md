@@ -62,6 +62,8 @@ playtester run --agent random              # free, no account: finds crashes
 playtester run --agent claude-haiku-5-5    # says the most it can cost, and asks first
 ```
 
+`[claude]` is only for Claude models: OpenAI and your own server work without it.
+
 One agent plays alone, or several play in one game, against each other or together. All the way through, each says from 0 to 1 how much
 it enjoys the game and how confused it is. **[How it works, and which games](playtester/README.md)**
 
