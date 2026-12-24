@@ -31,41 +31,35 @@ No recipe is given to it. It finds out by trying, and from what the game says wh
 
 ### What to expect
 
-We fixed the rules first: random seeds 0, 1 and 2, 25 rounds each, one test each, all reported. Then we took all three on to 30 rounds,
-which is the default now. The test worlds are the same 200 every time, and no training used them:
+We fixed the rules first: which random seeds, 30 rounds each, one test each, all reported. The test worlds are the same 200 every time, and no
+training used them. The trainer before this one trained with four of the seeds too, to compare:
 
-| `--seed` | Won after 25 rounds | Won after 30 rounds |
+| `--seed` | Won of 200 | The trainer before, won of 200 |
 |---|---|---|
-| 0 | 35 | 157 |
-| 1 | 157 | 157 |
-| 2 | 184 | 137 |
+| 0 | 148 | 157 |
+| 11 | 165 | 149 |
+| 12 | 144 | 71 |
+| 13 | 154 | 163 |
+| 14 | 187 | 68 |
 
-Later, other agents trained with four seeds that nobody had used, on other machines. Each was tested once, after 30 rounds. These are all
-the seeds that we know of, and their rounds are not in the file below:
-
-| `--seed` | Won after 30 rounds |
-|---|---|
-| 3 | 226 of 400, on other new worlds (41000 to 41399) |
-| 4 | 348 of 400, on the same worlds as seed 3 |
-| 7 | 122 of 200, on the worlds of the first table |
-| 21 | **61 of 200**, on the worlds of the first table |
-
-**So expect anything from a bot that mostly loses to one that wins almost nine games in ten.** Chance in the training decides, and we have not
-found a way to make it steadier yet.
+**So expect a bot that wins about seven to nine games in ten**, going by five trainings. Chance in the training decides, and a worse one can come.
 
 On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
 training of the fight. So a plan learned from nothing can come close to ours, but often does not.
 
-- **It takes 14 to 21 minutes on four cores**, with the test: 19, 21 and 20 minutes for seeds 0, 1 and 2 on one machine, 14 for seed 0
-  and 16 for seed 21 on others. On one core, seeds 3 and 4 took 56 and 74 minutes,
-  while the machine was busy with other things. Most milestones come early: after five
-  minutes seeds 0, 1 and 2 reached 4.9, 6.4 and 5.3 of the 9 on average. Their first wins came after 9, 12 and 14 minutes.
-- **It goes up and down.** Seed 2 fell from 184 to 137 wins in its last five rounds. A round compares plans in 5 worlds, and that is not
-  many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
-- `--rounds 8` is over in about five minutes, and shows most of the way. Seeds 0, 1 and 2 had won no check world by then.
+- **It takes 14 to 19 minutes on four cores**, with the test. The five took 17, 17, 14, 19 and 16 minutes. Most milestones come early: after five
+  minutes they reached between 6.5 and 7.3 of the 9 on average. Their first wins came after 3½ to 7 minutes.
+- **It goes up and down.** Seed 13 won 20 of 24 check worlds after round 24, 7 after round 26 and 21 after round 28. A round compares plans in 5
+  worlds, and that is not many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
+- `--rounds 8` is over in three to five minutes, and shows most of the way. By then the five had won between 0 and 15 of the 24 check worlds.
 
-[`training/whole_game.json`](training/whole_game.json) has every round of the three, and the numbers of the six bots tested. To see one
+[`training/whole_game.json`](training/whole_game.json) has every round of the five, and the numbers of the bots tested. To see one
 play: `run.py --checkpoint` with its `numbers` in a file.
+
+**The trainer before.** When a wish did not work out, its bot looked at all its stocks again. Now it looks only at those that the game said were
+missing. Before we tried this on seeds 11 to 14, we fixed that both the worst and the mean had to get better, in about the same time. The worst went from 68 to
+144 and the mean from 113 to 163. Four seeds say that it is better, but not how much. With other seeds the trainer before won
+157 (seed 1), 137 (2), 122 (7) and 61 (21) of the same 200 worlds, and 226 (3) and 348 (4) of 400 others.
 
 ## Only the fight
 
@@ -110,7 +104,7 @@ video, in the page itself. To see the film of any round, click on its point of t
 
 ![The end of a training: large, the best life fights the worm. Beside it, the bot before training has long fallen](../../../../../docs/media/deeproot_live_ending.jpg)
 
-*The pictures are from one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
+*The pictures are from one real training on seed 0 with the trainer before, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
 15, after 7 minutes, in one of the worlds that the bot is checked on.*
 
 ## The folder
