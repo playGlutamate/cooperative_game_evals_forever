@@ -6,8 +6,8 @@
 It is a measure of the page, not a player to be proud of: `obey.js` says what it knows and what it does not. A
 person sees more and thinks more, but where this one circles or dies, a person who trusts the page does, too.
 
-Mend the page with other worlds than those of the last count, or the count says nothing. Worlds 1 to 10 are for
-mending. FINAL was fixed before the first of them was mended, and is played only to report.
+Mend the page with other worlds than those of the last count, or the count says nothing. Worlds 1 to 10 are
+for mending. FINAL was fixed before the first of them was mended, and is played only to report.
 """
 
 from __future__ import annotations
@@ -48,7 +48,10 @@ const { chromium } = require("playwright");
   await page.addInitScript(() => {
     let frames = 0;
     window.clock = 0; performance.now = () => window.clock;
-    window.requestAnimationFrame = (draw) => { if (frames++ < 6) setTimeout(() => { window.clock += 16; draw(window.clock); }); return 0; };
+    window.requestAnimationFrame = (draw) => {
+      if (frames++ < 6) setTimeout(() => { window.clock += 16; draw(window.clock); });
+      return 0;
+    };
   });
   await page.goto(url); await page.waitForSelector("html[data-ready=yes]", { timeout: 120000 });
   await page.addScriptTag({ path: OBEY });
