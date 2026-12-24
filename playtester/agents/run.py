@@ -290,7 +290,7 @@ def play(
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
             taste=plan.taste and thinks, reflect_every=plan.reflect_every, goal=plan.goal,
-            stopping=stopping,
+            stopping=stopping, guarded=thinks,
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)

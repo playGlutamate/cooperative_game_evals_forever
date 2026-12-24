@@ -21,7 +21,7 @@ from playtester.agents.prices import CLAUDE, estimate, own_price, parse_price
 from playtester.agents.record import Recorder
 from playtester.agents.run import Plan, play
 from playtester.agents.scripted import invent, lines_of, parse_moves
-from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, Limits, Session
+from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, OTHER, Limits, Session
 from playtester.cli import run as command_line
 from playtester.commands.run import KINDS
 from playtester.errors import PlaytesterError
@@ -810,3 +810,44 @@ def test_a_slow_start_does_not_block_the_agent(tmp_path: Path) -> None:
     assert "The game's actions" in table.call("start_playtest", {}).text
     assert "running already" in table.call("start_playtest", {}).text
     table.close()
+
+
+# A person's email address
+
+
+class GuestBook:
+    """A game that asks for an address."""
+
+    name = "Guest book"
+    actions = ({"name": "sign", "parameters": {"properties": {"text": {"type": "string"}}}},)
+
+    def reset(self, seed=0):
+        self.signed = []
+
+    def act(self, name, arguments):
+        self.signed.append(arguments["text"])
+
+    def observe(self):
+        return {"text": f"Write to keeper@inn.net, or sign. Signed: {self.signed}"}
+
+
+def test_an_address_that_the_game_has_not_shown_stays_out(tmp_path: Path) -> None:
+    s = session(tmp_path, lambda: open_game(GuestBook), guarded=True)
+    mine = "Some.Body+x@mail.elsewhere.org"
+    refused = s.call("sign", {"text": f"I am {mine}"})
+    assert refused.is_error and "make one up" in refused.text and mine not in refused.text
+    assert s.call(OTHER, {"name": "sign", "arguments": {"text": mine}}).is_error and s.actions == 0
+    for fine in ("keeper@inn.net", "me@example.com", "no address @ all"):
+        assert not s.call("sign", {"text": fine}).is_error
+    s.said(f"I nearly wrote {mine}.")
+    s.thought(mine)
+    s.call(NOTE, {"kind": "idea", "about": "book", "text": f"It wants {mine}, not keeper@inn.net."})
+    s.call(FINISH, {**LAST, "summary": mine})
+    text = (tmp_path / "transcript.jsonl").read_text(encoding="utf-8")
+    assert "elsewhere" not in text and s.review is not None and "elsewhere" not in str(s.review)
+    assert "I nearly wrote [an email address]." in text and "not keeper@inn.net." in text
+
+
+def test_moves_from_a_file_are_the_makers_own(tmp_path: Path) -> None:
+    s = session(tmp_path, lambda: open_game(GuestBook))
+    assert not s.call("sign", {"text": "me@mail.elsewhere.org"}).is_error
