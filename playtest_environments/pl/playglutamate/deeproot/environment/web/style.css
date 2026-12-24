@@ -190,7 +190,7 @@ body.live .said { max-width: 230px; white-space: normal; text-align: center; } b
   #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
 }
 /* What the game says stands clear of the arrows. */
-@media (pointer: coarse) and (max-width: 640px) and (min-height: 481px) { #say { bottom: 330px; } }
+@media (pointer: coarse) and (max-width: 640px) and (min-height: 481px) { #say { bottom: 330px; } body.live #card { bottom: 336px; } }
 .company #tools .wait { display: none; } #tools button[aria-pressed="false"] { border-color: #fff5; color: inherit; } #tools button[aria-pressed="true"] { background: #fff7ec; color: #221a35; }
 /* While you look for a recipe on a small screen, nothing of the bot may lie over it. */
 @media (max-width: 900px), (max-height: 480px) { #craft:not([hidden]) ~ #company { display: none; } }

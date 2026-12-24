@@ -154,3 +154,11 @@ def test_waiting_stops_when_something_happens(start):
         _, answer = ask("/api/wait", {"steps": 40})
     assert [f["player"]["health"] for f in answer["frames"]].count(before) == len(answer["frames"]) - 1
     assert ask("/api/wait", {"steps": 41})[0] == 400
+
+
+def test_waiting_stops_when_the_bot_speaks(start):
+    ask = start(seed=3)
+    ask("/api/new", {"seed": 3, "together": True})
+    _, answer = ask("/api/wait", {"steps": 40})
+    assert "said" in answer["frames"][-1]["players"][1]
+    assert not any("said" in frame["players"][1] for frame in answer["frames"][:-1])

@@ -175,10 +175,21 @@ class Live extends Player {
     return sum / 8 / (HOLE.far * Math.hypot(1, 0.4));
   }
 
+  // Two in one hole: the camera turns once, so that neither stands behind the other. Turning away again is up to you.
+  #showBoth({ pos }) {
+    const other = this.inHole && this.film.partner?.playerAt(this.timeline.frame(this.second)).pos, d = other ? sub3(other, pos) : [9, 9, 9];
+    if (!this.inHole) this.both = false;
+    if (this.both || Math.abs(d[1]) > 1.5 || Math.max(Math.abs(d[0]), Math.abs(d[2])) > 2.5 || Math.hypot(d[0], d[2]) < 0.6) return;
+    this.both = true;
+    const { turn } = this.manual, alongX = Math.abs(d[0]) > Math.abs(d[2]);
+    if (alongX === Math.abs(Math.sin(turn)) > Math.abs(Math.cos(turn))) this.manual.turn = alongX ? (Math.cos(turn) >= 0 ? 0 : Math.PI) : Math.sin(turn) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+
   // Only what lasts a moment counts, so a pit that is crossed or a step out and in again does not flicker.
   #feelHole(dt, player) {
     const room = this.room(player), now = room < (this.inHole ? HOLE.opens : HOLE.shuts);
     this.turned = now === this.inHole ? 0 : this.turned + dt;
+    this.#showBoth(player);
     if (this.turned > HOLE.steady) { this.inHole = now; this.turned = 0; this.#markCut(); this.#showGoal(); }
   }
 
@@ -469,7 +480,7 @@ class Live extends Player {
     const spare = Object.entries(bag).reduce((sum, [name, n]) => sum + (this.rules.placeable.includes(name) && !DEAR.includes(name) && name !== "stone" ? n : 0), 0), { stone = 0 } = bag, all = needed + Math.max(0, climb - spare);
     if (stone >= all) return "";
     const [x, , z] = this.film.frames.at(-1).player.pos.map(Math.floor), walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => [0, 1].some((up) => this.world.names[this.world.get(x + a, y + up, z + b)] === "stone"));
-    return walls && climb > 1 ? `Stone: ${stone} of ${all}, for ${what} and the way up. ${FINGERS ? "Press" : "Hold the mouse on"} the stone walls beside you.` : `Now stone: ${stone} of ${all}. ${climb > 1 ? "" : "It lies under the soil. "}Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
+    return walls && climb > 1 ? `Stone: ${stone} of ${all}, for ${what} and the way up. ${FINGERS ? "Press" : "Hold the mouse on"} the stone walls beside you.` : `Stone: ${stone} of ${all}. ${climb > 1 ? "" : "It lies under the soil. "}Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
   }
 
   // One thing at a time on the way to the stone pick.
@@ -523,7 +534,7 @@ class Live extends Player {
   // Husks reach nobody who stands three blocks down, even without a lid: 37 of 40 worlds, against 3 of 20 in the open.
   #nightHint(next, recipe) {
     const now = this.film.frames.at(-1).step % DAY, left = (DUSK - now + DAY) % DAY, dig = `dig yourself in with ${FINGERS ? "Dig" : "X"}, three blocks deep`;
-    if (now >= DUSK && now < DAWN) return this.inHole ? `Dawn comes in ${DAWN - now} steps. Down here husks do not reach you: Wait, or go on digging for coal and iron.` : `It is night. Husks hunt you in the open: ${dig}. Dawn comes in ${DAWN - now} steps.`;
+    if (now >= DUSK && now < DAWN) return this.inHole ? `Dawn comes in ${DAWN - now} steps. Down here husks do not reach you: ${this.film.partner ? "let time pass" : "Wait"}, or go on digging for coal and iron.` : `It is night. Husks hunt you in the open: ${dig}. Dawn comes in ${DAWN - now} steps.`;
     if (!this.inHole && (left <= 60 || next !== "first_night")) return `Night falls in ${left} steps. By then, ${dig}. Husks cannot reach you there.`;
     const early = this.#ironHint(recipe);
     return `Night falls in ${left} steps. Until then, ${early[0].toLowerCase()}${early.slice(1)}`;
@@ -594,7 +605,7 @@ class Live extends Player {
       if (this.watching && behind < 0.3) this.#act("/api/bot", { steps: 4 * this.botSpeed });
     } else if (behind < 0.03 && (this.pause <= 0 || this.once)) {
       const wish = this.#wish();
-      if (wish && this.passing && !this.film.partner) this.#act("/api/wait", { steps: WAITED });
+      if (wish?.[0] === "wait" && !wish[1] && this.passing) this.#act("/api/wait", { steps: WAITED });
       else if (wish) this.#act("/api/step", { name: wish[0], args: wish[1] ?? {} });
     }
   }
