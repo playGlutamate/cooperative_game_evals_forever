@@ -73,8 +73,13 @@ class Notebook {
     const book = make("section", { id: "notebook", ariaLabel: "What can be known by now" }, make("h2", {}, "What is known by now", this.truth), this.sum, this.rows, this.others, make("p", { className: "fine", textContent: "Worked out from the tries and from what the game said. What the bot thought is not recorded." }));
     const side = $("beside"), list = side.querySelector("ol");
     side.insertBefore(book, list);
-    // A film of an open island was never graded.
-    if (attempt.open) side.querySelector("header p").textContent = attempt.summary;
+    // A film of an open island was never graded. How it ends is kept back until the film gets there.
+    if (attempt.open) {
+      this.result = side.querySelector("header p"); this.result.className = "";
+      this.result.textContent = "Here the book is wrong, and nobody told the bot. It has to find out what everything takes, and then win the game.";
+      this.facts = $("facts").textContent;
+      $("facts").textContent = `Seed ${player.film.json.seed}. ${player.film.json.by}`;
+    }
     if (!list.children.length) list.remove();
     document.body.append(this.said); document.body.classList.add("notes");
     this.icons = new Map(); this.step = -1;
@@ -98,6 +103,10 @@ class Notebook {
     this.said.className = fresh ? `on ${latest.kind}` : "";
     if (fresh && this.said.textContent !== latest.text) this.said.textContent = latest.text;
     this.shows = this.open ?? end;
+    if (this.result && this.shows) {
+      this.result.textContent = attempt.summary; this.result.className = attempt.passed ? "passed" : "failed";
+      $("facts").textContent = this.facts; this.result = null;
+    }
     const state = `${upTo.length} ${this.shows} ${fresh && latest.n.step}`;
     if (state === this.state && !again) return;
     this.state = state;

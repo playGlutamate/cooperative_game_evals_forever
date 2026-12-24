@@ -90,9 +90,9 @@ def test_other_pages_get_the_same_facts_as_values(catalog):
 def test_a_list_keeps_its_order_and_says_what_earns_a_part(catalog):
     text = describe(catalog, "ladder")
     steps = re.findall(r"^  (\d)\. (\w+)", text, re.M)
-    assert [int(n) for n, _ in steps] == list(range(1, 8))
+    assert [int(n) for n, _ in steps] == list(range(1, 9))
     assert (steps[0][1], steps[-1][1]) == ("safe_till_dawn", "build_the_bot")
-    assert text.count("    score: ") == 7
+    assert text.count("    score: ") == 8
     assert "score: " not in describe(catalog)
     assert "score: Floors cleared, out of 20" in describe(catalog, "wickerwood")
 

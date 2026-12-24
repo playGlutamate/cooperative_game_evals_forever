@@ -1,4 +1,4 @@
-"""The ladder as a page: seven steps from one small repair to a bot that wins a whole game.
+"""The ladder as a page: eight steps from one small repair to a bot that wins a whole game.
 
 It shows what each step asks, what the reader's own attempts in `runs/` achieved there, and what to do next.
 Attempts that are posted in the repository are counted apart. Nothing is shown that is not in a record.

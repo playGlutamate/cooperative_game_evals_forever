@@ -8,6 +8,9 @@ has learned.
 has to choose small tests, draw the right conclusions and plan a long game around what it does not know yet. The rules of the hidden islands
 are new, so no search beforehand finds them.
 
+It is step 7 of [the ladder](../../../../../../docs/models.md#the-ladder), before [Build the bot](../build_the_bot): the agent starts with working hands and a
+command that tells what happened, and not with an empty file. That order is our judgement, and not measured.
+
 | | |
 |---|---|
 | Tools | `bash` in a container with the game's source, the strange rules, a bot for the normal game, `try.py` and Python 3.12 |
@@ -62,7 +65,8 @@ No Docker, key or account. The film of one life opens with a notebook beside it.
 crossed out. At the end, or whenever you ask, the true rules stand beside it. The notebook holds what follows from the tries and from
 what the game said. What a bot thought is not recorded.
 
-Without a number it shows island 4242, the world of all our films, chosen before anybody had seen how it ends: the bot dies in its second night.
+Without a number it shows island 4242, the world of all our films, chosen before anybody had seen how it ends. The bot does not win
+that one, and the page says how it ended only when the film gets there.
 `--island 4` ends well, and is the one in the picture. `--bot <folder>` shows a bot of yours. The page of an attempt looks the same, with the best of its
 40 games and the results of all.
 
