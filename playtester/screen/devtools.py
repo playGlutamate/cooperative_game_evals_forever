@@ -22,7 +22,7 @@ from typing import Any, NoReturn
 Json = dict[str, Any]
 
 # The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
-# 24.04 and later ask for. A Chromium that was only unpacked somewhere does not have it, and then ends at once.
+# 24.04 and later ask for. A Chromium that was only unpacked somewhere does not have it, and ends at once.
 _NAMES = (
     *("google-chrome", "google-chrome-stable", "chrome", "microsoft-edge", "microsoft-edge-stable", "msedge"),
     *("chromium", "chromium-browser", "brave-browser"),
