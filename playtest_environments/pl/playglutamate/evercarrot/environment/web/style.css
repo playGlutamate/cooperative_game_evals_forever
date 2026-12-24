@@ -1,0 +1,20 @@
+:root { color-scheme: dark; --ink: #fff4d6; --earth: #21141c; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--earth); color: var(--ink); font: 600 18px/1.4 ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: none; outline: none; }
+header { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 20px; right: 20px; display: flex;
+  justify-content: space-between; align-items: baseline; pointer-events: none; color: #3a1f33; }
+h1 { margin: 0; font-size: 22px; letter-spacing: .01em; }
+#count { margin: 0; font-variant-numeric: tabular-nums; }
+#message { position: absolute; left: 20px; right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); margin: 0;
+  text-align: center; font-size: clamp(20px, 3.2vmin + 6px, 32px); text-shadow: 0 2px 14px #000a; pointer-events: none; }
+nav { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex;
+  justify-content: center; gap: 8px; padding: 0 12px; }
+button { font: inherit; font-size: 15px; color: var(--ink); background: #ffffff1c; border: 0; border-radius: 999px;
+  min-height: 44px; padding: 0 18px; cursor: pointer; }
+button:hover { background: #ffffff30; }
+button[aria-pressed="true"] { background: #ffffff38; }
+button:focus-visible, canvas:focus-visible { outline: 3px solid #ffd07a; outline-offset: -3px; }
+@media (max-width: 480px) { nav { gap: 6px; } button { padding: 0 12px; font-size: 14px; } }

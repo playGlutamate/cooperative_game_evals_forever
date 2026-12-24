@@ -1,0 +1,17 @@
+:root { color-scheme: light; --ink: #3a1f33; --paper: #fff1d9; --carrot: #d9641c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 17px/1.45 ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 40px; }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.1; text-wrap: balance; }
+header p { margin: 8px 0 0; max-width: 68ch; }
+#message { font-size: 20px; font-weight: 700; margin: 18px 0 12px; min-height: 1.45em; }
+#pots { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; }
+.pot { margin: 0; }
+.pot canvas { display: block; width: 100%; aspect-ratio: 17 / 23; border-radius: 14px; cursor: crosshair; touch-action: manipulation; }
+.pot p { margin: 6px 2px 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pot b { display: block; }
+#curve { margin: 28px 0 0; }
+#curve svg { width: 100%; height: auto; }
+#curve figcaption { font-size: 15px; }
+#curve text { font: 600 13px ui-rounded, system-ui, sans-serif; fill: var(--ink); }
+@media (max-width: 480px) { main { padding: 18px 14px 32px; } #pots { grid-template-columns: 1fr 1fr; gap: 10px; } }
