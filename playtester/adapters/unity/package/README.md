@@ -144,6 +144,7 @@ In a container (`playtester run --container`) or on a server you need a Linux bu
 |---|---|
 | Tried on Linux | The part without Unity: the protocol, actions, controls, pictures, time. The same code runs in the [MonoGame adapter](https://github.com/playglutamate/cooperative_game_evals_forever/blob/main/playtester/adapters/monogame/README.md), in real games |
 | Tried in a stand-in for Unity that we wrote | That the package compiles as C# 9 with the references of its assembly definitions, in five kinds of project, and that a playtest runs from start to end: both inputs, uGUI, scenes, errors, the example. It shows mistakes in our code. It cannot show where we are wrong about Unity |
+| Confirmed by a web search of Unity's documentation, not by opening it | `Time.captureDeltaTime` and what it leaves alone, coroutines in batch mode, `AlwaysLinkAssembly`, `BackgroundBehavior.IgnoreFocus`, `KeyboardState`, `inputOverride`, git addresses with `?path=`. The other members that we use are from memory |
 | **Not tried** | Unity itself, every version. The build from the command line, IL2CPP, the menu in the editor, the sample's scene, installing from a git address, macOS, Windows |
 
 ### The checklist, for somebody who has Unity
