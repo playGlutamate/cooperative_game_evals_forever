@@ -6,12 +6,13 @@ game's maker. A player sees them only if the maker asked for that, and then only
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,7 +27,10 @@ from playtester.agents.record import Recorder, plain
 from playtester.game import Action, Game, GameError, GameHung, Observation, UnknownAction
 
 LOOK, AGAIN, NOTE, FINISH = "see_game", "start_again", "write_note", "finish_playtest"
-OTHER = "do_new_action"
+OTHER, FEEL = "do_new_action", "feel"
+FEELINGS = ("enjoyment", "confusion")
+FEELINGS_EVERY = 5  # actions
+LONGEST_FEELING = 300
 KINDS = ("fun", "confusing", "stuck", "bug", "idea")
 ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
 MOST_STARTS_AFTER_FAILURE = 3
@@ -77,6 +81,45 @@ FINISH_TOOL = Tool(
         "required": ["ending", "summary", "fun", "confusing"],
     },
 )  # fmt: skip
+
+
+def _scale(name: str) -> JsonObject:
+    about = f"Your {name} right now: 0 is none at all, 1 is as much as can be. Use the whole range"
+    return {"type": "number", "minimum": 0, "maximum": 1, "description": about}
+
+
+def feel_tool(scales: Sequence[str]) -> Tool:
+    return Tool(
+        FEEL,
+        "Say how the game feels right now, for the curve that its maker gets. It costs no action and no "
+        "game time. Call it when you are asked, and whenever your feeling changes. You can do so together "
+        "with an action.",
+        {
+            "type": "object",
+            "properties": {
+                **{name: _scale(name) for name in scales},
+                "note": _text("Why, in one short sentence"),
+            },
+            "required": list(scales),
+        },
+    )
+
+
+def finish_tool(scales: Sequence[str]) -> Tool:
+    """The review, with the feelings at the very end."""
+    schema = FINISH_TOOL.schema
+    more = {
+        name: {**_scale(name), "description": f"Your {name} now, at the end, from 0 to 1"} for name in scales
+    }
+    return Tool(
+        FINISH,
+        FINISH_TOOL.description,
+        {
+            **schema,
+            "properties": {**schema["properties"], **more},
+            "required": [*schema["required"], *scales],
+        },
+    )
 
 
 OTHER_TOOL = Tool(
@@ -134,6 +177,14 @@ def wrong_arguments(schema: JsonObject, arguments: JsonObject) -> str | None:
         # In Python, True is also an integer.
         if kind and (not isinstance(value, kind) or (isinstance(value, bool) and wanted != "boolean")):
             return f"`{name}` must be of type {wanted}"
+        low, high = rule.get("minimum"), rule.get("maximum")
+        if kind and isinstance(value, int | float) and not isinstance(value, bool):
+            if (low is not None and value < low) or (high is not None and value > high):
+                return (
+                    f"`{name}` must be from {low} to {high}"
+                    if None not in (low, high)
+                    else f"`{name}` is out of range"
+                )
         if isinstance(rule.get("enum"), list) and value not in rule["enum"]:
             return f"`{name}` must be one of: {', '.join(map(str, rule['enum']))}"
     return None
@@ -184,6 +235,8 @@ class Session:
     question: str = ""
     show_state: bool = False
     pictures: bool = True  # whether this player can see pictures at all
+    feelings: tuple[str, ...] = FEELINGS
+    feelings_every: int = FEELINGS_EVERY
 
     on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
     game: Game | None = None
@@ -198,6 +251,10 @@ class Session:
     place: str = ""  # what is visible now, for a player without a model
     size: tuple[int, int] | None = None  # of the last picture, as the player got it
 
+    _feel_due: str = ""  # why it was asked how it feels, until it answers
+    _feel_asked_at: int = 0
+    _status_felt: str = "playing"
+    _failures_felt: int = 0
     _began: float = field(default_factory=time.monotonic)
     _closed_at: float | None = None
     _tools: dict[str, Action] = field(default_factory=dict)
@@ -210,13 +267,20 @@ class Session:
 
     # What a player gets to know
 
-    def start(self) -> None:
+    def start(self, *, reset: bool = True) -> None:
         """Starts the game. An error here means that there was nothing to play, so it is passed on."""
         self.game = self.open_game()
         self._tools = {self._tool_name(a): a for a in self.game.info.actions}
         self._now = {a.name for a in self.game.info.actions}
-        self.last = self._take(self.game.reset(self._seed(), screenshot=self._can("screenshot")), "start", {})
+        picture = self._can("screenshot")
+        seen = (
+            self.game.reset(self._seed(), screenshot=picture)
+            if reset
+            else self.game.observe(screenshot=picture)
+        )
+        self.last = self._take(seen, "start", {})
         self._began = time.monotonic()
+        self._feel_due = "start" if self.feelings else ""
 
     @property
     def tools(self) -> list[Tool]:
@@ -224,7 +288,12 @@ class Session:
         actions = [_as_tool(name, a) for name, a in self._tools.items()]
         look = "See the game as it is now, and change nothing. It costs no action."
         again = "Start the game again from the beginning. It costs one action."
-        return [*actions, Tool(LOOK, look), Tool(AGAIN, again), OTHER_TOOL, NOTE_TOOL, FINISH_TOOL]
+        return [*actions, Tool(LOOK, look), Tool(AGAIN, again), OTHER_TOOL, NOTE_TOOL, *self.own_tools]
+
+    @property
+    def own_tools(self) -> tuple[Tool, ...]:
+        """The ones that depend on the scales of this playtest."""
+        return (feel_tool(self.feelings),) * bool(self.feelings) + (finish_tool(self.feelings),)
 
     @property
     def possible(self) -> list[Tool]:
@@ -241,6 +310,14 @@ class Session:
             if self.question
             else ""
         )
+        feel = (
+            f"- Call `{FEEL}` now, before your first action, then whenever you are asked, and when your "
+            f"feeling changes: {' and '.join(self.feelings)}, each from 0 (none at all) to 1 (as much as can "
+            "be). Be honest: no game is exciting all the time, and a dull or confusing stretch is worth "
+            "knowing.\n"
+            if self.feelings
+            else ""
+        )
         return (
             f'You are playtesting the game "{info.name}" for the people who make it. Play it yourself, with '
             "the tools you have, and tell them what it was like. Nobody is watching, so ask no questions.\n\n"
@@ -249,6 +326,7 @@ class Session:
             "all of them.\n"
             f"- Write a note with `{NOTE}` at the moment when something is fun, confusing or broken, "
             "not from memory at the end. A few good notes are worth more than many.\n"
+            f"{feel}"
             "- Write only what happened to you. Say when you are guessing. Not every session has a bug, and "
             "not every game is fun: an honest review helps more than a kind one.\n"
             "- Lines that start with [tester] are not from the game, so do not judge the game by them. All "
@@ -276,17 +354,22 @@ class Session:
                 return self._refuse("the arguments must be an object")
             if tool == OTHER and isinstance(arguments.get("name"), str):
                 tool, arguments = arguments["name"], arguments.get("arguments") or {}
-            if tool in (NOTE, FINISH):
-                arguments = untangled(arguments, (NOTE_TOOL if tool == NOTE else FINISH_TOOL).schema)
             spec = next((t for t in [*self.tools, *self.possible] if t.name == tool), None)
             if spec is None or spec is OTHER_TOOL:
                 return self._refuse(
                     f"there is no tool {tool!r}. The tools: {', '.join(t.name for t in self.tools)}"
                 )
+            if tool in (NOTE, FEEL, FINISH):
+                arguments = untangled(arguments, spec.schema)
             if problem := wrong_arguments(spec.schema, arguments):
+                if tool == FEEL:
+                    self.recorder.write("feel_wrong", self.player, step=self.actions, problem=problem)
                 return self._refuse(problem)
             if tool == NOTE:
                 return self._note(arguments)
+            if tool == FEEL:
+                self._feel(arguments, self._feel_due or "own")
+                return Reply("Thank you. Go on.")
             if tool == FINISH:
                 return self._finish(arguments)
             if self.closing:
@@ -295,7 +378,7 @@ class Session:
                 )
             self.last = self._play(tool, arguments)
             self._tell(tool, arguments)
-            return self.last
+            return self._ask_feeling(self.last)
 
     def _tell(self, tool: str, arguments: JsonObject) -> None:
         if self.on_step is None or tool == LOOK:
@@ -326,6 +409,9 @@ class Session:
 
     def end(self, reason: str) -> None:
         with self._lock:
+            if not self.over and self._feel_due:
+                self.recorder.write("feel_missed", self.player, step=self.actions, why=self._feel_due)
+                self._feel_due = ""
             self.over = self.over or reason
 
     def close(self) -> None:
@@ -342,7 +428,7 @@ class Session:
 
     @staticmethod
     def _tool_name(action: Action) -> str:
-        ours = (LOOK, AGAIN, NOTE, FINISH, OTHER)
+        ours = (LOOK, AGAIN, NOTE, FINISH, OTHER, FEEL)
         return f"{action.name}_in_game" if action.name in ours else action.name
 
     def _action(self, tool: str) -> Action:
@@ -372,7 +458,37 @@ class Session:
         self.recorder.write("note", self.player, step=self.actions, **note)
         return Reply("Noted, together with this moment. Go on.")
 
+    def _feel(self, arguments: JsonObject, why: str) -> None:
+        values = {name: round(float(arguments[name]), 3) for name in self.feelings}
+        note = str(arguments.get("note", "")).strip()[:LONGEST_FEELING]
+        self.recorder.write(
+            "feel", self.player, step=self.actions, time=round(time.monotonic() - self._began, 1),
+            why=why, values=values, note=note,
+        )  # fmt: skip
+        self._feel_due, self._feel_asked_at = "", self.actions
+
+    def _ask_feeling(self, reply: Reply) -> Reply:
+        """Asks now and then, and when something important has happened. No answer is counted too."""
+        if not self.feelings:
+            return reply
+        ended = self.status not in ("playing", self._status_felt)
+        event = ended or len(self.failures) > self._failures_felt
+        self._status_felt = self.status
+        late = self.actions - self._feel_asked_at >= self.feelings_every
+        if event or late:
+            if self._feel_due:
+                self.recorder.write("feel_missed", self.player, step=self.actions, why=self._feel_due)
+            self._feel_due, self._feel_asked_at = "event" if event else "asked", self.actions
+            self._failures_felt = len(self.failures)
+        if not self._feel_due or self.over:
+            return reply
+        scales = " and ".join(self.feelings)
+        ask = f"[tester] How does it feel right now? Call `{FEEL}` with {scales}, from 0 to 1."
+        return dataclasses.replace(reply, text=f"{reply.text}\n{ask}")
+
     def _finish(self, arguments: JsonObject) -> Reply:
+        if self.feelings:
+            self._feel({**arguments, "note": ""}, "end")
         known = FINISH_TOOL.schema["properties"]
         self.review = {
             k: v[:LONGEST_NOTE] if isinstance(v, str) else v for k, v in arguments.items() if k in known

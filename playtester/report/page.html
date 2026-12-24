@@ -10,11 +10,13 @@
   color-scheme: light dark;
   --page: #f6f5f1; --card: #fff; --ink: #1d1c1a; --soft: #66625a; --line: #dcd8ce; --stage: #1b1b1d;
   --accent: #2456a6; --bad: #b3261e; --warn: #8a5300; --good: #1c6b3a; --idea: #5b4b9a;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #161614; --card: #211f1d; --ink: #edeae3; --soft: #a8a297; --line: #3a3733; --stage: #0c0c0d;
     --accent: #8db4f2; --bad: #ff9a90; --warn: #f0b35a; --good: #7fd19c; --idea: #bfb0f5;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
   }
 }
 * { box-sizing: border-box; }
@@ -65,6 +67,18 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); height:
 .moment { font-size: .95rem; }
 .moment pre { max-height: 180px; }
 dl { margin: 8px 0 0; } dt { font-weight: 600; margin-top: 8px; } dd { margin: 0; white-space: pre-line; }
+.felt { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.plot { position: relative; margin-top: 6px; }
+.plot svg { display: block; width: 100%; height: 150px; cursor: pointer; }
+.plot text { fill: var(--soft); font-size: 12px; }
+.plot .end { fill: var(--ink); }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: .85rem; max-width: 230px; box-shadow: 0 2px 8px #0003; z-index: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; margin-top: 4px; }
+.legend svg { width: 22px; height: 8px; vertical-align: middle; margin-right: 5px; }
+.legend b { font-weight: 600; }
+.peaks { list-style: none; padding: 0; margin: 6px 0 0; font-size: .92rem; }
+table { border-collapse: collapse; font-size: .85rem; } td, th { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow: auto; max-height: 300px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -73,6 +87,7 @@ dl { margin: 8px 0 0; } dt { font-weight: 600; margin-top: 8px; } dd { margin: 0
 <h1 id="game"></h1>
 <p class="headline" id="headline"></p>
 <p class="about" id="about"></p>
+<section id="felt"></section>
 <div class="cols">
   <div id="findings"></div>
   <section class="viewer" id="viewer" aria-label="The session, step by step">
@@ -266,6 +281,74 @@ section("What was fun", "players' opinions", said("fun"));
 section("Ideas", "players' opinions", said("idea"));
 if (R.with_opinions > 1) list.append(el("p", { class: "about" }, "Notes count as the same if they share their words. Two players can mean the same and still stand apart here."));
 if (!R.findings.length) list.append(el("h2", {}, "Nothing stood out"), el("p", { class: "about" }, "No crash, no error, and nobody wrote a note. Step through the session to see what the player saw."));
+
+// How it felt: one small chart for each player, all on the same scale from 0 to 1.
+const DASH = ["", "6 4", "2 3", "8 3 2 3", "1 4"];
+function shape(tag, attributes, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function chart(p) {
+  const said = R.feelings.filter(f => f.player === p.id);
+  const svg = shape("svg", { role: "img", "aria-label": "Feelings of " + p.id + " over the session. The numbers are in the table below." });
+  const tip = el("div", { class: "tip", hidden: "" }), plot = el("div", { class: "plot" }, svg, tip);
+  const high = 150, top = 10, low = 124, left = 28;
+  let wide = 0, last = Math.max(1, p.actions, ...said.map(f => f.action));
+  const x = f => left + (wide - left - 10) * f.action / last, y = v => low - (low - top) * v;
+  const line = shape("line", { y1: top, y2: low, stroke: "var(--soft)", "stroke-width": 1, visibility: "hidden" });
+  function draw() {
+    wide = Math.max(200, plot.clientWidth);
+    svg.setAttribute("viewBox", "0 0 " + wide + " " + high);
+    svg.replaceChildren();
+    for (const v of [0, 0.5, 1]) {
+      svg.append(shape("line", { x1: left, x2: wide - 10, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 }));
+      svg.append(shape("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, String(v)));
+    }
+    svg.append(shape("text", { x: left, y: high - 6 }, "Start"), shape("text", { x: wide - 10, y: high - 6, "text-anchor": "end" }, "Action " + last), line);
+    R.scales.forEach((scale, i) => {
+      const colour = "var(--series-" + (i % 5 + 1) + ")";
+      svg.append(shape("polyline", { points: said.map(f => x(f) + "," + y(f[scale])).join(" "), fill: "none", stroke: colour, "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": DASH[i % 5] }));
+      for (const f of said) svg.append(shape("circle", { cx: x(f), cy: y(f[scale]), r: 4, fill: colour, stroke: "var(--card)", "stroke-width": 1.5 }));
+    });
+  }
+  const near = e => {
+    const at = e.clientX - svg.getBoundingClientRect().left;
+    return said.reduce((a, b) => Math.abs(x(b) - at) < Math.abs(x(a) - at) ? b : a);
+  };
+  svg.addEventListener("pointermove", e => {
+    const f = near(e);
+    line.setAttribute("x1", x(f)); line.setAttribute("x2", x(f)); line.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("b", {}, "Action " + f.action), ...R.scales.map(s => el("div", {}, s + " " + f[s])), f.note ? el("div", { class: "quote" }, f.note) : "");
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(x(f) + 12, plot.clientWidth - tip.offsetWidth)) + "px";
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; line.setAttribute("visibility", "hidden"); });
+  svg.addEventListener("click", e => jump({ player: p.id, step: near(e).action }));
+  const legend = el("div", { class: "legend" }, R.scales.map((scale, i) => {
+    const key = shape("svg", { viewBox: "0 0 22 8" });
+    key.append(shape("line", { x1: 0, x2: 22, y1: 4, y2: 4, stroke: "var(--series-" + (i % 5 + 1) + ")", "stroke-width": 2.5, "stroke-dasharray": DASH[i % 5] }));
+    return el("span", {}, key, scale + ", mean ", el("b", {}, p.felt[scale].toFixed(2)));
+  }));
+  const peaks = el("ul", { class: "peaks" }, WHOLE.peaks[p.id].map(([title, scale, f]) => el("li", {},
+    el("button", { class: "jump", on: () => jump({ player: p.id, step: f.action }) }, title + ", action " + f.action), scale + " " + f[scale] + (f.note ? ": " + f.note : ""))));
+  const table = el("details", {}, el("summary", {}, "As numbers"), el("div", { class: "scroll" }, el("table", {},
+    el("tr", {}, ["Action", ...R.scales, "Why"].map(t => el("th", {}, t))),
+    said.map(f => el("tr", {}, [f.action, ...R.scales.map(s => f[s]), f.note].map(t => el("td", {}, String(t))))))));
+  const missed = p.feelings_missed ? el("p", { class: "quote" }, plural(p.feelings_missed, "time") + " it was asked and gave no usable answer. Nothing was filled in.") : null;
+  $("felt").lastChild.append(el("article", { class: "card" }, R.players.length > 1 ? el("h3", {}, nameOf(p.id)) : null, legend, plot, peaks, missed, table));
+  draw();
+  new ResizeObserver(draw).observe(plot);
+}
+if (R.feelings.length) {
+  const felt = R.players.filter(p => R.feelings.some(f => f.player === p.id));
+  const all = felt.length > 1 ? " Mean of all players: " + R.scales.map(s => s + " " + R.felt[s].toFixed(2)).join(", ") + "." : "";
+  $("felt").append(el("h2", {}, "How it felt", el("small", {}, "from 0, none at all, to 1, as much as can be")),
+    el("p", { class: "about" }, "What the AI players said about themselves during the session. It is no measurement, and no person felt it." + all),
+    el("div", { class: "felt" }));
+  felt.forEach(chart);
+}
 
 for (const p of R.players) {
   const b = el("button", { on: () => go(p.id, 0) }, nameOf(p.id));
