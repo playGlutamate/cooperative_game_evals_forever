@@ -150,6 +150,8 @@ class JudgeSettings:
 
     pictures: int = 0
     """At most so many pictures of the run. 0: it judges by the words alone."""
+    criteria: str = ""
+    """A TOML file with the game's own criteria, beside this file. Without it: the eight of ours."""
 
 
 @dataclass(frozen=True, slots=True)

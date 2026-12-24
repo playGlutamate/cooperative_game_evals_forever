@@ -82,6 +82,7 @@ def add_taste(folder: Path, data: JsonObject, lines: list[JsonObject]) -> None:
             for m in found["moments"]
         ]
         shots = [{name: s[name] for name in SHOT} for s in found.get("pictures", ())]
+        called = {c["name"]: c["title"] for c in found.get("criteria", ())}
         data["taste"] = {
             "judge": found["judge_model"],
             "answered_by": found.get("answered_by", []),
@@ -94,6 +95,7 @@ def add_taste(folder: Path, data: JsonObject, lines: list[JsonObject]) -> None:
             ],
             "dropped": found["dropped"],
             **(_seen(found, shots) if shots else {}),
+            **({"titles": called} if called else {}),
         }  # fmt: skip
         improved = _read(folder / IMPROVEMENTS_FILE, IMPROVEMENTS_SCHEMA)
         if improved is not None:
@@ -141,6 +143,7 @@ def taste_lines(data: JsonObject) -> list[str]:
     taste = data.get("taste")
     if taste is None:
         return []
+    called = titles() | taste.get("titles", {})
     moments = taste["moments"]
     out = ["### Was it fun?", "", safe(taste["summary"]), ""]
     by = f"Read from the session by {safe(taste['judge'])}. The quotes are the player's own words"
@@ -163,7 +166,7 @@ def taste_lines(data: JsonObject) -> list[str]:
     if taste["verdicts"]:
         out += ["", "| What we look at | 0 to 1 | Why | At action |", "|---|---|---|---|"]
         for v in taste["verdicts"]:
-            title = titles().get(v["criterion"], named(v["criterion"]))
+            title = called.get(v["criterion"], named(v["criterion"]))
             score = "not shown" if v["score"] is None else f"{v['score']:.1f}"
             at = _at(v["moments"], taste, v.get("pictures", ()))
             out.append(f"| {safe(title)} | {score} | {safe(v['why'])} | {at} |")
@@ -171,7 +174,7 @@ def taste_lines(data: JsonObject) -> list[str]:
         out += ["", "What the judge saw in the pictures itself:", ""]
         for o in taste["observations"]:
             at = taste["pictures"][o["picture"]]["action"]
-            title = titles().get(o["criterion"], named(o["criterion"]))
+            title = called.get(o["criterion"], named(o["criterion"]))
             out.append(f"- **{safe(title)}** (action {at}, {safe(o['where'])}): {safe(o['what'])}")
     if data.get("improvements"):
         out += ["", "### What to change, most useful first", ""]

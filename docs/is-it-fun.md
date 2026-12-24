@@ -84,6 +84,37 @@ what is said about it. The model must be able to see pictures. One costs about a
 
 A judge that sees judges differently from one that does not. Compare only runs that were judged in the same way.
 
+## Judge by your own criteria
+
+The judge goes by eight criteria that fit most games. Yours may stand for something else. Write a file beside `playtester.toml`:
+
+```toml
+# criteria.toml
+against = "A calm game for ten minutes in the evening. Nobody should ever feel hurried."
+ours = true    # the eight as well. Leave it out to go by yours alone
+
+[[criterion]]
+name = "calm"
+title = "Calm"
+look_for = "High: the player takes its time, and says so. Low: it hurries, or fears to miss something."
+anchors = [
+  { score = 0.2, means = "It hurries most of the time", example = "I have no time to look around" },
+  { score = 0.8, means = "It lingers without a reason to" },
+]
+```
+
+```toml
+# playtester.toml
+[judge]
+criteria = "criteria.toml"
+```
+
+Or for one reading: `playtester judge --criteria criteria.toml`. Only `name` and `look_for` have to be there. `group` is a word of yours to sort
+them by: nothing here reads it. Scores go from 0 to 1. The player is not told about these criteria.
+
+`taste.json` keeps the criteria as the judge got them, their `fingerprint`, and what the judge cost. **Compare the scores of two runs only if
+the fingerprint is the same**: after any change to the file, the judge was asked something else. Keep the pictures the same too.
+
 ## What it took us
 
 Comet Garden is a small three.js game that had never seen `playtester`. Each row is one fresh Claude Code session with the prompt above

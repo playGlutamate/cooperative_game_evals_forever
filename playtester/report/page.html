@@ -436,6 +436,7 @@ function views(numbers) {
     return el("button", { class: "jump", on: () => jump({ player: s.player, step: s.action }) }, "picture, action " + s.action);
   })) : null;
 }
+const titled = name => (R.taste.titles || {})[name] || WHOLE.titles[name] || word(name);
 const ticks = text => text.split("`").map((part, n) => n % 2 ? el("code", {}, part) : part);
 // The quotes that an improvement rests on. Those of this run lead to their moment.
 function proof(i) {
@@ -471,13 +472,13 @@ if (R.taste) {
   if (T.verdicts.length) out.append(el("h2", {}, "What we look at", el("small", {}, "from 0 to 1, over the whole session")), el("div", { class: "card" }, T.verdicts.map(v => {
     const bar = el("i");
     bar.style.width = 100 * (v.score || 0) + "%";
-    return el("div", { class: "verdict" }, el("b", {}, WHOLE.titles[v.criterion] || word(v.criterion)),
+    return el("div", { class: "verdict" }, el("b", {}, titled(v.criterion)),
       el("div", {}, v.score === null ? el("span", { class: "quote" }, "not shown") : [el("span", { class: "meter" }, bar), v.score.toFixed(1)]), el("div", {}, el("p", {}, v.why), links(v.moments), views(v.pictures || [])));
   })));
   if ((T.observations || []).length) out.append(el("h2", {}, "What the judge saw itself", el("small", {}, "in the pictures, also where the player said nothing")), el("div", { class: "moments" }, T.observations.map(o => {
     const s = T.pictures[o.picture], open = () => jump({ player: s.player, step: s.action });
     return el("article", { class: "card" }, PICTURES[s.frame] ? el("button", { class: "thumb", "aria-label": "Show this picture in the session", on: open }, el("img", { src: PICTURES[s.frame], alt: "The game after action " + s.action })) : null,
-      el("div", { class: "tag idea" }, WHOLE.titles[o.criterion] || word(o.criterion)), el("p", {}, o.what), el("p", { class: "cause" }, o.where), el("button", { class: "jump", on: open }, (many ? nameOf(s.player) + ", " : "") + "action " + s.action));
+      el("div", { class: "tag idea" }, titled(o.criterion)), el("p", {}, o.what), el("p", { class: "cause" }, o.where), el("button", { class: "jump", on: open }, (many ? nameOf(s.player) + ", " : "") + "action " + s.action));
   })));
   if ((R.improvements || []).length) out.append(el("h2", {}, "What to change", el("small", {}, "most useful first, proposed by a model")), el("ol", { class: "improve" }, R.improvements.map((i, n) => el("li", { class: "card" },
     el("h3", {}, (n + 1) + ". " + i.title), el("div", { class: "tag idea" }, i.effort + " · helps " + i.helps.join(" and ")), el("p", {}, ticks(i.problem)), el("p", {}, el("b", {}, "Change: "), ticks(i.change)),

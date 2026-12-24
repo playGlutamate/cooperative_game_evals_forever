@@ -34,7 +34,7 @@ from playtester.agents.record import plain
 from playtester.agents.session import wrong_arguments
 from playtester.errors import PlaytesterError
 from playtester.taste.contract import TASTE_FILE, TASTE_SCHEMA, Moment, Observed, Shot, Taste, Verdict
-from playtester.taste.criteria import CRITERIA
+from playtester.taste.criteria import OURS, Anchor, Criterion, Rubric
 from playtester.taste.emotions import EMOTIONS, TONES
 from playtester.taste.emotions import NAMES as EMOTION_NAMES
 from playtester.taste.trajectory import GAME, PART, Entry, Trajectory, parts, picture, read
@@ -128,6 +128,10 @@ def _text(description: str) -> JsonObject:
     return {"type": "string", "description": description}
 
 
+def _numbers(description: str) -> JsonObject:
+    return {"type": "array", "items": {"type": "integer"}, "description": description}
+
+
 def _share(description: str) -> JsonObject:
     return {"type": "number", "minimum": 0, "maximum": 1, "description": description}
 
@@ -154,51 +158,46 @@ MARK_TOOL = Tool(
         "required": ["moments"],
     },
 )
-VERDICT: JsonObject = {
-    "type": "object",
-    "properties": {
-        "criterion": {"type": "string", "enum": [c.name for c in CRITERIA]},
-        "shown": {"type": "boolean", "description": "Whether the session shows anything about it"},
-        "score": _share("0 is as poor as can be, 1 is excellent. Leave it out if `shown` is false"),
-        "why": _text("One or two plain sentences that name what happened"),
-        "moments": {
-            "type": "array",
-            "items": {"type": "integer"},
-            "description": "Numbers of moments behind it",
-        },
-    },
-    "required": ["criterion", "shown", "why", "moments"],
-}
-BEHIND: JsonObject = {
-    "type": "array",
-    "items": {"type": "integer"},
-    "description": "Numbers of the pictures behind it",
-}
-OBSERVED: JsonObject = {
-    "type": "object",
-    "properties": {
-        "picture": {"type": "integer", "description": "The number of the picture that shows it"},
-        "criterion": VERDICT["properties"]["criterion"],
-        "what": _text("What it shows, good or bad, in one plain sentence"),
-        "where": _text("Where in the picture, in a few words, such as: top left, on the sign"),
-    },
-    "required": ["picture", "criterion", "what", "where"],
-}
-OBSERVATIONS: JsonObject = {
-    "type": "array",
-    "items": OBSERVED,
-    "description": "What you saw in the pictures yourself that matters for a criterion, above all what the "
-    "player did not speak of. An empty list is a good answer",
-}
 
 
-def _verdict_schema(pictures: int) -> JsonObject:
+def _verdict(names: Sequence[str], pictures: int) -> JsonObject:
     """A judge that got no pictures is not asked for any."""
-    return {**VERDICT, "properties": {**VERDICT["properties"], "pictures": BEHIND}} if pictures else VERDICT
+    seen = {"pictures": _numbers("Numbers of the pictures behind it")} if pictures else {}
+    return {
+        "type": "object",
+        "properties": {
+            "criterion": {"type": "string", "enum": list(names)},
+            "shown": {"type": "boolean", "description": "Whether the session shows anything about it"},
+            "score": _share("0 is as poor as can be, 1 is excellent. Leave it out if `shown` is false"),
+            "why": _text("One or two plain sentences that name what happened"),
+            "moments": _numbers("Numbers of moments behind it"),
+            **seen,
+        },
+        "required": ["criterion", "shown", "why", "moments"],
+    }
 
 
-def _hand_in_tool(pictures: int) -> Tool:
-    seen = {"observations": OBSERVATIONS} if pictures else {}
+def _observed(names: Sequence[str]) -> JsonObject:
+    return {
+        "type": "object",
+        "properties": {
+            "picture": {"type": "integer", "description": "The number of the picture that shows it"},
+            "criterion": {"type": "string", "enum": list(names)},
+            "what": _text("What it shows, good or bad, in one plain sentence"),
+            "where": _text("Where in the picture, in a few words, such as: top left, on the sign"),
+        },
+        "required": ["picture", "criterion", "what", "where"],
+    }
+
+
+def _hand_in_tool(names: Sequence[str], pictures: int) -> Tool:
+    observations: JsonObject = {
+        "type": "array",
+        "items": _observed(names),
+        "description": "What you saw in the pictures yourself that matters for a criterion, above all what "
+        "the player did not speak of. An empty list is a good answer",
+    }
+    seen = {"observations": observations} if pictures else {}
     return Tool(
         HAND_IN,
         "Hand in your judgement: a summary and one verdict for each criterion.",
@@ -208,7 +207,7 @@ def _hand_in_tool(pictures: int) -> Tool:
                 "summary": _text(
                     "Two or three plain sentences: what this session felt like, and what made it so"
                 ),
-                "verdicts": {"type": "array", "items": _verdict_schema(pictures)},
+                "verdicts": {"type": "array", "items": _verdict(names, pictures)},
                 **seen,
             },
             "required": ["summary", "verdicts"],
@@ -247,8 +246,12 @@ def _before(trajectory: Trajectory, shot: Shot) -> str:
     return next((e.text[:LONGEST_BEFORE] for e in at if e.kind == "step"), "")
 
 
-def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment], shots: Sequence[Shot]) -> str:
-    criteria = "\n".join(f"- {c.name} ({c.title}). {c.look_for}" for c in CRITERIA)
+def _verdict_prompt(
+    trajectory: Trajectory, moments: Sequence[Moment], shots: Sequence[Shot], rubric: Rubric
+) -> str:
+    against = (
+        f"The maker wants the game to be held against this:\n{rubric.against}\n\n" if rubric.against else ""
+    )
     kept = "\n".join(
         json.dumps({"moment": n, **dataclasses.asdict(m), "frame": None}, ensure_ascii=False)
         for n, m in enumerate(moments)
@@ -273,15 +276,15 @@ def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment], shots: Se
             for n, s in enumerate(shots)
         )
     return (
-        "Judge how the game played in this session, by these criteria:\n"
-        f"{criteria}\n\n"
+        f"{against}Judge how the game played in this session, by these criteria:\n"
+        f"{rubric.shown()}\n\n"
         "- Judge from what happened and from what the player said about it. Praise without a reason "
         "weighs little, "
         "and so does the player's own success.\n"
         "- If the session shows nothing about a criterion, set `shown` to false and give no score.\n"
         "- Name the numbers of the moments behind each verdict, if there are any.\n"
         f"{look}"
-        f"- Then call `{HAND_IN}` once, with a verdict for each of the {len(CRITERIA)} criteria.\n\n"
+        f"- Then call `{HAND_IN}` once, with a verdict for each of the {len(rubric.criteria)} criteria.\n\n"
         f"The moments, found by a first reading:\n{kept or '(none)'}\n\n"
         f"What the player said about the game:\n{said}\n\nThe last thing that the game showed:\n{ends}{seen}"
     )
@@ -348,6 +351,7 @@ class Marks:
 class Judgement:
     count: int  # of the moments
     pictures: int = 0
+    names: Sequence[str] = tuple(OURS.names)
     summary: str = ""
     verdicts: tuple[Verdict, ...] = ()
     observations: tuple[Observed, ...] = ()
@@ -357,7 +361,7 @@ class Judgement:
         for number, one in enumerate(arguments["verdicts"]):
             if not isinstance(one, dict):
                 return f"verdict {number} is not an object"
-            if problem := wrong_arguments(_verdict_schema(self.pictures), one):
+            if problem := wrong_arguments(_verdict(self.names, self.pictures), one):
                 return f"in verdict {number}, {problem}"
             name = one["criterion"]
             if one["shown"] and one.get("score") is None:
@@ -366,13 +370,13 @@ class Judgement:
             why = " ".join(one["why"].split())[:LONGEST_TEXT]
             moments = _real(one["moments"], self.count)
             found[name] = Verdict(name, score, why, moments, _real(one.get("pictures", ()), self.pictures))
-        if missing := [c.name for c in CRITERIA if c.name not in found]:
+        if missing := [name for name in self.names if name not in found]:
             return f"there is no verdict for {', '.join(missing)}"
         observed = []
         for number, one in enumerate(arguments.get("observations", ()) if self.pictures else ()):
             if not isinstance(one, dict):
                 return f"observation {number} is not an object"
-            if problem := wrong_arguments(OBSERVED, one):
+            if problem := wrong_arguments(_observed(self.names), one):
                 return f"in observation {number}, {problem}"
             if not _real([one["picture"]], self.pictures):
                 return f"in observation {number}, there is no picture {one['picture']}"
@@ -380,7 +384,7 @@ class Judgement:
             observed.append(Observed(one["picture"], one["criterion"], *words))
         self.observations = tuple(observed)
         self.summary = " ".join(arguments["summary"].split())[: 2 * LONGEST_TEXT]
-        self.verdicts = tuple(found[c.name] for c in CRITERIA)
+        self.verdicts = tuple(found[name] for name in self.names)
         return None
 
 
@@ -478,11 +482,12 @@ def _worth_reading(trajectory: Trajectory) -> Trajectory:
 
 def judge(
     run_folder: Path, model: str = JUDGE_MODEL, *, price: Price | None = None, effort: str = "",
-    max_cost: float = MAX_COST, out: Path | None = None, pictures: int = 0, say: Say = lambda line: None,
+    max_cost: float = MAX_COST, out: Path | None = None, pictures: int = 0,
+    rubric: Rubric = OURS, say: Say = lambda line: None,
 ) -> Taste:  # fmt: skip
     """Read the session in `run_folder`, write taste.json into it, or into `out`, and return it.
 
-    With `pictures`, the judge also sees at most so many of what the player saw.
+    With `pictures`, the judge also sees at most so many of what the player saw. It judges by `rubric`.
     """
     trajectory = _worth_reading(read(run_folder))
     if not trajectory.playtest and out is None:
@@ -499,8 +504,10 @@ def judge(
     if pictures and not images:
         say("This run has no pictures, so the judge goes by the words alone.")
     taste, cost = asyncio.run(
-        _judge(trajectory, loop, name, model, price, effort, max_cost, images, pictures, say)
+        _judge(trajectory, loop, name, model, price, effort, max_cost, images, pictures, rubric, say)
     )
+    unknown = not cost and price is None
+    taste = dataclasses.replace(taste, cost=None if unknown else round(cost, 6))
     folder = out or run_folder
     folder.mkdir(parents=True, exist_ok=True)
     write_taste(folder, taste)
@@ -515,7 +522,7 @@ def judge(
 
 async def _judge(
     trajectory: Trajectory, loop: Loop, name: str, model: str, price: Price | None, effort: str,
-    max_cost: float, images: Mapping[str, Image], pictures: int, say: Say,
+    max_cost: float, images: Mapping[str, Image], pictures: int, rubric: Rubric, say: Say,
 ) -> tuple[Taste, float]:  # fmt: skip
     marks = [Marks(part) for part in parts(trajectory.entries)]
     each = max_cost / (len(marks) + 1)
@@ -558,14 +565,15 @@ async def _judge(
     shots = tuple(choose([s for s in trajectory.shots if s.frame in images], moments, pictures))
     looks = f", with {len(shots)} pictures" if shots else ""
     say(f"Found {len(moments)} moments. Now the criteria{looks}...")
-    judgement = Judgement(len(moments), len(shots))
-    tool = _hand_in_tool(len(shots))
-    prompt = _verdict_prompt(trajectory, moments, shots)
+    judgement = Judgement(len(moments), len(shots), rubric.names)
+    tool = _hand_in_tool(rubric.names, len(shots))
+    prompt = _verdict_prompt(trajectory, moments, shots, rubric)
     last = await ask(tool, judgement.take, prompt, [images[s.frame] for s in shots])
     taste = Taste(
         trajectory.run, trajectory.game, trajectory.model, model, judgement.summary, moments,
         judgement.verdicts, sum(m.dropped for m in marks), tuple(answering.by), shots,
         len(trajectory.shots), judgement.observations,
+        rubric.against, rubric.criteria, rubric.fingerprint,
     )  # fmt: skip
     return taste, sum(costs) + last
 
@@ -601,6 +609,10 @@ def load_taste(run_folder: Path) -> Taste | None:
         )
         shots = tuple(Shot(**s) for s in data.pop("pictures", ()))
         observed = tuple(Observed(**o) for o in data.pop("observations", ()))
+        data["criteria"] = tuple(
+            Criterion(**{**c, "anchors": tuple(Anchor(**a) for a in c["anchors"])})
+            for c in data.get("criteria", ())
+        )
         data["answered_by"] = tuple(data.get("answered_by", ()))
         return Taste(**data, moments=moments, verdicts=verdicts, pictures=shots, observations=observed)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
@@ -615,8 +627,9 @@ def overview(taste: Taste) -> str:
         quote = " ".join(m.quote.split())
         lines.append(f'{signs[TONES[m.emotion]]} [{number}] action {m.action}, {m.emotion}: "{quote}"')
     lines.append("")
+    wide = max((len(v.criterion) for v in taste.verdicts), default=0)
     for v in taste.verdicts:
-        lines.append(f"{v.criterion:<10} {'  - ' if v.score is None else f'{v.score:.2f}'}  {v.why}")
+        lines.append(f"{v.criterion:<{wide}} {'  - ' if v.score is None else f'{v.score:.2f}'}  {v.why}")
     if taste.observations:
         lines += ["", f"Seen in {len(taste.pictures)} of {taste.pictures_taken} pictures:"]
     for o in taste.observations:
