@@ -165,6 +165,20 @@ def test_a_module_and_the_settings(tmp_path) -> None:
     assert {finding.mark for finding in examine(settings)} <= {Mark.OK, Mark.NOTE}
 
 
+def test_an_error_in_the_class_shows_only_its_own_lines() -> None:
+    class Leaky:
+        def __init__(self) -> None:
+            raise KeyError("no plank")
+
+        def row(self) -> None:
+            pass
+
+    with pytest.raises(PlaytesterError) as error:
+        playtester.open_game(Leaky)
+    text = str(error.value)
+    assert "KeyError: 'no plank'" in text and text.count("File ") == 1 and __file__ in text
+
+
 def test_something_that_is_no_game_says_what_to_do() -> None:
     with pytest.raises(PlaytesterError, match="no method that a player could use") as error:
         playtester.open_game(object())
@@ -279,3 +293,12 @@ def test_players_with_numbers_and_a_class_that_does_not_name_them() -> None:
         assert game.info.players == ("0", "1") and game.reset().turn == ("0",)
         assert game.act("take", {"stones": 3}, player="0").error == "Two at most."
         assert game.act("take", {"stones": 2}, player="0").turn == ("1",)
+
+
+def test_init_knows_games_with_a_window(tmp_path) -> None:
+    from playtester.engines import engines, find_games
+
+    (tmp_path / "snake.py").write_text("import turtle, random\nturtle.mainloop()\n")
+    engine = find_games(tmp_path, engines())[0].engine
+    settings = read_settings(engine.settings(tmp_path), tmp_path / "playtester.toml")
+    assert (engine.name, settings.game.how, settings.game.command) == ("window", "screen", "python3 snake.py")

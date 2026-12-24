@@ -253,7 +253,7 @@ class _Bridge:
         pygame.time.get_ticks = lambda: round(self.now * 1000)
         pygame.time.wait = pygame.time.delay = self._wait
         pygame.time.set_timer = self._set_timer
-        pygame.quit = self._quit
+        pygame.quit = self._quit  # type: ignore[attr-defined]
         pygame.display.set_mode = self._set_mode
         pygame.display.flip = self._flip
         pygame.display.update = self._update

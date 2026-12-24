@@ -1,5 +1,6 @@
 """Games made with Pygame, played without a change to them: ours, and one that comes with Pygame."""
 
+import os
 import re
 import shutil
 import sys
@@ -165,7 +166,7 @@ def test_nothing_happens_when_nobody_tests(tmp_path) -> None:
     start = STARFALL.parents[1] / "adapters" / "python" / "start"
     done = subprocess.run(
         [sys.executable, "-c", code],
-        env={"PYTHONPATH": str(start)},
+        env={**os.environ, "PYTHONPATH": str(start)},
         capture_output=True,
         text=True,
         check=True,

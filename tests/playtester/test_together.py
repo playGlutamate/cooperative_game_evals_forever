@@ -218,6 +218,10 @@ def test_two_browsers_on_one_server(use, tmp_path):
         f'[game]\nserver = "python3 server.py"\nurl = "http://127.0.0.1:{port}/"\nway = "screen"\n'
         f'players = ["ann", "bob"]\nenv = {{ GAME_PORT = "{port}" }}\n[container]\nuse = "{use}"\n'
     )
+    said = []
+    with playtester.open_game(folder / "playtester.toml", notice=said.append) as alone:
+        assert alone.reset(1).ok and alone.act("wait", {"seconds": 0.1}).ok
+        assert "ann and bob" in " ".join(said) and "other player" not in alone.info.about
     ann, bob = seats = open_seats(folder / "playtester.toml", 2, notice=lambda line: None)
     try:
         start(seats)

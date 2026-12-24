@@ -177,8 +177,9 @@ def _feelings(data: JsonObject) -> list[str]:
     if not data["feelings"]:
         return []
     out = ["### How it felt", "", "From 0 (none at all) to 1 (as much as can be), as the players said it "
-           "about themselves. Good for comparing moments and versions of the game. Nobody has shown that it "
-           "predicts what people will enjoy.", ""]  # fmt: skip
+           "about themselves. Use it to find moments worth a look and to compare runs, not as a measure of "
+           "fun: we found no study that shows that a model's score agrees with what people "
+           "feel.", ""]  # fmt: skip
     out += ["| Player | Feeling | From start to end | Mean |", "|---|---|---|---|"]
     for p in data["players"]:
         said = [f for f in data["feelings"] if f["player"] == p["id"]]
