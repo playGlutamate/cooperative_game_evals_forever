@@ -11,10 +11,10 @@ from collections.abc import Callable, Coroutine
 from contextlib import suppress
 from typing import Any
 
-from playtester.agents.interface import JsonObject, Picture
+from playtester.agents.interface import JsonObject, Picture, PlayerError
 from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import Price
-from playtester.agents.session import FINISH, Session
+from playtester.agents.session import FINISH, STOPPED, Session
 
 SYSTEM = "You play a game to test it for its makers. Act only through the tools you are given."
 REMIND = f"You have not handed in your review. Go on playing, or call the tool `{FINISH}` now."
@@ -23,6 +23,7 @@ LAST_WORDS_SEC = 20.0  # for the closing line and the bill, after the review
 MOST_OUTPUT = 8000  # tokens in one answer
 LEAST_OUTPUT = 400  # with less money than this buys, a turn makes no sense
 PICTURE_TOKENS = 1500  # until the server has told us
+SILENT = "the model used no tool at all"
 ENDS = {
     "money": "the money for this playtest is used up",
     "turns": "too many turns",
@@ -38,6 +39,7 @@ class SessionPartner(Partner):
     def __init__(self, session: Session, price: Price | None) -> None:
         self.session, self.price = session, price
         self.reminders = 0
+        self.tried = False  # Whether the model has asked for any tool, also in vain.
         # What a conversation has cost so far, for the Agent SDK, which corrects it with sums of its own.
         self.known_cost = 0.0
         self.known_output = 0
@@ -54,6 +56,9 @@ class SessionPartner(Partner):
 
     def said(self, text: str) -> None:
         self.session.said(text)
+
+    def called(self, tool: str, arguments: JsonObject) -> None:
+        self.tried = True
 
     def stopped(self, why: str) -> None:
         self.session.end(ENDS[why])
@@ -73,7 +78,10 @@ class SessionPartner(Partner):
         if self.session.review is None and self.reminders < MOST_REMINDERS:
             self.reminders += 1
             return REMIND
-        self.session.end("finished" if self.session.review else "stopped without a review")
+        if self.session.review:
+            self.session.end("finished")
+        else:
+            self.session.end("stopped without a review" if self.tried else SILENT)
         return None
 
     def go_on_blind(self) -> bool:
@@ -137,7 +145,10 @@ def _image(picture: Picture) -> Image:
 
 
 def play_with(loop: Loop, session: Session, model: str, effort: str, price: Price | None) -> None:
-    """Has a model play a session to its end. Runs in the player's own thread."""
+    """Has a model play a session to its end. Runs in the player's own thread.
+
+    Raises PlayerError if the model only ever wrote text: that is no playtest, however well it ended.
+    """
     picture = session.last.picture if session.pictures else None
     request = Request(
         model, SYSTEM, session.prompt, session.tools, effort, _image(picture) if picture else None,
@@ -145,6 +156,11 @@ def play_with(loop: Loop, session: Session, model: str, effort: str, price: Pric
         name="game", folder="playtester-", client="playtester",
     )  # fmt: skip
     asyncio.run(_until_over(loop(request, SessionPartner(session, price)), session))
+    if session.over == SILENT:
+        raise PlayerError(
+            f"{SILENT}, so it did not play. Its server may not support tool calls",
+            "choose a model that supports them, and switch them on in your server if it has a setting for it",
+        )
 
 
 async def _until_over(talk: Coroutine[Any, Any, None], session: Session) -> None:
@@ -158,6 +174,8 @@ async def _until_over(talk: Coroutine[Any, Any, None], session: Session) -> None
             if session.seconds_left() <= 0:
                 session.end("out of time")
                 break
+            if session.over == STOPPED:
+                break  # Nobody waits for the last words, and what was used so far still gets into the report.
             if session.over:
                 over_since = over_since or clock()
                 if clock() - over_since > LAST_WORDS_SEC:

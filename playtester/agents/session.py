@@ -34,6 +34,7 @@ DURING, AFTER = FEELINGS_WHEN = ("during", "after")
 LOOK_BACK = "answer_tester"
 LONGEST_FEELING = 300
 KINDS = ("fun", "confusing", "stuck", "bug", "idea")
+STOPPED = "stopped by the person who started it"
 ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
 MOST_STARTS_AFTER_FAILURE = 3
 GRACE_SEC = 120.0  # to write the review after a limit is reached
