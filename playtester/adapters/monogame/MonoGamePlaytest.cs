@@ -112,6 +112,9 @@ namespace Playtester
             // Each update stands for the same time, however long the computer needs for it. So two playtests are alike.
             game.IsFixedTimeStep = true;
             game.InactiveSleepTime = TimeSpan.Zero;
+            // On a slow machine MonoGame would now catch up with more updates before it draws. For an agent nothing is late:
+            // one update, one picture.
+            Accumulated?.SetValue(game, TimeSpan.Zero);
         }
 
         public void Draw(GameTime time)
