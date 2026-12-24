@@ -193,6 +193,7 @@ class Browser:
             ),
             *("--mute-audio", "--autoplay-policy=no-user-gesture-required", "--hide-scrollbars"),
             *("--force-device-scale-factor=1", "--force-color-profile=srgb", "--enable-unsafe-swiftshader"),
+            *("--no-startup-window", "--no-pings", "--disable-domain-reliability", "--disable-default-apps"),
             *(
                 "--disable-background-networking",
                 "--disable-component-update",
@@ -206,7 +207,7 @@ class Browser:
             ),
             *("--disable-backgrounding-occluded-windows", "--password-store=basic", "--use-mock-keychain"),
             *(
-                "--disable-features=Translate,IsolateOrigins,site-per-process,MediaRouter",
+                "--disable-features=Translate,IsolateOrigins,site-per-process,MediaRouter,OptimizationHints,HttpsUpgrades",
                 "--disable-site-isolation-trials",
             ),
         ]
@@ -281,9 +282,11 @@ class Browser:
         except OSError:
             return ""
 
-    def close(self) -> None:
+    def close(self, *, politely: bool = True) -> None:
         process = self._line.process
-        if not self.gone:
+        if not politely:
+            process.kill()
+        elif not self.gone:
             try:
                 self.tell("Browser.close")
                 process.wait(5)
