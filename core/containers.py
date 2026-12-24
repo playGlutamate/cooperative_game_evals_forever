@@ -22,6 +22,7 @@ from playtester.containers.workspace import ContainerShell, judge
 
 LIMITS = ("--network", "none", "--memory", "768m", "--cpus", "1", "--pids-limit", "256", "--label", "cge=1")
 DOCKER = Engine("docker")
+_being_graded: set[Path] = set()
 MAX_DEPTH = 64
 MAX_COPY_BYTES = 256 * 1024 * 1024
 # Whether a submission can be collected. It is asked in the container, as for every posted attempt, because
@@ -104,7 +105,18 @@ class Workspace(ContainerShell):
 
 def verify(image: str, submission: Path, output: Path, timeout: float) -> None:
     """Grade in a fresh container. The verifier must write `/verdict/verdict.json`."""
-    judge(DOCKER, image, LIMITS, submission, output, seconds=timeout, prefix="cge-verifier")
+    _being_graded.add(submission)
+    try:
+        judge(DOCKER, image, LIMITS, submission, output, seconds=timeout, prefix="cge-verifier")
+    finally:
+        _being_graded.discard(submission)
+
+
+def end_gradings() -> None:
+    """Ends the graders that this program has started, known by the submission that they have open."""
+    for submission in tuple(_being_graded):
+        for name in docker("ps", "-q", "--filter", f"volume={submission}").stdout.decode().split():
+            DOCKER.remove(name, "-v")
 
 
 __all__ = ["LIMITS", "InfraError", "Session", "Workspace", "build", "docker", "verify"]

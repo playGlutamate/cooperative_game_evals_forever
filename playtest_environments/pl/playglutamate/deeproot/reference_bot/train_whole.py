@@ -34,13 +34,14 @@ import train_live  # noqa: E402
 from bot import Act  # noqa: E402
 from deeproot.blocks import MILESTONES  # noqa: E402
 from deeproot.engine import MAX_STEPS, Game  # noqa: E402
+from moments import Firsts, Watch, Way  # noqa: E402
 from train import FIGHT, TRAINING_SEEDS, Numbers, Search, boss_damage  # noqa: E402
 from train_live import Line, Trainer  # noqa: E402
 from wishes import LIMITS, STOCKS, WISHES, Wisher, in_order  # noqa: E402
 
 AMOUNTS = tuple(LIMITS)
 NEW_THING = 0.25  # what a kind of thing that it never had before is worth. A milestone is worth 1
-ROUNDS = 30  # about 25 minutes on four cores, and most milestones within the first five
+ROUNDS = 30  # 14 to 21 minutes on four cores, and most milestones within the first five
 FAMILY = 6  # plans that begin with the same wishes are a family, and at most three of one are kept
 
 
@@ -154,21 +155,24 @@ class Learner(Wisher):
 # --- What the other processes do --------------------------------------------------------------------------
 
 
-def life(job: tuple[Numbers, int, int, int]) -> Line:
+def life(job: tuple[Numbers, int, int, int], watch: Watch | None = None) -> Line:
     """One game with a plan as it is. It ends early when nothing new has happened for `stall` steps."""
     plan, seed, limit, stall = job
-    return live(Wisher(plan), seed, limit, stall)
+    return live(Wisher(plan), seed, limit, stall, watch)
 
 
-def lesson(job: tuple[Numbers, int, int, int, int]) -> tuple[Line, Numbers]:
+def lesson(job: tuple[Numbers, int, int, int, int], watch: Watch | None = None) -> tuple[Line, Numbers]:
     """One game in which the bot may change its plan, and the plan that it ends with."""
     plan, seed, limit, stall, chance = job
     bot = Learner(plan, random.Random(chance))
-    return live(bot, seed, limit, stall), {name: bot.p[name] for name in plan}
+    return live(bot, seed, limit, stall, watch), {name: bot.p[name] for name in plan}
 
 
-def live(bot: Wisher, seed: int, limit: int, stall: int) -> Line:
+def live(bot: Wisher, seed: int, limit: int, stall: int, watch: Watch | None = None) -> Line:
     game = Game(seed)
+    way = Way(game)
+    if watch:
+        watch(game)
     had: set[str] = set()
     before, progress = None, 0
     while game.status == "playing" and game.step_count < limit and game.step_count - progress <= stall:
@@ -178,6 +182,9 @@ def live(bot: Wisher, seed: int, limit: int, stall: int) -> Line:
         now = (len(had), len(game.milestones), game.galls_left, int(boss_damage(game) * 10))
         if now != before:
             before, progress = now, game.step_count
+        way.step()
+        if watch and watch(game):
+            break
     won, damage, reached = game.status == "won", boss_damage(game), len(game.milestones)
     score = reached + NEW_THING * len(had) + (4 - game.galls_left) / 4 + damage + 2 * won
     score -= progress / MAX_STEPS + (game.status == "lost")
@@ -188,6 +195,8 @@ def live(bot: Wisher, seed: int, limit: int, stall: int) -> Line:
         "damage": damage,
         "progress": progress,
         "below": "rootworld" in game.milestones,
+        "milestones": list(game.milestones),
+        "life": way.told(),
     }
 
 
@@ -251,6 +260,12 @@ class WholeTrainer(Trainer):
         }
         super().first_look()
 
+    def first_times(self, lives: Sequence[tuple[tuple[Numbers, int], Line]]) -> None:
+        firsts = Firsts(self)
+        for job, game in lives:
+            firsts.look(train_live.checked, job, game, self.t.round, None)
+        firsts.tell()
+
     def untrained(self) -> Line:
         return super().untrained() | {"plan": in_order(self.t.numbers)}
 
@@ -301,17 +316,23 @@ class WholeTrainer(Trainer):
         jobs = [(plan, seeds[0], limit, stall, t.rng.getrandbits(32)) for plan in plans[old:]]
         lessons = self.pool.imap(lesson, jobs)
         first: dict[int, float] = {}
+        firsts = Firsts(self)
         for i in range(old, len(plans)):
             game, plans[i] = lessons.next(timeout=24 * 3600)
-            t.add(self.head(number, "whole game", i) | summary([game]))
+            t.add(self.head(number, "whole game", i) | summary([game]) | {"life": game["life"]})
+            firsts.look(lesson, jobs[i - old], game, number, i)
             first[i] = game["score"]
         # The best of them, and the old ones, now play the same other worlds, with fixed plans.
         best = [*range(old), *sorted(first, key=lambda i: -first[i])[: s.again]]
         measured = self.pool.imap(life, [(plans[i], seed, limit, stall) for i in best for seed in seeds[1:]])
+        firsts.tell()  # the helpers make these films before they play on, so nobody waits for long
         games: dict[int, list[Line]] = {}
         for i in best:
             games[i] = [measured.next(timeout=24 * 3600) for _ in seeds[1:]]
             t.add(self.head(number, "whole game", i) | summary(games[i]))
+            for seed, game in zip(seeds[1:], games[i], strict=True):
+                firsts.look(life, (plans[i], seed, limit, stall), game, number, i)
+        firsts.tell()
         scores = first | {i: float(summary(games[i])["score"]) for i in best}
         kept: list[int] = []
         families: list[list[str]] = []

@@ -1,14 +1,14 @@
 # Choosing a model
 
 ```bash
-uv sync --all-extras                                                    # once: adds the Claude runner, about 160 MB
-uv run python -m core.cli doctor run                                    # what is ready on this machine
-uv run python -m core.cli run basic_play_test --model claude-haiku-5-5  # Claude, on your own login
-uv run python -m core.cli run basic_play_test --model openai:<name>     # any OpenAI-compatible server
+uv sync --all-extras                                                   # once, only for Claude and for `join`: about 160 MB
+uv run python -m core.cli doctor run                                   # what is ready on this machine
+uv run python -m core.cli run safe_till_dawn --model claude-haiku-5-5  # Claude, on your own login
+uv run python -m core.cli run safe_till_dawn --model openai:<name>     # any OpenAI-compatible server
 ```
 
-Every run needs Docker, and uses your own plan, credits or server. Models have tried `basic_play_test` before. To be the first at a
-task, look for "no model has posted an attempt" in `uv run python -m core.cli list`: `first_night` is a good one.
+Every run needs Docker, and uses your own plan, credits or server. `safe_till_dawn` has the shortest limits: 15 minutes and 40 turns.
+No model has posted an attempt at it yet, so you could be the first. **Ctrl+C stops a run and the model with it**, and nothing is recorded.
 
 | You write | Harness in the record | What runs the model |
 |---|---|---|
@@ -45,7 +45,7 @@ For example, with Ollama. In PowerShell on Windows, the first line is `$env:OPEN
 ```bash
 export OPENAI_BASE_URL=http://localhost:11434/v1
 uv run python -m core.cli doctor run
-uv run python -m core.cli run basic_play_test --model openai:<a model you have pulled>
+uv run python -m core.cli run safe_till_dawn --model openai:<a model you have pulled>
 ```
 
 - **The model must support tool calls.** Some servers refuse one that cannot. With others it writes text instead, the attempt ends

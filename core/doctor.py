@@ -39,8 +39,8 @@ TITLES: dict[Goal, str] = {
 }
 NEXT: dict[Goal, str] = {
     "play": f"{CLI} replay",
-    "check": f"{CLI} check basic_play_test",
-    "run": f"{CLI} run basic_play_test --model <model>",
+    "check": f"{CLI} check safe_till_dawn",
+    "run": f"{CLI} run safe_till_dawn --model <model>",
 }
 WAIT_SEC = 20
 # The most letters that a path may have on Windows, and what the longest file in this repository has.
