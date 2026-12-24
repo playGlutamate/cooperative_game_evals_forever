@@ -26,6 +26,8 @@ import live
 HERE = Path(__file__).resolve().parent
 FINAL = range(9001, 9011)
 FINAL_TOGETHER = range(9101, 9111)  # the same with the bot beside it, fixed before those hints were mended
+# Kept for the fight with the worm, before its picture was changed: twenty alone, and twenty with the bot.
+FINAL_FIGHT, FINAL_FIGHT_TOGETHER = range(9201, 9221), range(9221, 9241)
 MOST_STEPS = 6000
 MINUTES = 20
 MILESTONES = (
@@ -101,12 +103,15 @@ def main() -> None:
     parser.add_argument("--seeds", type=seeds, default=seeds("1-10"), help="such as 1-10")
     parser.add_argument("--final", action="store_true", help="the ten worlds kept for the last count")
     parser.add_argument("--steps", type=int, default=MOST_STEPS, help="when a game is stopped")
+    parser.add_argument("--fight", action="store_true", help="the twenty worlds kept for the fight")
     parser.add_argument("--together", action="store_true", help="with the bot beside it")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--log", action="store_true", help="also every hint, with its step and place")
     args = parser.parse_args()
     kept = FINAL_TOGETHER if args.together else FINAL
-    worlds = kept if args.final else args.seeds
+    if args.fight:
+        kept = FINAL_FIGHT_TOGETHER if args.together else FINAL_FIGHT
+    worlds = kept if args.final or args.fight else args.seeds
     with ThreadPoolExecutor(args.jobs) as pool:
         results = []
         for result in pool.map(lambda seed: play(seed, args.steps, together=args.together), worlds):
