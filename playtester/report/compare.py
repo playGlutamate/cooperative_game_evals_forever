@@ -13,7 +13,7 @@ SCHEMA = "playtester-comparison/1"
 MEASURED_LIKE = {"crash", "hang", "problem", "no_effect", "no_start"}
 
 
-def _same(a: JsonObject, b: JsonObject) -> bool:
+def same_finding(a: JsonObject, b: JsonObject) -> bool:
     if a["basis"] != b["basis"] or a["kind"] != b["kind"]:
         return False
     if a["kind"] in MEASURED_LIKE:
@@ -27,7 +27,7 @@ def _same(a: JsonObject, b: JsonObject) -> bool:
     return same_topic({"about": a["title"], "text": a["detail"]}, {"about": b["title"], "text": b["detail"]})
 
 
-def _numbers(data: JsonObject) -> JsonObject:
+def numbers(data: JsonObject) -> JsonObject:
     players = data["players"]
     wins = [min(o["step"] for o in p["outcomes"] if o["status"] == "won") for p in players
             if any(o["status"] == "won" for o in p["outcomes"])]  # fmt: skip
@@ -52,7 +52,7 @@ def compare(before: JsonObject, after: JsonObject) -> JsonObject:
     left = list(after["findings"])
     gone, still = [], []
     for finding in before["findings"]:
-        match = next((f for f in left if _same(finding, f)), None)
+        match = next((f for f in left if same_finding(finding, f)), None)
         if match is None:
             gone.append(finding)
         else:
@@ -60,8 +60,8 @@ def compare(before: JsonObject, after: JsonObject) -> JsonObject:
             still.append({"before": finding, "after": match})
     return {
         "schema": SCHEMA,
-        "before": {"run": before["run"], "game": before["game"], "numbers": _numbers(before)},
-        "after": {"run": after["run"], "game": after["game"], "numbers": _numbers(after)},
+        "before": {"run": before["run"], "game": before["game"], "numbers": numbers(before)},
+        "after": {"run": after["run"], "game": after["game"], "numbers": numbers(after)},
         "alike": _alike(before, after),
         "gone": gone,
         "still": still,

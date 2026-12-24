@@ -194,6 +194,54 @@ One playtest that fails never stops the others. For every night at three, a line
 0 3 * * * cd /path/to/games && playtester schedule plan.toml --yes
 ```
 
+### Results that stay, and a game that is ready
+
+A run's folder holds every picture, so git ignores it. With `history`, a small JSON file of each result stays in a folder that you
+commit with your game. With `[gates]`, you say what must be true before you call the game ready:
+
+```toml
+history = "history"            # from this folder: history/<playtest>/<run>.json
+
+[gates]                        # for every playtest of the plan
+plays = 2                      # look at the newest 2 plays
+wins = 1                       # at least one of them was won
+current = true                 # they were played after the last change of the game
+without = ["crash", "stuck"]   # findings that none of them may have
+at_least = { enjoyment = 0.5 } # the mean of these plays
+at_most = { confusion = 0.4 }
+
+[[playtest]]
+game = "games/lamps"
+name = "first-lamp"
+agents = ["claude-haiku-5-5"]
+runs = 2
+labels = { level = "1" }       # words of your own, kept as they are
+gates = { at_least = { clarity = 0.6 } }   # added to those above
+```
+
+```bash
+playtester schedule plan.toml     # plays, and keeps the results
+playtester status plan.toml       # one page: every playtest, its state, container, history and findings
+playtester ready plan.toml        # plays nothing: ready or not, and every reason. Ends with 0 only if all are ready
+```
+
+- **Only what changed**: `playtester schedule plan.toml --changed` skips every run that already has a whole result for this version of the
+  game, by the same players. So the same command also goes on after a stop, and pays for nothing twice. A version is all files in the
+  game's folder. If a playtest needs less, or more, say so: `watch = ["games/lamps/level_1", "shared/*.js", "!*.md"]`. This works from
+  `cron` or a coding agent, without GitHub Actions.
+- `clarity` and the other [criteria](taste/criteria.py) come from the judge, so run `playtester judge <run>` first. It brings the file
+  up to date.
+- What is not known never passes. A run that broke off does not count, and neither does one by another player than the plan names, such
+  as `--agent random`.
+- With `goal = "all"`, every named goal has results and a state of its own, and must pass the gates by itself.
+- Without `[gates]`, a playtest needs one whole play without a crash, a hang or a failed start.
+- In Python: `schedule(playtests, history="history")`, then `playtester.ready(playtests, "history")`.
+
+Models played and judged. Gates find a game that is not ready; they do not prove that one is good.
+
+**To stay with one version of playtester** in your game's repository, name its commit, so that a change in your numbers comes from your
+game: write `@<commit>` at the very end of the address in the first command of this page.
+
 **On GitHub**, `playtester init --github` writes a workflow that runs only when somebody asks. Add the label `playtest` to a pull
 request, and the random player leaves a comment with its report, without any model credits. The label `playtest-with-model` lets an AI
 agent play with the key that you saved as a secret. A pull request from a fork never gets a key.

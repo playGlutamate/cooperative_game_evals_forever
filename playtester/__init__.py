@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from playtester.game import Status as Status
     from playtester.game import UnknownAction as UnknownAction
     from playtester.games import open_game as open_game
+    from playtester.gates import Readiness as Readiness
+    from playtester.gates import ready as ready
     from playtester.report.build import Report as Report
     from playtester.scheduler import Playtest as Playtest
     from playtester.scheduler import Result as Result
@@ -37,6 +39,7 @@ _OFFERED: dict[str, str] = {
     "Refused": "playtester.adapters.python.playtester_adapter",
     "open_game": "playtester.games",
     "Report": "playtester.report.build",
+    **dict.fromkeys(("Readiness", "ready"), "playtester.gates"),
     "run": "playtester.agents.run",
     # Not in a module called `schedule`: that would take the place of the function.
     **dict.fromkeys(("Playtest", "Result", "Schedule", "schedule"), "playtester.scheduler"),

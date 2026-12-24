@@ -4,7 +4,6 @@ import ast
 import inspect
 import re
 import shlex
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -12,6 +11,7 @@ import pytest
 import playtester
 from playtester.cli import build_parser
 from playtester.install import ADDRESS, NAME, package
+from playtester.scheduler import read_plan
 from playtester.settings import load_settings
 
 PACKAGE = Path(playtester.__file__).parent
@@ -59,11 +59,15 @@ def test_the_settings_on_the_first_page_are_valid(tmp_path: Path) -> None:
         load_settings(tmp_path / "playtester.toml")
 
 
-def test_the_plan_on_the_first_page_uses_real_words() -> None:
-    [plan] = [tomllib.loads(b) for b in _blocks(README, "toml") if "[[playtest]]" in b]
-    for table in plan.pop("playtest"):
-        playtester.Playtest(**table)
-    assert set(plan) <= set(inspect.signature(playtester.schedule).parameters)
+def test_the_plans_on_the_first_page_use_real_words(tmp_path: Path) -> None:
+    plans = [block for block in _blocks(README, "toml") if "[[playtest]]" in block]
+    assert len(plans) == 2
+    for text in plans:
+        (tmp_path / "plan.toml").write_text(text, encoding="utf-8")
+        playtests, words = read_plan(tmp_path / "plan.toml")
+        assert playtests
+        # The gates of a plan are in each of its playtests.
+        assert set(words) - {"gates"} <= set(inspect.signature(playtester.schedule).parameters)
 
 
 def test_the_class_for_two_on_the_first_page_can_be_played(tmp_path: Path) -> None:
