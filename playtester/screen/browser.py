@@ -142,7 +142,8 @@ class Page(Body):
                 return Browser(path, self._on_event, websocket=self._websocket)
             except BrowserGone as error:
                 failures.append(f"{path}: {error}")
-                if "no usable sandbox" in str(error).lower():
+                # Without the sentence, the place where it ended says the same.
+                if "No usable sandbox" in str(error) or "ZygoteHostImpl::Init" in str(error):
                     failures.append(_SANDBOX)
         if failures:
             raise CannotStart("No browser on this machine would start.\n" + "\n".join(failures))
