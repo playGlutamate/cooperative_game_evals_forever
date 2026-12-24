@@ -330,7 +330,7 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
     command, env = program(settings)
 
     def start(seed: int | None = None) -> Running:
-        with Listener() as listener:
+        with Listener(game.start_seconds) as listener:
             whole = {**env, **listener.environment}
             if seed is not None:
                 whole["PLAYTESTER_SEED"] = str(seed)
@@ -367,6 +367,12 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
             + ("" if screen else " If it ran well, the adapter is not switched on: see its README.md."),
             log=log,
             exit_code=code,
+        )
+    if listener.has_silent:
+        return GameNotStarted(
+            f"The game connected, but did not say hello within {settings.game.start_seconds:g} seconds.",
+            "If it only needs long to load, raise start_seconds under [game]. Its log may say more.",
+            log=log,
         )
     return GameNotStarted(
         f"The game runs, but its adapter did not connect within {settings.game.start_seconds:g} seconds.",

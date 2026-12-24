@@ -239,7 +239,8 @@ class ProtocolGame(Game):
     def _failure(self, kind: type[GameError], message: str) -> GameError:
         running, code = self._running, None
         if self._closed:
-            return kind("The game has been closed.")
+            # how the call failed depends on where it was at that moment, and says nothing
+            return GameCrashed("The game has been closed.")
         if running and running.box:
             # a crashing program closes its connection a moment before it ends
             code = running.box.wait(3) if kind is GameCrashed else running.box.exit_code
