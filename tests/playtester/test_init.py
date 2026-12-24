@@ -240,6 +240,8 @@ REAL = [engine.name for engine in engines.engines()]
 @pytest.mark.parametrize("name", REAL)
 def test_every_real_adapter_is_complete(name: str, tmp_path: Path) -> None:
     engine = engines.engine(name)
+    if name == "godot":  # Its settings depend on what the project says.
+        (tmp_path / "project.godot").write_text('config_version=5\n[application]\nconfig/name="Moon"\n')
     text = engine.settings(tmp_path)
     values = engines.tomllib.loads(text)
     assert values["game"].get("engine", name) == name

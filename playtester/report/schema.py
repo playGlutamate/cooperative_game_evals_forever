@@ -127,6 +127,17 @@ PLAYER = _object(
         ),
     }
 )
+SHORT = _list(_object({"kind": TEXT, "basis": TEXT, "title": TEXT}))
+SINCE = _object(
+    {
+        "run": TEXT,
+        "numbers": _object({"before": {"type": "object"}, "after": {"type": "object"}}),
+        "gone": SHORT,
+        "still": SHORT,
+        "new": SHORT,
+        "warnings": _list(TEXT, "What else was different, and could be the reason"),
+    }
+)
 REPORT: JsonObject = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Report of a playtest",
@@ -153,6 +164,10 @@ REPORT: JsonObject = {
             "with_opinions": {**COUNT, "description": "How many of the players can have an opinion at all"},
             "findings": _list(FINDING, "The measured ones first, then what was said"),
             "cost": MAYBE_NUMBER,
+            "since_last": {
+                "description": "Compared with the last run of the same game by the same players. null: none",
+                "anyOf": [{"type": "null"}, SINCE],
+            },
         }
     ),
 }

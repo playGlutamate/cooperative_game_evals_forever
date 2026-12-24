@@ -412,7 +412,7 @@ def share(
     if len(names) < 2:
         raise PlaytesterError(
             f"{game.info.name} is a game for one player: it names no `players`",
-            "name them, as PROTOCOL.md says under `Several players`, or set `server` and `players` in [game]",
+            "name them, as PROTOCOL.md says, or set `server` and `players` under [game]",
         )
     if count not in (None, len(names)):
         raise PlaytesterError(
@@ -430,7 +430,7 @@ def open_seats(
     *,
     notice: Callable[[str], None] = print,
 ) -> list[Game]:
-    """Start a game for several players. `source` is as in `open_game`. Close every seat when it is done."""
+    """Start a game for several players. `source` is what `open_game` takes. Close every seat at the end."""
     from playtester.games import open_game
     from playtester.settings import Settings, load_settings
 
