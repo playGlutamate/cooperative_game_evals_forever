@@ -18,6 +18,7 @@ from playtester.game import (
     GameError,
     GameHung,
     GameInfo,
+    Moves,
     Observation,
     ProtocolError,
     Status,
@@ -73,7 +74,7 @@ class ProtocolGame(Game):
         self._info = dataclasses.replace(info, name=self._name or info.name, about=self._about or info.about)
         self._known = {action.name: action for action in self._info.actions}
         self._now: dict[str | None, tuple[Action, ...]] = {}
-        self._status = Status.PLAYING
+        self._status: dict[str | None, Status] = {}
         self._fresh = True
         if self._closed:
             self._stop()
@@ -94,7 +95,7 @@ class ProtocolGame(Game):
                 self._stop()
                 self._connect()
             self._now.clear()
-            self._status = Status.PLAYING
+            self._status.clear()
             player = self._info.players[0] if self._info.players else None
             if not can_reset:
                 return self.observe(player=player, screenshot=screenshot)
@@ -120,22 +121,52 @@ class ProtocolGame(Game):
     ) -> Observation:
         with self._lock:
             self._check_player(player)
-            action = self._known.get(name)
-            if action is None:
-                real = ", ".join(one.name for one in self.actions(player))
-                raise UnknownAction(f"There is no action `{name}`. The actions are: {real}.")
-            now = [one.name for one in self.actions(player)]
-            if name not in now:
-                return self._refusal(
-                    f"`{name}` is not possible now. Possible now: {', '.join(now) or 'nothing'}."
-                )
-            tidy = tidy_arguments(name, arguments or {})
-            if fault := messages.argument_fault(action.arguments, tidy, name):
-                return self._refusal(fault)
-            request: dict[str, Any] = {"op": "act", "name": name, "arguments": tidy}
+            request = self._act_request(name, arguments, player)
+            if isinstance(request, Observation):
+                return request
             if frames and "frames" in self._info.can:
                 request["frames"] = frames
-            return self._ask(request, player=player, screenshot=screenshot)
+            return self._ask({"op": "act", **request}, player=player, screenshot=screenshot)
+
+    def act_together(self, moves: Moves, *, screenshot: bool = False) -> dict[str, Observation]:
+        with self._lock:
+            for player in moves:
+                self._check_player(player)
+            if "together" not in self._info.can:
+                return super().act_together(moves, screenshot=screenshot)
+            requests = {player: self._act_request(*move, player) for player, move in moves.items()}
+            seen = {player: one for player, one in requests.items() if isinstance(one, Observation)}
+            fine = {player: one for player, one in requests.items() if not isinstance(one, Observation)}
+            if fine:
+                message: dict[str, Any] = {"op": "act", "together": fine}
+                if screenshot and "screenshot" in self._info.can:
+                    message["screenshot"] = True
+                what = "an act of several players"
+                players = self._send(message, what, changes=True).get("players")
+                if not isinstance(players, dict) or not fine.keys() <= players.keys():
+                    raise self._failure(
+                        ProtocolError,
+                        'The answer to `together` must hold "players", with each player who acted.',
+                    )
+                seen |= {player: self._read(players[player], player, what) for player in fine}
+            return {player: seen[player] for player in moves}
+
+    def _act_request(
+        self, name: str, arguments: Mapping[str, Any] | None, player: str | None
+    ) -> dict[str, Any] | Observation:
+        """What to send to the game, or why it is not worth sending."""
+        action = self._known.get(name)
+        if action is None:
+            real = ", ".join(one.name for one in self.actions(player))
+            raise UnknownAction(f"There is no action `{name}`. The actions are: {real}.")
+        now = [one.name for one in self.actions(player)]
+        if name not in now:
+            possible = ", ".join(now) or "nothing"
+            return self._refusal(player, f"`{name}` is not possible now. Possible now: {possible}.")
+        tidy = tidy_arguments(name, arguments or {})
+        if fault := messages.argument_fault(action.arguments, tidy, name):
+            return self._refusal(player, fault)
+        return {"name": name, "arguments": tidy}
 
     def observe(self, *, player: str | None = None, screenshot: bool = False) -> Observation:
         with self._lock:
@@ -149,25 +180,28 @@ class ProtocolGame(Game):
         if not players and player is not None:
             raise ValueError("This game has only one player, so leave `player` out.")
 
-    def _refusal(self, why: str) -> Observation:
-        return Observation(self._status, ok=False, error=why)
+    def _refusal(self, player: str | None, why: str) -> Observation:
+        return Observation(self._status.get(player, Status.PLAYING), ok=False, error=why)
 
     def _ask(
         self, request: dict[str, Any], *, player: str | None, screenshot: bool, changes: bool = True
     ) -> Observation:
-        running = self._running
-        if running is None:
-            raise GameCrashed("The game is not running any more. A reset starts it again.")
         if player is not None and request["op"] != "reset":
             request["player"] = player
         if screenshot and "screenshot" in self._info.can:
             request["screenshot"] = True
         what = f"`{request['name']}`" if request["op"] == "act" else f"a request to {request['op']}"
+        return self._read(self._send(request, what, changes=changes), player, what)
+
+    def _send(self, request: dict[str, Any], what: str, *, changes: bool) -> dict[str, Any]:
+        running = self._running
+        if running is None:
+            raise GameCrashed("The game is not running any more. A reset starts it again.")
         self._fresh = self._fresh and not changes
         request["id"] = self._next_id
         self._next_id += 1
         try:
-            answer = running.link.ask(request, self._seconds)
+            return running.link.ask(request, self._seconds)
         except NoAnswer:
             raise self._failure(
                 GameHung, f"The game did not answer {what} within {self._seconds:g} seconds."
@@ -178,14 +212,16 @@ class ProtocolGame(Game):
             raise self._failure(
                 ProtocolError, f"The game's answer to {what} is not right: {error}."
             ) from None
+
+    def _read(self, answer: Mapping[str, Any], player: str | None, what: str) -> Observation:
         faults = messages.answer_faults(answer, self._known)
         if faults:
             raise self._failure(
                 ProtocolError, f"The game's answer to {what} is not right: {'; '.join(faults)}."
             )
-        observation = messages.read_answer(answer, self._known, self._status)
+        observation = messages.read_answer(answer, self._known, self._status.get(player, Status.PLAYING))
         if observation.ok:
-            self._status = observation.status
+            self._status[player] = observation.status
         if observation.actions is not None:
             self._known |= {action.name: action for action in observation.actions}
             self._now[player] = observation.actions

@@ -371,6 +371,23 @@ def test_a_game_started_by_hand(tmp_path) -> None:
     thread.join()
 
 
+def test_an_object_can_offer_an_action_later() -> None:
+    class Shop:
+        actions = ({"name": "enter"},)
+        did = ""
+
+        def act(self, name, arguments):
+            self.did = name
+
+        def observe(self):
+            return {"text": self.did, "actions": [{"name": "buy"}] if self.did == "enter" else ["enter"]}
+
+    with playtester.open_game(Shop) as game:
+        game.act("enter")
+        assert game.act("buy").text == "buy"
+        assert not game.act("buy").ok
+
+
 def test_the_settings_can_name_the_game_and_say_what_it_is_about(open_program) -> None:
     info = open_program(SERVE_LANTERN, 'name = "Deep Cave"\n').info
     assert info.name == "Deep Cave" and info.about.startswith("You are in a dark cave")
@@ -425,3 +442,37 @@ def test_several_players() -> None:
         assert game.act("pass", player="red").turn == ("blue",)
         with pytest.raises(ValueError, match="Say which one: red, blue"):
             game.act("pass")
+
+
+class Rowers(Two):
+    """Two who row at the same time. The boat goes straight only if both pull."""
+
+    actions = ({"name": "pull"}, {"name": "rest"})
+    strokes = 0
+    at = 0
+
+    def act(self, name, arguments, player):
+        self.act_together({player: (name, arguments)})
+
+    def act_together(self, moves):
+        self.strokes += 1
+        pulls = [name == "pull" for name, _ in moves.values()]
+        self.at += pulls == [True, True]
+
+    def observe(self, player):
+        status = {"red": "won", "blue": "lost"}[player] if self.at >= 2 else "playing"
+        return {"text": f"{player}: {self.at} after {self.strokes}", "status": status}
+
+
+def test_players_who_act_at_the_same_moment() -> None:
+    pull, rest = ("pull", {}), ("rest", {})
+    with playtester.open_game(Rowers) as game:
+        assert game.act_together({"red": pull, "blue": rest})["blue"].text == "blue: 0 after 1"
+        seen = game.act_together({"red": pull, "blue": ("pull", {"hard": True})})
+        assert seen["red"].ok and "no argument" in seen["blue"].error
+        game.act_together({"red": pull, "blue": pull})
+        seen = game.act_together({"red": pull, "blue": pull})
+        assert [seen[player].status for player in ("red", "blue")] == ["won", "lost"]
+    with playtester.open_game(Two) as game:
+        seen = game.act_together({"red": ("pass", {}), "blue": ("pass", {})})
+        assert seen["red"].ok and seen["blue"].ok

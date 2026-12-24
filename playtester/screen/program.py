@@ -116,6 +116,7 @@ class Program(Body):
         self._ours: set[int] = set()
         self._stopped: list[int] = []
         self._game_at_stop = self._game_at_start = 0
+        self._area = (0, 0, *size)  # x, y, width and height of what the program covers of the screen
         self._speed = speed or 1.0
         self._rate = 0.0
         self._measured = (0.0, 0, 0)
@@ -131,6 +132,7 @@ class Program(Body):
             except DisplayError as error:
                 raise CannotStart(str(error)) from error
             self._ours = {self._display.pid}
+        self._area = (0, 0, *self._size)
         self._display.let_go()
         self._display.move(self._size[0] // 2, self._size[1] // 2)
         self._home = Path(tempfile.mkdtemp(prefix="playtester-home-"))
@@ -176,7 +178,8 @@ class Program(Body):
         end = time.monotonic() + self._start_seconds
         while time.monotonic() < end:
             self._check()
-            if self._display.focus() is not None and not self._picture().is_blank():
+            self._look_at_windows()
+            if self._display.windows() and not self._picture().is_blank():
                 break
             time.sleep(0.1)
         else:
@@ -187,7 +190,7 @@ class Program(Body):
         self._measure()
         for _ in range(30):
             self._nap(0.1)
-            self._display.focus()
+            self._look_at_windows()
             now = self._picture()
             still = still + 1 if now.changed(last) < 0.005 else 0
             last = now
@@ -313,7 +316,7 @@ class Program(Body):
         draws = self._display.counts_frames and self._rate > 2
         while draws and self._display.frames() - frames < _LEAST_FRAMES and time.monotonic() - started < 1.5:
             self._nap(0.005)
-        self._display.focus()
+        self._look_at_windows()
 
     def _nap(self, real_seconds: float) -> None:
         end = time.monotonic() + real_seconds
@@ -348,9 +351,25 @@ class Program(Body):
 
     # ---- eyes ----
 
+    def _look_at_windows(self) -> None:
+        """Give the largest window the keyboard, and find the part of the screen that all windows cover."""
+        assert self._display is not None
+        if self._display.focus() is None:
+            return
+        windows = self._display.windows()
+        left, top = min(one.x for one in windows), min(one.y for one in windows)
+        right, bottom = max(one.x + one.width for one in windows), max(one.y + one.height for one in windows)
+        left, top = max(left, 0), max(top, 0)
+        right, bottom = min(right, self._size[0]), min(bottom, self._size[1])
+        self._area = left, top, right - left, bottom - top
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return self._area[2:]
+
     def _picture(self) -> Picture:
         assert self._display is not None
-        return self._display.picture()
+        return self._display.picture(self._area)
 
     def shot(self) -> Picture:
         return self._picture()
@@ -384,7 +403,7 @@ class Program(Body):
         self._hands.character(letter, down=down)
 
     def move(self, x: int, y: int) -> None:
-        self._hands.move(x, y)
+        self._hands.move(self._area[0] + x, self._area[1] + y)
 
     def move_by(self, right: int, down: int) -> None:
         self._hands.move_by(right, down)

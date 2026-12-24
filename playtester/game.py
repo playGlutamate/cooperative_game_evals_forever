@@ -134,6 +134,10 @@ class UnknownAction(ValueError):
     """The game never offered an action with this name."""
 
 
+Moves = Mapping[str, tuple[str, Mapping[str, Any]]]
+"""For each player the name of an action and its arguments."""
+
+
 class Game(ABC):
     """A running game. Safe to call from several threads: one call at a time reaches the game."""
 
@@ -160,6 +164,13 @@ class Game(ABC):
         frames: int = 0,
     ) -> Observation:
         """Do one action. A refusal has `ok` false; a name that never existed raises UnknownAction."""
+
+    def act_together(self, moves: Moves, *, screenshot: bool = False) -> dict[str, Observation]:
+        """One action for each of these players, at the same moment if the game can do that."""
+        return {
+            player: self.act(name, arguments, player=player, screenshot=screenshot)
+            for player, (name, arguments) in moves.items()
+        }
 
     @abstractmethod
     def observe(self, *, player: str | None = None, screenshot: bool = False) -> Observation:
