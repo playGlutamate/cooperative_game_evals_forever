@@ -19,6 +19,7 @@ sealed class Bench : IEngine
     {
         blind = way == "blind";
         deaf = way == "deaf";
+        if (way == "duo" || way == "turns") Two(way == "turns");
         if (way != "walker") return;
         Play.Game = "Walker";
         Play.About = "Walk to 400.";
@@ -40,6 +41,28 @@ sealed class Bench : IEngine
         Play.Keys("jump", "Jump", 0.2, "space");
     }
 
+    readonly Dictionary<string, double> places = new() { ["red"] = 0, ["blue"] = 0 };
+    string next = "red";
+
+    // Two on one keyboard: red has d, blue has right, and both have space.
+    void Two(bool turns)
+    {
+        Play.Game = "Duo";
+        Play.Players("red", "blue");
+        Play.TextFor = who => "You are " + who + " at " + Math.Round(places[who]) + ".";
+        Play.StatusFor = who => places.Values.Max() < 100 ? GameStatus.Playing : places[who] >= 100 ? GameStatus.Won : GameStatus.Lost;
+        Play.State = () => new Dictionary<string, object> { ["red"] = places["red"], ["blue"] = places["blue"], ["clock"] = clock, ["jumps"] = jumps };
+        Play.AvailableFor = who => who == "red" ? new[] { "run", "both", "rest", "paint" } : new[] { "run", "both", "rest" };
+        Play.Keys("both", "Hold the key that both have", 0.2, "space");
+        Play.Keys("run", "Run", 0.5, who => new[] { who == "red" ? "d" : "right" }).Lasts(0);
+        Play.Action("rest", "Rest a second", () => { }).Lasts(1);
+        Play.Action("paint", "Only red can", said => Play.EventFor("blue", said.Player + " paints"));
+        if (!turns) return;
+        Play.Turn = () => new[] { next };
+        Play.Action("move", "One step", said => { places[said.Player] += 10; next = next == "red" ? "blue" : "red"; });
+        Play.AvailableFor = null;
+    }
+
     void Update(double seconds)
     {
         clock += seconds;
@@ -48,6 +71,8 @@ sealed class Bench : IEngine
         VirtualInput input = Play.Input;
         if (input.Key("right")) x += 100 * seconds;
         if (input.KeyPressed("space")) jumps++;
+        if (input.Key("d")) places["red"] += 100 * seconds;
+        if (input.Key("right")) places["blue"] += 100 * seconds;
         if (input.MousePressed("left")) clicks++;
         if (input.Typed != "") { text += input.Typed; typed++; }
         if (walking)
@@ -97,7 +122,7 @@ sealed class Bench : IEngine
     static int Main(string[] arguments)
     {
         var game = new Bench(arguments.Length > 0 ? arguments[0] : "");
-        if (arguments.Length == 0 || arguments[0] != "walker") game.Play.Text = game.About;
+        if (arguments.Length == 0 || arguments[0] is "blind" or "deaf" or "plain") game.Play.Text = game.About;
         Session? session = Session.Start(game.Play, game);
         if (session == null) { Console.WriteLine("not playtested"); return 0; }
         const double step = 1.0 / 60;

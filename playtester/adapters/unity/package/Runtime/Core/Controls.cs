@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace Playtester
 {
-    /// <summary>What the virtual hands do over the next frames: press, hold for a while, release.</summary>
+    /// <summary>What the hands of one player do over the next frames: press, hold for a while, release.</summary>
     internal sealed class Timeline
     {
         struct Step
@@ -15,6 +15,7 @@ namespace Playtester
         }
 
         readonly VirtualInput input;
+        readonly List<string> held = new List<string>();
         readonly Queue<Step> steps = new Queue<Step>();
         double left;
         bool running;
@@ -52,14 +53,31 @@ namespace Playtester
             steps.Clear();
             running = false;
             Used = false;
-            input.ReleaseAll();
+            Release();
+        }
+
+        public void Hold(IEnumerable<string> keys)
+        {
+            foreach (string key in keys)
+            {
+                if (held.Contains(key)) continue;
+                held.Add(key);
+                input.HoldKeys(new[] { key });
+            }
+        }
+
+        public void Release()
+        {
+            input.ReleaseKeys(held);
+            held.Clear();
+            input.ReleaseButtons();
         }
 
         public void Press(IList<string> keys, double seconds)
         {
             Used = true;
-            Add(seconds, () => input.HoldKeys(keys));
-            Add(0, input.ReleaseAll);
+            Add(seconds, () => Hold(keys));
+            Add(0, Release);
         }
     }
 
@@ -73,19 +91,19 @@ namespace Playtester
 
         public static List<GameAction> Make(Playtest play, Func<Picture> seen, IEngine engine)
         {
-            Timeline time = play.Timeline;
             VirtualInput input = play.Input;
             var list = new List<GameAction>();
 
-            void Offer(string name, string description, Action<Arguments> act, params Arg[] args)
+            void Offer(string name, string description, Action<Arguments, Timeline> act, params Arg[] args)
             {
-                Action<Arguments> used = said =>
-                {
-                    act(said);
-                    time.Used = true;
-                };
                 bool wait = name == "wait";
-                GameAction action = new GameAction(name, description, wait ? act : used, args).Lasts(wait ? 0 : Tap);
+                Action<Arguments> begin = said =>
+                {
+                    Timeline time = play.Timeline; // of the player who acts
+                    act(said, time);
+                    time.Used |= !wait;
+                };
+                GameAction action = new GameAction(name, description, begin, args).Lasts(wait ? 0 : Tap);
                 action.UntilRest = !wait;
                 list.Add(action);
             }
@@ -105,9 +123,8 @@ namespace Playtester
                     new Dictionary<string, object> { { "type", "number" }, { "minimum", -1 }, { "maximum", 1 } }).Optional();
 
             void Move(float[] place) { input.MoveMouse(place[0], place[1]); }
-            void Release() { time.Add(0, input.ReleaseAll); }
 
-            Offer("press", "Hold keys down together, then release them." + After, said =>
+            Offer("press", "Hold keys down together, then release them." + After, (said, time) =>
             {
                 var keys = new List<string>();
                 foreach (object key in said.List("keys"))
@@ -124,28 +141,28 @@ namespace Playtester
 
             if (engine.HasMouse && seen() != null)
             {
-                Offer("click", "Click at a place in the last picture." + After, said =>
+                Offer("click", "Click at a place in the last picture." + After, (said, time) =>
                 {
                     float[] place = Place(seen(), said, "x", "y");
                     string button = said.Text("button", "left");
                     double seconds = said.Number("seconds", Tap);
                     time.Add(0, () => Move(place));
                     time.Add(seconds, () => input.HoldMouse(button));
-                    Release();
+                    time.Add(0, time.Release);
                     if (!said.Flag("double")) return;
                     time.Add(seconds, () => input.HoldMouse(button));
-                    Release();
+                    time.Add(0, time.Release);
                 }, X(), Y(), Button(), Arg.Flag("double", "Click twice").Optional(),
                     Seconds("How long the button is held. 0.1 if left out"));
 
-                Offer("move_mouse", "Move the mouse to a place in the last picture, without a click." + After, said =>
+                Offer("move_mouse", "Move the mouse to a place in the last picture, without a click." + After, (said, time) =>
                 {
                     float[] place = Place(seen(), said, "x", "y");
                     time.Add(0, () => Move(place));
                 }, X(), Y());
 
                 Offer("look", "Move the mouse by some pixels from where it is, to look around in a game that catches the mouse." + After,
-                    said =>
+                    (said, time) =>
                     {
                         float right = (float)said.Number("right"), down = (float)said.Number("down");
                         const int parts = 6;
@@ -154,7 +171,7 @@ namespace Playtester
                     }, Arg.Number("right", "Negative is left", -5000, 5000).Optional(),
                     Arg.Number("down", "Negative is up", -5000, 5000).Optional());
 
-                Offer("drag", "Press a mouse button at one place, move to another, and release it there." + After, said =>
+                Offer("drag", "Press a mouse button at one place, move to another, and release it there." + After, (said, time) =>
                 {
                     float[] from = Place(seen(), said, "x", "y"), to = Place(seen(), said, "to_x", "to_y");
                     string button = said.Text("button", "left");
@@ -168,10 +185,10 @@ namespace Playtester
                         var place = new[] { from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share };
                         time.Add(part, () => Move(place));
                     }
-                    Release();
+                    time.Add(0, time.Release);
                 }, X(), Y(), X("to_x"), Y("to_y"), Button(), Seconds("How long the movement takes. 0.3 if left out"));
 
-                Offer("scroll", "Turn the mouse wheel at a place in the last picture." + After, said =>
+                Offer("scroll", "Turn the mouse wheel at a place in the last picture." + After, (said, time) =>
                 {
                     float[] place = Place(seen(), said, "x", "y");
                     int down = said.Whole("down"), right = said.Whole("right");
@@ -187,7 +204,7 @@ namespace Playtester
                     Arg.Whole("right", "Notches. Negative is left", -50, 50).Optional());
             }
 
-            Offer("type_text", "Type into the text field that is active in the game." + After, said =>
+            Offer("type_text", "Type into the text field that is active in the game." + After, (said, time) =>
             {
                 string text = said.Text("text");
                 for (int i = 0; i < text.Length; i++)
@@ -197,15 +214,15 @@ namespace Playtester
                     // Like a real keyboard: the key goes down and the letter arrives in the same frame.
                     time.Add(0, () =>
                     {
-                        input.HoldKeys(keys);
+                        time.Hold(keys);
                         input.Type(letter);
                     });
-                    Release();
+                    time.Add(0, time.Release);
                 }
             }, Arg.Text("text"));
 
             if (engine.HasPad)
-                Offer("gamepad", "Hold buttons and sticks of a gamepad together, then release them." + After, said =>
+                Offer("gamepad", "Hold buttons and sticks of a gamepad together, then release them." + After, (said, time) =>
                 {
                     var buttons = new List<string>();
                     foreach (object button in said.List("buttons"))
@@ -219,11 +236,11 @@ namespace Playtester
                     if (buttons.Count == 0 && !said.Has("left") && !said.Has("right"))
                         throw Playtest.CannotDo("gamepad needs buttons, left or right.");
                     time.Add(said.Number("seconds", Tap), () => input.HoldPad(buttons, left[0], left[1], right[0], right[1]));
-                    Release();
+                    time.Add(0, time.Release);
                 }, Arg.List("buttons", null, Texts(VirtualInput.PadButtons)).Optional(), Stick("left"), Stick("right"),
                     Seconds("How long they are held. 0.1 if left out"));
 
-            Offer("wait", "Let game time pass and do nothing.", said => time.Add(said.Number("seconds"), () => { }),
+            Offer("wait", "Let game time pass and do nothing.", (said, time) => time.Add(said.Number("seconds"), () => { }),
                 Arg.Number("seconds", null, 0, Most));
             return list;
         }
