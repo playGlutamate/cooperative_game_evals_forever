@@ -12,9 +12,10 @@ import pytest
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent / "environment")]
 
+import moments  # noqa: E402
 import train_live  # noqa: E402
 import train_whole  # noqa: E402
-from deeproot.blocks import RECIPES  # noqa: E402
+from deeproot.blocks import MILESTONES, RECIPES  # noqa: E402
 from train import FIGHT  # noqa: E402
 from wishes import LIMITS, WISHES, Wisher, in_order  # noqa: E402
 
@@ -61,6 +62,41 @@ def test_a_stopped_training_ends_where_an_unbroken_one_does(whole, tmp_path):
     assert [r for r in lines(tmp_path) if r["kind"] != "test"] == [
         r for r in lines(whole) if r["kind"] != "test"
     ]
+
+
+def test_a_life_on_the_map_is_the_one_that_was_lived(whole):
+    members = [row for row in lines(whole) if row["kind"] == "member"]
+    told = [row for row in members if "life" in row]
+    assert len(told) == SMALL.crowd + SMALL.crowd - SMALL.keep, "each new plan, once"
+    for row in told:
+        life = row["life"]
+        assert len(life["path"]) == life["steps"] // life["every"] + 1 <= moments.PLACES
+        assert [int(i in life["had"]) for i in range(9)].count(1) == sum(row["reached"])
+        assert life["by"] is None or isinstance(life["by"], str)
+
+
+def test_every_first_time_has_a_film_of_that_life(whole):
+    told = [row for row in lines(whole) if row["kind"] == "first"]
+    lived = [row["life"] for row in lines(whole) if "life" in row]
+    assert len({row["name"] for row in told}) == len(told)
+    assert {MILESTONES[i] for life in lived for i in life["had"]} <= {row["name"] for row in told}
+    for row in told:
+        film = json.loads((whole / row["film"]["file"]).read_text())
+        assert film["seed"] == row["seed"]
+        events = film["frames"][row["step"]].get("events", [])
+        assert {"kind": "milestone", "name": row["name"]}.items() <= next(
+            event for event in events if event.get("name") == row["name"]
+        ).items()
+        assert len(film["frames"]) - 1 <= row["step"] + moments.AFTER
+
+
+def test_a_long_way_is_told_in_few_places():
+    game = train_whole.Game(5)
+    way = moments.Way(game)
+    for _ in range(3000):
+        game.step_count += 1
+        way.step()
+    assert way.every == 100 and len(way.path) == 31
 
 
 def test_one_kind_of_training_does_not_go_on_in_the_folder_of_another(whole):

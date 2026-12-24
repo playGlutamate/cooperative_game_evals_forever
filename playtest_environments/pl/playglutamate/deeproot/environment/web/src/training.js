@@ -4,21 +4,24 @@
 
 const NEAR_END = 0.85; // the part of a film after which it is played out
 const ASK = 1000, QUIET = 300; // milliseconds between two questions; seconds without news before the page says so
-const BUDGET = 0.2, FREE = 2; // how many processor cores drawing the films may take, during the training and after it
+const BUDGET = 0.2, SCENE = 0.8, FREE = 2; // how many processor cores drawing the films may take, during the training, in the few short scenes of a first time, and after it
 const several = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 // What the lines say, put in order. `reference_bot/TRAINING.md` describes them.
 class Story {
-  constructor() { this.start = null; this.rounds = []; this.members = []; this.test = null; this.stopped = false; }
+  constructor() { this.start = null; this.rounds = []; this.members = []; this.firsts = []; this.lives = 0; this.by = new Map(); this.test = null; this.stopped = false; }
   take(line) {
     if (line.kind === "start") Object.assign(this, new Story(), { start: line });
-    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members = [...this.members.filter((m) => m.member !== line.member), line]; }
+    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } const known = this.members.find((m) => m.member === line.member); this.members = [...this.members.filter((m) => m !== known), known?.life ? { ...line, life: known.life } : line]; this.lives += line.games; this.by.set(`${line.round} ${line.member} ${line.life ? "first" : "more"}`, { lives: this.lives, had: line.life?.had }); }
+    if (line.kind === "first") this.firsts.push(line);
     if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;
     // Somebody trains further: the test is not the last word any more.
     if (this.test && (this.test.round < this.start.rounds || this.members[0]?.round > this.test.round)) this.test = null;
     this.stopped = line.kind === "stop"; this.further = line.further;
   }
+  // How many lives there had been when this one was over. The film of a first time comes a little later.
+  livesBy({ round, member, name }) { const first = this.by.get(`${round} ${member} first`); return (first?.had.includes(NINE.indexOf(name)) ? first : this.by.get(`${round} ${member} more`) ?? first ?? this).lives; }
   get last() { return this.rounds.at(-1); }
   // The round that is being played, or the last one if none is.
   get now() { return this.members[0]?.round > (this.last?.round ?? -1) ? this.members[0].round : this.last?.round; }
@@ -65,7 +68,7 @@ class Films {
     const next = this.next, first = this.rounds[0].round;
     this.loading = true;
     try {
-      const wanted = [...new Set([next, first])], films = [];
+      const wanted = this.alone ? [next] : [...new Set([next, first])], films = [];
       for (const n of wanted) { if (!this.films.has(n)) this.films.set(n, await this.get(n)); films.push(this.films.get(n)); }
       for (const n of this.films.keys()) if (!wanted.includes(n)) this.films.delete(n);
       this.#stage(wanted, films, from);
@@ -142,6 +145,8 @@ class Page {
   constructor(get) {
     this.story = new Story(); this.crowd = new Crowd($("crowd"), matchMedia("(prefers-reduced-motion: reduce)").matches && !options.has("motion"));
     this.films = new Films(get, () => this.curve());
+    this.calm = this.crowd.calm; this.swarm = new Swarm($("swarm"), this.crowd.tiles, this.calm); this.firsts = new Firsts(get, this.crowd.tiles, this.calm);
+    $("tally").replaceChildren(...NINE.map((name) => { const icon = make("canvas"); drawIcon(icon, SIGNS[name], this.crowd.tiles); return make("li", { title: titleOf(name)[0] }, icon, make("i"), make("b")); }));
     drawLogo($("logo"));
     $("play").addEventListener("click", () => { this.films.playing = !this.films.playing; if (this.films.playing && this.films.clock && this.films.second >= this.films.clock.length) this.films.seek(0); this.button(); });
     $("newest").addEventListener("click", () => { this.films.picked = undefined; this.films.show(); this.curve(); });
@@ -160,11 +165,56 @@ class Page {
       if (line.kind === "member") {
         if (crowd.round !== line.round) { crowd.begin(line.stage, columnsOf(line)); crowd.round = line.round; }
         crowd.add(line.member, columnOf(line), at_once);
+        if (line.life) this.live(line, at_once);
+        else if (this.swarm.round === line.round) this.swarm.best(line.member); // measured once more, so it is among the best
       }
-      if (line.kind === "round" && line.kept?.length) crowd.keep(line.kept, at_once);
+      if (line.kind === "first") this.firsts.take(line, story.livesBy(line), at_once, !this.given);
+      if (line.kind === "round" && line.kept?.length) { crowd.keep(line.kept, at_once); this.swarm.keep(line.kept); }
+      this.swarm.rest = Boolean(story.test || story.stopped);
     }
+    this.arrange(); this.firsts.next();
     if (story.rounds.length) this.films.offer(story.rounds);
-    this.plan(); this.words(); this.curve(); crowd.draw();
+    this.plan(); this.words(); this.curve(); crowd.draw(); this.swarm.draw();
+  }
+
+  // The first life of a new plan, on the map of the world in which all new plans of the round live.
+  live({ round, member, life }, at_once) {
+    const { swarm } = this;
+    if (swarm.round !== round) {
+      this.tallied = swarm.round === undefined ? null : this.tally(); swarm.begin(round); swarm.seed = life.seed;
+      if (!this.given) fetch(`/world/${life.seed}`).then((answer) => answer.json()).then((world) => { if (swarm.round === round) swarm.enter(world); }).catch(() => {});
+    }
+    swarm.add(member, life, at_once);
+  }
+
+  // How many lives of the round reached each milestone.
+  tally(lives = this.swarm.lives) { return NINE.map((_, i) => lives.filter((l) => l.had.includes(i)).length); }
+
+  // A bot that learns the whole game has a page of its own: every life on a map, and a shelf of first times.
+  arrange() {
+    const { story } = this, whole = this.swarm.round !== undefined && !this.given;
+    if (whole && !this.films.alone) {
+      this.films.alone = true; $("main").classList.add("whole"); $("map").hidden = $("shelf").hidden = false;
+      $("map").querySelector(".picture").append($("crowd")); $("first").hidden = true; this.films.views = this.films.views.slice(0, 1);
+    }
+    if (!whole || !story.members.length) return;
+    // In a round of fights the crowd stands before the worm, where the map was.
+    const fight = isFight(story.members[0]); $("swarm").hidden = $("tally").hidden = fight; $("crowd").hidden = !fight;
+  }
+
+  // Counts only lives that are over on the map, so that it tells nothing in advance.
+  count() {
+    const { swarm, story } = this;
+    if (!this.films.alone || $("swarm").hidden) return;
+    const done = swarm.lives.filter((l) => swarm.over(l)), now = this.tally(done), before = this.tallied, most = Math.max(20, swarm.lives.length);
+    const key = `${swarm.round} ${done.length} ${now} ${swarm.kept.size > 0} ${story.last?.round}`; if (this.counted === key) return; this.counted = key;
+    [...$("tally").children].forEach((li, i) => { li.classList.toggle("none", !now[i]); li.children[1].style.width = `${(now[i] / most) * 100}%`; li.children[1].style.setProperty("--before", before ? `${(before[i] / most) * 100}%` : "0"); li.children[2].textContent = now[i] || ""; });
+    const ends = Map.groupBy(done, (l) => ENDS[endOf(l)]?.[0] ?? endOf(l)), top = [...ends].sort((a, b) => b[1].length - a[1].length).slice(0, 4);
+    $("map-title").textContent = `Round ${swarm.round}: ${several(swarm.lives.length, "life").replace("lifes", "lives")} in world ${swarm.seed}`;
+    const words = top.map(([name, list]) => { const colour = ENDS[endOf(list[0])]?.[1] ?? "#ff7a5c"; return make("span", {}, make("i", { style: `background:${colour}` }), `${name} ${list.length}`); });
+    const closed = story.last?.round === swarm.round;
+    $("map-note").replaceChildren(swarm.kept.size ? (closed ? "The golden ones go on into the next round. " : "The golden ones now play in more worlds. ") : "Each light is a new plan. ", ...(words.length ? ["Ended by: ", ...words] : []));
+    $("swarm").ariaLabel = `${$("map-title").textContent}. Reached: ${NINE.map((name, i) => `${titleOf(name)[0]} ${now[i]}`).join(", ")}`;
   }
 
   get over() { return Boolean(this.story.test || this.story.stopped || this.given || this.gone); }
@@ -177,15 +227,23 @@ class Page {
     document.title = `${$("title").textContent}: Deeproot`;
     this.when();
     const learns = start.learns ?? `The bot's plan is written by hand. ${last?.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}`;
-    $("learns").textContent = `${[learns].flat().join(" ")}${last ? ` Both films show world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
-    $("climb").hidden = !members.length;
+    $("learns").textContent = `${[learns].flat().join(" ")}${last ? ` ${this.films.alone ? "The film shows" : "Both films show"} world ${last.film.seed}, chosen before any bot had played it.` : ""}`;
+    $("climb").hidden = !members.length || Boolean(this.films.alone);
     if (!members.length) return;
+    if (this.films.alone && isFight(members[0])) this.fighters();
     const [one] = members, fight = isFight(one), sum = (of) => members.reduce((n, m) => n + m[of], 0), closed = last?.round === one.round;
     const each = (list) => (fight ? `${average(list.map((m) => m.wins)).toFixed(1)} of ${one.games}` : `${average(list.map(reachedBy)).toFixed(1)} of 9 milestones`);
     const known = before?.length && before[0].stage === one.stage && (!fight || before[0].games === one.games) ? `, after ${each(before)} in the round before` : "";
     $("crowd-title").textContent = `Round ${one.round}: ${start.settings.crowd} versions of the bot ${fight ? `each fight the worm ${several(one.games, "time")}` : `each play ${several(Math.min(...members.map((m) => m.games)), "whole game")}${members.some((m) => m.games !== one.games) ? ", and the best play more" : ""}`}`;
     $("crowd-note").textContent = closed ? `In training they won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")}, on average ${each(members)}${known}. ${last.round >= start.rounds ? `The ${last.kept.length} with a golden leaf shaped the bot` : `The next round builds on the ${last.kept.length} with a golden leaf`}.` : `So far ${members.length} of them have played, and won ${sum("wins").toLocaleString("en")} of ${several(sum("games"), fight ? "fight" : "game")} in training.`;
     $("crowd").ariaLabel = `How many versions stand where: ${columnsOf(one).map((label, i) => [label, members.filter((m) => columnOf(m) === i).length]).filter(([, n]) => n).map(([label, n]) => `${label}: ${n}`).join(", ")}`;
+  }
+
+  // The panel beside the film, while the crowd trains only the fight.
+  fighters() {
+    const { members, last } = this.story, [one] = members, wins = members.reduce((n, m) => n + m.wins, 0);
+    $("map-title").textContent = `Round ${one.round}: only the fight, ${several(one.games, "time")} each`; this.counted = "";
+    $("map-note").textContent = `${members.length} ways to move won ${wins} of ${members.length * one.games} fights with the worm.${last?.round === one.round ? " The golden ones shape how the bot fights from now on." : ""}`;
   }
 
   // What the bot wants, in the order in which it wants it. A wish that changed its place glides there.
@@ -204,8 +262,8 @@ class Page {
     if (this.crowd.calm || !was.size) return;
     for (const [place, e] of [...box.children].entries()) {
       const from = was.get(e.dataset.key), x = e.offsetLeft - box.offsetLeft, y = e.offsetTop - box.offsetTop, colour = from?.place === place ? {} : { background: "#5a4d86" };
-      if (!from) e.animate([{ opacity: 0, scale: 0.6 }, {}], 500);
-      else if (from.x !== x || from.y !== y) e.animate([{ translate: `${from.x - x}px ${from.y - y}px`, ...colour }, { translate: "0 0", ...colour, offset: 0.7 }, {}], { duration: 1100, easing: "ease-in-out" });
+      if (!from) e.animate([{ opacity: 0, scale: 0.4, background: "#b98a2c" }, { opacity: 1, scale: 1.12, background: "#b98a2c", offset: 0.2 }, { scale: 1, background: "#b98a2c", offset: 0.75 }, {}], 5000);
+      else if (from.x !== x || from.y !== y) e.animate([{ translate: `${from.x - x}px ${from.y - y}px`, ...colour }, { translate: "0 0", ...colour, offset: 0.7 }, {}], { duration: 1800, easing: "ease-in-out" });
     }
   }
 
@@ -277,18 +335,21 @@ class Page {
   }
 
   run() {
-    let before = performance.now(), wait = 0, crowdAt = 0;
+    let before = performance.now(), wait = 0, crowdAt = 0, mapAt = 0;
     const tick = (now) => {
       requestAnimationFrame(tick);
       const past = now - before;
       if (this.crowd.busy && now - crowdAt > 48) { this.crowd.advance(Math.min(0.2, (now - (crowdAt || now)) / 1000)); this.crowd.draw(); crowdAt = now; }
       if (!this.crowd.busy) crowdAt = now;
+      // The map takes 20 pictures a second at most, and none when nothing moves on it.
+      const gone = (now - (mapAt || now)) / 1000;
+      if (!mapAt || gone > 0.048) { mapAt = now; if (this.swarm.busy && !$("swarm").hidden && this.films.alone) { const began = performance.now(); this.swarm.advance(Math.min(0.2, gone)); this.swarm.draw(); this.count(); this.cost = (this.cost ?? 0) + (performance.now() - began) * 0.1; } }
       if (past < wait) return;
       before = now;
-      const spent = this.films.tick(Math.min(2, past / 1000));
+      const scene = Boolean(this.firsts.scene), spent = scene ? this.firsts.tick(Math.min(2, past / 1000)) : this.films.tick(Math.min(2, past / 1000)); this.firsts.soft = this.films.soft;
       // At most 30 pictures a second, and never more than its share of the processor.
       this.cost = this.cost === undefined ? spent : this.cost * 0.9 + spent * 0.1;
-      wait = Math.max(32, this.cost / (this.over ? FREE : BUDGET)) - 4;
+      wait = Math.max(32, this.cost / (this.over ? FREE : scene ? SCENE : BUDGET)) - 4;
     };
     requestAnimationFrame(tick);
   }

@@ -181,3 +181,17 @@ def test_the_page_tells_what_the_bot_cannot_do_yet(done, rounds):
         subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
     )
     assert (told["can"], told["not"], told["rounds"]) == (["a", "b"], ["c", "d"], rounds)
+
+
+def test_the_film_of_a_first_time_and_the_world_of_the_map(folder, ask):
+    write(folder, START, a_round(0), {"kind": "first", "name": "iron", "film": {"file": "films/001.json"}})
+    status, film = ask("/film/iron")
+    assert status == 200 and json.loads(gzip.decompress(film))["schema"] == "deeproot-film/1"
+    assert ask("/film/bloom")[0] == 404
+    status, told = ask("/world/7")
+    world = json.loads(told)
+    wide, high, deep = world["size"]
+    assert status == 200 and len(world["blocks"]) == len(world["open"]) == wide * high
+    assert world["open"][:wide] == [0] * wide, "bedrock has no hole"
+    assert world["open"][-wide:] == [deep] * wide, "nothing reaches the top of the sky"
+    assert ask("/world/x")[0] == 400

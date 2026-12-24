@@ -366,6 +366,10 @@ class Trainer:
         }
         self.finish(line | self.look())
 
+    def spent(self) -> float:
+        """Seconds of training so far, without the pauses."""
+        return round(time.perf_counter() - self.started, 1)
+
     def finish(self, line: Line) -> None:
         self.t.seconds = time.perf_counter() - self.started
         self.t.add(line | {"seconds": round(self.t.seconds, 1)})
