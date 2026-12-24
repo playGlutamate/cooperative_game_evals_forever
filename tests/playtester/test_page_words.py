@@ -109,3 +109,13 @@ def test_an_action_that_waits_for_a_timer_gets_the_time_it_needs(open_page) -> N
     seen = game.act("glide")
     assert seen.text.startswith("Hops 2") and 1.5 <= seen.time <= 2
     assert game.act("late").events == ("Too late.",)
+
+
+def test_a_game_in_a_page_within_the_page_speaks_for_itself(open_page, tmp_path) -> None:
+    open_page().close()
+    (tmp_path / "game.html").write_bytes((tmp_path / "index.html").read_bytes())
+    frame = "<title>The portal</title><iframe src='game.html' width='320' height='200'></iframe>"
+    (tmp_path / "index.html").write_text(frame, encoding="utf-8")
+    with playtester.open_game(tmp_path) as game:
+        assert game.info.about.startswith("Hop three times.")
+        assert game.act("glide").text.startswith("Hops 2")

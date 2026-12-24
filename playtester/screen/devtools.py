@@ -17,13 +17,15 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 Json = dict[str, Any]
 
+# The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
+# 24.04 and later ask for. A Chromium that was only unpacked somewhere does not have it, and then ends at once.
 _NAMES = (
-    *("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"),
-    *("microsoft-edge", "microsoft-edge-stable", "msedge", "brave-browser"),
+    *("google-chrome", "google-chrome-stable", "chrome", "microsoft-edge", "microsoft-edge-stable", "msedge"),
+    *("chromium", "chromium-browser", "brave-browser"),
 )
 _MAC = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -41,15 +43,12 @@ class BrowserGone(Exception):
     """The browser has ended, or does not answer any more."""
 
 
-def find_browser() -> str | None:
-    """The browser to use: $PLAYTESTER_BROWSER, or the first one found on this machine."""
+def browsers() -> list[str]:
+    """Every browser that could be used, the best first. $PLAYTESTER_BROWSER is the only one if it is set."""
     chosen = os.environ.get("PLAYTESTER_BROWSER")
     if chosen:
-        return shutil.which(chosen)
-    for name in _NAMES:
-        path = shutil.which(name)
-        if path:
-            return path
+        path = shutil.which(chosen)
+        return [path] if path else []
     places = [Path(path) for path in _MAC] if sys.platform == "darwin" else []
     if sys.platform == "win32":
         roots = [os.environ.get(name) for name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
@@ -58,7 +57,13 @@ def find_browser() -> str | None:
     cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or Path.home() / ".cache/ms-playwright")
     if sys.platform.startswith("linux") and cache.is_dir():
         places += sorted(cache.glob("chromium-*/chrome-linux*/chrome"), reverse=True)
-    return next((str(path) for path in places if path.is_file()), None)
+    found = [path for path in map(shutil.which, _NAMES) if path]
+    return list(dict.fromkeys(found + [str(path) for path in places if path.is_file()]))
+
+
+def find_browser() -> str | None:
+    """The browser to use, or nothing."""
+    return next(iter(browsers()), None)
 
 
 class _Pipe:
@@ -119,6 +124,8 @@ class _WebSocket:
         note, end = profile / "DevToolsActivePort", time.monotonic() + 30
         while not (note.exists() and len(note.read_text().splitlines()) == 2):
             if self.process.poll() is not None or time.monotonic() > end:
+                self.process.kill()
+                self.process.wait()
                 raise BrowserGone("The browser did not open its debugging port.")
             time.sleep(0.05)
         port, path = note.read_text().splitlines()
@@ -215,12 +222,27 @@ class Browser:
             command.append("--no-sandbox")  # Chrome refuses to start as root with it
         if websocket is None:
             websocket = sys.platform == "win32"
-        with (self._profile / "log.txt").open("wb") as log:
-            if websocket:
-                self._line: _Pipe | _WebSocket = _WebSocket(command, log.fileno(), self._profile)
-            else:
-                self._line = _Pipe(command, log.fileno())
+        try:
+            with (self._profile / "log.txt").open("wb") as log:
+                if websocket:
+                    self._line: _Pipe | _WebSocket = _WebSocket(command, log.fileno(), self._profile)
+                else:
+                    self._line = _Pipe(command, log.fileno())
+        except (BrowserGone, OSError) as error:
+            self._fail(error)
         threading.Thread(target=self._listen, daemon=True).start()
+        try:
+            self.ask("Browser.getVersion")
+        except (BrowserGone, TimeoutError) as error:
+            self._line.process.kill()
+            self._line.process.wait()
+            self._fail(error)
+
+    def _fail(self, error: Exception) -> NoReturn:
+        """It did not start. Its own words say why."""
+        words = self.log()
+        shutil.rmtree(self._profile, ignore_errors=True)
+        raise BrowserGone(f"{error}\n{words}".strip()) from error
 
     def _listen(self) -> None:
         while True:
@@ -277,10 +299,13 @@ class Browser:
         return result
 
     def log(self) -> str:
+        """The reasons that the browser gave, if it did, and the end of what it printed."""
         try:
-            return (self._profile / "log.txt").read_text(errors="replace")[-2000:]
+            text = (self._profile / "log.txt").read_text(errors="replace")
         except OSError:
             return ""
+        reasons = [line[:500] for line in text.splitlines() if ":FATAL:" in line or "sandbox" in line.lower()]
+        return "\n".join([*reasons[:5], text[-1000:]])
 
     def close(self, *, politely: bool = True) -> None:
         process = self._line.process
