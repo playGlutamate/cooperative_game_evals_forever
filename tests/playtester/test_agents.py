@@ -21,6 +21,7 @@ from playtester.agents.run import Plan, play
 from playtester.agents.scripted import invent, lines_of, parse_moves
 from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, Limits, Session
 from playtester.commands.run import KINDS
+from playtester.errors import PlaytesterError
 from playtester.examples.lantern import Lantern
 from playtester.games import open_game
 from playtester.settings import read_settings
@@ -387,6 +388,26 @@ def test_what_dice_invent_fits_the_schema() -> None:
         assert (
             3 <= made["n"] <= 5 and made["s"] in "ab" and 1 <= len(made["keys"]) <= 2 and 0 <= made["x"] < 64
         )
+
+
+def test_dice_do_not_wait_for_long() -> None:
+    dice = random.Random(1)
+    place = {"type": "integer", "format": "screen-x"}
+    rules = {"seconds": {"type": "number", "maximum": 30}, "x": place, "y": {**place, "format": "screen-y"}}
+    made = [invent({"type": "object", "properties": rules}, dice, (64, 48)) for _ in range(200)]
+    waits = [m["seconds"] for m in made if "seconds" in m]
+    assert waits and 0.1 <= min(waits) and max(waits) <= 2
+    assert all({"x", "y"} <= set(m) for m in made)
+
+
+def test_a_missing_adapter_is_said_at_once(tmp_path: Path) -> None:
+    (tmp_path / "project.godot").write_text(
+        'config_version=5\n[application]\nconfig/name="G"\n', encoding="utf-8"
+    )
+    (tmp_path / "playtester.toml").write_text('[game]\nengine = "godot"\n', encoding="utf-8")
+    with pytest.raises(PlaytesterError, match="not in place") as error:
+        playtester.run(agent="random", game=tmp_path)
+    assert error.value.fix == "playtester init"
 
 
 def test_moves_can_be_written_by_hand() -> None:

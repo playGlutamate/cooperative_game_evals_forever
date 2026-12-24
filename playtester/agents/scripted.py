@@ -19,6 +19,7 @@ from playtester.agents.session import AGAIN, LOOK, Session
 
 KEYS = ("up", "down", "left", "right", "space", "enter", "escape", "w", "a", "s", "d", "e")
 RUDE_TEXTS = ("", " ", "0", "-1", "null", "<b>x</b>", "ä€🎮", "A" * 300)
+LONGEST_WAIT = 2.0  # seconds of game time in one action. More only makes the playtest slow
 CANDIDATES = 6  # how many ways to act are thrown before the least tried one is taken
 
 
@@ -46,7 +47,7 @@ def invent(
                     {**rule, "name": name} if isinstance(rule, dict) else rule, dice, size, rude=rude
                 )
                 for name, rule in (schema.get("properties") or {}).items()
-                if name in needed or dice.random() < 0.3
+                if name in needed or _is_place(rule) or dice.random() < 0.3
             }
         case "array":
             least = int(schema.get("minItems", 1))
@@ -73,13 +74,21 @@ def invent(
     return dice.choice(RUDE_TEXTS) if rude else dice.choice(["a", "hello", "1", "yes"])
 
 
+def _is_place(rule: Any) -> bool:
+    """Half a place on the screen is no place."""
+    return isinstance(rule, dict) and rule.get("format") in ("screen-x", "screen-y")
+
+
 def _range(schema: JsonObject, size: tuple[int, int] | None) -> tuple[float, float]:
     form = schema.get("format")
     if size and form in ("screen-x", "screen-y"):
         return 0, size[0 if form == "screen-x" else 1] - 1
     low, high = schema.get("minimum"), schema.get("maximum")
+    if schema.get("name") == "seconds":
+        least = min(max(float(low or 0), 0.1), float(high or LONGEST_WAIT))
+        return least, max(least, min(float(high or LONGEST_WAIT), LONGEST_WAIT))
     if low is None and high is None:
-        return (0.1, 1.0) if schema.get("name") == "seconds" else (0, 10)
+        return 0, 10
     if low is None:
         return float(high or 0) - 10, float(high or 0)
     return float(low), float(low) + 10 if high is None else float(high)
@@ -98,7 +107,9 @@ class RandomPlayer:
         dice = random.Random(self.seed)
         tried: Counter[tuple[str, str]] = Counter()
         while True:
-            tool, arguments = self._choose(session.possible, session, dice, tried)
+            # `do` is a list of the other controls, and its schema does not say what each of them needs.
+            actions = [t for t in session.possible if t.name != "do"] or session.possible
+            tool, arguments = self._choose(actions, session, dice, tried)
             session.call(tool, arguments)
             if session.over or session.closing:
                 session.end((session.closing or "finished").rstrip("."))
