@@ -51,6 +51,7 @@ jobs:
           uv tool install "playtester${extra:-}==PLAYTESTER_VERSION"
 
       # If your game must be built first, build it here.
+      # For a game with several players, add --mode co-op or --mode multi to both commands below.
 
       - name: Play with random buttons
         if: env.WITH_MODEL != 'true'
