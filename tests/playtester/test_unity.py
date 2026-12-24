@@ -239,7 +239,7 @@ def test_the_axes_of_the_project_are_used(start, tmp_path):
 def test_an_error_in_every_frame_is_told_once_and_stops_nothing(start, tmp_path):
     settings = tmp_path / "ProjectSettings"
     settings.mkdir()
-    # The scripts ask for `Horizontal`, which is missing here. That is an error in each frame, with a long trace.
+    # The scripts ask for `Horizontal`, which is missing here: an error in each frame, with a long trace.
     (settings / "InputManager.asset").write_text(
         "  m_Axes:\n  - m_Name: Jump\n    positiveButton: j\n    type: 0\n"
     )
