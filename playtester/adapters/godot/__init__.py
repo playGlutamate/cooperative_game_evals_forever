@@ -5,16 +5,18 @@ from __future__ import annotations
 import os
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from playtester.adapters.godot import engine
+from playtester.adapters.godot import engine, image
 
 if TYPE_CHECKING:
     from playtester.checks import Need
     from playtester.engines import Change
     from playtester.settings import Settings
 
+OWN_SCREEN = True
 AUTOLOAD = 'Playtester="*res://addons/playtester/playtester.gd"'
 
 
@@ -45,8 +47,28 @@ def with_autoload(text: str) -> str:
 def start(settings: Settings) -> tuple[list[str], dict[str, str]]:
     # -P: a folder of the game that is called `playtester` must not take the place of this package.
     command = [sys.executable, "-P", "-m", "playtester.adapters.godot", str(settings.folder)]
+    if settings.container.use != "none":
+        # The container has this package already, and its Godot is one of `mounts` or in the image.
+        return command + [word for path in settings.container.mounts for word in ("--godot", path)][-2:], {}
     package = str(Path(__file__).resolve().parents[3])
     return command, {"PYTHONPATH": os.pathsep.join(filter(None, [package, os.environ.get("PYTHONPATH")]))}
+
+
+def contain(settings: Settings) -> Settings:
+    """The person's own Godot, or where there is none, as on a build server, an image that has it."""
+    box, root = settings.container, settings.folder
+    # Godot writes into the project's folder .godot. It gets a copy, which is thrown away.
+    box = replace(box, writable=True)
+    if not box.image and not box.dockerfile:
+        try:
+            program = engine.find(root)
+        except engine.GodotError:
+            if engine.uses_csharp(root) or "GODOT" in os.environ:
+                raise
+            box = replace(box, dockerfile=str(image.write(settings.root, engine.wanted_version(root))))
+        else:
+            box = replace(box, mounts=(*box.mounts, program.path))
+    return replace(settings, container=box)
 
 
 def needs(root: Path) -> list[Need]:
