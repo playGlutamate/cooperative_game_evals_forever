@@ -105,6 +105,16 @@ def test_every_install_command_names_the_right_place() -> None:
     assert {name: lines for name, lines in found.items() if lines} == {}
 
 
+def test_every_install_command_can_be_typed_as_it_stands() -> None:
+    """A search and replace once left `...playtester"[claude] @ git+...` in a text that agents follow."""
+    whole = re.compile(r"playtester(\[[a-z,]+\])? @ git\+https://[\w./-]+#subdirectory=playtester")
+    for page in PACKAGE.rglob("*.md"):
+        for quoted in re.findall(r'(?:install|add --dev) ("[^`\n]*)', page.read_text(encoding="utf-8")):
+            if "playtester" in quoted:
+                found = re.match(r'"([^"]*)"(?!\S*\[)', quoted)
+                assert found and (whole.fullmatch(found[1]) or not ADDRESS), f"{page}: {quoted}"
+
+
 def test_a_bare_name_would_be_found() -> None:
     for text in (
         'uv tool install "playtester[claude]"',
