@@ -98,6 +98,11 @@ def start_game(place: Place) -> Need:
     return Need(need.name, need.ok, f"{need.detail} ({took:.1f} s)", need.fix, need.optional)
 
 
+def players_of(place: Place) -> tuple[str, ...]:
+    """Only a game with a server says it in its settings."""
+    return place.settings.game.players if place.settings is not None else ()
+
+
 def missing(needs: list[Need]) -> list[Need]:
     return [need for need in needs if not need.ok and not need.optional]
 
@@ -127,6 +132,7 @@ def doctor(args: argparse.Namespace) -> int:
     if started:
         groups.append(("Trying it", [start_game(place)]))
         gaps = missing(groups[-1][1])
+    several = players_of(place)
     if gaps:
         print(f"not ready: {gaps[0].name if len(gaps) == 1 else f'{len(gaps)} things are missing'}")
     else:
@@ -137,7 +143,10 @@ def doctor(args: argparse.Namespace) -> int:
     if gaps:
         print("\nMend what is MISSING, then run this again: playtester doctor")
         return 1
-    print("\nNext: playtester run --agent random    (random buttons: no account, no cost)")
+    flag = " --mode co-op" if several else ""
+    print(f"\nNext: playtester run --agent random{flag}    (random buttons: no account, no cost)")
+    if several:
+        print(f"It is a game for {', '.join(several)}. If they play against each other: --mode multi")
     return 0
 
 

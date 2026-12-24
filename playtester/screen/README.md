@@ -62,7 +62,7 @@ picture = "jpeg"       # or "png": sharper small text, larger files
 ```
 
 For a page, write `url = "index.html"` or `url = "http://localhost:8000"` and leave out `command`. If the page needs its own server, give
-both, with `way = "screen"`: the command starts the server. An HTML file is served with the headers that builds from Unity and Godot want.
+both: the command starts the server. An HTML file is served with the headers that builds from Unity and Godot want.
 
 ## Good to know
 

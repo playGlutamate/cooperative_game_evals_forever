@@ -97,7 +97,6 @@ not in the list needs a socket and JSON: [the protocol](PROTOCOL.md) is one page
 server = "node server.js"
 url = "http://127.0.0.1:8080/"
 players = ["red", "blue"]
-way = "screen"
 ```
 
 **A Python class for two**, with turns:
