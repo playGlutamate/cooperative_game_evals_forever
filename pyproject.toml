@@ -2,18 +2,18 @@
 # stranger's game needs. In a checkout, `uv sync` also gives what core/ and the games need for work on them.
 # playtester/install.py says from where people install it. tests/playtester/test_package.py checks what the wheel holds.
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.26", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "cooperative-game-evals-forever"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
-readme = "playtester/README.md"
 # People install playtester with the Python they have. core/ needs 3.12, which .python-version gives a checkout.
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+authors = [{ name = "PlayGlutamate" }]
 keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -46,6 +46,19 @@ Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
 
 [tool.hatch.version]
 path = "playtester/__init__.py"
+
+# The page on PyPI is playtester/README.md, with two differences: its links work outside the repository, and it
+# installs by the short name, which is right for everyone who reads it there.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "playtester/README.md" }]
+substitutions = [
+  { pattern = 'src="\.\./', replacement = 'src="https://raw.githubusercontent.com/playGlutamate/cooperative_game_evals_forever/main/' },
+  { pattern = '\]\(\.\./', replacement = '](https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/' },
+  { pattern = '\]\((?!https?:|#)', replacement = '](https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/playtester/' },
+  { pattern = ' @ git\+https://[^"]*', replacement = '' },
+  { pattern = ' It is not on PyPI yet, so this gives its address\.', replacement = '' },
+]
 
 [tool.hatch.build]
 exclude = ["*.local.*", "__pycache__"]

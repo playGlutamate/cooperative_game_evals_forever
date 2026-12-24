@@ -323,3 +323,4 @@ Only what the agent sees, and only to the model that you chose. `playtester` its
 ship, an adapter does nothing: it opens a connection only if the variable `PLAYTESTER_ADDRESS` is set.
 
 Apache-2.0. It is part of [Cooperative Game Evals Forever](https://github.com/playGlutamate/cooperative_game_evals_forever).
+For questions, reach out to PlayGlutamate.
