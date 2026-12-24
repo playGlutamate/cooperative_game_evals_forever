@@ -300,9 +300,16 @@ def test_more_files_can_be_shown(game, isolation, tmp_path) -> None:
     tool.write_text('#!/bin/sh\necho "the tool runs in $PWD with $1"\n')
     tool.chmod(0o755)
     command = [str(tool), str(game / "probe.py")]
-    with open_box(command, folder=game, isolation=isolation, image="base", mounts=[tool]) as box:
+    with open_box(command, folder=game, isolation=isolation, image="base") as box:
         assert box.wait(30) == 0
         assert "the tool runs in /game with /game/probe.py" in printed(box, "runs")
+    # The same through a variable, and with a folder that is not a program.
+    (tool.parent / "data.txt").write_text("some data")
+    command = ["sh", "-c", '"$TOOL" you; cat "$1/data.txt"', "sh", str(tool.parent)]
+    more = {"env": {"TOOL": str(tool)}, "mounts": [tool.parent]}
+    with open_box(command, folder=game, isolation=isolation, image="base", **more) as box:
+        assert box.wait(30) == 0
+        assert "with you" in printed(box, "some data")
 
 
 @in_containers
