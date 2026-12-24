@@ -53,6 +53,7 @@ class Request:
     name: str = "task"  # what Claude knows the tools' server as
     folder: str = "cge-agent-"  # the empty one that Claude is started in begins like this
     client: str = "cooperative-game-evals"  # what we call ourselves to an OpenAI-compatible server
+    thoughts: bool = False  # ask for a summary of what the model thinks. Only Claude's loop can
 
 
 class Partner:
@@ -68,6 +69,9 @@ class Partner:
 
     def said(self, text: str) -> None:
         """The model wrote this beside its calls."""
+
+    def thought(self, text: str) -> None:
+        """The model thought this before it went on, as far as its server tells."""
 
     def called(self, tool: str, arguments: JsonObject) -> None:
         """The model asked for this. `call` or `malformed` comes next."""

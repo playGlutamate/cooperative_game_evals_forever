@@ -57,6 +57,9 @@ class SessionPartner(Partner):
     def said(self, text: str) -> None:
         self.session.said(text)
 
+    def thought(self, text: str) -> None:
+        self.session.thought(text)
+
     def called(self, tool: str, arguments: JsonObject) -> None:
         self.tried = True
 
@@ -154,6 +157,7 @@ def play_with(loop: Loop, session: Session, model: str, effort: str, price: Pric
         model, SYSTEM, session.prompt, session.tools, effort, _image(picture) if picture else None,
         max_turns=session.limits.actions * 2 + 20, max_cost=session.limits.cost,
         name="game", folder="playtester-", client="playtester",
+        thoughts=session.taste,
     )  # fmt: skip
     asyncio.run(_until_over(loop(request, SessionPartner(session, price)), session))
     if session.over == SILENT:

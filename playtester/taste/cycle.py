@@ -69,15 +69,31 @@ def unfinished(root: Path, length: str, agent: str) -> Path | None:
     return last if same and not (last / IMPROVEMENTS_FILE).is_file() else None
 
 
+def _new(runs: Path, name: str) -> Path:
+    """Not made yet: `run` makes it, once the game has started and the cost is agreed."""
+    stem = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S") + f"-{name}"
+    folder = runs / stem
+    number = 2
+    while folder.exists():
+        folder = runs / f"{stem}-{number}"
+        number += 1
+    return folder
+
+
 def begin(settings: Settings, args: argparse.Namespace) -> Start:
     agent = args.agent or settings.agent.model or PLAYER
     if agent.startswith(NO_OPINION):
         raise PlaytesterError(f"{agent} has no opinion about a game.", f"Name a model: --agent {PLAYER}")
+    if len(settings.game.players) > 1:
+        raise PlaytesterError(
+            "`playtester fun` is for a game that one player can play.",
+            "For several, take its steps one by one: playtester run --taste --mode co-op (or multi), "
+            "playtester judge, playtester improve",
+        )
     length = LENGTHS[args.length]
     own = str(getattr(settings.goals, length.name)).strip()
     earlier = None if args.new else unfinished(settings.root, length.name, agent)
-    name = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S") + f"-fun-{length.name}"
-    folder = earlier or settings.root / RUNS / name
+    folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
     return Start(
         settings, length, agent, own or ANY_GOAL[length.name], bool(own), folder, earlier is not None
     )
