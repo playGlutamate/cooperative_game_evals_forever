@@ -30,10 +30,6 @@ TEMPLATES = Path(__file__).parent / "templates"
 WORKFLOW = Path(".github/workflows/playtest.yml")
 RESULTS = ".playtester/"
 MARKED = re.compile(r"<!-- playtester: start.*?<!-- playtester: end -->\n?", re.DOTALL)
-SCREEN_WAY = """\
-# How the agent plays: it sees pictures of the game, and has a keyboard and a mouse. The game needs no change.
-way = "screen"
-"""
 MOST_LINES = 40  # of one difference on the screen
 
 

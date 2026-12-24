@@ -154,7 +154,8 @@ def test_a_game_with_a_server_is_tried_with_its_server(
     (tmp_path / "moon.py").write_text(textwrap.dedent(program))
     package = Path(checks.__file__).parents[2].as_posix()
     (tmp_path / "playtester.toml").write_text(
-        f"[game]\nserver = ['{sys.executable}', 'moon.py', 'server']\ncommand = ['{sys.executable}', 'moon.py']\n"
+        f"[game]\nserver = ['{sys.executable}', 'moon.py', 'server']\n"
+        f"command = ['{sys.executable}', 'moon.py']\n"
         f"players = ['ann', 'bob']\nenv = {{ PYTHONPATH = '{package}' }}\n"
     )
     monkeypatch.chdir(tmp_path)
