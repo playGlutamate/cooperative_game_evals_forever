@@ -40,6 +40,8 @@ ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003
 "playtest_environments/**/derived_tasks/night_bot/**" = ["ANN"]
 "playtest_environments/**/derived_tasks/halfway_bot/**" = ["ANN"]
 "playtest_environments/**/derived_tasks/teach_a_worm/**" = ["ANN", "B905"]
+"playtest_environments/**/derived_tasks/help_a_stranger/**" = ["ANN", "B905", "RUF012"]
+"playtest_environments/**/derived_tasks/safe_till_dawn/**" = ["ANN"]
 
 [tool.mypy]
 strict = true

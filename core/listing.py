@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from core.errors import UsageError, suggest
 from core.models import VERSUS, harness_label, is_isolated
 from core.rollouts import Catalog, load_catalog
-from core.tasks import REPO, Task, benchmark_tasks, capabilities
+from core.tasks import REPO, Task, benchmark_tasks, benchmark_words, capabilities
 from interfaces import CLAUDE_HARNESS, RolloutRecord
 
 STARTER = "starter"
@@ -20,7 +21,8 @@ HEAD = (
 FOOT = """\
 Test a task     uv run python -m core.cli check <task>
 Run a model     uv run python -m core.cli run <task> --model <model>     (first: doctor run)
-Fewer lines     uv run python -m core.cli list starter, or the name of a game"""
+Where to start  uv run python -m core.cli list starter, and then: list ladder
+Fewer lines     uv run python -m core.cli list <name of a game>"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +30,8 @@ class Facts:
     """What helps to choose a task. Docker and a model are not in `needs`, since every task needs them."""
 
     limit_minutes: int
-    length: str  # the limit in words, and how long posted attempts took if there are any
+    credit: str  # what an attempt that does not pass can still earn, in the words of the task's page
+    length: str  # the limits in words, and how long posted attempts took if there are any
     players: int
     needs: tuple[str, ...]
     tried: str
@@ -47,11 +50,22 @@ def _span(low: float, high: float) -> str:
 
 def _length(task: Task, records: Sequence[RolloutRecord]) -> str:
     """The limit is always known. How long it really takes is known only from attempts."""
-    limit = f"at most {_span(task.agent_timeout_sec, task.agent_timeout_sec)}"
+    limit = f"at most {_span(task.agent_timeout_sec, task.agent_timeout_sec)} and {task.max_turns} turns"
     if not records:
         return limit
     took = [r.duration_sec for r in records]
     return f"{limit}, and posted attempts took {_span(min(took), max(took))}"
+
+
+def _credit(task: Task) -> str:
+    """From the row "Reward" of the task's page. Empty for a task whose page has none."""
+    page = task.path / "README.md"
+    row = (
+        re.search(r"^\| Reward \| (.+?) \|$", page.read_text(encoding="utf-8"), re.M)
+        if page.is_file()
+        else None
+    )
+    return re.sub(r"[*`]", "", row[1]) if row else ""
 
 
 def _who(record: RolloutRecord) -> str:
@@ -87,6 +101,7 @@ def facts(task: Task, catalog: Catalog, first: frozenset[str] | None = None) -> 
         tried = "no model has posted an attempt"
     return Facts(
         limit_minutes=round(task.agent_timeout_sec / 60),
+        credit=_credit(task),
         # Outside agents bring their own tools, so their times say little about a run made here.
         length=_length(task, [r for r in now if is_isolated(r.harness)]),
         players=task.players,
@@ -96,12 +111,17 @@ def facts(task: Task, catalog: Catalog, first: frozenset[str] | None = None) -> 
     )
 
 
+def _is_list(catalog: Catalog, name: str) -> bool:
+    """A game wins over a benchmark with the same name, since a benchmark may leave tasks out."""
+    games = {t.environment_dir.parent.name for t in catalog.tasks}
+    return name not in games and (REPO / "benchmarks" / f"{name}.toml").is_file()
+
+
 def _chosen(catalog: Catalog, name: str | None) -> list[Task]:
     if name is None:
         return list(catalog.tasks)
     benchmarks = sorted(p.stem for p in (REPO / "benchmarks").glob("*.toml"))
     games = {t.environment_dir.parent.name for t in catalog.tasks}
-    # A game wins over a benchmark with the same name, since a benchmark may leave tasks out.
     if name in games:
         return [t for t in catalog.tasks if t.environment_dir.parent.name == name]
     if name in benchmarks:
@@ -114,18 +134,30 @@ def _chosen(catalog: Catalog, name: str | None) -> list[Task]:
 def describe(catalog: Catalog, name: str | None = None) -> str:
     chosen = _chosen(catalog, name)
     shared = Counter(t.path.name for t in catalog.tasks)
-    lines, first_tasks = [HEAD], starters()
+    first_tasks = starters()
+
+    def entry(task: Task, number: str = "") -> list[str]:
+        known = facts(task, catalog, first_tasks)
+        label = task.path.name if shared[task.path.name] == 1 else task.id
+        first = "  [good first task]" if known.starter else ""
+        lines = ["", f"  {number}{label}{first}", f"    {task.title}"]
+        lines += [f"    {'; '.join([known.length, *known.needs])}", f"    {known.tried}"]
+        # In the list of everything it would hide what sets the tasks apart.
+        return lines if name is None or not known.credit else [*lines, f"    score: {known.credit}"]
+
+    lines = [HEAD]
+    if name is not None and _is_list(catalog, name):  # its order means something, so keep it
+        title, description = benchmark_words(name)
+        lines += ["", f"{title}: {description}"]
+        for number, task in enumerate(chosen, 1):
+            lines += entry(task, f"{number}. ")
+        return "\n".join([*lines, "", FOOT])
     for environment in catalog.environments:
         mine = [t for t in chosen if t.environment_dir == environment.path]
-        if not mine:
-            continue
-        lines += ["", f"{environment.title}: {environment.description}"]
-        for task in mine:
-            known = facts(task, catalog, first_tasks)
-            label = task.path.name if shared[task.path.name] == 1 else task.id
-            first = "  [good first task]" if known.starter else ""
-            lines += ["", f"  {label}{first}", f"    {task.title}"]
-            lines += [f"    {'; '.join([known.length, *known.needs])}", f"    {known.tried}"]
+        if mine:
+            lines += ["", f"{environment.title}: {environment.description}"]
+            for task in mine:
+                lines += entry(task)
     return "\n".join([*lines, "", FOOT])
 
 
