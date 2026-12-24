@@ -91,7 +91,8 @@ more in gold, while they play in other worlds. When a life reaches a milestone f
 
 ![The tree in full bloom, under the words: the first bloom](../../../../../docs/media/deeproot_live_bloom.jpg)
 
-*From one real training on seed 0. Its first win came in round 15, after 9 minutes.*
+*From one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
+15, after 7 minutes, in one of the worlds that the bot is checked on.*
 
 ## The folder
 

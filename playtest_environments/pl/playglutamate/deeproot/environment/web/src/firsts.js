@@ -38,7 +38,7 @@ class Firsts {
     if (this.loading) return;
     this.close(false); this.loading = true;
     try {
-      const line = this.known.get(name), film = await this.get(name), canvas = make("canvas", { role: "img", ariaLabel: FIRST[name] }), big = name === "bloom" && !this.calm, where = line.member === null ? ", in a world that it never trained on" : "", icon = make("canvas");
+      const line = this.known.get(name), film = await this.get(name), canvas = make("canvas", { role: "img", ariaLabel: FIRST[name] }), big = name === "bloom" && !this.calm, where = line.member === null ? ", in a world it does not train on" : "", icon = make("canvas");
       const words = name === "bloom" ? `After ${this.clock(line.seconds)} and ${line.lives.toLocaleString("en")} lives of training, a bot that began with dice has won the game${where}` : `Round ${line.round}, after ${this.clock(line.seconds)} and ${line.lives.toLocaleString("en")} lives${where}`;
       const shut = make("button", { type: "button", textContent: "Back" }), box = make("div", { className: `scene${big ? " big" : ""}` }, canvas, make("div", { className: "banner" }, icon, make("p", {}, make("strong", { textContent: FIRST[name] }), words)), shut);
       drawIcon(icon, SIGNS[name], this.tiles); shut.addEventListener("click", () => this.close());

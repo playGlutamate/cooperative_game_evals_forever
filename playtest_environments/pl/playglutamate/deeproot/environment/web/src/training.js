@@ -213,7 +213,7 @@ class Page {
     $("map-title").textContent = `Round ${swarm.round}: ${several(swarm.lives.length, "life").replace("lifes", "lives")} in world ${swarm.seed}`;
     const words = top.map(([name, list]) => { const colour = ENDS[endOf(list[0])]?.[1] ?? "#ff7a5c"; return make("span", {}, make("i", { style: `background:${colour}` }), `${name} ${list.length}`); });
     const closed = story.last?.round === swarm.round;
-    $("map-note").replaceChildren(swarm.kept.size ? (closed ? "The golden ones go on into the next round. " : "The golden ones now play in more worlds. ") : "Each light is a new plan. ", ...(words.length ? ["Ended by: ", ...words] : []));
+    $("map-note").replaceChildren(swarm.kept.size ? (story.test && closed ? "The golden ones were the best. " : closed ? "The golden ones go on into the next round. " : "The golden ones now play in more worlds. ") : "Each light is a new plan. ", ...(words.length ? ["Ended by: ", ...words] : []));
     $("swarm").ariaLabel = `${$("map-title").textContent}. Reached: ${NINE.map((name, i) => `${titleOf(name)[0]} ${now[i]}`).join(", ")}`;
   }
 
