@@ -145,9 +145,9 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #help dt { font-weight: 600; } #help dd { margin: 0; }
 #end { top: 38%; left: 50%; translate: -50% -50%; width: min(400px, calc(100vw - 28px)); text-align: center; z-index: 3; }
 #end h2 { font-size: 28px; } #end div { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-#pad { display: none; right: 14px; bottom: 210px; grid-template: ". w ." 52px "a s d" 52px / 52px 52px 52px; gap: 4px; }
-#pad .w { grid-area: w; } #pad .a { grid-area: a; } #pad .s { grid-area: s; } #pad .d { grid-area: d; }
-#pad button { padding: 0; font-size: 18px; touch-action: none; user-select: none; }
+#pad { display: none; right: 14px; bottom: 210px; grid-template: "x w b" 52px "a s d" 52px / 52px 52px 52px; gap: 4px; }
+#pad .w { grid-area: w; } #pad .a { grid-area: a; } #pad .s { grid-area: s; } #pad .d { grid-area: d; } #pad .x { grid-area: x; } #pad .b { grid-area: b; }
+#pad .x, #pad .b { font-size: 14px; } #pad button { padding: 0; touch-action: none; user-select: none; }
 .touch { display: none; }
 @media (pointer: coarse) { #pad { display: grid; } #craft:not([hidden]) ~ #pad { display: none; } .touch { display: block; } }
 @media (max-height: 480px) { #pad { bottom: 62px; grid-template-rows: 44px 44px; } #help { max-height: calc(100dvh - 12px); padding: 8px 14px; } #help h2 { margin-bottom: 4px; font-size: 15px; } #help dl { margin-bottom: 6px; gap: 2px 14px; font-size: 13px; } }
@@ -159,7 +159,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   button { padding: 5px 10px; min-height: 40px; }
   #card { bottom: 31%; } #worm { top: 74px; width: 62vw; } #grab { top: 122px; font-size: 13px; }
   #choice .runs { grid-template-columns: 1fr; gap: 8px; } #choice h1 { font-size: 24px; } #choice th, #choice td { padding: 4px 10px; } #choice td:last-child { width: 26%; }
-  #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { right: 14px; left: 14px; width: auto; max-height: 45dvh; }
+  #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { top: 148px; right: 14px; left: 14px; width: auto; max-height: 40dvh; }
   body.live #controls { flex-wrap: wrap; } body.live #tools button { padding: 5px 9px; }
   #say { bottom: 230px; width: max-content; max-width: 86vw; }
 }
@@ -184,6 +184,9 @@ body.live .said { max-width: 230px; white-space: normal; text-align: center; } b
 @media (max-height: 480px) {
   #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
 }
+/* What the game says stands clear of the arrows. */
+@media (pointer: coarse) and (max-width: 640px) and (min-height: 481px) { #say { bottom: 330px; } }
+.company #tools .wait { display: none; } #tools button[aria-pressed="false"] { border-color: #fff5; color: inherit; } #tools button[aria-pressed="true"] { background: #fff7ec; color: #221a35; }
 /* While you look for a recipe on a small screen, nothing of the bot may lie over it. */
 @media (max-width: 900px), (max-height: 480px) { #craft:not([hidden]) ~ #company { display: none; } }
 /* On a phone on its side the buttons stand beside the clock, clear of your hearts and the arrows. */

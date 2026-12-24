@@ -14,7 +14,6 @@ import importlib
 import itertools
 import json
 import random
-import re
 import subprocess
 import sys
 import tempfile
@@ -505,28 +504,37 @@ def safe_till_dawn(folder: Path) -> Image.Image:
     return both
 
 
-def teach_a_worm(folder: Path) -> Image.Image:
-    """The reference solution on its way to a bite, in the first open life in which no joint is limp."""
-    task = ROOT / "derived_tasks" / "teach_a_worm"
-    world = module(task / "task" / "shared", "crawl")
-    numbers = json.loads((task / "task" / "solution" / "numbers.json").read_text(encoding="utf-8"))
+def worm_life() -> tuple[Json, int]:
+    """The first open life in which the reference solution gets a bite with every joint well, and when."""
+    task = ROOT / "derived_tasks" / "teach_a_worm" / "task"
+    world = module(task / "shared", "crawl")
+    numbers = json.loads((task / "solution" / "numbers.json").read_text(encoding="utf-8"))
     for seed in itertools.count(1):
         track: list[Any] = []
         world.crawl(numbers, seed, track)
         if track[0][7] == world.JOINTS and track[-1][6]:
             break
     steps = [{"body": world.shape(*step[:4]), "food": step[4:6], "eaten": step[6]} for step in track]
-    at = next(n for n, step in enumerate(steps) if step["eaten"]) - 25
-    [draw] = re.findall(r"^function drawLife.*?^}", (task / "watch/page.js").read_text("utf-8"), re.S | re.M)
-    script = f"""const WIDE = 960, HIGH = 540, SCALE = 34; {draw}
-      const canvas = document.querySelector("canvas");
-      drawLife(canvas.getContext("2d"), {json.dumps({"limp": world.JOINTS, "steps": steps})}, {at});"""
-    page = (
-        f"<style>body {{ margin: 0 }}</style><canvas width=960 height=540></canvas><script>{script}</script>"
+    return {"limp": world.JOINTS, "steps": steps}, next(n for n, step in enumerate(steps) if step["eaten"])
+
+
+def burrow(life: Json) -> str:
+    """A page with the worm in its soil, as `worm.js` draws it. `burrow.draw(at, dt, time)` shows a step."""
+    draw = (ROOT / "derived_tasks" / "teach_a_worm" / "watch" / "worm.js").read_text(encoding="utf-8")
+    return (
+        "<style>body { margin: 0 }</style><canvas data-plain width=960 height=600></canvas>"
+        f"<script>{draw}\nconst canvas = document.querySelector('canvas');"
+        "const burrow = new Worm.Burrow(canvas, { scale: 58, fixed: true });"
+        f"burrow.show({json.dumps(life)});</script>"
     )
-    whole = Image.open(shoot(page, folder / "worm.png", size=(960, 540))).convert("RGB")
-    left, top = whole.width // 2 - 560, whole.height // 2 - 350
-    return whole.crop((left, top, left + 1120, top + 700))
+
+
+def teach_a_worm(folder: Path) -> Image.Image:
+    """The reference solution on its way to a bite."""
+    life, bite = worm_life()
+    return Image.open(
+        shoot(burrow(life), folder / "worm.png", "", f"burrow.draw({bite - 25}, 0, 1)", (960, 600))
+    )
 
 
 def two_walkers(folder: Path) -> Image.Image:
