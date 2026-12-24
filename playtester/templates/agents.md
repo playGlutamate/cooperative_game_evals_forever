@@ -5,7 +5,7 @@
 holds `playtester.toml`.
 
 1. `playtester doctor`. Success: a line that starts with `ready`. If not, do what the output says and run it again.
-   If the command is not found, run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"` first.
+   If the command is not found, run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"` first.
 2. `playtester run --agent random`. It presses random buttons: no account, no cost. Success: the last line names a report.
 3. `playtester run --estimate` says what a playtest by a model costs at most, and starts nothing. **A model uses the person's plan or
    credits. Tell them the number and ask them first.** Only after their yes: `playtester run --yes`. It can be silent for minutes, so

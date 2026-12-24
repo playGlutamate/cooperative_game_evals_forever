@@ -1,4 +1,4 @@
-"""What the wheel holds, and that its own pyproject.toml and the repository's agree."""
+"""What the wheel holds, and what the package says about itself."""
 
 import re
 import subprocess
@@ -18,14 +18,14 @@ FOREIGN = re.compile(r"^\s*(?:from|import)\s+(core|interfaces|playtest_environme
 MOST_BYTES = 2_000_000
 
 
-def _project(folder: Path) -> dict:
-    return tomllib.loads((folder / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+def _project() -> dict:
+    return tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 
 
 @pytest.fixture(scope="module")
 def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("dist")
-    done = subprocess.run(["uv", "build", str(PACKAGE), "-o", str(out)], capture_output=True, text=True)
+    done = subprocess.run(["uv", "build", str(REPO), "-o", str(out)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return next(out.glob("*.whl"))
 
@@ -33,7 +33,7 @@ def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_the_wheel_holds_every_file_of_the_package_and_nothing_else(wheel: Path) -> None:
     listed = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "playtester"]
     tracked = subprocess.run(listed, cwd=REPO, capture_output=True, check=True, text=True).stdout.split("\0")
-    expected = {name for name in tracked if name and (REPO / name).is_file()} - {"playtester/pyproject.toml"}
+    expected = {name for name in tracked if name and (REPO / name).is_file()}
     names = {name for name in zipfile.ZipFile(wheel).namelist() if ".dist-info/" not in name}
     assert names == expected
 
@@ -47,14 +47,18 @@ def test_the_package_never_needs_the_rest_of_the_repository() -> None:
     assert guilty == []
 
 
-def test_the_repository_installs_what_the_extras_need() -> None:
-    """A new extra must also go into the root pyproject.toml, or its code is not tested here."""
-    extras = _project(PACKAGE)["optional-dependencies"]
-    needed = {need for name, needs in extras.items() if name != "all" for need in needs}
-    assert set(_project(REPO)["optional-dependencies"]["playtester"]) == needed
+def test_the_extra_all_brings_every_other_one() -> None:
+    extras = _project()["optional-dependencies"]
     others = ",".join(name for name in extras if name != "all")
     assert extras["all"] == [f"{NAME}[{others}]"]
-    assert _project(PACKAGE)["name"] == NAME
+    assert _project()["name"] == NAME
+
+
+def test_there_is_one_package() -> None:
+    """A second pyproject.toml would say the same things twice, and one day something else."""
+    listed = subprocess.run(["git", "ls-files", "*pyproject.toml"], cwd=REPO, capture_output=True, text=True)
+    ours = [name for name in listed.stdout.split() if name.startswith(("playtester/", "core/", "pyproject"))]
+    assert ours == ["pyproject.toml"]
 
 
 def test_type_checkers_know_every_name_that_the_package_offers() -> None:
