@@ -59,6 +59,11 @@ def _same(one: bytes, other: bytes) -> bool:
     return one.replace(b"\r\n", b"\n") == other.replace(b"\r\n", b"\n")
 
 
+def _above_goals(settings: bytes) -> bytes:
+    """The person is meant to fill in what stands under [goals], so that part may differ."""
+    return settings.partition(b"[goals]")[0].rstrip()
+
+
 def _text_step(path: Path, text: str, why: str) -> Step | None:
     """Keeps the line ends and the byte order mark that the file has."""
     old = path.read_bytes() if path.exists() else None
@@ -214,7 +219,7 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
     file = root / SETTINGS
     if not file.exists():
         steps.insert(0, Step(file, (settings.rstrip("\n") + "\n" + GOALS).encode(), None, "the settings"))
-    elif args.screen and not _same(file.read_bytes(), settings.encode()):
+    elif args.screen and not _same(_above_goals(file.read_bytes()), settings.encode().rstrip()):
         raise PlaytesterError(
             f"{file} is there already, and stays as it is.",
             f"Write this in it, or move it away and run this again:\n{settings}",

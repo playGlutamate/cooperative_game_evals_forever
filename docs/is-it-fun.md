@@ -63,6 +63,17 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
+A player goes on after a loss, and stops when it has seen enough. So 5 and 30 minutes are the most, and a small goal makes a short
+playtest.
+
+## What it took us
+
+Comet Garden, a small three.js game that had never seen `playtester`, in a fresh Claude Code session with Claude Haiku 5.5 and only the
+prompt above: **3 minutes 52 seconds** from the prompt to five suggested changes. The player (Haiku 5.5) reached its goal after 75 seconds
+and 14 actions. The judge and the feedback agent (Claude Opus 5.6) took 69 seconds. In the same session, the agent then built two of the
+changes and had the game played again: the second player also fell, but no longer called it a riddle. The new red rim was one, since
+nothing explained it. With one player before and one after, both can be chance.
+
 ## What it is not
 
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one

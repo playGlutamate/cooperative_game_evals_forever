@@ -237,6 +237,20 @@ def test_the_screen_way_needs_no_engine(game: Path, target: str, expected: dict)
     assert written == {"name": game.name, **way, **expected}
 
 
+def test_the_screen_way_can_be_set_up_again_with_goals_filled_in(game: Path) -> None:
+    (game / "index.html").write_text("<title>Moon</title>", encoding="utf-8")
+    words = ["init", "--yes", "--screen", "index.html"]
+    assert cli.run(words) == 0
+    assert cli.run(words) == 0
+    file = game / "playtester.toml"
+    filled = file.read_text(encoding="utf-8").replace('short = ""', 'short = "Land on the moon."')
+    file.write_text(filled, encoding="utf-8")
+    assert cli.run(words) == 0
+    assert file.read_text(encoding="utf-8") == filled
+    file.write_text(filled.replace("index.html", "other.html"), encoding="utf-8")
+    assert cli.run(words) == 2
+
+
 def test_a_screen_program_must_exist(game: Path, capsys: pytest.CaptureFixture) -> None:
     assert cli.run(["init", "--yes", "--screen", "./nothing"]) == 2
     assert "no program" in capsys.readouterr().err

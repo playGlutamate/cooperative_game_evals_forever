@@ -29,6 +29,12 @@ ANY_GOAL = {
     "long": "Find out by yourself what this game wants from you, and get as far as you can.",
 }
 
+# Said behind every goal. Without it, players went home after their first loss, or with most of the time left.
+GO_ON = (
+    " If you lose, try again: there is time for several tries. When you have reached it, go on for as long "
+    "as something in the game makes you curious."
+)
+
 # `playtester init` puts this at the end of a new playtester.toml.
 GOALS = """
 [goals]
