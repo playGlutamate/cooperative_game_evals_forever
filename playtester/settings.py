@@ -94,6 +94,11 @@ class AgentSettings:
     price: tuple[float, ...] = ()
     """Dollars for a million tokens in and out, for a model whose price we do not know."""
     effort: str = ""
+    allowed: tuple[str, ...] = ()
+    """The only models that may play, by the names that `model` takes. Empty: everybody.
+
+    Players without a model, such as random, always may.
+    """
     ask: str = ""
     """What the maker wants to know. The report answers it first."""
     feelings: tuple[str, ...] = ("enjoyment", "confusion")
@@ -113,6 +118,16 @@ class AgentSettings:
     For games that promise it.
     """
     parallel: int = 4
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeSettings:
+    """`[judge]`: who reads a playtest, to judge it and to suggest improvements."""
+
+    model: str = ""
+    """claude-... or openai:<name>. Empty: our own choice."""
+    allowed: tuple[str, ...] = ()
+    """The only models that may do it. Empty: everybody."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +166,7 @@ class Settings:
     game: GameSettings = field(default_factory=GameSettings)
     screen: ScreenSettings = field(default_factory=ScreenSettings)
     agent: AgentSettings = field(default_factory=AgentSettings)
+    judge: JudgeSettings = field(default_factory=JudgeSettings)
     container: ContainerSettings = field(default_factory=ContainerSettings)
     goals: GoalSettings = field(default_factory=GoalSettings)
 
@@ -164,6 +180,7 @@ SECTIONS: Mapping[str, type] = {
     "game": GameSettings,
     "screen": ScreenSettings,
     "agent": AgentSettings,
+    "judge": JudgeSettings,
     "container": ContainerSettings,
     "goals": GoalSettings,
 }
@@ -215,6 +232,7 @@ def read_settings(text: str, path: Path) -> Settings:
         game=reader.section("game", GameSettings, document),
         screen=reader.section("screen", ScreenSettings, document),
         agent=reader.section("agent", AgentSettings, document),
+        judge=reader.section("judge", JudgeSettings, document),
         container=reader.section("container", ContainerSettings, document),
         goals=reader.section("goals", GoalSettings, document),
     )

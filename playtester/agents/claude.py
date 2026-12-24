@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -153,6 +153,7 @@ class ClaudePlayer:
     model: str
     effort: str = ""
     kind: str = "model"
+    allowed: Sequence[str] = ()  # the models whose answers count. Empty: all
 
     @property
     def name(self) -> str:
@@ -163,4 +164,4 @@ class ClaudePlayer:
         return claude_price(self.model)
 
     def play(self, session: Session) -> None:
-        play_with(converse, session, self.model, self.effort, self.price)
+        play_with(converse, session, self.model, self.effort, self.price, self.allowed)

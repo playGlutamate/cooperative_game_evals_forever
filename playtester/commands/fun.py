@@ -33,7 +33,7 @@ def add_command(commands: Commands) -> None:
     add("--agent", "--model", metavar="WHO", help="the model that plays, as in `playtester run` "
         "(the one in playtester.toml, or claude-haiku-5-5)")  # fmt: skip
     add("--judge", metavar="WHO", help="the model that judges and suggests, such as openai:<name> "
-        "(claude-opus-5-6)")  # fmt: skip
+        "(the one under [judge] in playtester.toml, or claude-opus-5-6)")  # fmt: skip
     add(
         "--price",
         metavar="IN/OUT",

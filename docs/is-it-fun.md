@@ -63,6 +63,8 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
+To choose who plays and who judges for good, or to let only some models do it: [only some models](../playtester/agents/README.md#only-some-models).
+
 **5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
 done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it
 always ended early all the same, see below. So `long` means a larger goal and more room, not half an hour of play.

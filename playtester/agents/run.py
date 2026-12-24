@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from playtester.agents import personas
+from playtester.agents.answering import refuse_others
 from playtester.agents.confirm import MOST_FAILURES, Confirmer, Replays
 from playtester.agents.interface import JsonObject, Player, PlayerError, UsageError
 from playtester.agents.personas import Persona
@@ -72,6 +73,7 @@ class Plan:
     max_cost: float = 1.0
     price: Price | None = None
     effort: str = ""
+    allowed: Sequence[str] = ()  # the only models that may play. Empty: everybody
     ask: str = ""
     seed: int | None = None
     show_state: bool = False
@@ -105,6 +107,8 @@ class Plan:
                 raise UsageError(
                     f"{name!r} cannot be a feeling", "use one word in small letters, such as tension"
                 )
+        for agent, _ in self.lineup():
+            refuse_others(agent, self.allowed, "agent")
         # The first two are always there, so that any two reports can be compared.
         self.feelings = tuple(dict.fromkeys((*FEELINGS, *self.feelings)))
 
@@ -120,7 +124,10 @@ class Plan:
         return list(zip(agents * (count // len(agents)), players * (count // len(players)), strict=True))
 
 
-def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None, root: Path) -> Player:
+def seat(
+    typed: str, *, seed: int, rude: bool, effort: str, price: Price | None, root: Path,
+    allowed: Sequence[str] = (),
+) -> Player:  # fmt: skip
     """The player behind a name such as `random` or `claude-haiku-5-5`."""
     prefix, colon, rest = typed.partition(":")
     if not typed:
@@ -136,7 +143,7 @@ def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None,
     if colon and rest and prefix == "openai":
         from playtester.agents.openai import OpenAIPlayer
 
-        player = OpenAIPlayer(rest, effort, price)
+        player = OpenAIPlayer(rest, effort, price, allowed=allowed)
         if player.price is None:
             raise UsageError(
                 f"we do not know what {rest} costs, so no limit on money could be kept",
@@ -148,7 +155,7 @@ def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None,
     if (prefix == "claude" and colon and rest) or CLAUDE_FAMILY.match(typed):
         from playtester.agents.claude import ClaudePlayer
 
-        return ClaudePlayer(name, effort)
+        return ClaudePlayer(name, effort, allowed=allowed)
     raise UsageError(
         f"there is no player {typed!r}. You can choose:\n  {WAYS}", f"perhaps: --agent openai:{typed}"
     )
@@ -210,7 +217,15 @@ def _people(plan: Plan, seed: int) -> tuple[list[Persona], list[Player]]:
         people.append(persona)
         rude = persona.name == "breaker"
         players.append(
-            seat(agent, seed=seed + number, rude=rude, effort=plan.effort, price=plan.price, root=plan.root)
+            seat(
+                agent,
+                seed=seed + number,
+                rude=rude,
+                effort=plan.effort,
+                price=plan.price,
+                root=plan.root,
+                allowed=plan.allowed,
+            )
         )
     return people, players
 
@@ -629,6 +644,7 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "max_cost": agent_settings.max_cost,
         "price": price,
         "effort": agent_settings.effort,
+        "allowed": agent_settings.allowed,
         "ask": agent_settings.ask,
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,

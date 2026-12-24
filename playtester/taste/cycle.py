@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from playtester.agents.answering import refuse_others
 from playtester.agents.prices import Estimate, money, parse_price
 from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
@@ -100,6 +101,9 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
     agent = args.agent or settings.agent.model or PLAYER
     if agent.startswith(NO_OPINION):
         raise PlaytesterError(f"{agent} has no opinion about a game.", f"Name a model: --agent {PLAYER}")
+    judge = args.judge or settings.judge.model or JUDGE
+    refuse_others(agent, settings.agent.allowed, "agent")
+    refuse_others(judge, settings.judge.allowed, "judge")
     if args.max_cost is not None and not args.max_cost > 0:
         raise PlaytesterError("--max-cost must be more than 0.")
     if len(settings.game.players) > 1:
@@ -113,7 +117,7 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
     earlier = None if args.new else unfinished(settings.root, length.name, agent)
     folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
     return Start(
-        settings, length, agent, args.judge or JUDGE, own or ANY_GOAL[length.name], bool(own), folder,
+        settings, length, agent, judge, own or ANY_GOAL[length.name], bool(own), folder,
         earlier is not None, args.max_cost, args.price or "",
     )  # fmt: skip
 

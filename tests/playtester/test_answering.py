@@ -6,10 +6,12 @@ from pathlib import Path
 import pytest
 
 from playtester.agents.answering import is_another
-from playtester.agents.interface import PlayerError
-from playtester.agents.run import Plan, play
+from playtester.agents.interface import PlayerError, UsageError
+from playtester.agents.run import Plan, play, run
+from playtester.cli import run as command_line
 from playtester.examples.lantern import Lantern
 from playtester.games import open_game
+from playtester.scheduler import Playtest, schedule
 from playtester.taste.judge import judge, load_taste
 from tests.playtester.fake_model import FakeModel, call, one_after_the_other, says
 from tests.playtester.test_agents import LAST
@@ -95,3 +97,68 @@ def test_a_judgement_from_before_can_still_be_read(tmp_path: Path, server) -> No
     (run / "taste.json").write_text(json.dumps(data))
     taste = load_taste(run)
     assert taste is not None and taste.answered_by == ()
+
+
+# Only some models
+
+ONLY = """[game]
+python = "playtester.examples.lantern:Lantern"
+[agent]
+allowed = ["openai:small-one", "claude-sonnet-5-6"]
+[judge]
+allowed = ["claude-sonnet-5-6"]
+"""
+
+
+@pytest.fixture
+def strict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / "playtester.toml").write_text(ONLY, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def test_other_models_are_refused_before_anything_happens(strict: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    judged = record(strict / ".playtester" / "runs" / "one")
+    for words in (
+        ("run", "--agent", "claude-haiku-5-5", "--yes"),
+        ("run", "--agent", "random", "--agent", "opus", "--mode", "multi", "--yes"),
+        ("judge", "one", "--yes"),  # our own default is not on the list
+        ("judge", "one", "--model", "claude-opus-5-6", "--estimate"),
+        ("improve", "one", "--yes"),
+        ("fun", "--yes"),
+        ("fun", "--agent", "claude-sonnet-5-6", "--yes"),  # its judge
+    ):
+        assert command_line(words) == 2, words
+        assert "is not allowed here" in capsys.readouterr().err, words
+    with pytest.raises(UsageError, match="claude-opus-5-6 is not allowed"):
+        judge(judged)
+    (failed,) = schedule([Playtest(strict, agents="claude-haiku-5-5")])
+    assert "is not allowed here" in failed.error
+    assert [one.name for one in judged.parent.iterdir()] == ["one"]
+    assert command_line(["run", "--agent", "random", "--max-actions", "2"]) == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "problem"),
+    [
+        ("small-one", None),
+        ("small-one-2026-12-01", None),
+        ("", "the server did not say whether it was small-one that answered"),
+    ],
+)
+def test_the_list_also_holds_for_who_answers(strict: Path, server, name, problem) -> None:  # type: ignore[no-untyped-def]
+    with server(one_after_the_other(*PLAYS), name):
+        assert run("openai:small-one").data["players"][0]["problem"] == problem
+    with server(one_after_the_other(*PLAYS), "another"), pytest.raises(PlayerError, match="another answered"):
+        run("openai:small-one")
+
+
+def test_the_game_names_its_judge(strict: Path, server) -> None:  # type: ignore[no-untyped-def]
+    toml = ONLY.replace("[judge]\nallowed", '[judge]\nmodel = "openai:mine"\nallowed')
+    toml = toml.replace('["claude-sonnet-5-6"]\n', '["openai:mine"]\n')
+    (strict / "playtester.toml").write_text(toml, encoding="utf-8")
+    one = record(strict / ".playtester" / "runs" / "one")
+    with server(brain(), "mine"):
+        assert judge(one).judge_model == "openai:mine"
+    with server(brain(), ""), pytest.raises(PlayerError, match="did not say"):
+        judge(one)

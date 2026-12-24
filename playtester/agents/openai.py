@@ -15,7 +15,7 @@ import re
 import threading
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from email.message import Message
 from functools import partial
@@ -361,6 +361,7 @@ class OpenAIPlayer:
     effort: str = ""
     price: Price | None = None
     kind: str = "model"
+    allowed: Sequence[str] = ()  # the models whose answers count. Empty: all
 
     def __post_init__(self) -> None:
         self.price = self.price or (FREE if Server.from_environment().local else None)
@@ -370,4 +371,4 @@ class OpenAIPlayer:
         return f"openai:{self.model}"
 
     def play(self, session: Session) -> None:
-        play_with(converse, session, self.model, self.effort, self.price or FREE)
+        play_with(converse, session, self.model, self.effort, self.price or FREE, self.allowed)
