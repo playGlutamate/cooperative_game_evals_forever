@@ -21,8 +21,8 @@ def add_command(commands: Commands) -> None:
     parser = commands.add_parser(
         "fun", help="play, judge and suggest improvements, all in one",
         description="Finds out what is fun in your game and what to improve. Sets it up if needed, starts "
-        "it, has an agent play and think aloud, has a second agent read all its thoughts, and a third suggest "
-        "changes to the game's code. It says once what all of this may cost, and asks.",
+        "it, has an agent play and think aloud, has a second agent read all its thoughts, and a third "
+        "suggest changes to the game's code. It says once what all of this may cost, and asks.",
         epilog="If a step fails, the same command goes on from there, and pays for nothing twice. "
         "What a model says about itself is not a measure of fun.",
     )  # fmt: skip
