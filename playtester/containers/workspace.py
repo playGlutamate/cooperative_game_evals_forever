@@ -62,7 +62,7 @@ class Workspace(ABC):
     isolated: bool
     notice: str
     folder: str
-    """Where the copy is, as the agent's commands see it. A path that you give may start here or be relative."""
+    """Where the copy is, as the agent's commands see it. A path that you give starts here or is relative."""
 
     def __enter__(self) -> Workspace:
         return self

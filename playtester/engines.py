@@ -21,6 +21,7 @@ They use the standard library only:
 
     def changes(root: Path) -> list[Change]                         # files of the game as they should be
     def find(folder: Path) -> Path | None                           # the game in just this folder
+    def name(root: Path) -> str | None                              # what the project calls itself
     def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
@@ -91,10 +92,16 @@ class Engine:
             text = (self.folder / "playtester.toml").read_text(encoding="utf-8")
         else:
             text = write(root)
-        return fill(text, root, toml=True)
+        return fill(text, root, self.game_name(root), toml=True)
 
     def steps(self, root: Path) -> tuple[str, ...]:
-        return tuple(fill(step, root) for step in self.next)
+        name = self.game_name(root)
+        return tuple(fill(step, root, name) for step in self.next)
+
+    def game_name(self, root: Path) -> str:
+        """What the project calls itself, or else the name of its folder."""
+        ask = self.function("name")
+        return (ask(root) if ask is not None else None) or root.name
 
     def copies(self, root: Path) -> Iterator[tuple[Path, Path]]:
         """Each file of the adapter, and where it goes. Leaves out a file that is the person's own by now."""
@@ -133,13 +140,13 @@ class Found:
     root: Path
 
 
-def fill(text: str, root: Path, *, toml: bool = False) -> str:
+def fill(text: str, root: Path, name: str, *, toml: bool = False) -> str:
     """Only these two words are replaced, so a template may hold other braces."""
 
     def value(words: str) -> str:
         return json.dumps(words, ensure_ascii=False)[1:-1] if toml else words
 
-    return text.replace("{name}", value(root.name)).replace("{root}", value(str(root)))
+    return text.replace("{name}", value(name)).replace("{root}", value(str(root)))
 
 
 def _engine(file: Path) -> Engine:

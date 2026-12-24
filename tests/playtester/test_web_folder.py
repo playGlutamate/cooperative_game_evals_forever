@@ -21,6 +21,22 @@ def test_a_plain_page_is_opened_as_a_file(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("page", "package", "expected"),
+    [
+        ("<TITLE>\n Moon &amp; Sun </TITLE>", '{"name": "moon"}', "Moon & Sun"),
+        ("<title>Vite App</title>", '{"name": "moon"}', "moon"),
+        ("", "not json", None),
+    ],
+)
+def test_the_name_is_what_the_project_calls_itself(
+    tmp_path: Path, page: str, package: str, expected: str | None
+) -> None:
+    (tmp_path / "index.html").write_text(page)
+    (tmp_path / "package.json").write_text(package)
+    assert _settings(tmp_path)["name"] == (expected or tmp_path.name)
+
+
+@pytest.mark.parametrize(
     ("package", "lock", "command", "port"),
     [
         ({"scripts": {"dev": "vite"}, "devDependencies": {"vite": "7"}}, "", "npm run dev", 5173),
