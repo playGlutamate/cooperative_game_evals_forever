@@ -25,6 +25,8 @@ from playtester.agents.personas import Persona
 from playtester.agents.pictures import Seen, alike, prepare
 from playtester.agents.record import Recorder, plain
 from playtester.game import Action, Game, GameError, GameHung, Observation, UnknownAction
+from playtester.taste.contract import REFLECTION
+from playtester.taste.reflect import END, REFLECT, REFLECT_EVERY, REFLECT_TOOL, Reflections, told
 
 LOOK, AGAIN, NOTE, FINISH = "see_game", "start_again", "write_note", "finish_playtest"
 OTHER, FEEL = "do_new_action", "feel"
@@ -138,8 +140,10 @@ LOOK_BACK_TOOL = Tool(
 )
 
 
-def own_tools(scales: Sequence[str], when: str) -> tuple[Tool, ...]:
+def own_tools(scales: Sequence[str], when: str, *, taste: bool = False) -> tuple[Tool, ...]:
     """The ones that depend on the scales of a playtest, and on when a player is asked about them."""
+    if taste:
+        return (REFLECT_TOOL, *own_tools(scales, when))
     if when == AFTER:
         return (LOOK_BACK_TOOL,) * bool(scales) + (finish_tool(()),)
     return (feel_tool(scales),) * bool(scales) + (finish_tool(scales),)
@@ -262,6 +266,11 @@ class Session:
     feelings_every: int = FEELINGS_EVERY
     feelings_when: str = DURING
     """`after`: neither the prompt nor a tool speaks of feelings, and nothing interrupts the play."""
+    taste: bool = False
+    """The player reflects aloud on the criteria of taste/criteria.py. Otherwise nobody hears of them."""
+    reflect_every: int = REFLECT_EVERY
+    goal: str = ""
+    """What the player goes for, in the maker's words. Empty: whatever the game asks for."""
     shared: bool = False  # others wait for this player, so it leaves the game as soon as it can act no more
 
     on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
@@ -280,6 +289,9 @@ class Session:
     _feel_due: str = ""  # why it was asked how it feels, until it answers
     _feel_asked_at: int = 0
     _moments: dict[int, tuple[float, str]] = field(default_factory=dict)  # to ask about after the play
+    _reflections: Reflections = field(default_factory=Reflections)
+    _status_reflected: str = "playing"
+    _failures_reflected: int = 0
     _status_felt: str = "playing"
     _failures_felt: int = 0
     _began: float = field(default_factory=time.monotonic)
@@ -314,6 +326,7 @@ class Session:
         self._feel_due = "start" if self._asks_during else ""
         if self.feelings and self.feelings_when == AFTER:
             self._remember()
+        self._reflections = Reflections(self.reflect_every)
 
     @property
     def tools(self) -> list[Tool]:
@@ -329,7 +342,7 @@ class Session:
     @property
     def own_tools(self) -> tuple[Tool, ...]:
         """The ones that depend on the scales of this playtest."""
-        return own_tools(self.feelings, self.feelings_when)
+        return own_tools(self.feelings, self.feelings_when, taste=self.taste)
 
     @property
     def _asks_during(self) -> bool:
@@ -345,6 +358,7 @@ class Session:
         assert self.game is not None
         info = self.game.info
         about = f"What the game says about itself:\n{info.about}\n\n" if info.about else ""
+        goal = f"Your goal in this session: {self.goal}\n\n" if self.goal else ""
         question = (
             f"The maker wants to know: {self.question}\nPut your answer into `answer` of your review.\n\n"
             if self.question
@@ -367,10 +381,12 @@ class Session:
                 "- Go for the goal of the game in your own way, as if nobody were testing. You will not be "
                 f"interrupted. `{NOTE}` is there if something is worth a note, but you owe none.\n"
             )
+        if self.taste:
+            notes = told(self.reflect_every)
         return (
             f'You are playtesting the game "{info.name}" for the people who make it. Play it yourself, with '
             "the tools you have, and tell them what it was like. Nobody is watching, so ask no questions.\n\n"
-            f"The player you are: {self.persona.title}\n{self.persona.text}\n\n{about}{question}"
+            f"The player you are: {self.persona.title}\n{self.persona.text}\n\n{about}{goal}{question}"
             f"{self._how_time_passes()}"
             f"- You have {self.limits.actions} actions and {self.limits.minutes:g} minutes. You need not use "
             "all of them.\n"
@@ -423,8 +439,9 @@ class Session:
             self._check_limits()
             if self.over:
                 return Reply("The playtest is over. There is nothing more to do.", is_error=True)
-            if self.review is not None and tool != LOOK_BACK:
-                return self._refuse(f"the game is over for you. Only `{LOOK_BACK}` is left")
+            if self.review is not None and tool not in self._left_after_review:
+                left = " and ".join(f"`{name}`" for name in self._left_after_review)
+                return self._refuse(f"the game is over for you. Only {left} is left")
             if not isinstance(arguments, dict):
                 return self._refuse("the arguments must be an object")
             if tool == OTHER and isinstance(arguments.get("name"), str):
@@ -434,7 +451,7 @@ class Session:
                 return self._refuse(
                     f"there is no tool {tool!r}. The tools: {', '.join(t.name for t in self.tools)}"
                 )
-            if tool in (NOTE, FEEL, FINISH):
+            if tool in (NOTE, FEEL, FINISH) or (self.taste and tool == REFLECT):
                 arguments = untangled(arguments, spec.schema)
             if problem := wrong_arguments(spec.schema, arguments):
                 if tool == FEEL:
@@ -442,6 +459,8 @@ class Session:
                 return self._refuse(problem)
             if tool == NOTE:
                 return self._note(arguments)
+            if self.taste and tool == REFLECT:
+                return self._reflect(arguments)
             if tool == LOOK_BACK:
                 return self._look_back(arguments["answers"])
             if tool == FEEL:
@@ -455,7 +474,7 @@ class Session:
                 )
             self.last = self._play(tool, arguments)
             self._tell(tool, arguments)
-            return self._ask_feeling(self.last)
+            return self._ask_reflection(self._ask_feeling(self.last))
 
     def _tell(self, tool: str, arguments: JsonObject) -> None:
         if self.on_step is None or tool == LOOK:
@@ -469,7 +488,12 @@ class Session:
 
     def said(self, text: str) -> None:
         if text.strip():
-            self.recorder.write("said", self.player, text=text)
+            self.recorder.write("said", self.player, step=self.actions, text=text)
+
+    def thought(self, text: str) -> None:
+        """What a model thinks before it acts, or its server's summary of that. Few servers send it."""
+        if text.strip():
+            self.recorder.write("thinking", self.player, step=self.actions, text=text)
 
     def spend(
         self, *, turns: int = 0, input_tokens: int = 0, output_tokens: int = 0, cost: float | None = None
@@ -489,6 +513,10 @@ class Session:
             if not self.over and self._feel_due:
                 self.recorder.write("feel_missed", self.player, step=self.actions, why=self._feel_due)
                 self._feel_due = ""
+            if not self.over and self._reflections.why:
+                self._reflection_missed()
+                if self.review is not None:
+                    reason = "finished"  # As below.
             if not self.over and self.review is not None and self._moments:
                 for action in self._moments:
                     self.recorder.write("feel_missed", self.player, step=action, why=AFTER)
@@ -508,9 +536,8 @@ class Session:
     def _seed(self) -> int | None:
         return self.seed if self._can("seed") else None
 
-    @staticmethod
-    def _tool_name(action: Action) -> str:
-        ours = (LOOK, AGAIN, NOTE, FINISH, OTHER, FEEL, LOOK_BACK)
+    def _tool_name(self, action: Action) -> str:
+        ours = (LOOK, AGAIN, NOTE, FINISH, OTHER, FEEL, LOOK_BACK, *((REFLECT,) if self.taste else ()))
         return f"{action.name}_in_game" if action.name in ours else action.name
 
     def _action(self, tool: str) -> Action:
@@ -580,6 +607,52 @@ class Session:
         ask = f"[tester] How does it feel right now? Call `{FEEL}` with {scales}, from 0 to 1."
         return dataclasses.replace(reply, text=f"{reply.text}\n{ask}")
 
+    # The taste mode
+
+    @property
+    def _left_after_review(self) -> tuple[str, ...]:
+        """Without the taste mode, the closing question about feelings is all that can be left."""
+        reflect = (REFLECT,) if self._reflections.why else ()
+        return (*reflect, *((LOOK_BACK,) if self._moments or not reflect else ()))
+
+    def _ask_reflection(self, reply: Reply) -> Reply:
+        """Every few actions, and when something has ended or broken. Again until there is an answer."""
+        if not self.taste or self.over or self.closing or self.actions >= self.limits.actions:
+            return reply  # After the last action comes the review, and then one more question anyway.
+        why = ""
+        if len(self.failures) > self._failures_reflected:
+            why = self.failures[-1].kind
+        elif self.status not in ("playing", self._status_reflected):
+            why = self.status if self.status in ("won", "lost") else "ended"
+        elif self._reflections.is_time(self.actions):
+            why = "asked"
+        self._status_reflected, self._failures_reflected = self.status, len(self.failures)
+        if why:
+            self._reflection_missed()
+            self._reflections.ask(why, self.actions)
+        if not self._reflections.why:
+            return reply
+        return dataclasses.replace(reply, text=f"{reply.text}\n{self._reflections.question}")
+
+    def _reflection_missed(self) -> None:
+        if self._reflections.why:
+            self.recorder.write(
+                "reflect_missed", self.player, step=self.actions, why=self._reflections.why,
+                asked=list(self._reflections.asked),
+            )  # fmt: skip
+            self._reflections.why = ""
+
+    def _reflect(self, arguments: JsonObject) -> Reply:
+        line = self._reflections.answered(arguments, self.actions)
+        line["text"] = line["text"][:LONGEST_NOTE]
+        self.recorder.write(REFLECTION, self.player, step=self.actions, **line)
+        if self.review is None:
+            return Reply("Thank you. Go on.")
+        if self._moments:
+            return Reply(self._look_back_question())
+        self.end("finished")
+        return Reply("Thank you. The playtest has ended, and you can stop.")
+
     def _remember(self) -> None:
         """A moment to ask about once the play is over. The player does not notice."""
         done = self._since_start[-1] if self._since_start else None
@@ -635,6 +708,12 @@ class Session:
         self.recorder.write("review", self.player, step=self.actions, **self.review)
         if self.feelings and self.feelings_when == AFTER:
             self._remember()
+        if self.taste:
+            self._reflection_missed()
+            self._reflections.ask(END, self.actions)
+            self._leave()
+            return Reply(self._reflections.question)
+        if self._moments:
             self._leave()  # The others in a shared game need not wait for the answer.
             return Reply(self._look_back_question())
         self.end("finished")

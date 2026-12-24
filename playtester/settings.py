@@ -102,6 +102,10 @@ class AgentSettings:
     """Actions between two questions."""
     feelings_when: Literal["during", "after"] = "during"
     """after: a player hears of feelings only once its play is over, so that nothing interrupts it."""
+    taste: bool = False
+    """The player also reflects aloud on what the game is like to play, while it goes for the goal."""
+    reflect_every: int = 8
+    """With taste: actions between two questions."""
     show_state: bool = False
     replay: bool = False
     """A rule: all actions are played again afterwards and must give the same game.
@@ -131,6 +135,16 @@ class ContainerSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class GoalSettings:
+    """`[goals]`: what a player goes for in `playtester fun`, one goal for each length."""
+
+    short: str = ""
+    """Can be reached in about 5 minutes."""
+    long: str = ""
+    """For about 30 minutes."""
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     root: Path
     """The folder that holds playtester.toml. Every path in it starts there."""
@@ -138,6 +152,7 @@ class Settings:
     screen: ScreenSettings = field(default_factory=ScreenSettings)
     agent: AgentSettings = field(default_factory=AgentSettings)
     container: ContainerSettings = field(default_factory=ContainerSettings)
+    goals: GoalSettings = field(default_factory=GoalSettings)
 
     @property
     def folder(self) -> Path:
@@ -150,6 +165,7 @@ SECTIONS: Mapping[str, type] = {
     "screen": ScreenSettings,
     "agent": AgentSettings,
     "container": ContainerSettings,
+    "goals": GoalSettings,
 }
 
 
@@ -200,6 +216,7 @@ def read_settings(text: str, path: Path) -> Settings:
         screen=reader.section("screen", ScreenSettings, document),
         agent=reader.section("agent", AgentSettings, document),
         container=reader.section("container", ContainerSettings, document),
+        goals=reader.section("goals", GoalSettings, document),
     )
     reader.check_game(settings)
     return settings
