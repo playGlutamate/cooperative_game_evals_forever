@@ -29,7 +29,15 @@ from playtester.agents.prices import (
 )
 from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
-from playtester.agents.session import FEELINGS, FEELINGS_EVERY, FINISH_TOOL, Limits, Session
+from playtester.agents.session import (
+    DURING,
+    FEELINGS,
+    FEELINGS_EVERY,
+    FEELINGS_WHEN,
+    FINISH_TOOL,
+    Limits,
+    Session,
+)
 from playtester.commands.run import WAYS
 from playtester.errors import PlaytesterError
 from playtester.game import Game, GameError, GameInfo
@@ -53,6 +61,7 @@ class Plan:
     mode: str = "single"
     feelings: Sequence[str] = FEELINGS
     feelings_every: int = FEELINGS_EVERY
+    feelings_when: str = DURING
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -80,6 +89,10 @@ class Plan:
             raise UsageError("a run needs at least one player")
         if self.mode not in MODES:
             raise UsageError(f"there is no mode {self.mode!r}", f"choose one of: {', '.join(MODES)}")
+        if self.feelings_when not in FEELINGS_WHEN:
+            raise UsageError(
+                f"feelings_when cannot be {self.feelings_when!r}", f"choose: {' or '.join(FEELINGS_WHEN)}"
+            )
         for name in self.feelings:
             if not SCALE.fullmatch(name) or name in FINISH_TOOL.schema["properties"]:
                 raise UsageError(
@@ -249,7 +262,7 @@ def play(
         session = Session(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
-            feelings_every=plan.feelings_every, shared=bool(shared),
+            feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
@@ -275,7 +288,7 @@ def _always(game: Game) -> Callable[[], Game]:
 def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid: bool) -> None:
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
-        feelings=list(plan.feelings),
+        feelings=list(plan.feelings), feelings_when=plan.feelings_when,
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -532,6 +545,7 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "ask": agent_settings.ask,
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,
+        "feelings_when": agent_settings.feelings_when,
         "show_state": agent_settings.show_state,
         "parallel": agent_settings.parallel,
     }
@@ -545,6 +559,7 @@ def run(
     price: tuple[float, float] | None = None, effort: str | None = None, ask: str | None = None,
     seed: int | None = None, parallel: int | None = None, out: str | Path | None = None,
     feelings: Sequence[str] | None = None, feelings_every: int | None = None,
+    feelings_when: str | None = None,
 ) -> Report:  # fmt: skip
     """Has an agent play the game of playtester.toml, or `game`, and returns the report.
 
@@ -562,6 +577,7 @@ def run(
         "max_minutes": max_minutes, "max_cost": max_cost, "price": own_price(list(price)) if price else None,
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
         "feelings": tuple(feelings) if feelings else None, "feelings_every": feelings_every,
+        "feelings_when": feelings_when,
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
@@ -602,6 +618,7 @@ def command(args: argparse.Namespace) -> int:
         "players": tuple(args.player) if args.player else None,
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
+        "feelings_when": args.feelings_when,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)

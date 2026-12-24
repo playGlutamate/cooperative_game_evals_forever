@@ -70,6 +70,16 @@ In Python, `result.feelings` is a list with one entry for each time that an agen
 }
 ```
 
+**Asked part-way, or left alone to go for the goal?** You choose, since a question can also pull a player off course:
+
+```bash
+playtester run --feelings-when during   # the default: asked every few actions, and free to say so at any time
+playtester run --feelings-when after    # hears nothing of feelings while it plays. Asked about each stretch when it is done
+```
+
+The same in Python is `Playtest(..., feelings_when="after")`, and in `playtester.toml` `feelings_when = "after"` under `[agent]`. Numbers
+from `after` are memories, and the report says so. Do not compare them with numbers from `during`.
+
 You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"]` under `[agent]` in `playtester.toml`.
 
 <img src="../docs/media/playtester/how_it_felt.webp" width="800" alt="Two curves for each of two players, red and blue. Enjoyment rises from 0.3 to 0.7. Confusion starts at 0.6.">

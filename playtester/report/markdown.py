@@ -180,6 +180,9 @@ def _feelings(data: JsonObject) -> list[str]:
            "about themselves. Use it to find moments worth a look and to compare runs, not as a measure of "
            "fun: we found no study that shows that a model's score agrees with what people "
            "feel.", ""]  # fmt: skip
+    if data["feelings_when"] == "after":
+        out += ["The players were asked only after they had played, so these are memories. Nothing "
+                "interrupted them on the way to the goal.", ""]  # fmt: skip
     out += ["| Player | Feeling | From start to end | Mean |", "|---|---|---|---|"]
     for p in data["players"]:
         said = [f for f in data["feelings"] if f["player"] == p["id"]]

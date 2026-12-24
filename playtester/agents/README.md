@@ -45,6 +45,7 @@ the most confusing moment to their pictures. You can add scales of your own:
 [agent]
 feelings = ["enjoyment", "confusion", "tension"]
 feelings_every = 5
+feelings_when = "during"    # or "after": neither told nor asked about feelings until its play is over
 ```
 
 These are a model's words about itself. Use them to find moments worth a look and to compare runs, not as a measure of fun:

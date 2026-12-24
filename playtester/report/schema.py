@@ -156,6 +156,10 @@ REPORT: JsonObject = {
             "answers": _list(_object({"player": TEXT, "text": TEXT})),
             "mode": {"enum": ["single", "multi", "co-op"]},
             "scales": _list(TEXT, "The feelings that were asked for"),
+            "feelings_when": {
+                "enum": ["during", "after"],
+                "description": "after: remembered once the play was over, which nothing had interrupted",
+            },
             "feelings": _list(
                 FEELING, "A model's words about itself, not a measurement. Players without one: none"
             ),

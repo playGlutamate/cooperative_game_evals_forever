@@ -323,6 +323,8 @@ class OpenAIPlayer:
             sent = len(messages)
             if calls:
                 messages += _tool_messages([(c["id"], _answer(session, c)) for c in calls])
+            elif session.review is not None:
+                session.end("finished")  # It did not answer the closing question.
             elif reminders < MOST_REMINDERS:
                 reminders += 1
                 messages.append({"role": "user", "content": REMIND})
