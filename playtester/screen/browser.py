@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import queue
 import subprocess
 import threading
@@ -35,8 +36,8 @@ _MOST_PROBLEMS = 50
 
 
 @cache
-def _clock_script() -> str:
-    return Path(__file__).with_name("clock.js").read_text(encoding="utf-8")
+def _script(name: str) -> str:
+    return Path(__file__).with_name(name).read_text(encoding="utf-8")
 
 
 class Page(Body):
@@ -116,7 +117,8 @@ class Page(Body):
         )
         self._ask("Emulation.setFocusEmulationEnabled", {"enabled": True})
         if self._stops:
-            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _clock_script()})
+            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("clock.js")})
+        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("words.js")})
         self._loaded.clear()
         began = time.monotonic()
         failure = self._ask("Page.navigate", {"url": url}, seconds=self._start_seconds).get("errorText")
@@ -413,6 +415,36 @@ class Page(Body):
 
     def _capture(self, how: Json) -> bytes:
         return base64.b64decode(self._guarded("Page.captureScreenshot", how)["data"])
+
+    # ---- what the page says itself ----
+
+    def _words(self, call: str) -> Json:
+        """The answer of the page, or of the page within it, that has called `connect`."""
+        with self._lock:
+            worlds = list(self._worlds)
+        for world in worlds:
+            code = f'window[Symbol.for("playtester.words")]?.{call}'
+            what = {"expression": code, "contextId": world, "awaitPromise": True, "returnByValue": True}
+            try:
+                answer = self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
+            except DevtoolsError:
+                continue  # The page has moved on to another one in the meantime.
+            if isinstance(answer, dict):
+                return answer
+        return {}
+
+    def about(self) -> Json:
+        return self._words("about()")
+
+    def look(self) -> Json:
+        return self._words("look()")
+
+    def act(self, name: str, arguments: Json) -> dict[str, str]:
+        return self._words(f"act({json.dumps(name)}, {json.dumps(arguments)})")
+
+    def title(self) -> str:
+        found = self._guarded("Runtime.evaluate", {"expression": "document.title", "returnByValue": True})
+        return str(found.get("result", {}).get("value") or "").strip()
 
     def news(self) -> list[str]:
         return _emptied(self._news)

@@ -196,9 +196,13 @@ def main(arguments: list[str] | None = None) -> int:
                 "op": "hello",
                 "protocol": "playtester/1",
                 "token": os.environ.get("PLAYTESTER_TOKEN", ""),
-                "game": args.name or _guess_name(args),
+                "game": args.name or game.about.get("name") or _title(body) or _guess_name(args),
                 "engine": body.engine,
-                "about": "\n\n".join(filter(None, [args.about, _ABOUT if stopped else _ABOUT_RUNNING])),
+                "about": "\n\n".join(
+                    filter(
+                        None, [args.about or game.about.get("about"), _ABOUT if stopped else _ABOUT_RUNNING]
+                    )
+                ),
                 "actions": game.actions(),
                 "can": ["reset", "screenshot", "state", "frames"],
                 "real_time": not stopped,
@@ -218,6 +222,10 @@ def main(arguments: list[str] | None = None) -> int:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)  # Nothing may stop the cleaning up.
         if body is not None:
             body.close()
+
+
+def _title(body: Body) -> str:
+    return body.title() if isinstance(body, Page) else ""
 
 
 def _guess_name(args: argparse.Namespace) -> str:
