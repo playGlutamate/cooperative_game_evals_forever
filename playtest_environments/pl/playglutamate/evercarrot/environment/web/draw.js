@@ -103,7 +103,7 @@ export function draw(canvas, before, after, part, { inside = false, mouth, crumb
   }
   c.globalAlpha = 1;
   if (mouth) ring(c, at, mouth, 0.95, mouth.open);
-  if (hint) ring(c, at, { x: 9, y: 11, radius: mouth?.radius ?? 3.2 }, hint, 1);
+  if (hint) ring(c, at, { x: 9, y: 11, radius: mouth?.radius ?? 4.5 }, hint, 1);
 }
 
 /** The mouth: a dashed ring that closes when it bites. */

@@ -7,6 +7,7 @@ import io
 import numpy as np
 from PIL import Image, ImageDraw
 
+from evercarrot.env import MOUTH
 from evercarrot.field import SIZE, Numbers, colours
 
 SOIL = (43, 29, 36)
@@ -24,7 +25,7 @@ def render_png(field: Numbers, mouth: tuple[int, int] | None = None) -> bytes:
     image = picture(field)
     if mouth:
         x, y = ((place + 0.5) * CELL for place in mouth)
-        reach = 3.2 * CELL
+        reach = MOUTH * CELL
         ImageDraw.Draw(image).ellipse((x - reach, y - reach, x + reach, y + reach), outline=(255, 244, 214))
     out = io.BytesIO()
     image.save(out, "PNG")

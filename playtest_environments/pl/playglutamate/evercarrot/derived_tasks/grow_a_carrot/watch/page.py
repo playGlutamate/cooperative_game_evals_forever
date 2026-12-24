@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from build import page
+from trial import MARK
 
 
 def page_of(folder: Path, note: str) -> str:
@@ -19,4 +20,6 @@ def page_of(folder: Path, note: str) -> str:
         for number, one in enumerate(shown["carrots"], 1)
     ]
     title = "These carrots heal" if verdict["passed"] else "These carrots do not pass"
-    return page(title, f"{note}. {verdict['summary']}. Click a carrot to bite it yourself.", pots=pots)
+    return page(
+        title, f"{note}. {verdict['summary']}. Click a carrot to bite it yourself.", pots=pots, mark=MARK
+    )

@@ -53,7 +53,7 @@ class LearningServer(ThreadingHTTPServer):
                 "seed": 1,
                 "bite": {"x": 9, "y": 9, "radius": 5},
             }
-            self.text = page("One net, one carrot", "Click it to bite it.", pots=[pot])
+            self.text = page("One net, one carrot", "Click it to bite it.", pots=[pot], mark=MARK)
         else:
             self.text = page("A carrot learns to heal", NOTE, mark=MARK)
         super().__init__((HOST, port), Handler)

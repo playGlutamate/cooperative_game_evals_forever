@@ -32,7 +32,7 @@ def grade(path: Path) -> tuple[Verdict, JsonObject | None]:
     verdict = Verdict(
         passed=all(check.passed for check in checks),
         reward=round(fmean(min(1.0, right / needed) for right, needed in counted.values()), 4),
-        summary=f"of {len(lives)} carrots, "
+        summary=f"{len(lives)} carrots: "
         + ", ".join(f"{right} {look} ({needed} needed)" for look, (right, needed) in counted.items()),
         checks=checks,
         metrics={

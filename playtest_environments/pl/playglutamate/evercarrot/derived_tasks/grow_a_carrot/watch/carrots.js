@@ -74,6 +74,11 @@ function pass() {
     one.field = grow(one.field, one.rule, one.seed, step);
   }
   step++;
+  if (step === LIFE) {
+    quiet = 0; // time to look at them
+    const right = pots.filter((one) => wrong(one.field) <= told.mark).length;
+    by("message").textContent = `${right} of ${pots.length} are right, with an error of ${told.mark} or less`;
+  }
 }
 
 let clock = 0;

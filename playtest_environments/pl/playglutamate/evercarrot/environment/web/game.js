@@ -2,7 +2,7 @@
 import { CHANNELS, ONE, SIZE, bite, grow, living, net, oneCell } from "./field.js";
 import { draw, place } from "./draw.js";
 
-const GROWN = 100, MOUTH = 3.2, CHEW = 5, FULL = 30; // as in env.py
+const GROWN = 100, MOUTH = 4.5, CHEW = 5, FULL = 30; // as in env.py
 const PACE = 15, OPENING = 50; // steps in a second, in the game and while the first cell grows
 const $ = (id) => document.getElementById(id), canvas = $("field");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -29,6 +29,7 @@ function pass() {
   game.before = game.field;
   game.field = grow(game.field, rule, game.seed, game.clock++);
   if (game.clock <= GROWN) {
+    if (game.clock === 15) say("It grows");
     if (game.clock === GROWN) say("Take a bite");
     return;
   }
