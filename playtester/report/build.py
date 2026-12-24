@@ -28,6 +28,9 @@ GENERIC = frozenset({*STANDARD_ACTIONS, "wait", "input", "look", "do", "talk"})
 TROUBLE, FUN, BUG, IDEA = "confusing", "fun", "bug", "idea"
 FAMILY = {"confusing": TROUBLE, "stuck": TROUBLE, "fun": FUN, "bug": BUG, "idea": IDEA}
 NUMBERS = re.compile(r"0x[0-9a-fA-F]+|\d+")
+PYTHON_LINE = re.compile(r'File "([^"]+)", line (\d+)')
+LONGEST_TITLE = 140
+FAULTS = ("no_start", "crash", "hang", "problem")
 WORDS = re.compile(r"[^\W_]{3,}")
 ENDINGS = ("ings", "ing", "ies", "ed", "es", "s")
 SMALL_WORDS = frozenset(
@@ -55,8 +58,8 @@ class Report:
 
     @property
     def errors(self) -> list[str]:
-        """What went wrong in the game itself: crashes, hangs and errors of its code, each kind once."""
-        return [f["title"] for f in self.data["findings"] if f["kind"] in ("crash", "hang", "problem")]
+        """The game's own errors, one short line for each: `KeyError: 'plank 3' (raft.py, line 9)`."""
+        return [str(f["title"]).replace("`", "") for f in self.data["findings"] if f["kind"] in FAULTS]
 
     @property
     def status(self) -> str:
@@ -326,10 +329,35 @@ def _problems(by_player: dict[str, list[JsonObject]]) -> Iterator[JsonObject]:
         moments = [_moment(by_player[who], who, number) for who, number in firsts.items()]
         times = f"{len(group)} times, first" if len(group) > 1 else "Once,"
         after = "at the start" if step["action"] == "start" else f"after `{step['action']}`"
-        first_line = problem.strip().splitlines()[0][:140] if problem.strip() else "an error without a text"
         yield _finding(
-            "problem", "measured", first_line, f"{times} {after}.\n{problem}", moments, times=len(group)
+            "problem",
+            "measured",
+            _short_error(problem),
+            f"{times} {after}.\n{problem}",
+            moments,
+            times=len(group),
         )
+
+
+def _short_error(problem: str) -> str:
+    """One line that names the error: `KeyError: 'plank 3' (crash.py, line 9)`.
+
+    Python says the error last, after the lines that led to it. Others say it first.
+    """
+    lines = [line.strip() for line in problem.splitlines() if line.strip()]
+    if not lines:
+        return "an error without a text"
+    places = PYTHON_LINE.findall(problem)
+    if not places:
+        return lines[0][:LONGEST_TITLE]
+    # The last place in the maker's own files. What lies behind it is a library's, or ours.
+    own = [
+        p for p in places if not re.search(r"site-packages|[\\/]playtester[\\/]|[\\/]lib[\\/]python", p[0])
+    ]
+    file, line = (own or places)[-1]
+    name = re.split(r"[\\/]", file)[-1]
+    where = f" ({name}, line {line})"
+    return lines[-1][: LONGEST_TITLE - len(where)] + where
 
 
 def _idle_actions(by_player: dict[str, list[JsonObject]]) -> Iterator[JsonObject]:
