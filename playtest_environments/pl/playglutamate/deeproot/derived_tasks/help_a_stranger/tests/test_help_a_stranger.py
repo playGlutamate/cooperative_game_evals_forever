@@ -161,6 +161,10 @@ def test_the_planner_does_not_crash_when_the_head_of_the_worm_is_out_of_sight(lo
             seen["mobs"] = [m for m in seen["mobs"] if m["kind"] != "gnaw"]
             without += any(m["kind"] == "gnaw_segment" for m in seen["mobs"])
         action = planner.act(seen)
+        # A piece of its body is not taken for the head: the planner works out where that is.
+        if head := next((m for m in game.mobs if m.kind == "gnaw"), None):
+            assert planner.state[4][0] == (head.x, head.y, head.z)
+            assert planner.head or action["name"] != "attack"
         game.step(action["name"], action.get("args"), 0)
         game.step("wait", {}, 1)
     assert without > 10

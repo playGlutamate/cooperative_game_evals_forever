@@ -55,11 +55,13 @@ class Watcher:
         self.state, self.step, self.wrong, self.right = None, 0, 0, 0
 
     def look(self, step, act, trail, players):
-        """`players` in the order of their numbers. Returns the state now, or None without a worm in sight."""
+        """`players` in the order of their numbers. Returns the state now, or None before it was seen."""
         act = act if act in LASTS else "circle"
-        if not trail:
-            self.state = None
-            return None
+        if not trail:  # out of sight, or not awake yet
+            self.step = step
+            if self.state:
+                self.state, _, _ = tick(self.state, step, players)
+            return self.state
         old, self.step = self.state, step
         if old is None:
             start = 4 if step < 8 else step
