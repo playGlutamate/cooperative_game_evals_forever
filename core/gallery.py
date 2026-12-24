@@ -8,6 +8,7 @@ the picture comes from a recorded attempt, from the game itself, or is drawn fro
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -34,7 +35,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from core import cards, doctor, films, picks, play, records, replay, tasks
+from core import cards, doctor, films, ladder, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.first_look import first_look
 from core.listing import Facts, facts, starters
@@ -53,6 +54,7 @@ LEAD = ("perihelion", "carrot_count_sheep_level_1")
 POSTER = (800, 500)
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
+LADDER_FILES = {"/ladder.css": "text/css; charset=utf-8", "/ladder.js": "text/javascript; charset=utf-8"}
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -161,10 +163,12 @@ def _wrap(text: str, width: int) -> list[str]:
 
 
 def kind_of(picture: bytes) -> str:
+    if picture[:4] == b"RIFF" and picture[8:12] == b"WEBP":
+        return "image/webp"
     for start, kind in ((b"\x89PNG", "image/png"), (b"\xff\xd8", "image/jpeg"), (b"<svg", "image/svg+xml")):
         if picture.startswith(start):
             return kind
-    raise ValueError("not a PNG, JPEG or SVG picture")
+    raise ValueError("not a PNG, JPEG, WebP or SVG picture")
 
 
 def poster(game: GameCard) -> bytes:
@@ -213,6 +217,29 @@ def picture(task: Task, attempts: list[PostedRollout]) -> bytes:
         return file.read_bytes()
     best = sorted(attempts, key=lambda a: (not a.record.verdict.passed, a.record.run_id))
     return next((p for a in best if (p := _moment(a.path))), None) or drawn(task.path.name)
+
+
+def moving(task: Task) -> bytes | None:
+    """A few seconds of the task, `moving.webp` beside its picture. Only the ladder shows it."""
+    file = task.path / "moving.webp"
+    return file.read_bytes() if file.is_file() else None
+
+
+def ladder_file(file: Path) -> str:
+    """The ladder as one page that needs no server. An attempt is then watched with a command."""
+    shown = Gallery()
+    told = ladder.told(shown.catalog)
+    for step in told["steps"]:
+        task = shown.tasks[step["id"]]
+        clip = moving(task)
+        step["picture"] = _inside(picture(task, shown.of(task)))
+        step["moving"] = _inside(clip) if clip else ""
+    told["again"] = f"{doctor.CLI} list ladder --html {file.name}"
+    return ladder.page(told, whole=True)
+
+
+def _inside(data: bytes) -> str:
+    return f"data:{kind_of(data)};base64,{base64.b64encode(data).decode()}"
 
 
 @cache
@@ -516,6 +543,7 @@ class Gallery:
         self.last_tile = ""  # What follows the games on the first screen
         self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
+        self.own: dict[str, Path] = {}  # the reader's attempts that the ladder shows, by run
         self.picks: dict[str, picks.Pick] = {}
         self.first: frozenset[str] | None = None
         try:
@@ -540,6 +568,24 @@ class Gallery:
             return facts(task, self.catalog, self.first)
         except (UsageError, *BAD_DATA):
             return None
+
+    def ladder(self) -> JsonObject:
+        """What the ladder shows, with links into this server."""
+        told = ladder.told(self.catalog)
+        steps = [self.tasks[step["id"]] for step in told["steps"]]
+        self.own = {
+            one.record.run_id: one.folder
+            for mine in ladder.own_attempts(steps).values()
+            for one in mine
+            if one.watchable
+        }
+        for step, task in zip(told["steps"], steps, strict=True):
+            step["picture"] = f"/picture/{task.id}"
+            step["moving"] = f"/moving/{task.id}" if moving(task) else ""
+            for one in step["own"]:
+                one["href"] = f"/own/{one['run']}" if one["run"] in self.own else ""
+        told["watch"] = "/watch/playglutamate/deeproot"
+        return told
 
     def html(self) -> str:
         sections, tiles, held = [], [], []
@@ -671,8 +717,29 @@ class Handler(BaseHTTPRequestHandler):
             self._send(HTTPStatus.OK, "text/html; charset=utf-8", self.server.gallery.html().encode())
         elif path in STATIC:
             self._send(HTTPStatus.OK, STATIC[path], (HERE / path[1:]).read_bytes())
+        elif path == "/ladder":
+            self._ladder()
+        elif path == "/ready":
+            self._ready()
+        elif path in LADDER_FILES:
+            self._send(HTTPStatus.OK, LADDER_FILES[path], (ladder.HERE / path[1:]).read_bytes())
         else:
             self._find(path)
+
+    def _ladder(self) -> None:
+        self.server.gallery = shown = Gallery()
+        try:
+            page = ladder.page(shown.ladder())
+        except (UsageError, *BAD_DATA) as error:
+            self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"This cannot be shown: {error}")
+            return
+        self._send(HTTPStatus.OK, "text/html; charset=utf-8", page.encode())
+
+    def _ready(self) -> None:
+        """Asked by the page once it is there, since Docker can take its time to answer."""
+        [need] = doctor.NEEDS["check"]()
+        answer = {"ok": need.ok, "detail": need.detail, "fix": need.fix.partition("    ")[0]}
+        self._send(HTTPStatus.OK, "application/json", json.dumps(answer).encode())
 
     def _find(self, path: str) -> None:
         """Names are only ever looked up among what the page shows, never used as a path."""
@@ -685,6 +752,8 @@ class Handler(BaseHTTPRequestHandler):
             self._picture(thumb(game))
         elif what == "picture" and task:
             self._picture(picture(task, shown.of(task)))
+        elif what == "moving" and task and (clip := moving(task)):
+            self._picture(clip)
         elif what == "watch" and game and (player := game.player):
             self._page(lambda: player.page(player.first))
         elif what == "learn" and game and game.player and game.player.learn:
@@ -693,6 +762,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "own" and name in shown.own:
+            self._page(lambda: replay.replay_page(shown.own[name]))
         elif what == "moment" and attempt and (pick := shown.picks.get(name)):
             self._picture(pick.picture(attempt))
         elif what == "card" and attempt and attempt.record.has_replay:
@@ -779,6 +850,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def cmd_gallery(args: argparse.Namespace) -> bool:
+    return serve(args)
+
+
+def serve(args: argparse.Namespace, first: str = "") -> bool:
+    """`first` is the page to open, without its slash."""
     try:
         server = Server(args.port)
     except (OSError, OverflowError) as error:
@@ -795,7 +871,7 @@ def cmd_gallery(args: argparse.Namespace) -> bool:
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, stop)
     with server:
-        url = f"http://{HOST}:{server.server_port}/"
+        url = f"http://{HOST}:{server.server_port}/{first}"
         print(f"{url}  (Ctrl+C stops it, and every game started from it)", flush=True)
         if not args.no_open:
             webbrowser.open(url)
