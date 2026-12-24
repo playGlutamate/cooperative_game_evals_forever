@@ -1,0 +1,238 @@
+"""`playtester fun`: set up, start, play, judge, improve.
+
+Every paid step leaves a file in the folder of the run. Whoever types the same command again after a failure
+goes on behind the last file that is there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from playtester.agents.prices import Estimate, money
+from playtester.agents.record import RUNS, TRANSCRIPT
+from playtester.errors import PlaytesterError
+from playtester.settings import Settings, find_settings, load_settings
+from playtester.taste.contract import IMPROVEMENTS_FILE, TASTE_FILE
+from playtester.taste.lengths import ANY_GOAL, LENGTHS, Length
+
+PLAYER = "claude-haiku-5-5"
+STATE = "fun.json"  # in the folder of a run whose playing is done
+NO_OPINION = ("random", "script:", "replay:")
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """One `playtester fun`, before it does anything."""
+
+    settings: Settings
+    length: Length
+    agent: str
+    goal: str
+    own_goal: bool  # the game's own, from [goals]
+    folder: Path  # of the run
+    played: bool  # an earlier start got that far
+
+    @property
+    def judged(self) -> bool:
+        return (self.folder / TASTE_FILE).is_file()
+
+    @property
+    def improved(self) -> bool:
+        return (self.folder / IMPROVEMENTS_FILE).is_file()
+
+
+def call(name: str, *words: str) -> int:
+    """Another command of ours, as if a person had typed it. Its errors come through."""
+    from playtester.cli import build_parser
+
+    args = build_parser(name).parse_args([name, *words])
+    return int(args.run(args) or 0)
+
+
+def unfinished(root: Path, length: str, agent: str) -> Path | None:
+    """The last playtest, if it was one like this, has been played, and still lacks a later step."""
+    runs = sorted(path.parent for path in (root / RUNS).glob(f"*/{TRANSCRIPT}"))
+    if not runs:
+        return None
+    last = runs[-1]
+    try:
+        state = json.loads((last / STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    same = (state.get("length"), state.get("agent")) == (length, agent)
+    return last if same and not (last / IMPROVEMENTS_FILE).is_file() else None
+
+
+def _new(runs: Path, name: str) -> Path:
+    """Not made yet: `run` makes it, once the game has started and the cost is agreed."""
+    stem = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S") + f"-{name}"
+    folder = runs / stem
+    number = 2
+    while folder.exists():
+        folder = runs / f"{stem}-{number}"
+        number += 1
+    return folder
+
+
+def begin(settings: Settings, args: argparse.Namespace) -> Start:
+    agent = args.agent or settings.agent.model or PLAYER
+    if agent.startswith(NO_OPINION):
+        raise PlaytesterError(f"{agent} has no opinion about a game.", f"Name a model: --agent {PLAYER}")
+    if len(settings.game.players) > 1:
+        raise PlaytesterError(
+            "`playtester fun` is for a game that one player can play.",
+            "For several, take its steps one by one: playtester run --taste --mode co-op (or multi), "
+            "playtester judge, playtester improve",
+        )
+    length = LENGTHS[args.length]
+    own = str(getattr(settings.goals, length.name)).strip()
+    earlier = None if args.new else unfinished(settings.root, length.name, agent)
+    folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
+    return Start(
+        settings, length, agent, own or ANY_GOAL[length.name], bool(own), folder, earlier is not None
+    )
+
+
+def offer(start: Start) -> str:
+    """What the steps that are left may cost, in one paragraph."""
+    from playtester.agents.run import offer as offer_of_run
+    from playtester.agents.run import open_with, plan_from
+    from playtester.taste.improve import estimate as improving
+    from playtester.taste.judge import estimate as judging
+
+    parts: list[str] = []
+    total: Estimate | None = Estimate(0, 0)
+    if not start.played:
+        length = start.length
+        given = {"agent": start.agent, "max_actions": length.actions, "max_minutes": length.minutes,
+                 "max_cost": length.max_cost}  # fmt: skip
+        plan = plan_from(start.settings.agent, start.settings.root, given)
+        _, total = offer_of_run(plan, open_with(start.settings))
+        if total is not None:
+            total = Estimate(min(total.low, length.max_cost), min(total.high, length.max_cost))
+        parts.append(f"{start.agent} plays at most {length.minutes:g} minutes and {length.actions} actions")
+    if not start.judged:
+        total = total and total + judging(start.length.actions)
+        parts.append("a judge reads its thoughts")
+    total = total and total + improving(start.length.actions)
+    parts.append("a feedback agent reads your code and suggests changes")
+    cost = "We do not know the price of this model, so there is no estimate."
+    if total is not None:
+        cost = f"Estimated cost of all of it: {money(total.low)} to {money(total.high)}."
+    return (
+        f"{', '.join(parts)}. {cost} With a Claude plan it counts toward the plan's limits, not in dollars. "
+        "Pictures and words of the game go to these models, and the feedback agent reads the game's files."
+    )
+
+
+def agreed(*, yes: bool) -> bool:
+    if yes:
+        return True
+    if not (sys.stdin and sys.stdin.isatty()):
+        raise PlaytesterError(
+            "Nothing that costs money starts without a yes.", "Add --yes if the person who pays agrees."
+        )
+    return input("Go on? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def set_up(*, yes: bool) -> Settings:
+    if find_settings() is None:
+        print("Setting up", flush=True)
+        if call("init", *(["--yes"] if yes else [])) != 0 or find_settings() is None:
+            raise PlaytesterError(
+                "The game is not set up yet.", "playtester init --yes, then the same command"
+            )
+    return load_settings()
+
+
+def play(start: Start) -> None:
+    length = start.length
+    words = ["--taste", "--agent", start.agent, "--goal", start.goal,
+             "--reflect-every", str(length.reflect_every),
+             "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
+             "--max-cost", f"{length.max_cost:g}", "--out", str(start.folder), "--yes"]  # fmt: skip
+    code = call("run", *words)
+    if code not in (0, 1):  # 1 is a game that crashed, which is worth a judge's look too
+        raise PlaytesterError("The playtest was broken off.", "Start again: playtester fun --new")
+    state = {"length": length.name, "agent": start.agent, "goal": start.goal}
+    (start.folder / STATE).write_text(json.dumps(state, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def then(name: str, folder: Path, file: str, again: str) -> None:
+    """A paid step behind the playing. A failure says that what came before is kept."""
+    kept = f"What was done so far is kept, and is not paid for again. Go on with: {again}"
+    try:
+        call(name, str(folder), "--yes")
+    except PlaytesterError as error:
+        raise PlaytesterError(error.message, f"{error.fix} {kept}".strip()) from error
+    if not (folder / file).is_file():
+        raise PlaytesterError(f"`playtester {name}` wrote no {file}.", kept)
+
+
+def improvements(folder: Path) -> list[str]:
+    try:
+        found = json.loads((folder / IMPROVEMENTS_FILE).read_text(encoding="utf-8"))["improvements"]
+        return [f"  {number}. {one['title']}  ({one['effort']})" for number, one in enumerate(found, 1)]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise PlaytesterError(f"{folder / IMPROVEMENTS_FILE} cannot be read: {error}") from error
+
+
+def say(number: int, text: str) -> None:
+    print(f"\n[{number}/4] {text}", flush=True)
+
+
+def command(args: argparse.Namespace) -> int:
+    settings = set_up(yes=args.yes)
+    start = begin(settings, args)
+    if start.played:
+        print(f"Going on with {start.folder.name}, which is played already. To play again: --new")
+    else:
+        say(1, "Trying the game")
+        if call("doctor", str(settings.root)) != 0:
+            raise PlaytesterError(
+                "The game is not ready.", "Mend what is MISSING above, then the same command."
+            )
+    if not start.own_goal:
+        print(f"\nplaytester.toml has no goal for `{start.length.name}` under [goals], so the player gets "
+              "a general one. Better: read the game and write one that fits.")  # fmt: skip
+    print(f"\nGoal: {start.goal}\n{offer(start)}", flush=True)
+    if args.estimate:
+        return 0
+    if not agreed(yes=args.yes):
+        print("Nothing was played, and nothing was spent.")
+        return 1
+    again = " ".join(["playtester fun --yes", *_same(args)])
+    if not start.played:
+        say(2, f"{start.agent} plays and thinks aloud")
+        play(start)
+    if not start.judged:
+        say(3, "A judge reads every thought of the player")
+        then("judge", start.folder, TASTE_FILE, again)
+    say(4, "A feedback agent looks for what to change in your code")
+    then("improve", start.folder, IMPROVEMENTS_FILE, again)
+    _finish(start)
+    return 0
+
+
+def _same(args: argparse.Namespace) -> Sequence[str]:
+    length = [] if args.length == "short" else ["--length", args.length]
+    return [*length, *(["--agent", args.agent] if args.agent else [])]
+
+
+def _finish(start: Start) -> None:
+    from playtester.report.write import write_report
+
+    report = write_report(start.folder)
+    listed = improvements(start.folder)
+    print("\nWhat to improve, most useful first:" if listed else "\nNo improvement was suggested.")
+    print("\n".join(listed))
+    print(f"\nReport:       {report.path / 'report.html'}")
+    print(f"Improvements: {start.folder / IMPROVEMENTS_FILE}")
+    print("What a model says about itself is not a measure of fun. Change the game, run this again with "
+          "--new, and compare: playtester report OLD NEW")  # fmt: skip

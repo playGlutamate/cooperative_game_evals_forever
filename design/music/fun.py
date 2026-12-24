@@ -1,9 +1,9 @@
-"""The "Is it fun?" theme: G minor, 128 BPM, 32 bars, exactly 60 seconds. One function per scene of that trailer.
+"""The "Is it fun?" theme: G minor, 128 BPM, 32 bars, exactly 60 seconds. One function per scene of it.
 
-The band is the one from song.py. The film asks one question, and so does the tune: ASK climbs D, F
-and stops on A, one half step short of home. The six moments that the judge finds climb to that same
-A. ANSWER is the same three notes with the last one a half step higher, on B flat. It is first heard
-when the improvement is merged.
+The band is the one from song.py. The film asks one question, and so does the tune: ASK climbs D, F and
+stops on A, one half step short of home. The six moments that the judge finds climb to that same A. ANSWER
+is the same three notes with the last one a half step higher, on B flat. It is first heard when the
+improvement is merged.
 """
 
 import numpy as np

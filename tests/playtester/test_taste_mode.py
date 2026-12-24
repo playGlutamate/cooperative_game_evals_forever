@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from playtester import Playtest, schedule
-from playtester.agents.run import Plan
+from playtester import Playtest, open_game, schedule
+from playtester.agents.mcp import Table
+from playtester.agents.run import Plan, make_folder
 from playtester.agents.session import AFTER, FINISH, LOOK_BACK, Session
 from playtester.cli import run
 from playtester.examples.lantern import Lantern
@@ -76,6 +77,8 @@ def test_the_end_asks_for_what_was_never_spoken_of() -> None:
     asked.answered({"thoughts": "So.", "criteria": [n for n in NAMES if n not in ("pacing", "replay")]}, 3)
     asked.ask(END, 9)
     assert asked.asked == ("pacing", "replay")
+    asked.ask(END, 9)
+    assert asked.asked == ("pacing",)  # Nobody is asked the same twice in a row while something is open.
 
 
 def test_an_event_is_asked_about_at_once_and_silence_is_written_down(tmp_path: Path) -> None:
@@ -161,3 +164,21 @@ def test_the_settings_know_it(tmp_path: Path) -> None:
 def test_every_criterion_has_words_for_the_player_and_for_the_judge() -> None:
     assert 6 <= len(CRITERIA) <= 9 and len(set(NAMES)) == len(CRITERIA)
     assert all(one.question.endswith((".", "?")) and one.look_for for one in CRITERIA)
+
+
+def test_an_agent_over_mcp_reflects_too(tmp_path: Path) -> None:
+    table = Table(Plan("mcp", taste=True, reflect_every=2, root=tmp_path), lambda: open_game(Lantern))
+    assert "Think out loud" in table.call("start_playtest", {}).text
+    assert "clarity:" in table.call("act", {"actions": [{"name": "listen"}, {"name": "listen"}]}).text
+    table.call(REFLECT, {"thoughts": "Dark.", "criteria": ["clarity"]})
+    asked = table.call(FINISH, {**REVIEW, "enjoyment": 0.5, "confusion": 0.5}).text
+    assert "Your review is in" in asked
+    last = table.call(REFLECT, {"thoughts": "Once is enough.", "criteria": ["replay"]}).text
+    assert "report" in last.lower()
+
+
+def test_a_new_run_in_the_same_folder_takes_the_old_judgement_away(tmp_path: Path) -> None:
+    for name in ("transcript.jsonl", "taste.json", "improvements.json", "improvements.md", "mine.txt"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    make_folder(Plan("random", out=tmp_path))
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["frames", "mine.txt"]
