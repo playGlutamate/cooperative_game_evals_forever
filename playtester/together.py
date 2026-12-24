@@ -99,7 +99,10 @@ class Seat(Game):
             if self._table.mode == "co-op"
             else "You play against each other."
         )
-        who = f"{who} {_and(others)}: not a part of the game, but played by somebody else right now."
+        who = (
+            f"{who} {_and(others)}: not a part of the game, but played by somebody else right now. In a game "
+            "without turns you all move at the same moment, so what you see next shows everybody's moves."
+        )
         return f"{about}\n\nYou are {self._name}. {who} {goal}".strip()
 
     @property
@@ -153,7 +156,7 @@ class Seat(Game):
             table.uninformed.discard(me)
             before = table.round
             if me not in table.votes and before and me not in table.over:
-                table.tell(me, f"{me} would like to start the game again.")
+                table.tell(me, f"[tester] {me} would like to start the game again.")
             table.votes.add(me)
             if me not in table.over and not table.here <= table.votes:
                 waiting = _and(sorted(table.here - table.votes))
@@ -209,7 +212,11 @@ class Seat(Game):
                 table.tell(me, f'{me} says: "{str(given.get("text", ""))[:500]}"')
                 hears = _and(sorted(table.here - {me}))
             seen = self.observe(screenshot=screenshot)
-            sent = f"{hears} will hear it with the next answer." if hears else "Nobody else is here any more."
+            sent = (
+                f"[tester] {hears} will hear it with the next answer."
+                if hears
+                else "[tester] Nobody is here."
+            )
             return replace(seen, events=(sent, *seen.events))
         with table.changed:
             table.tell_failure(me)
@@ -296,11 +303,11 @@ class Seat(Game):
                 if missing and not set(seen.turn) & table.here:
                     table.over.add(me)
                     gone = _and(sorted(missing))
-                    event = f"{gone} has left, and it is their turn, so the game cannot go on."
+                    event = f"[tester] {gone} has left, and it is their turn, so the game cannot go on."
                     return replace(seen, status=Status.OVER, events=(*seen.events, event))
                 left = end - time.monotonic()
                 if left <= 0:
-                    event = f"{_and(sorted(seen.turn))} takes very long. It is still their turn."
+                    event = f"[tester] {_and(sorted(seen.turn))} takes very long. It is still their turn."
                     return replace(seen, events=(*seen.events, event))
                 # Also from time to time without a word, for a game that changes by itself.
                 table.changed.wait(min(left, 2.0))
@@ -320,7 +327,9 @@ class Seat(Game):
             table.here.discard(self._name)
             table.votes.discard(self._name)
             table.moves.pop(self._name, None)
-            table.tell(self._name, f"{self._name} has stopped playing.")
+            table.tell(
+                self._name, f"[tester] {self._name} has stopped playing, which is no fault of the game."
+            )
         self._end()
 
 

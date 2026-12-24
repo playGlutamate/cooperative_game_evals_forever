@@ -22,8 +22,11 @@ from playtester.containers.errors import ContainerError
 FOLDER = Path(__file__).parent / "images"
 CLOCK = Path(__file__).parents[1] / "screen" / "clock.c"
 # What each image takes on the disk and to build, so that nobody wonders whether it hangs.
-OURS = {"base": "about 150 MB, half a minute", "screen": "about 700 MB, one to three minutes",
-        "browser": "about 600 MB, one to three minutes"}  # fmt: skip
+OURS = {
+    "base": "about 170 MB, half a minute",
+    "screen": "about 640 MB, one to three minutes",
+    "browser": "about 600 MB, one to two minutes",
+}
 GODOT = re.compile(r"^godot:(4\.\d+(?:\.\d+)?(?:-[a-z]+\d*)?)$")
 OUR_NAME = re.compile(r"^playtester/(\w+)(?::[\w.-]+)?$")
 PACKAGE = re.compile(r"^[a-z0-9][a-z0-9.+:=~-]*$")
