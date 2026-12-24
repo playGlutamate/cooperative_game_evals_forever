@@ -221,6 +221,12 @@ def _typed(*, prompt: bool) -> Iterator[str]:
 
 def play(args: argparse.Namespace) -> int:
     settings = load_settings(args.settings)
+    if args.goal:
+        settings, text, name = settings.for_goal(args.goal)
+        if not name:
+            raise PlaytesterError(f"There is no goal `{args.goal}` in playtester.toml.")
+        if text:
+            print(f"Your goal: {text}", file=sys.stderr)
     at_terminal = not args.actions and sys.stdin.isatty()
     pictures = args.pictures
     if pictures is None and at_terminal:
@@ -269,5 +275,6 @@ def add_command(commands: Commands) -> None:
     parser.add_argument(
         "--listen", action="store_true", help="wait for a game that you start by hand, in an editor"
     )
+    parser.add_argument("--goal", metavar="NAME", help="start where this goal of playtester.toml starts")
     parser.add_argument("--settings", metavar="FILE", help="another playtester.toml than the one here")
     parser.set_defaults(run=play)

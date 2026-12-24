@@ -8,7 +8,7 @@ import pytest
 from playtester import cli
 from playtester.agents.run import run
 from playtester.report.compare import comparable
-from playtester.scheduler import Playtest, schedule
+from playtester.scheduler import Playtest, ScheduleError, read_plan, schedule
 from playtester.settings import SettingsError, load_settings
 from playtester.taste import cycle
 from tests.playtester.test_fun import Steps, steps  # noqa: F401 - a fixture
@@ -28,6 +28,10 @@ class Tower:
 
     def observe(self):
         return {"text": f"Floor {self.floor}"}
+
+class Cellar(Tower):
+    def reset(self, seed=0):
+        self.floor = -seed
 """
 SETTINGS = """[game]
 name = "Tower"
@@ -43,6 +47,9 @@ max_actions = 2
 env = { FLOOR = "40" }
 [goals.cellar]
 text = "Find the cellar."
+python = "tower:Cellar"
+seed = 5
+taste = true
 """
 
 
@@ -61,7 +68,7 @@ def first_text(folder: Path) -> str:
 
 def test_a_goal_brings_its_start_and_its_limits(tower: Path) -> None:
     top, again, cellar = run(goal="top"), run(goal="top"), run(goal="cellar")
-    assert first_text(top.path) == "Floor 40" and first_text(cellar.path) == "Floor 0"
+    assert first_text(top.path) == "Floor 40" and first_text(cellar.path) == "Floor -5"
     assert top.data["goal"] == {"name": "top", "text": "Reach the top."}
     assert top.data["limits"]["actions"] == 2 and cellar.data["limits"]["actions"] == 9
     assert run(goal="top", max_actions=1).data["limits"]["actions"] == 1  # who starts it has the last word
@@ -74,16 +81,55 @@ def test_a_schedule_plays_every_goal_from_one_folder(tower: Path) -> None:
     assert [r.name for r in results] == ["Tower, top", "Tower, cellar"]
     assert [r.report and r.report.data["goal"]["name"] for r in results] == ["top", "cellar"]
     assert results[0].path and first_text(results[0].path) == "Floor 40"
+    every = schedule([Playtest(tower, goal="all", name="T")])
+    assert [(r.name, r.error) for r in every] == [("T, top", ""), ("T, cellar", "")]
     (wrong,) = schedule([Playtest(tower, goal="tpo")])
     assert "Did you mean `top`?" in wrong.error
+
+
+def test_a_goal_may_leave_it_to_the_game_to_say_what_to_do(
+    tower: Path, capsys: pytest.CaptureFixture
+) -> None:
+    (tower / "playtester.toml").write_text(SETTINGS + "[goals.roof]\nmax_actions = 1\n", encoding="utf-8")
+    report = run(goal="roof")
+    assert report.data["goal"] == {"name": "roof", "text": ""}
+    assert "Your goal in this session" not in (report.path / "transcript.jsonl").read_text("utf-8")
+    assert "the player was told nothing about it" in (report.path / "report.md").read_text("utf-8")
+    assert cli.run(["fun", "--agent", "claude-haiku-5-5", "--goal", "roof", "--estimate"]) == 0
+    assert "Goal: whatever the game itself asks for." in capsys.readouterr().out
+
+
+def test_env_under_game_counts_for_python_too(tower: Path) -> None:
+    whole = SETTINGS.replace("[agent]", 'env = { FLOOR = "3" }\n[agent]')
+    (tower / "playtester.toml").write_text(whole, encoding="utf-8")
+    assert first_text(run().path) == "Floor 3" and first_text(run(goal="top").path) == "Floor 40"
+
+
+def test_a_person_can_start_there_too(tower: Path, capsys: pytest.CaptureFixture) -> None:
+    assert cli.run(["play", "--goal", "top", "up"]) == 0
+    said = capsys.readouterr()
+    assert "Floor 41" in said.out and "Your goal: Reach the top." in said.err
+    assert cli.run(["play", "--goal", "Reach the moon.", "up"]) == 2
+
+
+def test_a_plan_can_switch_the_rules(tower: Path) -> None:
+    plan = tower / "plan.toml"
+    plan.write_text('[[playtest]]\ngame = "."\ngoal = "all"\ntaste = true\nreplay = false\n')
+    (playtest,), _ = read_plan(plan)
+    assert (playtest.taste, playtest.replay) == (True, False)
+    plan.write_text('[[playtest]]\ngame = "."\ntaste = "yes"\n')
+    with pytest.raises(ScheduleError, match="`taste` cannot be 'yes'"):
+        read_plan(plan)
 
 
 @pytest.mark.parametrize(
     ("wrong", "says"),
     [
-        ("[goals.a]\nmax_actions = 3", "the goal `a` has no text"),
         ('[goals.a]\ntext = "Go."\nmax_minutes = 0', "`max_minutes` must be more than 0"),
         ('[goals.a]\ntext = "Go."\nmax_action = 3', "Did you mean `max_actions`?"),
+        ('[goals.a]\ntext = "Go."\nseed = -1', "`seed` must be from 0"),
+        ('[goals.a]\ntext = "Go."\npython = "a.py"', "must be a module and a name"),
+        ('[goals.a]\ntext = "Go."\nurl = "x.html"', "has `url`, but [game] has none"),
         ('[goals.short]\ntext = "Go."', "`short` must be a text in quotes"),
     ],
 )

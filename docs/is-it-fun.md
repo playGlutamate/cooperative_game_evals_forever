@@ -74,7 +74,9 @@ env = { START_AT = "dusk" }    # what your game's program finds in its environme
 ```
 
 `playtester fun --goal first_night` plays it, and so do `playtester run --goal first_night` and `goal = "first_night"` in a `plan.toml` or a
-`Playtest`. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, and `report.json` names the
+`Playtest`. `goal = "all"` there plays each of them by itself, and `playtester play --goal first_night` lets you try one. How a part
+starts is up to you: by `env`, by a `command`, `url` or `python` of its own instead of the one under `[game]`, or by a `seed`. A `reset`
+has to come back to that start. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, or nothing if you leave `text` out, and `report.json` names the
 goal, so a run is compared with the last one that had the same goal. `playtester fun --no-improve` stops after the judge, which
 leaves out the dearest step.
 

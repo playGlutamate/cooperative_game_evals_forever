@@ -168,12 +168,18 @@ class NamedGoal:
     """`[goals.<name>]`: a part of the game to play, with a start and limits of its own if it needs them."""
 
     text: str = ""
-    """What the player goes for."""
+    """What the player is told to go for. Empty: whatever the game itself asks for."""
     max_actions: int | None = None
     max_minutes: float | None = None
     max_cost: float | None = None
     env: Mapping[str, str] = field(default_factory=dict)
     """What the game's program finds in its environment, so that it can start in the right place."""
+    command: str | tuple[str, ...] | None = None
+    url: str | None = None
+    python: str | None = None
+    """Instead of the one under [game], for a part that is started in another way."""
+    seed: int | None = None
+    taste: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,9 +211,13 @@ class Settings:
                     f"Did you mean `{near[0]}`?" if near else f"The goals are: {names}.",
                 )
             return self, words, ""
-        limits = {name: getattr(goal, name) for name in ("max_actions", "max_minutes", "max_cost")}
-        agent = dataclasses.replace(self.agent, **{k: v for k, v in limits.items() if v is not None})
-        game = dataclasses.replace(self.game, env={**self.game.env, **goal.env})
+
+        def said(*names: str) -> dict[str, Any]:
+            return {name: value for name in names if (value := getattr(goal, name)) is not None}
+
+        agent = dataclasses.replace(self.agent, **said("max_actions", "max_minutes", "max_cost", "taste"))
+        start = said("command", "url", "python", "seed")
+        game = dataclasses.replace(self.game, env={**self.game.env, **goal.env}, **start)
         return dataclasses.replace(self, agent=agent, game=game), goal.text, words
 
 
@@ -353,6 +363,17 @@ class _Reader:
                 ) from None
         return kind(**values)
 
+    def check_start(self, section: str, start: GameSettings | NamedGoal) -> None:
+        if start.python and not re.fullmatch(r"(?!.*\.py$)[\w.]+(:[\w.]+)?", start.python):
+            raise self.error(
+                section,
+                "python",
+                f"`python` must be a module and a name, but is {start.python!r}",
+                'Write python = "my_game:MyGame" for MyGame in my_game.py.',
+            )
+        if start.seed is not None and not 0 <= start.seed < 2**31:
+            raise self.error(section, "seed", "`seed` must be from 0 to 2147483647", "Write seed = 7.")
+
     def check_game(self, settings: Settings) -> None:
         game = settings.game
         ways = [name for name in ("command", "url", "python") if getattr(game, name)]
@@ -366,13 +387,7 @@ class _Reader:
         if game.python and len(ways) > 1:
             other = next(way for way in ways if way != "python")
             raise self.error("game", other, f"[game] has both `python` and `{other}`", "Keep one of them.")
-        if game.python and not re.fullmatch(r"(?!.*\.py$)[\w.]+(:[\w.]+)?", game.python):
-            raise self.error(
-                "game",
-                "python",
-                f"`python` must be a module and a name, but is {game.python!r}",
-                'Write python = "my_game:MyGame" for MyGame in my_game.py.',
-            )
+        self.check_start("game", game)
         if (game.way == "python") != (game.how == "python" and bool(game.python)) and game.way is not None:
             raise self.error(
                 "game", "way", f"way = {game.way!r} does not fit the other settings", "Leave `way` out."
@@ -386,8 +401,6 @@ class _Reader:
                 raise self.error(
                     "game", key, f"`{key}` must be more than 0", f"Write {key} = 60, or leave it out."
                 )
-        if game.seed is not None and not 0 <= game.seed < 2**31:
-            raise self.error("game", "seed", "`seed` must be from 0 to 2147483647", "Write seed = 7.")
         if not re.fullmatch(r"[1-9]\d{1,4}x[1-9]\d{1,4}", settings.screen.size):
             raise self.error("screen", "size", "`size` must be width x height", 'Write size = "1280x720".')
         agent = settings.agent
@@ -396,13 +409,18 @@ class _Reader:
                 raise self.error("agent", key, f"`{key}` must be more than 0", f"Write {key} = 4.")
         for name, goal in settings.named_goals.items():
             there = f"goals.{name}"
-            if not goal.text.strip():
-                raise self.error(
-                    None, there, f"the goal `{name}` has no text", 'Write text = "..." under it.'
-                )
             for key in ("max_actions", "max_minutes", "max_cost"):
                 if (value := getattr(goal, key)) is not None and value <= 0:
                     raise self.error(there, key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+            for key in ("command", "url", "python"):
+                if getattr(goal, key) and not getattr(game, key):
+                    raise self.error(
+                        there,
+                        key,
+                        f"[{there}] has `{key}`, but [game] has none",
+                        "A goal starts in the same way as the whole game. Give [game] one too.",
+                    )
+            self.check_start(there, goal)
         if settings.judge.pictures < 0:
             raise self.error("judge", "pictures", "`pictures` must be 0 or more", "Write pictures = 8.")
         if len(agent.price) not in (0, 2):

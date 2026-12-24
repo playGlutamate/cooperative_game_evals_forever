@@ -411,8 +411,13 @@ def command(args: argparse.Namespace) -> int:
         ) from None
     from playtester.settings import load_settings
 
-    settings = load_settings(args.settings)
-    given = {"max_actions": args.max_actions, "max_minutes": args.max_minutes}
+    settings, goal, name = load_settings(args.settings).for_goal(args.goal or "")
+    given = {
+        "max_actions": args.max_actions,
+        "max_minutes": args.max_minutes,
+        "goal": goal,
+        "goal_name": name,
+    }
     plan = plan_from(settings.agent, settings.root, given)
     plan.seed = settings.game.seed
     asyncio.run(_serve(Table(plan, open_with(settings), settings=settings)))
