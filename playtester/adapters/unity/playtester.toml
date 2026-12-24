@@ -1,0 +1,9 @@
+[game]
+name = "{name}"
+engine = "unity"
+# Without a command, playtester builds the game into .playtester/build when a file has changed, and starts it.
+# If you have a build already, made with the package in the project, name it here:
+# command = ["./Builds/Linux/YourGame.x86_64"]
+
+# The first start of a new build can be slow.
+start_seconds = 180

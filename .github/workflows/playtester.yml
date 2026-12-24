@@ -1,0 +1,35 @@
+name: Playtester
+# The package that people install, tried as they would install it, on the systems and Pythons they have.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - playtester/**
+      - tests/playtester/**
+      - .github/try_playtester_wheel.py
+      - .github/workflows/playtester.yml
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: playtester-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  stranger:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      # Windows refuses the names of some recorded attempts without this.
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build playtester --out-dir dist
+      - run: uv run --no-project --python ${{ matrix.python }} .github/try_playtester_wheel.py dist --extra all
+      # The tests use the installed wheel's Python and the package from this folder.
+      - run: uv run --no-project --python ${{ matrix.python }} --with pytest --with pytest-xdist --with pillow pytest -n auto tests/playtester --confcutdir tests/playtester
