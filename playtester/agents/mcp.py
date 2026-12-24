@@ -194,7 +194,7 @@ class Table:
                 self._end()
 
     def _start(self, arguments: JsonObject) -> Reply:
-        # A slow start may have ended since the agent was told to ask again: then this call is the answer to it.
+        # A slow start may have ended since the agent was told to ask again. Then this call gets its result.
         if self.session is not None and self._starting is None:
             raise UsageError(f"a playtest is running already. Go on, or end it with {FINISH_TOOL.name}")
         if self._starting is None:
