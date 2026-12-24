@@ -1,18 +1,18 @@
 """How well does a net grow the carrot? `python look.py`, or `python look.py other.json` for another net.
 
-Prints the three errors that count, on 12 carrots of its own, and draws look.png: three of the carrots, one
+Prints how many of 12 carrots of its own are right at each look, and draws look.png: three of the carrots, one
 in each row.
 """
 
 import sys
 import time
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 
 import numpy as np
 from evercarrot.field import Net, Numbers, colours, grow, net, one_cell
 from PIL import Image
-from trial import GROWN, HEALED, MARK, STAYED, Bite, live, nothing_grown, read
+from trial import GROWN, HEALED, MARK, STAYED, Bite, count, live, nothing_grown, read
 
 CARROTS = [
     (1, Bite(9, 8, 5)), (2, Bite(14, 12, 4)), (3, Bite(11, 11, cut=(1, 0))), (4, Bite(12, 5, 5)),
@@ -60,11 +60,14 @@ def main() -> None:
     lives = [live(rule, seed, bitten) for seed, bitten in CARROTS]
     print(
         f"{file.name}, {len(lives)} carrots, {time.monotonic() - began:.0f} seconds. "
-        f"An empty field has {nothing_grown():.4f}"
+        f"A carrot is right at an error of {MARK:g} or less. An empty field has {nothing_grown():.4f}"
     )
-    for n, name in enumerate(("grown ", "stayed", "healed")):
+    for n, (look, (right, needed)) in enumerate(count(lives).items()):
         wrong = [life[n] for life in lives]
-        print(f"  {name}  error {fmean(wrong):.4f}, the worst {max(wrong):.4f}. At most {MARK:g} is wanted")
+        print(
+            f"  {look:6}  {right:2} of {len(lives)} right, {needed} needed. "
+            f"Error: median {median(wrong):.4f}, average {fmean(wrong):.4f}, worst {max(wrong):.4f}"
+        )
     draw(rule, "look.png")
     print(
         "look.png: three carrots after "

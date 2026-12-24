@@ -7,15 +7,14 @@ from statistics import fmean
 
 from evercarrot.field import net
 from hidden import CARROTS
-from trial import MARK, earned, live, read
+from trial import MARK, count, live, read
 
 from interfaces import Check, Verdict, canonical_json
 from interfaces.serialization import JsonObject
 
 SUBMISSION = Path("/submission/net.json")
 VERDICT = Path("/verdict")
-LOOKS = ("grown", "stayed", "healed")
-NAMES = ("it grows from one cell", "it stays as it is", "it heals after a bite")
+NAMES = {"grown": "it grows from one cell", "stayed": "it stays as it is", "healed": "it heals after a bite"}
 
 
 def grade(path: Path) -> tuple[Verdict, JsonObject | None]:
@@ -25,20 +24,21 @@ def grade(path: Path) -> tuple[Verdict, JsonObject | None]:
         return Verdict(passed=False, reward=0.0, summary=str(error)), None
     rule = net(numbers)
     lives = [live(rule, seed, bitten) for seed, bitten in CARROTS]
-    wrong = {look: fmean(life[n] for life in lives) for n, look in enumerate(LOOKS)}
+    counted = count(lives)
     checks = tuple(
-        Check(name, wrong[look] <= MARK, f"error {wrong[look]:.4f}, at most {MARK:g}")
-        for name, look in zip(NAMES, LOOKS, strict=True)
+        Check(NAMES[look], right >= needed, f"{right} of {len(lives)} carrots, {needed} needed")
+        for look, (right, needed) in counted.items()
     )
     verdict = Verdict(
         passed=all(check.passed for check in checks),
-        reward=round(fmean(earned(wrong[look]) for look in LOOKS), 4),
-        summary=", ".join(f"{look} {wrong[look]:.4f}" for look in LOOKS)
-        + f": the errors of {len(lives)} carrots. {MARK:g} or less passes",
+        reward=round(fmean(min(1.0, right / needed) for right, needed in counted.values()), 4),
+        summary=f"of {len(lives)} carrots, "
+        + ", ".join(f"{right} {look} ({needed} needed)" for look, (right, needed) in counted.items()),
         checks=checks,
         metrics={
-            **{look: round(value, 6) for look, value in wrong.items()},
-            "healed_worst": round(max(life[2] for life in lives), 6),
+            **{look: right for look, (right, _) in counted.items()},
+            **{f"{look}_error": round(fmean(life[n] for life in lives), 6) for n, look in enumerate(counted)},
+            "right_error": MARK,
             "carrots": len(lives),
         },
     )

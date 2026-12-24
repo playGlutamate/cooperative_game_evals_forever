@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,8 +12,8 @@ from evercarrot.field import NUMBERS, SIZE, Net, Numbers, bite, colours, grow, o
 from evercarrot.picture import carrot, error
 
 GROWN, STAYED, HEALED = 64, 400, 500  # steps after which it is looked at. It is bitten right after the second
-MARK = 0.002  # the largest error, on average over all carrots, at each of the three looks
-OVAL = 0.0364  # the error of the best oval in one colour. From here on nothing is earned
+MARK = 0.002  # a carrot with a larger error is not right. One without a face has 0.003
+NEEDED = {"grown": 0.8, "stayed": 0.8, "healed": 0.4}  # the share of carrots that must be right at each look
 LARGEST_FILE = 1_000_000
 LARGEST_NUMBER = 1e6
 
@@ -48,9 +49,12 @@ def live(rule: Net, seed: int, bitten: Bite) -> tuple[float, float, float]:
     return found[0], found[1], error(colours(field))
 
 
-def earned(wrong: float) -> float:
-    """0 for what one oval would reach, and 1 at the mark."""
-    return min(1.0, max(0.0, (OVAL - wrong) / (OVAL - MARK)))
+def count(lives: list[tuple[float, float, float]]) -> dict[str, tuple[int, int]]:
+    """For each look, how many carrots are right and how many must be."""
+    return {
+        look: (sum(life[n] <= MARK for life in lives), math.ceil(share * len(lives)))
+        for n, (look, share) in enumerate(NEEDED.items())
+    }
 
 
 def read(path: Path) -> list[float]:

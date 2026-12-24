@@ -122,7 +122,7 @@ def test_one_oval_earns_nothing_and_a_carrot_without_a_face_does_not_pass(trial)
             oval = np.zeros_like(wanted)
             oval[inside] = wanted[inside].mean(0)
             best = min(best, error(oval))
-    assert trial.earned(best) < 0.001
+    assert best > 10 * trial.MARK
     solid = wanted[..., 3] > 0
     plain = np.zeros_like(wanted)
     for part in (solid & (rows < 9), solid & (rows >= 9)):  # green above, orange below, no eyes and no mouth
@@ -153,7 +153,7 @@ def test_the_agent_gets_no_hidden_carrot_and_no_solution(verify, workspace):
 def test_a_look_measures_and_draws(workspace):
     said = look(workspace).stdout
     assert "An empty field has 0.1313" in said
-    assert said.count("At most 0.002 is wanted") == 3
+    assert said.count(" 0 of 12 right") == 3
     assert (workspace / "look.png").read_bytes().startswith(b"\x89PNG")
     (workspace / "bad.json").write_text("[1]", "utf-8")
     assert "bad.json is not one list of 3136 numbers" in look(workspace, "bad.json").stderr
@@ -161,9 +161,26 @@ def test_a_look_measures_and_draws(workspace):
 
 def test_the_prompt_names_the_real_numbers(verify, trial):
     text = " ".join((TASK / "task/instruction.md").read_text("utf-8").split())
-    assert f"all three are {trial.MARK:g} or less" in text
-    assert f"nothing at {trial.OVAL:g}" in text
+    assert f"when its error is {trial.MARK:g} or less" in text
+    needed = {look: needed for look, (_, needed) in trial.count([(0.0, 0.0, 0.0)] * 40).items()}
+    assert needed == {"grown": 32, "stayed": 32, "healed": 16}
+    assert "At least 32 of the 40 must be right" in text
+    assert "Again at least 32" in text
+    assert "At least 16 must be right" in text
     assert f"{world.NUMBERS:,} numbers" in text
     assert f"{len(verify.CARROTS)} hidden carrots" in text
     assert f"after {trial.GROWN} steps" in text
     assert f"after {trial.STAYED} steps" in text
+
+
+def test_every_part_counts_by_itself(verify, tmp_path, monkeypatch):
+    """Carrots that grow and stay but never heal earn two thirds, and do not pass."""
+    zeros = json.dumps([*ZEROS, 0])
+    lives = iter([(0.002, 0.001, 0.0021)] * 40)
+    monkeypatch.setattr(verify, "live", lambda *_: next(lives))
+    verdict, _ = grade(verify, tmp_path, zeros)
+    assert (verdict.passed, verdict.reward) == (False, 0.6667)
+    assert [check.passed for check in verdict.checks] == [True, True, False]
+    lives = iter([(0.0, 0.0, 0.0)] * 16 + [(0.0, 0.0, 1.0)] * 16 + [(1.0, 1.0, 1.0)] * 8)
+    verdict, _ = grade(verify, tmp_path, zeros)
+    assert (verdict.passed, verdict.reward) == (True, 1.0)

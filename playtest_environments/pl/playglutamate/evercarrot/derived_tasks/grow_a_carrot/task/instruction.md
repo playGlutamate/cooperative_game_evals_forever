@@ -15,19 +15,20 @@ better ones.
 ## What counts
 
 40 hidden carrots grow with your net. Each has its own chance and its own bite: a round piece of 3 to 6 cells' radius, or everything
-on one side of a line. The error is taken three times, and averaged over the carrots:
+on one side of a line. A carrot is **right** when its error
+is 0.002 or less. All 40 are looked at three times:
 
-1. **Grown:** after 64 steps.
-2. **Stayed:** after 400 steps. A carrot that looks perfect at step 64 may well grow wild later.
-3. **Healed:** it is bitten after 400 steps, and looked at 100 steps later.
+1. **Grown:** after 64 steps. At least 32 of the 40 must be right.
+2. **Stayed:** after 400 steps. Again at least 32. A carrot that looks perfect at step 64 may well grow wild later.
+3. **Healed:** it is bitten after 400 steps, and looked at 100 steps later. At least 16 must be right.
 
-**You pass if all three are 0.002 or less.** Each of the three also earns a third of the reward: nothing at 0.0364, which is what one
-oval in one colour would reach, and evenly more down to 0.002.
+**You pass if all three are reached.** Each also earns up to a third of the reward, in proportion: 8 healed carrots of the 16 earn a
+sixth. For comparison: an empty field has an error of 0.1313, and a carrot in the right colours but without a face 0.003.
 
 ## Try it
 
 ```bash
-python look.py            # the three errors of net.json, on 12 carrots that are not the hidden ones
+python look.py            # how many of 12 other carrots are right with net.json, and their errors
 python look.py best.json  # the same for another file
 ```
 
