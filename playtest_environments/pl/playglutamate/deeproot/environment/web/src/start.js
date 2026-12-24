@@ -21,7 +21,7 @@ async function begin(load) {
 async function beginLive() {
   try {
     $("opening").hidden = true;
-    const player = new Live(await (await fetch("/api/state")).json());
+    const player = new (globalThis.Island ?? Live)(await (await fetch("/api/state")).json());
     window.deeproot = player;
     player.run();
     document.documentElement.dataset.ready = "yes";
