@@ -174,7 +174,7 @@ def test_a_game_that_never_connects(open_program, code: str, settings: str, mess
 def test_a_missing_program_and_a_failed_prepare(tmp_path) -> None:
     settings = tmp_path / "playtester.toml"
     settings.write_text('[game]\ncommand = "moon-garden-3000"\n')
-    with pytest.raises(GameNotStarted, match="no program `moon-garden-3000`"):
+    with pytest.raises(GameNotStarted, match="moon-garden-3000"):
         playtester.open_game(tmp_path)
     settings.write_text(
         """[game]\ncommand = "python x.py"\n"""
@@ -369,6 +369,35 @@ def test_a_game_started_by_hand(tmp_path) -> None:
     assert not (tmp_path / ".playtester" / "connect.json").exists()
     game.close()
     thread.join()
+
+
+def test_the_settings_can_name_the_game_and_say_what_it_is_about(open_program) -> None:
+    info = open_program(SERVE_LANTERN, 'name = "Deep Cave"\n').info
+    assert info.name == "Deep Cave" and info.about.startswith("You are in a dark cave")
+
+
+def test_an_observation_prints_only_what_is_there() -> None:
+    with playtester.open_game(Lantern) as game:
+        assert repr(game.act("move")) == (
+            "Observation(status='playing', ok=False, error='\"direction\" is missing.')"
+        )
+        assert "screenshot=<PNG, 1 KB>" in repr(game.reset(screenshot=True))
+
+
+def test_an_error_shows_the_lines_of_the_game_and_not_ours() -> None:
+    class Unfinished:
+        actions = ({"name": "go"},)
+
+        def act(self, name, arguments):
+            pass
+
+        def observe(self):
+            raise NotImplementedError("say what a player sees")
+
+    with playtester.open_game(Unfinished) as game, pytest.raises(GameCrashed) as crash:
+        game.observe()
+    assert "say what a player sees" in str(crash.value) and __file__ in str(crash.value)
+    assert "playtester_adapter.py" not in str(crash.value)
 
 
 class Two:

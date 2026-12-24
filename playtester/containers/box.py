@@ -204,7 +204,8 @@ class LocalBox(Box):
         except OSError as error:
             self.close()
             raise _not_started(command, error.errno, str(error)) from error
-        threading.Thread(target=self._read, daemon=True).start()
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
         threading.Thread(target=self._watch, daemon=True).start()
         self._limit(limits.seconds)
 
@@ -214,7 +215,10 @@ class LocalBox(Box):
             self._log.add(data)
 
     def _watch(self) -> None:
-        self._finish(self._process.wait())
+        code = self._process.wait()
+        # its last words may still be in the pipe. A child that lives on would keep it open for ever
+        self._reader.join(1)
+        self._finish(code)
 
     def port(self, number: int) -> int:
         return number
