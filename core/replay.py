@@ -30,11 +30,12 @@ from core.rollouts import (
     load_record,
     load_replay,
 )
-from core.tasks import find_task
+from core.tasks import Task, find_task
 from interfaces import Replay, RolloutRecord
 from interfaces.serialization import JsonObject
 
 TEMPLATE = Path(__file__).resolve().parent / "replay_viewer" / "viewer.html"
+OWN_RUNS = tasks.REPO / "runs"
 FIRST_WATCH = "multi_agent_4p"
 GIF_WIDTH = 384
 CAPTION_SIZE = 14
@@ -50,8 +51,21 @@ def find_watcher(path: Path) -> Path | None:
     return watcher(find_task(load_record(path).task))
 
 
+def _own_runs(task: Task, model: str | None) -> list[Path]:
+    """The attempts made on this machine that can be watched, the newest last."""
+    found = []
+    for file in sorted(OWN_RUNS.glob("*/rollout/rollout.json")):
+        record = load_record(file.parent)
+        if record.task == task.id and (model or "") in record.model and (record.has_replay or watcher(task)):
+            found.append(file.parent)
+    return found
+
+
 def find_rollout(name: str, model: str | None = None) -> Path:
-    """A rollout folder or replay.json as given, or the best game posted for a task: a win if there is one."""
+    """A rollout folder or replay.json as given, or the best game posted for a task: a win if there is one.
+
+    Without a posted one it is your own newest, from `runs/`.
+    """
     path = Path(name)
     if path.exists():
         file = path / "replay.json" if path.is_dir() else path
@@ -73,6 +87,8 @@ def find_rollout(name: str, model: str | None = None) -> Path:
 
     watchable = sorted((r for r in posted if r.record.has_replay or watcher(task)), key=merit)
     if not watchable:
+        if own := _own_runs(task, model):
+            return own[-1]
         who = f" by a model called {model!r}" if model else ""
         raise UsageError(f"no game has been posted for {task.path.name}{who}, so there is nothing to watch")
     return watchable[-1].path

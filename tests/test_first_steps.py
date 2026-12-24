@@ -1,6 +1,7 @@
 """What a newcomer types first, and what they see when something is missing or misspelled."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import PureWindowsPath
@@ -183,6 +184,17 @@ def test_replay_finds_the_best_game_posted_for_a_task(repo):
     (repo.rollout / "replay.json").unlink()
     with pytest.raises(UsageError, match="nothing to watch"):
         replay.find_rollout(str(repo.rollout))
+
+
+def test_replay_finds_your_own_newest_attempt_when_none_is_posted(repo, tmp_path, monkeypatch):
+    monkeypatch.setattr(replay, "OWN_RUNS", tmp_path / "runs")
+    for day in ("20260101T000000Z", "20260102T000000Z"):
+        shutil.copytree(repo.rollout, tmp_path / "runs" / f"{day}-count_up-m" / "rollout")
+    assert replay.find_rollout("count_up") == repo.rollout
+    shutil.rmtree(repo.rollout)
+    assert replay.find_rollout("count_up").parent.name == "20260102T000000Z-count_up-m"
+    with pytest.raises(UsageError, match="by a model called 'nobody'"):
+        replay.find_rollout("count_up", "nobody")
 
 
 def test_the_first_things_to_try_exist():

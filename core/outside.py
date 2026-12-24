@@ -218,11 +218,12 @@ and grades it. This agent is not isolated, so the result is recorded apart from 
 
 
 def _on_interrupt(loop: asyncio.AbstractEventLoop, act: Callable[[], object]) -> None:
-    """Ctrl+C calls `act` instead of stopping the program."""
+    """Ctrl+C, or a time limit of whoever started us, calls `act` instead of stopping the program."""
     # Tests run this outside the main thread, where nobody can take a signal.
     with contextlib.suppress(RuntimeError, ValueError):
         try:
-            loop.add_signal_handler(signal.SIGINT, act)
+            for number in (signal.SIGINT, signal.SIGTERM):
+                loop.add_signal_handler(number, act)
         except NotImplementedError:  # Windows
             signal.signal(signal.SIGINT, lambda *_: loop.call_soon_threadsafe(act))
 
