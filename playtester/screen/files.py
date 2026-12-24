@@ -19,7 +19,10 @@ _TYPES = {
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, **_TYPES}
+    extensions_map = {  # noqa: RUF012
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        **_TYPES,
+    }
 
     def guess_type(self, path: object) -> str:
         """A Unity build holds files such as game.wasm.br: the type is that of the inner name."""

@@ -1,13 +1,16 @@
-"""What a player can do on a screen: the actions as they are offered, and the plain steps that each one becomes."""
+"""What a player can do on a screen: the actions as they are offered, and the plain steps that each one
+becomes."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
+from ..controls import BUTTONS, key_name
 from .body import Body, Pad
-from .keys import key_name
+from .keys import KEYS
 
 Json = dict[str, Any]
 
@@ -15,10 +18,6 @@ TAP = 0.1
 DRAG = 0.3
 LONGEST = 60.0  # seconds of game time in one action
 _MOST_STEPS = 50
-_PAD_BUTTONS = (
-    *("a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start", "left_stick", "right_stick"),
-    *("dpad_up", "dpad_down", "dpad_left", "dpad_right"),
-)
 
 
 class Refused(Exception):
@@ -85,13 +84,15 @@ class _Arguments:
     def keys(self) -> list[str]:
         found = []
         for text in self.names("keys"):
-            key = key_name(text) or (text if len(text) == 1 and text.isprintable() else None)
-            if key is None:
-                raise Refused(f"There is no key {text!r}. Keys are a to z, 0 to 9, f1 to f12, up, space, enter, shift, ...")
+            key = key_name(text)
+            if key not in KEYS and not (len(key) == 1 and key.isprintable()):
+                raise Refused(
+                    f"There is no key {text!r}. Keys are a to z, 0 to 9, f1 to f12, up, space, enter, ..."
+                )
             if key not in found:
                 found.append(key)
         if not found:
-            raise Refused(f"`{self.action}` needs `keys`, such as [\"space\"].")
+            raise Refused(f'`{self.action}` needs `keys`, such as ["space"].')
         return found
 
     def stick(self, name: str) -> tuple[float, float]:
@@ -106,7 +107,7 @@ class _Arguments:
 
 
 def _key(name: str, *, down: bool) -> Callable[[Body], None]:
-    if key_name(name) is None:
+    if name not in KEYS:
         return lambda body: body.character(name, down=down)
     return lambda body: body.key(name, down=down)
 
@@ -141,7 +142,8 @@ def _click(a: _Arguments) -> list[Step]:
     a.only("x", "y", "button", "double", "seconds")
     x, y = a.place()
     button, seconds = a.choice("button", ("left", "right", "middle"), "left"), a.seconds(TAP)
-    # The game must see the mouse arrive before it sees the click, or it clicks on what was under the mouse before.
+    # The game must see the mouse arrive before it sees the click, or it clicks on what was under the mouse
+    # before.
     steps = [Step(_to(x, y), 0.03)]
     for clicks in (1, 2) if a.given.get("double") else (1,):
         steps += [
@@ -168,6 +170,10 @@ def _drag(a: _Arguments) -> list[Step]:
     return [*steps, Step(_nothing, 0.05), Step(_button(button, down=False), 0.03)]
 
 
+def _push(body: Body, by: tuple[int, int]) -> None:
+    body.move_by(*by)
+
+
 def _look(a: _Arguments) -> list[Step]:
     a.only("right", "down", "seconds")
     right, down = round(a.number("right", 0, -5000, 5000)), round(a.number("down", 0, -5000, 5000))
@@ -179,7 +185,7 @@ def _look(a: _Arguments) -> list[Step]:
     for part in range(1, parts + 1):
         goal = (round(right * part / parts), round(down * part / parts))
         by = (goal[0] - done[0], goal[1] - done[1])
-        steps.append(Step(lambda body, by=by: body.move_by(*by), seconds / parts))  # type: ignore[misc]
+        steps.append(Step(partial(_push, by=by), seconds / parts))
         done = goal
     return steps
 
@@ -193,6 +199,10 @@ def _scroll(a: _Arguments) -> list[Step]:
     return [Step(_to(x, y), 0.03), Step(lambda body: body.wheel(right, down), 0.05)]
 
 
+def _letter(body: Body, letter: str, *, down: bool) -> None:
+    body.character(letter, down=down)
+
+
 def _type_text(a: _Arguments) -> list[Step]:
     a.only("text")
     text = a.given.get("text")
@@ -202,8 +212,8 @@ def _type_text(a: _Arguments) -> list[Step]:
         raise Refused("`type_text` types letters only. For other keys, use `press`.")
     steps = []
     for letter in text:
-        steps.append(Step(lambda body, letter=letter: body.character(letter, down=True), 0.02))  # type: ignore[misc]
-        steps.append(Step(lambda body, letter=letter: body.character(letter, down=False), 0.02))  # type: ignore[misc]
+        steps.append(Step(partial(_letter, letter=letter, down=True), 0.02))
+        steps.append(Step(partial(_letter, letter=letter, down=False), 0.02))
     return steps
 
 
@@ -211,8 +221,8 @@ def _gamepad(a: _Arguments) -> list[Step]:
     a.only("buttons", "left", "right", "seconds")
     buttons = a.names("buttons")
     for button in buttons:
-        if button not in _PAD_BUTTONS:
-            raise Refused(f"A gamepad has no button {button!r}. It has {', '.join(_PAD_BUTTONS)}.")
+        if button not in BUTTONS:
+            raise Refused(f"A gamepad has no button {button!r}. It has {', '.join(BUTTONS)}.")
     state = Pad(frozenset(buttons), a.stick("left"), a.stick("right"))
     return [Step(lambda body: body.pad(state), a.seconds(TAP)), Step(lambda body: body.pad(Pad()))]
 
@@ -294,12 +304,20 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
         "type": "array",
         "items": {"type": "string"},
         "minItems": 1,
-        "description": 'Held together, such as ["right", "space"]. Names: a to z, 0 to 9, up, down, left, right, space, '
-        "enter, escape, tab, backspace, shift, ctrl, alt, f1 to f12, page_up, page_down, home, end",
+        "description": 'Held together, such as ["right", "space"]. Names: a to z, 0 to 9, up, down, left, '
+        "right, space, enter, escape, tab, backspace, shift, ctrl, alt, f1 to f12, page_up, page_down, home",
     }
     button = {"type": "string", "enum": ["left", "right", "middle"], "default": "left"}
-    stick = {"type": "array", "items": {"type": "number", "minimum": -1, "maximum": 1}, "minItems": 2, "maxItems": 2}
-    x, y = across("Pixels from the left edge of the picture"), along("Pixels from the top edge of the picture")
+    stick = {
+        "type": "array",
+        "items": {"type": "number", "minimum": -1, "maximum": 1},
+        "minItems": 2,
+        "maxItems": 2,
+    }
+    x, y = (
+        across("Pixels from the left edge of the picture"),
+        along("Pixels from the top edge of the picture"),
+    )
     actions = [
         ("press", "Hold keys together, then let them go", _schema(["keys"], keys=keys, seconds=seconds(TAP))),
         (
@@ -310,7 +328,8 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
         ("move_mouse", "Move the mouse to a place, without a click", _schema(["x", "y"], x=x, y=y)),
         (
             "look",
-            "Push the mouse by a number of pixels. For games that turn the view with the mouse and hide its arrow",
+            "Push the mouse by a number of pixels. For games that turn the view with the mouse and hide its "
+            "arrow",
             _schema(
                 [],
                 right={"type": "integer", "description": "Negative is left"},
@@ -323,8 +342,12 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
             "Press a mouse button at a place, move to another one and let go",
             _schema(
                 ["x", "y", "to_x", "to_y"],
-                **{"x": x, "y": y, "to_x": across("Where it ends"), "to_y": along("Where it ends")},
-                **{"button": button, "seconds": seconds(DRAG, "How long the movement takes")},
+                x=x,
+                y=y,
+                to_x=across("Where it ends"),
+                to_y=along("Where it ends"),
+                button=button,
+                seconds=seconds(DRAG, "How long the movement takes"),
             ),
         ),
         (
@@ -332,31 +355,40 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
             "Turn the mouse wheel at a place",
             _schema(
                 ["x", "y"],
-                **{"x": x, "y": y},
+                x=x,
+                y=y,
                 down={"type": "integer", "description": "Notches. Negative is up"},
                 right={"type": "integer", "description": "Notches. Negative is left"},
             ),
         ),
-        ("type_text", "Type a text on the keyboard", _schema(["text"], text={"type": "string", "maxLength": 500})),
+        (
+            "type_text",
+            "Type a text on the keyboard",
+            _schema(["text"], text={"type": "string", "maxLength": 500}),
+        ),
         (
             "gamepad",
             "Hold buttons and sticks of a gamepad, then let them go",
             _schema(
                 [],
-                buttons={"type": "array", "items": {"type": "string", "enum": list(_PAD_BUTTONS)}},
+                buttons={"type": "array", "items": {"type": "string", "enum": list(BUTTONS)}},
                 left={**stick, "description": "The left stick, [x, y]. Up is +1"},
                 right={**stick, "description": "The right stick, [x, y]. Up is +1"},
                 seconds=seconds(TAP),
             ),
         ),
-        ("wait", "Let the game go on without touching anything", _schema(["seconds"], seconds=seconds(1.0, "How long"))),
+        (
+            "wait",
+            "Let the game go on without touching anything",
+            _schema(["seconds"], seconds=seconds(1.0, "How long")),
+        ),
         (
             "do",
             "Several steps without a break, for what one hand cannot do alone. To jump while running: "
             '[{"action": "hold", "keys": ["right"]}, {"action": "wait", "seconds": 0.5}, '
             '{"action": "press", "keys": ["space"], "seconds": 0.3}, {"action": "wait", "seconds": 0.5}]. '
-            "Every other action works as a step, with its arguments beside `action`. `hold` and `release` exist only here. "
-            "All keys are let go at the end",
+            "Every other action works as a step, with its arguments beside `action`. `hold` and `release` "
+            "exist only here. All keys are let go at the end",
             _schema(
                 ["steps"],
                 steps={

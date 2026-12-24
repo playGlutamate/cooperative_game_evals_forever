@@ -185,6 +185,20 @@
     silenced.clear();
   }
 
+  // ---- a mouse that is pushed ----
+
+  const push = { movementX: 0, movementY: 0 };
+  for (const name of ["movementX", "movementY"]) {
+    const own = Object.getOwnPropertyDescriptor(MouseEvent.prototype, name).get;
+    Object.defineProperty(MouseEvent.prototype, name, {
+      configurable: true,
+      get() {
+        const pushed = this.isTrusted && (push.movementX || push.movementY);
+        return pushed ? push[name] : own.call(this);
+      },
+    });
+  }
+
   // ---- a gamepad ----
 
   let pad = null;
@@ -233,6 +247,10 @@
     hush,
     now,
     setPad,
+    push(right, down) {
+      push.movementX = right;
+      push.movementY = down;
+    },
   };
   Object.defineProperty(window, Symbol.for("playtester"), { value: controls });
   pump();

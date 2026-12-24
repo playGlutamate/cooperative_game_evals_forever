@@ -1,1 +1,4 @@
-"""Plays a program or a web page that nobody changed, with pictures, keys and mouse. Start it with `python3 -m playtester.screen`."""
+"""Plays a program or a web page that nobody changed, with pictures, keys and mouse.
+
+It runs as a program of its own: `python3 -m playtester.screen`.
+"""

@@ -8,22 +8,31 @@ import zlib
 from dataclasses import dataclass
 from functools import cache, cached_property
 
+JPEG_QUALITY = 85
 _TILE = 16  # pixels between two samples
 _BGRX, _420, _FAST = 3, 2, 2048  # names in turbojpeg.h: TJPF_BGRX, TJSAMP_420, TJFLAG_FASTDCT
 
 
 def changed_tiles(one: bytes, other: bytes, line: int, across: int) -> float:
-    """Which part of two pictures of the same size is different, from 0 to 1. `line` and `across` are the bytes in a line of
-    the picture and in a tile. Tiles are used, so that a small thing that moves is not missed."""
+    """Which part of two pictures of the same size is different, from 0 to 1. `line` and `across` are the
+    bytes in a line of the picture and in a tile. Tiles are used, so that a small thing that moves is not
+    missed."""
     tiles = different = 0
-    for start in range(0, len(one) - line * _TILE + 1, line * _TILE):
-        for left in range(0, line, across):
-            tiles += 1
-            for row in (0, 5, 10, 15):
-                at = start + row * line + left
-                if one[at : at + across] != other[at : at + across]:
-                    different += 1
-                    break
+    for start in range(0, len(one), line * _TILE):
+        rows = [
+            at
+            for at in range(start, min(start + line * _TILE, len(one)), line)
+            if one[at : at + line] != other[at : at + line]
+        ]
+        tiles += -(-line // across)
+        if rows:
+            different += sum(
+                any(
+                    one[row + left : row + left + across] != other[row + left : row + left + across]
+                    for row in rows
+                )
+                for left in range(0, line, across)
+            )
     return different / max(tiles, 1)
 
 
@@ -62,14 +71,17 @@ class Picture:
 
         header = struct.pack(">IIBBBBB", self.width, self.height, 8, 2, 0, 0, 0)
         return (
-            b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b"")
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(rows, 6))
+            + chunk(b"IEND", b"")
         )
 
-    def packed(self, kind: str, quality: int = 85) -> bytes:
+    def packed(self, kind: str) -> bytes:
         """A JPEG if that is wanted and this machine can make one, else a PNG."""
-        return (self._jpeg(quality) if kind == "jpeg" else None) or self.png()
+        return (self._jpeg() if kind == "jpeg" else None) or self.png()
 
-    def _jpeg(self, quality: int) -> bytes | None:
+    def _jpeg(self) -> bytes | None:
         library = _turbojpeg()
         if library is None:
             return None
@@ -78,7 +90,7 @@ class Picture:
         try:
             failed = library.tjCompress2(
                 *(handle, self.pixels, self.width, 0, self.height, _BGRX),
-                *(ctypes.byref(room), ctypes.byref(size), _420, quality, _FAST),
+                *(ctypes.byref(room), ctypes.byref(size), _420, JPEG_QUALITY, _FAST),
             )
             return None if failed else ctypes.string_at(room, size.value)
         finally:
@@ -109,15 +121,18 @@ class PngPicture:
 
     def __init__(self, png: bytes, jpeg: bytes | None = None) -> None:
         self._png, self._jpeg = png, jpeg
+        self.width: int
+        self.height: int
         self.width, self.height = struct.unpack(">II", png[16:24])
 
     @cached_property
     def _rows(self) -> bytes:
-        """The lines as they are in the file: one byte for the filter, then differences to the neighbours. Two pictures that
-        are the same at a place are the same here, and a change does not spread beyond the next point."""
+        """The lines as they are in the file: one byte for the filter, then differences to the neighbours. Two
+        pictures that are the same at a place are the same here, and a change does not spread beyond the next
+        point."""
         data, at = [], 8
         while at < len(self._png):
-            (size,) = struct.unpack(">I", self._png[at : at + 4])
+            size = int.from_bytes(self._png[at : at + 4], "big")
             if self._png[at + 4 : at + 8] == b"IDAT":
                 data.append(self._png[at + 8 : at + 8 + size])
             at += size + 12
@@ -141,7 +156,7 @@ class PngPicture:
             return 0.0
         if len(self._rows) != len(other._rows):
             return 1.0
-        return max(changed_tiles(self._rows, other._rows, self._line, _TILE * 3), 1e-6)
+        return changed_tiles(self._rows, other._rows, self._line, _TILE * 3)
 
     def packed(self, kind: str) -> bytes:
         return self._jpeg if kind == "jpeg" and self._jpeg else self._png

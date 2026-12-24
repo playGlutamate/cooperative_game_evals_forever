@@ -11,7 +11,8 @@ from .body import Body, Ended, Shot
 Json = dict[str, Any]
 
 _SLICE = 0.1  # seconds of game time between two looks at the picture
-_SAME = 0.002  # a part of the picture this small may change, such as a blinking cursor, and it still counts as still
+# Such a small part of the picture may change, as a blinking cursor does, and it still counts as still.
+_SAME = 0.002
 _MOST_FRAMES = 60
 _QUIET_ACTIONS = 4
 
@@ -19,11 +20,15 @@ _QUIET_ACTIONS = 4
 class ScreenGame:
     """Answers requests. Between two of them the game stands still, unless it cannot."""
 
-    def __init__(self, body: Body, *, size: tuple[int, int], settle: float = 1.0, picture: str = "jpeg") -> None:
+    def __init__(
+        self, body: Body, *, size: tuple[int, int], settle: float = 1.0, picture: str = "jpeg"
+    ) -> None:
         self._body, self._size, self._settle, self._picture = body, size, settle, picture
         self._moves = False
         self._quiet = 0
         self._over = False
+        self._fresh = False
+        self._zero = 0.0  # when the player's time began: after the loading
         self._events: list[str] = []
         self._told: set[str] = set()
 
@@ -36,12 +41,16 @@ class ScreenGame:
         self._body.start()
         self._moves = self._look_for_movement(self._body.quick_shot())
         self._body.freeze()
+        self._fresh = True
+        self._zero = self._body.time()
 
     def answer(self, request: Json) -> Json:
         """The answer to one request, without its id. Raises Ended if the program crashed."""
         op = request.get("op")
         if op == "reset":
-            self.start()
+            if not self._fresh:  # The first reset comes right after the start: once is enough.
+                self.start()
+            self._fresh = False
             return self._observation(request, "A new game has started.")
         if op == "observe":
             return self._observation(request, "")
@@ -67,6 +76,7 @@ class ScreenGame:
         wanted = int(request.get("frames") or 0)
         total = sum(step.seconds for step in steps)
         frames: list[Shot] = []
+        self._fresh = False
         before, started = self._body.quick_shot(), self._body.time()
         try:
             self._body.thaw()
@@ -100,8 +110,8 @@ class ScreenGame:
         return answer
 
     def _wait_until_still(self, before: Shot, *, waited: bool) -> Shot:
-        """Give the game time to show what the input did. A game that moves by itself gets no more than a moment: in there,
-        time is part of the game."""
+        """Give the game time to show what the input did. A game that moves by itself gets no more than a
+        moment: in there, time is part of the game."""
         moved_before = self._moves
         last = self._body.quick_shot() if waited else before
         self._moves = self._look_for_movement(last)
@@ -122,7 +132,9 @@ class ScreenGame:
         shot = self._body.shot()
         events, self._events = [*self._events, *self._body.news()], []
         if shot.is_blank():
-            events.append("The picture has only one colour. The game may still be loading, or it draws nothing.")
+            events.append(
+                "The picture has only one colour. The game may still be loading, or it draws nothing."
+            )
         notice = self._body.notice()
         if notice and notice not in self._told:
             self._told.add(notice)
@@ -134,7 +146,7 @@ class ScreenGame:
             "text": f"{text} {movement}".strip(),
             "events": events,
             "state": self._body.measures(),
-            "time": round(self._body.time(), 2),
+            "time": round(self._body.time() - self._zero, 2),
         }
         problems = self._body.problems()
         if problems:

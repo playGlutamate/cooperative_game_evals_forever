@@ -90,7 +90,9 @@ def _library(name: str) -> ctypes.CDLL:
     try:
         return ctypes.CDLL(name)
     except OSError as error:
-        raise DisplayError(f"{name} is missing. On Debian or Ubuntu: apt install xvfb libx11-6 libxtst6") from error
+        raise DisplayError(
+            f"{name} is missing. On Debian or Ubuntu: apt install xvfb libx11-6 libxtst6"
+        ) from error
 
 
 class Window:
@@ -120,6 +122,7 @@ class Display:
         self._screen_file = (self._folder / "Xvfb_screen0").open("rb")
         self._pixels = mmap.mmap(self._screen_file.fileno(), 0, access=mmap.ACCESS_READ)
         self._frames = 0
+        self._held: dict[tuple[str, int], None] = {}
         self._watched: set[int] = set()
         self._damage, self._damage_event = self._start_damage()
         self._spare_key = 0
@@ -197,7 +200,10 @@ class Display:
         header_size, width, height, line, colours = header[0], header[4], header[5], header[12], header[19]
         start = header_size + colours * 12
         x, y, w, h = area or (0, 0, width, height)
-        rows = [self._pixels[start + row * line + x * 4 : start + row * line + (x + w) * 4] for row in range(y, y + h)]
+        rows = [
+            self._pixels[start + row * line + x * 4 : start + row * line + (x + w) * 4]
+            for row in range(y, y + h)
+        ]
         return Picture(w, h, b"".join(rows))
 
     # ---- windows ----
@@ -222,7 +228,8 @@ class Display:
         return found
 
     def focus(self) -> Window | None:
-        """Give the keyboard to the largest window, and to the upper one of two equals. There is no window manager to do it."""
+        """Give the keyboard to the largest window, and to the upper one of two equals. There is no window
+        manager to do it."""
         windows = self.windows()
         if not windows:
             return None
@@ -237,7 +244,8 @@ class Display:
         return best
 
     def _fit(self, window: Window) -> Window:
-        """Many games open a window of their own favourite size. One that is larger than the display would be cut off."""
+        """Many games open a window of their own favourite size. One that is larger than the display would be
+        cut off."""
         width, height = min(window.width, self.width), min(window.height, self.height)
         x, y = max(0, min(window.x, self.width - width)), max(0, min(window.y, self.height - height))
         if (x, y, width, height) != (window.x, window.y, window.width, window.height):
@@ -269,7 +277,8 @@ class Display:
             self._watched.add(window)
 
     def frames(self) -> int:
-        """How many pictures the program has drawn so far. Drawing in several parts counts once for each moment."""
+        """How many pictures the program has drawn so far. Drawing in several parts counts once for each
+        moment."""
         room = ctypes.create_string_buffer(256)
         last = None
         while self._x.XPending(self._display):
@@ -299,8 +308,23 @@ class Display:
 
     def key(self, name: str, *, down: bool) -> None:
         code, _ = self._keycode(KEYSYMS[name])
-        self._test.XTestFakeKeyEvent(self._display, code, int(down), 0)
+        self._key(code, down=down)
         self._x.XFlush(self._display)
+
+    def _key(self, code: int, *, down: bool) -> None:
+        self._held.pop(("key", code), None)
+        if down:
+            self._held["key", code] = None
+        self._test.XTestFakeKeyEvent(self._display, code, int(down), 0)
+
+    def let_go(self) -> None:
+        """Of every key and button, since the display outlives a program that crashed while they were held."""
+        for kind, code in reversed(list(self._held)):
+            if kind == "key":
+                self._key(code, down=False)
+            else:
+                self.button(code, down=False)
+        self._x.XSync(self._display, 0)
 
     def character(self, letter: str, *, down: bool) -> None:
         """Press or release what types this letter, shift included."""
@@ -309,10 +333,10 @@ class Display:
         code, shift = self._keycode(keysym)
         shift_code, _ = self._keycode(KEYSYMS["shift"])
         if shift and down:
-            self._test.XTestFakeKeyEvent(self._display, shift_code, 1, 0)
-        self._test.XTestFakeKeyEvent(self._display, code, int(down), 0)
+            self._key(shift_code, down=True)
+        self._key(code, down=down)
         if shift and not down:
-            self._test.XTestFakeKeyEvent(self._display, shift_code, 0, 0)
+            self._key(shift_code, down=False)
         self._x.XFlush(self._display)
 
     def move(self, x: int, y: int) -> None:
@@ -324,6 +348,9 @@ class Display:
         self._x.XFlush(self._display)
 
     def button(self, number: int, *, down: bool) -> None:
+        self._held.pop(("button", number), None)
+        if down:
+            self._held["button", number] = None
         self._test.XTestFakeButtonEvent(self._display, number, int(down), 0)
         self._x.XFlush(self._display)
 

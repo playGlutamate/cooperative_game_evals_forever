@@ -15,24 +15,22 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from ..controls import BUTTONS
 from .body import Body, CannotStart, Ended, Pad
 from .devtools import Browser, BrowserGone, DevtoolsError, find_browser
 from .files import FileServer
-from .keys import KEYS, key_name
-from .picture import PngPicture
+from .keys import KEYS
+from .picture import JPEG_QUALITY, PngPicture
 
 Json = dict[str, Any]
 
 _FRAME = 1 / 60
 _ANSWER = 30.0  # seconds that a page may need for one small piece of work before it counts as hanging
+_HANGS = f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?"
 _REPEAT_AFTER, _REPEAT_EVERY = 0.5, 0.05  # seconds, as a keyboard does when a key is held
 _CONTROLS = 'window[Symbol.for("playtester")]'
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 8, "right_alt": 1, "right_ctrl": 2, "right_shift": 8}
 _BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
-_PAD_ORDER = (
-    *("a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start", "left_stick", "right_stick"),
-    *("dpad_up", "dpad_down", "dpad_left", "dpad_right"),
-)
 _MOST_PROBLEMS = 50
 
 
@@ -55,8 +53,8 @@ class Page(Body):
         start_seconds: float = 110,
         websocket: bool | None = None,
     ) -> None:
-        """`url` is an address, or an HTML file or a folder with an index.html, which is then served from here. `server` is a
-        command that must run for the address to work."""
+        """`url` is an address, or an HTML file or a folder with an index.html, which is then served from
+        here. `server` is a command that must run for the address to work."""
         self._url, self._server_command, self._folder, self._size = url, list(server), folder, size
         self._stops, self._start_seconds, self._websocket = stops, start_seconds, websocket
         self.has_gamepad = stops  # it is part of the script that holds the clock
@@ -94,7 +92,8 @@ class Page(Body):
             path = find_browser()
             if path is None:
                 raise CannotStart(
-                    "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into PLAYTESTER_BROWSER."
+                    "No browser was found. Install Chrome, Edge or Chromium, or put the path of one into "
+                    "PLAYTESTER_BROWSER."
                 )
             self._browser = Browser(path, self._on_event, websocket=self._websocket)
             self._ask_browser("Target.setDiscoverTargets", {"discover": True})
@@ -140,16 +139,21 @@ class Page(Body):
                 old.get()
 
     def _address(self) -> str:
-        """The address to open. A file of the game is served over HTTP, since browsers refuse much to pages from a disk."""
+        """The address to open. A file of the game is served over HTTP, since browsers refuse much to pages
+        from a disk."""
         parts = urllib.parse.urlsplit(self._url)
         if parts.scheme in ("http", "https", "data"):
             return self._url
-        path = Path(urllib.request.url2pathname(parts.path)) if parts.scheme == "file" else self._folder / self._url
+        path = (
+            Path(urllib.request.url2pathname(parts.path))
+            if parts.scheme == "file"
+            else self._folder / self._url
+        )
         page = path / "index.html" if path.is_dir() else path
         if not page.is_file():
             raise CannotStart(f"There is no page at {page}.")
         if self._files is None:
-            # The folder of the project if the page is in it: the page may load things from above its own folder.
+            # The folder of the project if the page is in it: the page may load things from above it.
             page = page.resolve()
             root = self._folder.resolve() if page.is_relative_to(self._folder.resolve()) else page.parent
             self._files, self._page_path = FileServer(root), page.relative_to(root).as_posix()
@@ -188,7 +192,7 @@ class Page(Body):
             self._server = None
 
     def _wait_for_picture(self) -> None:
-        """Until the page has shown something and stands still for a second, or has moved for three seconds."""
+        """Until the page has shown something and stands still for a second, or has moved for three."""
         blank_until = time.monotonic() + min(20.0, self._start_seconds / 4)
         last, still, seen = self.quick_shot(), 0, 0
         while seen < 15 and still < 5:
@@ -228,7 +232,8 @@ class Page(Body):
         if self._browser.gone:
             raise Ended("The browser has ended.", 1)
         if self._server is not None and self._server.poll() is not None:
-            raise Ended(f"The page's server has ended with exit code {self._server.returncode}.", self._server.returncode or 1)
+            code = self._server.returncode
+            raise Ended(f"The page's server has ended with exit code {code}.", code or 1)
 
     def _guarded(self, method: str, params: Json | None = None) -> Json:
         """A command while the game is running. If it is not answered, the game is broken."""
@@ -236,7 +241,7 @@ class Page(Body):
             return self._ask(method, params)
         except TimeoutError as error:
             self._check()
-            raise Ended(f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?", 1) from error
+            raise Ended(_HANGS, 1) from error
         except BrowserGone as error:
             self._crashed = True
             raise Ended("The browser has ended.", 1) from error
@@ -245,7 +250,7 @@ class Page(Body):
             raise
 
     def _everywhere(self, code: str) -> None:
-        """Run a line of JavaScript in the page and in all pages within it, at the same time, and wait for all."""
+        """Run a line of JavaScript in the page and in all pages within it at once, and wait for all."""
         assert self._browser is not None
         with self._lock:
             worlds = list(self._worlds)
@@ -264,7 +269,7 @@ class Page(Body):
                 raise Ended("The browser has ended.", 1) from error
             except TimeoutError as error:
                 self._check()
-                raise Ended(f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?", 1) from error
+                raise Ended(_HANGS, 1) from error
         self._check()
 
     def _on_event(self, method: str, params: Json, session: str) -> None:
@@ -299,7 +304,11 @@ class Page(Body):
             self._on_trouble(method, params)
 
     def _on_new_target(self, target: Json) -> None:
-        if target.get("type") == "page" and target.get("openerId") == self._target and self._browser is not None:
+        if (
+            target.get("type") == "page"
+            and target.get("openerId") == self._target
+            and self._browser is not None
+        ):
             self._news.put(f"The game opened another page, which was closed again: {target.get('url')}")
             self._browser.tell("Target.closeTarget", {"targetId": target["targetId"]})
 
@@ -358,7 +367,8 @@ class Page(Body):
             self._passed += pictures * _FRAME * self._step
 
     def _measure(self, cost: float) -> None:
-        """A machine that needs long for a picture gets fewer of them for each second of game time, but never under 20."""
+        """A machine that needs long for a picture gets fewer of them for each second of game time, but at
+        least 20."""
         self._cost += (cost - self._cost) * 0.3
         self._step = 1 if self._cost < 0.05 else 2 if self._cost < 0.1 else 3
 
@@ -374,8 +384,8 @@ class Page(Body):
         if self._cost < 0.4:
             return ""
         return (
-            "This machine needs long to draw this game, so every action takes a while. The game does not notice. "
-            "(Its maker: a smaller `size` in playtester.toml, or a machine with a graphics card, makes it quicker.)"
+            "This machine needs long to draw this game, so every action takes a while. The game does not "
+            "notice. (Its maker: a smaller `size` in playtester.toml, or a graphics card, makes it quicker.)"
         )
 
     def _repeat(self) -> None:
@@ -389,7 +399,7 @@ class Page(Body):
 
     def shot(self) -> PngPicture:
         png = self._capture({"format": "png"})
-        return PngPicture(png, self._capture({"format": "jpeg", "quality": 85}))
+        return PngPicture(png, self._capture({"format": "jpeg", "quality": JPEG_QUALITY}))
 
     def quick_shot(self) -> PngPicture:
         return PngPicture(self._capture({"format": "png", "optimizeForSpeed": True}))
@@ -411,8 +421,13 @@ class Page(Body):
         for held in self._held:
             modifiers |= _MODIFIERS.get(held, 0)
         event: Json = {
-            **{"type": kind, "key": key, "code": code, "windowsVirtualKeyCode": number, "modifiers": modifiers},
-            **{"autoRepeat": repeat, "location": 2 if name.startswith("right_") else 1 if name in _MODIFIERS else 0},
+            "type": kind,
+            "key": key,
+            "code": code,
+            "windowsVirtualKeyCode": number,
+            "modifiers": modifiers,
+            "autoRepeat": repeat,
+            "location": 2 if name.startswith("right_") else 1 if name in _MODIFIERS else 0,
         }
         text = "\r" if name == "enter" else key if len(key) == 1 else ""
         if text and kind == "keyDown" and not modifiers & 3:
@@ -431,11 +446,14 @@ class Page(Body):
 
     def character(self, letter: str, *, down: bool) -> None:
         letter = "\r" if letter == "\n" else letter
-        name = "enter" if letter == "\r" else key_name(letter)
-        _, key, code, number = KEYS[name] if name else (0, letter, "", 0)
+        name = {"\r": "enter", " ": "space"}.get(letter, letter.lower())
+        _, key, code, number = KEYS.get(name, (0, letter, "", 0))
         event = {
-            **{"type": "keyDown" if down else "keyUp", "key": letter if key != "Enter" else key, "code": code},
-            **{"windowsVirtualKeyCode": number, "modifiers": 8 if letter.isupper() else 0},
+            "type": "keyDown" if down else "keyUp",
+            "key": letter if key != "Enter" else key,
+            "code": code,
+            "windowsVirtualKeyCode": number,
+            "modifiers": 8 if letter.isupper() else 0,
         }
         self._guarded("Input.dispatchKeyEvent", event | ({"text": letter} if down else {}))
 
@@ -449,7 +467,15 @@ class Page(Body):
         self._dispatch_mouse("mouseMoved", button=next(iter(self._buttons), "none"))
 
     def move_by(self, right: int, down: int) -> None:
-        self.move(self._mouse[0] + right, self._mouse[1] + down)
+        """A page that has caught the mouse reads how far it moved, not where it is. The place must stay
+        within the page, so it only trembles, and the script says how far the mouse went."""
+        if not self._stops:
+            self.move(self._mouse[0] + right, self._mouse[1] + down)
+            return
+        self._everywhere(f"{_CONTROLS}?.push({right}, {down})")
+        x, y = self._mouse
+        self.move(x - 1 if x > self._size[0] // 2 else x + 1, y)
+        self._everywhere(f"{_CONTROLS}?.push(0, 0)")
 
     def button(self, name: str, *, down: bool, clicks: int = 1) -> None:
         (self._buttons.add if down else self._buttons.discard)(name)
@@ -459,7 +485,8 @@ class Page(Body):
         self._dispatch_mouse("mouseWheel", deltaX=right * 100, deltaY=down * 100)
 
     def pad(self, state: Pad) -> None:
-        buttons = [1.0 if name in state.buttons else 0.0 for name in _PAD_ORDER]
+        # The names in BUTTONS have the order of the web's standard gamepad.
+        buttons = [1.0 if name in state.buttons else 0.0 for name in BUTTONS]
         # On the web, a stick that is pushed up gives -1.
         axes = [state.left[0], -state.left[1], state.right[0], -state.right[1]]
         self._everywhere(f"{_CONTROLS}?.setPad({buttons}, {axes})")

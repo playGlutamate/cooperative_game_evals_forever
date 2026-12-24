@@ -1,4 +1,4 @@
-"""The names of keys, the same in every engine (PROTOCOL.md), and what X and a browser call them."""
+"""What X and a browser call the keys of PROTOCOL.md."""
 
 from __future__ import annotations
 
@@ -56,16 +56,3 @@ def _all_keys() -> dict[str, tuple[int, str, str, int]]:
 
 KEYS = _all_keys()
 KEYSYMS = {name: key[0] for name, key in KEYS.items()}
-_ALIASES = {
-    **{key[1].lower(): name for name, key in reversed(KEYS.items()) if name != "space"},
-    **{key[2].lower(): name for name, key in KEYS.items()},
-    **{" ": "space", "return": "enter", "esc": "escape", "control": "ctrl"},
-    **{"pageup": "page_up", "pagedown": "page_down", "del": "delete", "spacebar": "space"},
-    **{"left_shift": "shift", "left_ctrl": "ctrl", "left_alt": "alt", "option": "alt"},
-}
-
-
-def key_name(text: str) -> str | None:
-    """The name of the key that was meant, or None. Other common spellings are understood."""
-    lower = text.lower()
-    return lower if lower in KEYS else _ALIASES.get(lower)

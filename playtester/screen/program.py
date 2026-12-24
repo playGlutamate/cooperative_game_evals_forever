@@ -1,4 +1,5 @@
-"""A Linux program that nobody changed, on a virtual display, whose time stands still while the player thinks."""
+"""A Linux program that nobody changed, on a virtual display, whose time stands still while the player
+thinks."""
 
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ from .display import BUTTONS, WHEEL_DOWN, WHEEL_LEFT, WHEEL_RIGHT, WHEEL_UP, Dis
 from .picture import Picture
 
 _READY_MADE = Path("/usr/local/lib/playtester/clock.so")
-_LEAST_FRAMES = 2  # so many pictures must be drawn before a key is let go: a game reads its keys once for each picture
+_LEAST_FRAMES = (
+    2  # so many pictures must be drawn before a key is let go: a game reads its keys once for each picture
+)
 _SLOWEST = 0.05
 _GOOD_RATE = 30.0  # pictures for each second of game time, below which the clock is slowed down
 _TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
@@ -84,7 +87,8 @@ def _processes() -> dict[int, tuple[int, str, int]]:
 
 
 def _become_parent_of_orphans() -> None:
-    """A launcher script may start the game and end. Then the game becomes our child, so it is still found and stopped."""
+    """A launcher script may start the game and end. Then the game becomes our child, so it is still found and
+    stopped."""
     ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
 
 
@@ -101,7 +105,8 @@ class Program(Body):
         speed: float | None = None,
         start_seconds: float = 110,
     ) -> None:
-        """`speed` slows the game's clock down for a slow machine. None finds a good one while the game runs."""
+        """`speed` slows the game's clock down for a slow machine. None finds a good one while the game
+        runs."""
         self._command, self._folder, self._size = list(command), folder, size
         self._stops, self._fixed_speed, self._start_seconds = stops, speed, start_seconds
         self._display: Display | None = None
@@ -126,6 +131,8 @@ class Program(Body):
             except DisplayError as error:
                 raise CannotStart(str(error)) from error
             self._ours = {self._display.pid}
+        self._display.let_go()
+        self._display.move(self._size[0] // 2, self._size[1] // 2)
         self._home = Path(tempfile.mkdtemp(prefix="playtester-home-"))
         self._clock = _Clock(self._home)
         self._speed = self._fixed_speed or 1.0
@@ -163,7 +170,8 @@ class Program(Body):
         return env
 
     def _wait_for_picture(self) -> None:
-        """Until there is a window with something in it that has stopped changing much, or has moved for three seconds."""
+        """Until there is a window with something in it that has stopped changing much, or has moved for three
+        seconds."""
         assert self._display is not None
         end = time.monotonic() + self._start_seconds
         while time.monotonic() < end:
@@ -320,7 +328,8 @@ class Program(Body):
         self._measured = (time.monotonic(), self._display.frames(), used)
 
     def _measure(self) -> None:
-        """How many pictures the program draws, and whether it would like to draw more. Then its clock is slowed down."""
+        """How many pictures the program draws, and whether it would like to draw more. Then its clock is
+        slowed down."""
         since, frames, used = self._measured
         length = time.monotonic() - since
         if length < 0.4 or self._display is None or self._clock is None:
@@ -332,7 +341,8 @@ class Program(Body):
         busy = (self._measured[2] - used) / _TICKS / length
         if self._fixed_speed is not None or not self._display.counts_frames:
             return
-        # Few pictures and an idle processor: a menu that is drawn only when something changes. That is no reason.
+        # Few pictures and an idle processor: a menu that is drawn only when something changes. That is no
+        # reason.
         wanted = self._rate / _GOOD_RATE if busy > 0.7 and self._rate > 0.5 else self._speed * 2
         self._speed = max(_SLOWEST, min(1.0, wanted))
 
@@ -351,8 +361,9 @@ class Program(Body):
         if self._clock is not None and self._clock.in_use:
             return ""
         return (
-            "The game is paused between your actions, but its clock could not be held: it may think that much time has "
-            "passed. (Its maker: a C compiler was not found, or the program is statically linked or 32-bit.)"
+            "The game is paused between your actions, but its clock could not be held: it may think that "
+            "much time has passed. (Its maker: there is no C compiler here, or the program is statically "
+            "linked or 32-bit.)"
         )
 
     def measures(self) -> dict[str, float]:

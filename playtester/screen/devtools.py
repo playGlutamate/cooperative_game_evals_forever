@@ -1,4 +1,5 @@
-"""Talks to a Chrome, Edge or Chromium that is on this machine, over the DevTools protocol. Standard library only."""
+"""Talks to a Chrome, Edge or Chromium that is on this machine, over the DevTools protocol. Standard library
+only."""
 
 from __future__ import annotations
 
@@ -72,7 +73,11 @@ class _Pipe:
             "os.dup2(a, 3); os.dup2(b, 4); os.execv(sys.argv[3], sys.argv[3:])"
         )
         self.process = subprocess.Popen(
-            [*(sys.executable, "-I", "-c", shuffle, str(to_browser), str(from_browser)), *command, "--remote-debugging-pipe"],
+            [
+                *(sys.executable, "-I", "-c", shuffle, str(to_browser), str(from_browser)),
+                *command,
+                "--remote-debugging-pipe",
+            ],
             pass_fds=[to_browser, from_browser],
             stdin=subprocess.DEVNULL,
             stdout=log,
@@ -104,7 +109,8 @@ class _Pipe:
 
 
 class _WebSocket:
-    """The same messages over a WebSocket, for Windows, where a program cannot be given extra file descriptors."""
+    """The same messages over a WebSocket, for Windows, where a program cannot be given extra file
+    descriptors."""
 
     def __init__(self, command: list[str], log: int, profile: Path) -> None:
         self.process = subprocess.Popen(
@@ -168,7 +174,9 @@ class _WebSocket:
 class Browser:
     """One browser without a window, with a profile of its own that is thrown away."""
 
-    def __init__(self, path: str, on_event: Callable[[str, Json, str], None], *, websocket: bool | None = None) -> None:
+    def __init__(
+        self, path: str, on_event: Callable[[str, Json, str], None], *, websocket: bool | None = None
+    ) -> None:
         self._on_event = on_event
         self._profile = Path(tempfile.mkdtemp(prefix="playtester-browser-"))
         self._answers: dict[int, queue.SimpleQueue[Json]] = {}
@@ -176,13 +184,31 @@ class Browser:
         self._lock = threading.Lock()
         self.gone = False
         command = [
-            *(path, "--headless=new", f"--user-data-dir={self._profile}", "--no-first-run", "--no-default-browser-check"),
+            *(
+                path,
+                "--headless=new",
+                f"--user-data-dir={self._profile}",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ),
             *("--mute-audio", "--autoplay-policy=no-user-gesture-required", "--hide-scrollbars"),
             *("--force-device-scale-factor=1", "--force-color-profile=srgb", "--enable-unsafe-swiftshader"),
-            *("--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions"),
-            *("--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-dev-shm-usage"),
+            *(
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-sync",
+                "--disable-extensions",
+            ),
+            *(
+                "--disable-background-timer-throttling",
+                "--disable-renderer-backgrounding",
+                "--disable-dev-shm-usage",
+            ),
             *("--disable-backgrounding-occluded-windows", "--password-store=basic", "--use-mock-keychain"),
-            *("--disable-features=Translate,IsolateOrigins,site-per-process,MediaRouter", "--disable-site-isolation-trials"),
+            *(
+                "--disable-features=Translate,IsolateOrigins,site-per-process,MediaRouter",
+                "--disable-site-isolation-trials",
+            ),
         ]
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             command.append("--no-sandbox")  # Chrome refuses to start as root with it

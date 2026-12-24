@@ -4,18 +4,17 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class Shot(Protocol):
     """One picture."""
 
-    @property
-    def width(self) -> int: ...
-    @property
-    def height(self) -> int: ...
     def is_blank(self) -> bool: ...
-    def changed(self, other: Shot, /) -> float: ...
+    def changed(self, other: Any, /) -> float:
+        """Which part is different in the other one, from 0 to 1. Both come from the same game."""
+        ...
+
     def packed(self, kind: str) -> bytes: ...
 
 
@@ -24,7 +23,8 @@ class CannotStart(Exception):
 
 
 class Ended(Exception):
-    """The program is gone. `code` is its exit code, negative for a signal, None if there is none, as for a web page."""
+    """The program is gone. `code` is its exit code, negative for a signal, None if there is none, as for a
+    web page."""
 
     def __init__(self, reason: str, code: int | None = None) -> None:
         super().__init__(reason)
@@ -52,7 +52,8 @@ class Body(ABC):
 
     @abstractmethod
     def start(self) -> None:
-        """Start from the very beginning, as a new player, and come back when the game shows something. It runs then."""
+        """Start from the very beginning, as a new player, and come back when the game shows something. It
+        runs then."""
 
     @abstractmethod
     def close(self) -> None: ...
@@ -65,7 +66,8 @@ class Body(ABC):
 
     @abstractmethod
     def run(self, seconds: float) -> None:
-        """Let this much game time pass, and at least so much that the game has seen what the hands do. Raises Ended."""
+        """Let this much game time pass, and at least so much that the game has seen what the hands do. Raises
+        Ended."""
 
     @abstractmethod
     def time(self) -> float:
