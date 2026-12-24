@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from playtester import adapters, cli, engines
+from playtester import adapters, cli, engines, initialise
 from playtester.install import ADDRESS
 from playtester.settings import read_settings
 
@@ -131,6 +131,18 @@ def test_line_ends_from_git_on_windows_are_no_change(moonlight: Path, game: Path
     before = _files(game)
     cli.run(["init", "--yes"])
     assert _files(game) == before
+
+
+def test_the_skill_is_one_that_both_agents_load(moonlight: Path, game: Path) -> None:
+    """Codex refuses a name of over 64 letters and a description of over 1024."""
+    cli.run(["init", "--yes"])
+    codex, claude = ((game / one).read_text(encoding="utf-8") for one in initialise.SKILLS)
+    assert codex == claude
+    _, front, _ = codex.split("---\n", 2)
+    fields = dict(line.split(": ", 1) for line in front.splitlines())
+    assert set(fields) == {"name", "description"}
+    assert fields["name"] == initialise.SKILLS[0].parent.name
+    assert len(fields["description"]) <= 1024
 
 
 def test_a_repository_with_only_claude_md_gets_no_second_file(moonlight: Path, game: Path) -> None:
