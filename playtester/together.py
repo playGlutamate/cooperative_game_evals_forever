@@ -430,7 +430,7 @@ def open_seats(
     *,
     notice: Callable[[str], None] = print,
 ) -> list[Game]:
-    """Start a game for several players. `source` is as in `open_game`. Close every seat when it is done."""
+    """Start a game for several players. `source` is what `open_game` takes. Close every seat at the end."""
     from playtester.games import open_game
     from playtester.settings import Settings, load_settings
 

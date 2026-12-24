@@ -185,6 +185,10 @@ class LocalBox(Box):
         super().__init__()
         kept = {k: v for k, v in os.environ.items() if not SECRET.search(k)}
         whole = {**kept, **env}
+        if command[0] == sys.executable and any(word.startswith("playtester.") for word in command[1:4]):
+            # One of our own modules, which must be found from a checkout too.
+            parts = [str(PACKAGE.parent), whole.get("PYTHONPATH", "")]
+            whole["PYTHONPATH"] = os.pathsep.join(filter(None, parts))
         self._helpers: list[subprocess.Popen[bytes]] = []
         self._temporary: tempfile.TemporaryDirectory[str] | None = None
         if screen and sys.platform.startswith("linux") and not (kept.keys() & {"DISPLAY", "WAYLAND_DISPLAY"}):
