@@ -147,7 +147,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #pad .w { grid-area: w; } #pad .a { grid-area: a; } #pad .s { grid-area: s; } #pad .d { grid-area: d; }
 #pad button { padding: 0; font-size: 18px; touch-action: none; user-select: none; }
 .touch { display: none; }
-@media (pointer: coarse) { #pad { display: grid; } .touch { display: block; } }
+@media (pointer: coarse) { #pad { display: grid; } #craft:not([hidden]) ~ #pad { display: none; } .touch { display: block; } }
 @media (max-height: 480px) { #pad { bottom: 62px; grid-template-rows: 44px 44px; } #help { max-height: calc(100dvh - 12px); padding: 8px 14px; } #help h2 { margin-bottom: 4px; font-size: 15px; } #help dl { margin-bottom: 6px; gap: 2px 14px; font-size: 13px; } }
 @media (max-width: 640px) {
   header { left: 14px; right: 70px; } #clock { right: 14px; }
@@ -159,7 +159,6 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
   #choice .runs { grid-template-columns: 1fr; gap: 8px; } #choice h1 { font-size: 24px; } #choice th, #choice td { padding: 4px 10px; } #choice td:last-child { width: 26%; }
   #goal { left: 14px; top: 78px; max-width: 62vw; } #craft { right: 14px; left: 14px; width: auto; max-height: 45dvh; }
   body.live #controls { flex-wrap: wrap; } body.live #tools button { padding: 5px 9px; }
-  #craft:not([hidden]) ~ #pad { display: none; }
   #say { bottom: 230px; width: max-content; max-width: 86vw; }
 }
 @media (max-aspect-ratio: 1) {
@@ -182,7 +181,6 @@ body.live .said { max-width: 230px; white-space: normal; text-align: center; } b
 /* A phone on its side: the recipes take the height above the buttons, two beside each other, and the arrows make room. */
 @media (max-height: 480px) {
   #craft { top: 10px; left: auto; right: 14px; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 74px); padding: 8px; } #craft:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #craft h2 { position: absolute; clip-path: inset(50%); } #craft button { margin: 0; align-content: center; }
-  #craft:not([hidden]) ~ #pad { display: none; }
 }
 /* While you look for a recipe on a small screen, nothing of the bot may lie over it. */
 @media (max-width: 900px), (max-height: 480px) { #craft:not([hidden]) ~ #company { display: none; } }

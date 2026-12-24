@@ -1,4 +1,4 @@
-"""On a phone, nothing of the bot lies over what you have to tap or read.
+"""On a phone, nothing of the bot and no arrow lies over what you have to tap or read.
 
 The first test only reads the style sheet, so it runs everywhere. The second looks at the page in Chromium,
 and is skipped where Node.js cannot find Playwright with a Chromium.

@@ -33,7 +33,7 @@ const [url, sizes] = process.argv.slice(2);
         chips += bot.length;
         meet(bot, [...all(".vitals").filter((e) => !e.closest("#company")), ...all("#clock, #bag, #pad button, #tools button")]);
         craft.hidden = false;
-        meet(all("#company button, #company p, #company small"), all("#craft button"));
+        meet(all("#company button, #company p, #company small, #pad button"), all("#craft button"));
         craft.hidden = true;
       }
       craft.hidden = false;

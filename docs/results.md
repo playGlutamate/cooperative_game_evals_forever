@@ -98,7 +98,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
-uv run python -m core.cli train deeproot             # train the bot yourself, from the start, in a few minutes
+uv run python -m core.cli train deeproot             # train a bot yourself, from nothing, in about 25 minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -117,16 +117,20 @@ With two players, the worm's shell opens only while one holds the glowing root, 
 that ignore each other won 0 of 200 worlds. A pair that was trained to talk won 111. Both runs above are on seed 4242, chosen
 before either pair had played it, and each shows a part of its own fight.
 
-Or train the bot yourself, and watch it learn while it does. This took three and a half minutes on four cores, and needs no Docker, key or
-account:
+Or train a bot yourself, and watch it learn while it does. This one learned the whole plan of the game, starting from dice. Only how to
+do each single thing, such as finding a way or felling a tree, was written by hand. It took 20 minutes on four cores, and needs no
+Docker, key or account:
 
 ```bash
 uv run python -m core.cli train deeproot
 ```
 
-![Eight rounds of training. 48 small keepers, one for each version of the bot, fight the worm in every round, and in the last one they win most of their fights. Beside them, the same world before training, where the keeper falls, and now, where the tree blooms](media/deeproot_training.webp)
+![Six lives of one bot in the same world. Before training it falls in the first night. After round 1 it makes tools and starves, after round 5 it has iron, after round 11 it reaches the Rootworld, after round 17 the worm kills it, and after round 25 it kills the worm and the tree blooms](media/deeproot_training.webp)
 
-*One real training, sped up, on seed 0. On 200 worlds that it never trained on, this bot won 50 before and 169 after.*
+*Recorded lives from one real training on seed 0, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
+bright part of the bar is what you see of it. On 200 worlds that it never trained on, this bot won none after 8 rounds and four minutes, and 157
+after 30 rounds. Three others, with other seeds, ended at 157, 137 and 122. They all went up and down on the way
+([every round](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 

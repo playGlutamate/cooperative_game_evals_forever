@@ -52,6 +52,16 @@ def test_the_trainer_of_the_game_gets_the_folder_and_the_options(game, tmp_path)
     assert told == ["--out", str(folder), "--seed", "7", "--rounds", "3", "--quick"]
 
 
+def test_a_part_of_the_bot_can_be_trained_alone(game, tmp_path):
+    (game.environment / "part.py").write_text(SCRIPT.replace("told.json", "part.json"), encoding="utf-8")
+    with (game.environment / "environment.toml").open("a", encoding="utf-8") as file:
+        file.write('\n[train.parts]\nfight = "part.py"\n')
+    assert run("counter", "--only", "fight", "--out", tmp_path / "bot")
+    assert (tmp_path / "bot" / "part.json").is_file()
+    with pytest.raises(UsageError, match="Did you mean fight"):
+        run("counter", "--only", "figth")
+
+
 def test_afterwards_signals_mean_what_they_did_before(game, tmp_path):
     before = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
     run("counter", "--out", tmp_path / "bot")
@@ -81,11 +91,12 @@ def test_a_page_runs_beside_the_trainer_and_ends_with_it(game, tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sends the signals of Linux and macOS")
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
-def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
+@pytest.mark.parametrize("learner", ["deeproot", "teach_a_worm"])
+def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop, learner):
     """A shell script starts the command, deaf to Ctrl+C, and only that one process is told to stop."""
     folder, said = tmp_path / "bot", tmp_path / "said.txt"
     port = own_port()
-    command = f"'{sys.executable}' -m core.cli train deeproot --quick --rounds 50 --no-open"
+    command = f"'{sys.executable}' -m core.cli train {learner} --quick --rounds 2000 --no-open"
     script = f"{command} --out '{folder}' --port {port} > '{said}' 2>&1 & echo $!"
     root = Path(training.__file__).parent.parent
     pid = int(subprocess.run(["sh", "-c", script], cwd=root, stdout=subprocess.PIPE, check=True).stdout)
@@ -100,4 +111,6 @@ def test_a_stop_in_the_background_ends_the_trainer_and_the_page(tmp_path, stop):
         lines = (folder / "rounds.jsonl").read_text()[-300:]
         assert time.monotonic() < end, f"the page is still there. {lines}\n{said.read_text()[-2000:]}"
         time.sleep(0.05)
-    assert json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1]) == {"kind": "stop"}
+    last = json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1])
+    assert (last["kind"], set(last)) == ("stop", {"kind", "further"})
+    assert last["further"].startswith(f"uv run python -m core.cli train {learner} --rounds ")

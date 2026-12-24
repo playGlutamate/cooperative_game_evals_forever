@@ -44,8 +44,9 @@ uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/eval
 uv run python playtest_environments/pl/playglutamate/deeproot/reference_bot/train.py --quick
 ```
 
-**To watch it learn on your own machine:** `uv run python -m core.cli train deeproot`. It is the same method in smaller
-steps, and takes a few minutes. [TRAINING.md](TRAINING.md) says what to expect and what it writes.
+**To watch it learn on your own machine:** `uv run python -m core.cli train deeproot`. That bot, `wishes.py`,
+learns the whole plan too, starting from dice. With `--only fight` it is the bot of this page, trained with the method of this page in
+smaller steps. [TRAINING.md](TRAINING.md) says what to expect of both.
 
 ## Two bots in one world
 

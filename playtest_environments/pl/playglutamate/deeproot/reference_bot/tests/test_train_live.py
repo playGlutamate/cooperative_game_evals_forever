@@ -51,6 +51,7 @@ def test_the_lines_say_what_training_md_promises(whole):
     assert start["kind"] == "start"
     assert start["schema"] == "deeproot-training/1"
     assert start["settings"] == asdict(SMALL)
+    assert "fight" in start["learns"]
     assert start["milestones"] == list(MILESTONES)
     assert [(r["round"], r["stage"]) for r in rounds] == [(0, "untrained"), (1, "fight"), (2, "whole game")]
     assert [[m["member"] for m in some] for some in members] == [
@@ -122,7 +123,10 @@ def test_ctrl_c_stops_it_cleanly(tmp_path):
     assert process.returncode == 0
     assert "Stopped." in out
     assert "Traceback" not in errors
-    assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
+    last = lines(tmp_path / "bot")[-1]
+    assert set(last) == {"kind", "further"}
+    assert last["kind"] == "stop"
+    assert "train deeproot --only fight --rounds " in last["further"]
 
 
 def test_a_second_ctrl_c_does_not_break_off_the_clean_end(tmp_path, monkeypatch):
@@ -144,7 +148,10 @@ def test_a_second_ctrl_c_does_not_break_off_the_clean_end(tmp_path, monkeypatch)
         assert not train_live.train(tmp_path / "bot", 1, train_live.QUICK)
     finally:
         signal.signal(signal.SIGINT, before)
-    assert lines(tmp_path / "bot")[-1] == {"kind": "stop"}
+    last = lines(tmp_path / "bot")[-1]
+    assert set(last) == {"kind", "further"}
+    assert last["kind"] == "stop"
+    assert "train deeproot --only fight --rounds " in last["further"]
 
 
 def test_the_end_does_not_wait_for_a_process_that_was_cut_off():
@@ -172,6 +179,15 @@ def test_the_share_of_wins_is_given_with_its_uncertainty():
     assert train_live.between(0, 8)[0] == 0
     assert train_live.others(range(3000, 3200)) == {"untrained": 50, "by_hand": 111, "shipped": 188}
     assert train_live.others(range(3000, 3008)) == {}
+
+
+def test_the_command_to_train_further_can_be_typed_as_it_is():
+    start, runs = "uv run python -m core.cli train deeproot", train_live.REPOSITORY / "runs"
+    assert train_live.command(runs / "deeproot-training", "whole", 30) == f"{start} --rounds 30"
+    fight = train_live.command(runs / "deeproot-training-fight", "fight", 18)
+    assert fight == f"{start} --only fight --rounds 18"
+    other = train_live.command(runs / "my bot", "whole", 40)
+    assert other == f"{start} --rounds 40 --out 'runs/my bot'"
 
 
 def test_no_world_is_used_for_two_things():
