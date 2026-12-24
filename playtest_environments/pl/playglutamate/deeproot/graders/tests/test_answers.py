@@ -19,7 +19,14 @@ from strange import Tactics  # noqa: E402
 
 from interfaces.serialization import canonical_json  # noqa: E402
 
-RUNNERS = ("build_the_bot", "fix_the_bot", "help_a_stranger", "night_bot", "two_bots_one_world")
+RUNNERS = (
+    "build_the_bot",
+    "fix_the_bot",
+    "help_a_stranger",
+    "night_bot",
+    "safe_till_dawn",
+    "two_bots_one_world",
+)
 
 
 def parsed(line):

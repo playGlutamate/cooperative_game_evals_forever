@@ -487,6 +487,24 @@ def help_a_stranger(folder: Path) -> Image.Image:
     return Image.open(shoot(page, folder / "fight.png", "still&sharp&motion&bare", script))
 
 
+def safe_till_dawn(folder: Path) -> Image.Image:
+    """One moment of one night: on the left the bot as the agent gets it, on the right the repaired one."""
+    task = ROOT / "derived_tasks" / "safe_till_dawn"
+    page = module(task / "watch", "page")
+    halves = []
+    for name in ("workspace", "solution"):
+        film, _ = page.night(1, page.load(task / "task" / name / "bot").act)
+        script = f"({CUT})(148)"  # the first blow
+        out = shoot(
+            film_page(film), folder / f"{name}.png", "still&sharp&motion&bare&every", script, (500, 610)
+        )
+        halves.append(Image.open(out).convert("RGB"))
+    both = Image.new("RGB", (2 * halves[0].width + 16, halves[0].height), (18, 16, 30))
+    both.paste(halves[0], (0, 0))
+    both.paste(halves[1], (halves[0].width + 16, 0))
+    return both
+
+
 def teach_a_worm(folder: Path) -> Image.Image:
     """The reference solution on its way to a bite, in the first open life in which no joint is limp."""
     task = ROOT / "derived_tasks" / "teach_a_worm"
@@ -525,8 +543,8 @@ def two_walkers(folder: Path) -> Image.Image:
     return Image.open(shoot(html, folder / "two.png", "", f"show({at})", (1120, 700)))
 
 
-TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, help_a_stranger, teach_a_worm, where_was_this,
-         what_went_wrong, draw_the_world,
+TASKS = [first_night, build_the_bot, fix_the_bot, night_bot, safe_till_dawn, help_a_stranger,
+         teach_a_worm, where_was_this, what_went_wrong, draw_the_world,
          down_to_the_roots, two_bots_one_world, twelve_wells, strange_worms, predict_the_board,
          extract_first_frame, extract_sprites, extract_audio,
          through_the_wood, best_line, two_walkers, halfway_bot, build_the_walker]  # fmt: skip
