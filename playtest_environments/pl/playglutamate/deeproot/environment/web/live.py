@@ -36,7 +36,8 @@ from film_page import build_live_page, build_page  # noqa: E402
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 MAX_BODY = 4096
-BOT_STEPS = 40  # the most steps a bot takes in one request
+BOT_STEPS = 40  # the most steps in one request, of a bot or of somebody who waits
+NEWS = {"dusk", "dawn", "milestone", "boss", "death"}  # what ends the waiting, as a blow does
 SEEDS = 1_000_000
 PARTNERS = WEB.parents[1] / "reference_bot"  # `partner.py` there plays beside a person
 
@@ -92,6 +93,17 @@ class Session:
             self.game.step(action["name"], action.get("args"), 1)
         self.recorder.frame()
         return self.recorder.film()["frames"][-1] | {"mining": self._mining(), "done": done}
+
+    def wait(self, steps: int) -> list[dict[str, Any]]:
+        """Lets time pass, and stops at the step in which something happens."""
+        frames: list[dict[str, Any]] = []
+        health = self.game.players[0].health
+        while self.game.status == "playing" and len(frames) < steps:
+            frames.append(self.step("wait", {}))
+            happened = {event["kind"] for event in frames[-1].get("events", ())}
+            if self.game.players[0].health < health or happened & NEWS:
+                break
+        return frames
 
     def play_bot(self, steps: int) -> list[dict[str, Any]]:
         frames = []
@@ -273,12 +285,18 @@ class Handler(LocalHandler):
             if session.game.status != "playing":
                 return {"frames": [], "news": session.news()}
             return {"frames": [session.step(name, args)], "news": session.news()}
+        if path == "/api/wait":
+            return {"frames": session.wait(self._steps(data)), "news": session.news()}
         if path == "/api/bot":
-            steps = data.get("steps", 1)
-            if type(steps) is not int or not 1 <= steps <= BOT_STEPS:
-                raise ValueError(f"steps must be a whole number from 1 to {BOT_STEPS}")
-            return {"frames": session.play_bot(steps), "news": session.news()}
+            return {"frames": session.play_bot(self._steps(data)), "news": session.news()}
         return None
+
+    @staticmethod
+    def _steps(data: dict[str, Any]) -> int:
+        steps = data.get("steps", 1)
+        if type(steps) is not int or not 1 <= steps <= BOT_STEPS:
+            raise ValueError(f"steps must be a whole number from 1 to {BOT_STEPS}")
+        return steps
 
     def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", 0))

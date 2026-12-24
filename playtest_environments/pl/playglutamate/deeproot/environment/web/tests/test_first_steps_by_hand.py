@@ -1,6 +1,7 @@
 """The first minutes of somebody who plays by the hints, in Chromium: by mouse and keys, and by touch."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -167,12 +168,17 @@ def test_the_end_says_why(play):
         """
         const alive = () => page.evaluate(() => deeproot.news.status === "playing");
         while (await alive()) { await page.keyboard.press("t"); await page.waitForTimeout(20); }
-        await page.waitForSelector("#end:not([hidden])"); told.push(await page.textContent("#end p"));
+        await page.waitForSelector("#end:not([hidden])");
+        told.push(await page.textContent("#end p"), await said());
+        await page.click("text=This world again");
+        await page.waitForFunction(() => deeproot.film.count === 1);
+        await quiet(); told.push(await page.textContent("#facts"), await page.isVisible("#end"));
         """,
         nearly_dead=True,
     )
-    assert session.game.status == "lost"
     assert "Husks hunt at night, and cannot reach you three blocks down." in told[0]
+    assert re.fullmatch(r"A husk strikes you(, (behind|in front of|on your) .*)?\. F strikes back", told[1])
+    assert told[2:] == ["Seed 7", False] and session.game.seed == 7
 
 
 def test_the_night_is_announced_and_waiting_is_a_button(play):
@@ -323,3 +329,15 @@ def test_the_first_card_is_short_and_help_has_the_rest(play):
     assert "Or not alone: the bot gathers" in first and "Choose a block" not in first
     assert "Choose a block" in keys and again == keys
     assert bot.startswith("You and the bot") and "How to play" in bot
+
+
+def test_waiting_is_quick(play):
+    told, _ = play(
+        """
+        await page.click("#help >> text=Start"); const from = Date.now(); await page.click("text=Wait");
+        await page.waitForFunction(() => !deeproot.passing, null, { timeout: 60000 }); await quiet();
+        told.push((Date.now() - from) / 1000, await step());
+        """
+    )
+    seconds, steps = told
+    assert steps == 360 and seconds < 360 * 0.15 / 2

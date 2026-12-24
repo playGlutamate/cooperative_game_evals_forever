@@ -3,6 +3,7 @@
 // `live.py`. The world stands still until somebody acts.
 
 const PACE_LIVE = 0.15; // seconds that one step takes to show
+const PACE_WAITING = 0.03, WAITED = 10; // the same while time passes, and how many steps are asked for at once
 const EYES = 1; // the game measures reach from this height above the feet
 const HINTS = {
   wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft a workbench.",
@@ -33,15 +34,15 @@ const HELP = [
 
 // Turns seconds into frames as they arrive.
 class LiveTimeline {
-  constructor(film) { this.film = film; this.at = Array.from({ length: film.count }, () => -PACE_LIVE); this.length = Infinity; }
-  add(now) { this.at.push(Math.max(now, this.at.at(-1) + PACE_LIVE)); }
+  constructor(film) { this.film = film; this.at = Array.from({ length: film.count }, () => -PACE_LIVE); this.takes = this.at.map(() => PACE_LIVE); this.length = Infinity; }
+  add(now, takes = PACE_LIVE) { this.at.push(Math.max(now, this.at.at(-1) + this.takes.at(-1))); this.takes.push(takes); }
   frame(second) {
     let f = this.at.length - 1;
     while (f > 0 && this.at[f] > second) f--;
-    return f ? f - 1 + clamp((second - this.at[f]) / PACE_LIVE) : 0;
+    return f ? f - 1 + clamp((second - this.at[f]) / this.takes[f]) : 0;
   }
-  second(frame) { return this.at[frame] === undefined ? Infinity : this.at[frame] + PACE_LIVE; }
-  behind(now) { return this.at.at(-1) + PACE_LIVE - now; }
+  second(frame) { return this.at[frame] === undefined ? Infinity : this.at[frame] + this.takes[frame]; }
+  behind(now) { return this.at.at(-1) + this.takes.at(-1) - now; }
 }
 
 const LOGS = ["log", "pale_log"], POINT = { far: 22, up: 9, every: 0.4 }; // blocks to look at around the keeper, and seconds between two looks
@@ -117,7 +118,7 @@ class Live extends Player {
     this.pairing.id = "pairing"; this.starting.id = "starting"; this.pairing.title = "It gathers, digs and fights beside you. If one of you falls, the game is over for both";
     this.help.querySelector("#first h2").after(make("p", { textContent: STORY }), make("p", { className: "still", textContent: "Time stands still until you act." }));
     this.about = make("p", { id: "about", textContent: "Or not alone: the bot gathers, digs and fights beside you. If one of you falls, the game is over for both." }); this.help.querySelector("#first").append(this.about);
-    this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
+    this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), this.again = button("This world again", () => this.#restart(undefined, this.film.json.seed)), button("Another world", () => this.#restart()), this.helped = button("Another, with the bot", () => this.#restart(true))));
     this.pointer = make("i", { id: "point", hidden: true, ariaHidden: "true" });
     document.body.append(this.pointer, this.goal, this.say, this.craft, this.help, this.end);
     const tools = make("div", { id: "tools" });
@@ -326,7 +327,7 @@ class Live extends Player {
       const { frames, news } = await this.#ask(path, body);
       for (const { mining, done, ...frame } of frames) {
         if (this.film.partner) this.company.hear(frame, this.film.frames.at(-1).player);
-        this.film.push(frame, mining); this.timeline.add(this.second);
+        this.film.push(frame, mining); this.timeline.add(this.second, path === "/api/wait" ? PACE_WAITING : PACE_LIVE);
         if (!done) this.pause = 0.25;
         this.#after(frame);
       }
@@ -341,14 +342,25 @@ class Live extends Player {
   // What a step changes for the next one.
   #after({ player, events = [], set = [] }) {
     const before = this.film.frames.at(-2)?.player, made = events.find((e) => e.kind === "craft" && !e.player && PUT_DOWN.includes(e.item));
+    const blow = events.findLast((e) => e.kind === "hurt" && !e.player); if (blow) this.struck = this.#blow(blow.by, player.pos);
     if (this.hold && set.some(([x, y, z]) => String([x, y, z]) === String(this.hold))) this.hold = null; // it broke
     if (made) this.#choose(made.item);
     else if (PUT_DOWN.includes(this.choice) && !this.#blocksInBag().includes(this.choice)) { this.choice = null; this.#toggle(false); }
     if (this.passing && !this.film.partner && (player.health < before?.health || events.some((e) => ["milestone", "dusk", "dawn", "death"].includes(e.kind)))) this.#letPass(false);
   }
 
+  // Who or what hurt you, from which side as you look, and what helps.
+  #blow(by, [x, , z]) {
+    const said = { hunger: "You are starving. Eat something", ember: "The ember burns you. Get out of it", fall: "You fell too far. More than three blocks hurt", blight: "The air down here wounds you without all three pieces of armour" }[by];
+    if (said) return said;
+    const who = (this.film.frames.at(-1).mobs ?? []).filter((m) => m.kind === by).map((m) => [m.pos[0] - x, m.pos[2] - z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    const { turn } = this.manual, [dx, dz] = who ?? [0, 0], ahead = -Math.sin(turn) * dx - Math.cos(turn) * dz, right = Math.cos(turn) * dx - Math.sin(turn) * dz;
+    const side = !who || Math.hypot(dx, dz) < 0.6 ? "" : Math.abs(ahead) >= Math.abs(right) ? (ahead > 0 ? ", in front of you" : ", behind you") : right > 0 ? ", on your right" : ", on your left";
+    return `${by === "gnaw" ? "The worm" : `A ${by.replaceAll("_", " ")}`} strikes you${side}. ${FINGERS ? "Tap it, or Attack" : "F strikes back"}`;
+  }
+
   // With the bot or without it, as before if nothing else is said.
-  async #restart(together = Boolean(this.film.partner)) {
+  async #restart(together = Boolean(this.film.partner), seed = null) {
     if (this.news.status === "playing" && this.film.count > 30 && !confirm("Leave this world? The run so far is lost.")) return;
     if (this.leaving) return;
     this.leaving = true;
@@ -356,7 +368,7 @@ class Live extends Player {
       // A step that is still on its way belongs to the old world.
       while (this.busy) await new Promise((done) => setTimeout(done, 10));
       this.busy = true;
-      const { film, news } = await this.#ask("/api/new", this.canPair ? { together } : {});
+      const { film, news } = await this.#ask("/api/new", { ...(this.canPair ? { together } : {}), ...(seed === null ? {} : { seed }) });
       this.film = new Film(film);
       this.world.become(this.film); this.dust.clear(); this.rig.shot = null;
       this.frame = 0; this.sky = 1; this.craft.hidden = this.end.hidden = true;
@@ -376,7 +388,7 @@ class Live extends Player {
     } catch (error) { tab.close(); this.#tell(error.message); }
   }
 
-  #tell(text) { this.say.textContent = text; this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
+  #tell(text, bad = false) { this.say.textContent = text; this.say.classList.toggle("bad", bad); this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
 
   // The blocks of these kinds around the keeper, the nearest first.
   #blocksNear(names) {
@@ -450,10 +462,11 @@ class Live extends Player {
   #showNews() {
     const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
     if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1).replace(/ of tier ([123])/, (_, tier) => ` of ${["wood", "stone", "iron"][tier - 1]}${tier < 3 ? " or better" : ""}`));
+    if (this.struck) { this.#tell(this.struck, true); this.struck = null; }
     this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
     this.company?.news(this.news);
     if (status !== "playing" && this.end.hidden) {
-      this.help.hidden = true;
+      this.help.hidden = true; this.helped.hidden = !this.canPair || Boolean(this.film.partner); this.again.hidden = status === "won";
       const death = this.film.events.findLast((e) => e.kind === "death"), by = death?.name;
       const [title, meaning] = this.film.partner ? this.company.ending(status, death) : [status === "won" ? "The tree blooms" : "The keeper falls", ""];
       this.end.children[0].textContent = title;
@@ -506,7 +519,8 @@ class Live extends Player {
       if (this.watching && behind < 0.3) this.#act("/api/bot", { steps: 4 * this.botSpeed });
     } else if (behind < 0.03 && (this.pause <= 0 || this.once)) {
       const wish = this.#wish();
-      if (wish) this.#act("/api/step", { name: wish[0], args: wish[1] ?? {} });
+      if (wish && this.passing && !this.film.partner) this.#act("/api/wait", { steps: WAITED });
+      else if (wish) this.#act("/api/step", { name: wish[0], args: wish[1] ?? {} });
     }
   }
 

@@ -129,7 +129,7 @@ body.live .bag li { cursor: pointer; pointer-events: auto; }
 #goal { top: 92px; left: 20px; margin: 0; max-width: 34ch; font-size: 13px; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 #goal strong { display: block; color: var(--gold); }
 #say { left: 50%; bottom: 150px; translate: -50%; margin: 0; padding: 6px 14px; border-radius: 6px; background: #0d0b1acc; opacity: 0; transition: opacity .2s; pointer-events: none; }
-#say.on { opacity: 1; }
+#say.on { opacity: 1; } #say.bad { background: #7c2430f2; font-weight: 600; }
 #slow { position: fixed; z-index: 2; top: 16px; left: 50%; translate: -50%; width: min(460px, calc(100vw - 28px)); margin: 0; padding: 10px 14px; border: 1px solid #fff3; border-radius: 8px; background: #0d0b1ae6; font-size: 14px; } #slow button { margin-top: 8px; display: block; }
 #empty p { max-width: 46ch; }
 #craft, #help, #end { background: #0d0b1ae6; border: 1px solid #fff3; border-radius: 10px; padding: 14px; }
