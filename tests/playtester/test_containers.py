@@ -395,7 +395,7 @@ def test_nothing_is_left_behind(isolation) -> None:
 def test_the_browser_image_draws_a_page_of_the_game(game, isolation) -> None:
     (game / "index.html").write_text(
         "<title>no</title><canvas id=c></canvas><script>"
-        "const g = c.getContext('webgl'); document.title = g ? g.getParameter(g.VERSION) : 'no WebGL'</script>"
+        "const g = c.getContext('webgl'); document.title = g.getParameter(g.VERSION)</script>"
     )
     command = ["chromium", "--remote-debugging-port=9222", "file:///game/index.html"]
     with open_box(command, folder=game, isolation=isolation, image="browser") as box:
