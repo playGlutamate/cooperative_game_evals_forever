@@ -19,7 +19,11 @@ EPILOG = "Start with `playtester init` in the folder of your game."
 def build_parser(only: str | None = None) -> argparse.ArgumentParser:
     """With `only`, loads no other command, which keeps each one quick to start."""
     parser = argparse.ArgumentParser(
-        prog="playtester", description="Let any agent playtest your game.", epilog=EPILOG
+        prog="playtester",
+        description="Let any agent playtest your game.",
+        epilog=EPILOG,
+        # Wide enough for the longest command, so that each one stays on a line with its help.
+        formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=30),
     )
     parser.add_argument("--version", action="version", version=f"playtester {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="<command>")

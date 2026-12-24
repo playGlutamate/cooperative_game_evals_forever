@@ -20,6 +20,7 @@ They use the standard library only:
 
     def changes(root: Path) -> list[Change]                         # files of the game as they should be
     def find(folder: Path) -> Path | None                           # the game in just this folder
+    def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
 """
@@ -42,7 +43,10 @@ ADAPTERS = Path(__file__).parent / "adapters"
 DEEPEST = 3  # folders below the first one
 MOST_FOLDERS = 5000
 # Never holds the game itself, and can be huge. Folders that start with a dot are left out too.
-SKIPPED = {"node_modules", "Library", "Temp", "Intermediate", "Saved", "bin", "obj", "venv", "__pycache__"}
+SKIPPED = {
+    *("node_modules", "venv", "__pycache__", "dist", "build", "out", "bin", "obj"),
+    *("Library", "Temp", "Intermediate", "Saved", "DerivedDataCache"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +77,13 @@ class Engine:
     fallback: bool = False
 
     def settings(self, root: Path) -> str:
-        return fill((self.folder / "playtester.toml").read_text(encoding="utf-8"), root, toml=True)
+        """The text of playtester.toml for this game."""
+        write = self.function("settings")
+        if write is None:
+            text = (self.folder / "playtester.toml").read_text(encoding="utf-8")
+        else:
+            text = write(root)
+        return fill(text, root, toml=True)
 
     def steps(self, root: Path) -> tuple[str, ...]:
         return tuple(fill(step, root) for step in self.next)
