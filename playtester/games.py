@@ -58,7 +58,7 @@ def open_game(
 
         names = " and ".join(game.players) or "several players"
         notice(
-            f"This is a game for {names}. One of them plays alone now; all of them with --mode co-op or multi."
+            f"A game for {names}. One of them plays alone now; all of them with --mode co-op or multi."
         )
         return open_seats(source, 1, notice=notice)[0]
     start = start_of(source, listen=listen, notice=notice, beside=beside)
