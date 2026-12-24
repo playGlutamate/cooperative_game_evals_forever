@@ -53,6 +53,12 @@ def open_game(
     if not isinstance(source, Settings):
         return ProtocolGame(_start_object(source))
     game = source.game
+    if game.server and beside is None and not listen:
+        from playtester.together import open_seats
+
+        names = " and ".join(game.players) or "several players"
+        notice(f"A game for {names}. One of them plays alone now; all of them with --mode co-op or multi.")
+        return open_seats(source, 1, notice=notice)[0]
     start = start_of(source, listen=listen, notice=notice, beside=beside)
     return ProtocolGame(
         start, answer_seconds=game.answer_seconds, seed=game.seed, name=game.name, about=game.about
@@ -81,7 +87,9 @@ def open_server(settings: Settings, notice: Notice) -> Box:
     if settings.game.prepare:
         prepare(settings, notice)
     notice("Starting the server of the game.")
-    box = _open_game_box(command_words(settings.game.server), settings, settings.game.env, None, notice)
+    box = _open_game_box(
+        command_words(settings.game.server), settings, settings.game.env, None, notice, serves=True
+    )
     port = urlsplit(settings.game.url).port if "://" in settings.game.url else None
     end = time.monotonic() + (settings.game.start_seconds if port else QUIET_SERVER_SECONDS)
     # It is ready when its page answers, or when it says something, or after a moment.
@@ -218,6 +226,8 @@ def _open_game_box(
     address: str | None,
     notice: Notice,
     beside: Box | None = None,
+    *,
+    serves: bool = False,
 ) -> Box:
     game, container = settings.game, settings.container
     # the screen driver makes a screen of its own, and so do some engines
@@ -243,7 +253,8 @@ def _open_game_box(
         packages=container.packages,
         mounts=[settings.root / mount for mount in container.mounts],
         screen=screen,
-        writable=container.writable,
+        # Tools such as Vite write into the folder of the game that they serve.
+        writable=container.writable or serves or bool(game.url and game.command),
         limits=limits,
         say=notice,
     )
@@ -335,7 +346,6 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
 def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStarted:
     code = box.exit_code
     log = box.log()
-    screen = settings.game.how == "screen"
     if listener.turned_away:
         return GameNotStarted(
             f"The game connected, but {listener.turned_away[-1]}.",
@@ -346,8 +356,12 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     if code is not None:
         return GameNotStarted(
             f"The game ended with exit code {code} before it connected.",
-            "Its last lines say why."
-            + ("" if screen else " If it ran well, the adapter is not switched on: see its README.md."),
+            box.hint
+            or (
+                "Its last lines say why."
+                if settings.game.how == "screen"
+                else "Its last lines say why. If it ran well, the adapter is not on: see its README.md."
+            ),
             log=log,
             exit_code=code,
         )
