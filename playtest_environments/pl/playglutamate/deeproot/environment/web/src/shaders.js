@@ -6,7 +6,7 @@ precision highp float; precision highp int; precision highp sampler3D;
 precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform mat4 uView, uShadowMat;
 uniform vec3 uEye, uSunDir, uLightDir, uLightCol, uZenith, uHorizon, uSunCol, uGround, uVolume, uHeart, uWorld, uKeeper;
-uniform float uTime, uDay, uNight, uWave, uWind, uSun, uTwilight, uCaveFill;
+uniform float uTime, uDay, uNight, uWave, uWind, uSun, uTwilight, uCaveFill, uLantern;
 uniform sampler2D uNoise;
 const float UNDER = ${UNDER}.0;
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -23,7 +23,7 @@ const LIGHT = `
 uniform sampler3D uLightA, uLightB;
 uniform sampler2DShadow uShadow;
 // cut is 1 on a face that only a cutaway shows: it touches no air, so it has no light of its own.
-struct Lit { vec3 lamp; float sky; float cut; };
+struct Lit { vec3 lamp; float sky; float cut; float near; };
 Lit lightAt(vec3 p) {
   vec3 q = ((p + vec3(1., UNDER + 1., 1.)) / uVolume).xzy; // stored x, z, y
   vec4 a = texture(uLightA, q); float s = texture(uLightB, q).r, w = max(a.a, .04);
@@ -33,8 +33,10 @@ Lit lightAt(vec3 p) {
   float flick = .93 + .07 * sin(uTime * 9. + p.x * 2.1) * sin(uTime * 13.7 + p.z * 1.7);
   // A little light goes with the keeper underground, so that a run without torches can be watched.
   vec3 near = p - uKeeper - vec3(0., 1.2, 0.);
-  vec3 fill = vec3(1., .86, .66) * uCaveFill * .55 * exp(-dot(near, near) * .06);
-  return Lit(fill + hue * hue * bright * bright * (.35 + bright * 1.1) * flick * 1.5, min(1., s / w), step(a.a, .02));
+  // Where the ground is cut open it is a lantern: what is hollow glows, and the rock around it stays dark.
+  float close = exp(-dot(near, near) * .06);
+  vec3 fill = vec3(1., .86, .66) * (uCaveFill * .55 + uLantern * .62) * close;
+  return Lit(fill + hue * hue * bright * bright * (.35 + bright * 1.1) * flick * 1.5, min(1., s / w), step(a.a, .02), close);
 }
 float shadowAt(vec3 p, vec3 n, float spread) {
   vec4 q = uShadowMat * vec4(p + n * .07, 1.); vec3 s = q.xyz * .5 + .5;
@@ -93,6 +95,7 @@ void main() {
 }`, `${COMMON}${LIGHT}
 in vec3 vPos; in vec3 vUv; in float vShade; flat in int vNormal; flat in int vFlags;
 uniform sampler2DArray uTiles, uGlow; uniform vec4 uCrack;
+uniform vec4 uCut; // the open side of a cutaway: which way it looks, and where it lies
 const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 out vec4 color;
 void main() {
@@ -112,7 +115,8 @@ void main() {
   float sun = cut ? .72 : max(dot(n, uLightDir), 0.);
   if (sun > 0.) sun *= shadowAt(vPos, cut ? uLightDir : n, 1.) * smoothstep(.0, .35, l.sky);
   if (cut) sun *= 1. + pow(max(dot(normalize(vPos - uEye), uLightDir), 0.), 4.) * 1.1;
-  if (l.cut > .5) { sun = 0.; l.lamp = vec3(.42, .37, .43) * (.75 + .25 * n.y); }
+  bool sawn = dot(n, uCut.xyz) > .5 && abs(dot(vPos, abs(uCut.xyz)) - uCut.w) < .02;
+  if (sawn || l.cut > .5) { sun = 0.; l.lamp = (vec3(.42, .37, .43) * (1. - .72 * uLantern) + vec3(.3, .23, .17) * uLantern * l.near) * (.75 + .25 * n.y); }
   float ao = mix(.38, 1., vShade * (.6 + .4 * vShade));
   vec3 c = base * (uLightCol * sun * mix(1., ao, .35) + ambient(n, l.sky) * ao + l.lamp * ao);
   c += base * texture(uGlow, vUv).r * 2.2;

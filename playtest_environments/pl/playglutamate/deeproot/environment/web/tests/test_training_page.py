@@ -248,3 +248,44 @@ def test_the_map_of_a_finished_training_is_there_when_the_page_opens(folder, mot
         pytest.skip("no Playwright or no browser here")
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines() == ["Round 1: 2 lives in world 7", "2"]
+
+
+def test_the_page_ends_with_the_best_life_and_one_file_holds_its_film(folder):
+    def lived(number, milestones, *, won=False):
+        film = {"file": f"films/{number:03}.json", "milestones": milestones, "won": won}
+        return {"kind": "round", "round": number, "film": film}
+
+    bloom = {"kind": "first", "name": "bloom", "round": 1, "film": {"file": "films/001.json"}}
+    assert training_page.best_life([START]) is None
+    # Of equal lives it is that of the bot that had learned for longest.
+    assert training_page.best_life([lived(0, 0), lived(1, 7), lived(2, 7), lived(3, 5)]) == 2
+    assert training_page.best_life([lived(0, 0), lived(1, 9, won=True), bloom, lived(2, 7)]) == 1
+    assert training_page.best_life([lived(0, 0), bloom, lived(1, 7), lived(2, 6)]) == "bloom"
+    write(folder, START, lived(0, 0), bloom, lived(1, 7), lived(2, 6))
+    page = training_page.page_of(folder)
+    told = json.loads(re.search(r'id="training-data">(.*?)</script>', page)[1])
+    assert sorted(told["films"]) == ["0", "2", "bloom"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_moments_of_a_life_make_a_film_of_forty_seconds_at_most():
+    script = "".join(
+        (WEB / "src" / f"{name}.js").read_text("utf-8") for name in ("math", "director", "ending")
+    )
+    script = script.replace('"use strict";', "")
+    script += """
+      const film = (count, steps, bloomFrame, fight) => ({ count, events: [], bloomFrame, fight,
+        milestones: steps.map((frame, i) => ({ frame, name: ["wood", "boss_down", "bloom"][i] })) });
+      const told = [film(2168, [6, 2008, 2167], 2095, [1812, 2008]),
+        film(12001, [6], Infinity, [Infinity, Infinity])]
+        .map((one) => {
+          const clock = new Timeline(one, true, momentsOf(one)), at = [];
+          for (let s = 0; s <= clock.length; s += 0.05) at.push(clock.frame(s));
+          return [clock.length, at.every((f, i) => f >= (at[i - 1] ?? 0)), at.at(-1), clock.scenes.length];
+        });
+      console.log(JSON.stringify(told));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    won, lost = json.loads(done.stdout)
+    assert 30 < won[0] <= 40.01 and won[1:3] == [True, 2167]
+    assert lost[0] < 40 and lost[1:] == [True, 12000, 2]

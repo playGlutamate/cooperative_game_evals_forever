@@ -96,8 +96,22 @@ def live_page() -> str:
     return assemble("", policy, "training.html")
 
 
+def best_life(lines: list[dict[str, Any]]) -> int | str | None:
+    """Which film the page ends with, for `Training.film`. `bestLife` in ending.js chooses in the same way."""
+    films = [
+        (line["film"].get("milestones", 0), line["round"], line["film"])
+        for line in lines
+        if line["kind"] == "round"
+    ]
+    if not films:
+        return None
+    _, number, film = max(films, key=lambda one: one[:2])
+    bloom = any(line["kind"] == "first" and line["name"] == "bloom" for line in lines)
+    return "bloom" if bloom and not film.get("won") else number
+
+
 def page_of(folder: Path) -> str:
-    """One file with the whole training up to now, and the films of the first and the last round."""
+    """One file with the whole training up to now, and the films of the first, the last and the best life."""
     training = Training(folder)
     lines = training.news()["lines"]
     if not lines:
@@ -105,7 +119,8 @@ def page_of(folder: Path) -> str:
     for line in lines:
         line.pop("further", None)  # it may name a folder of the machine where this was trained
     rounds = [line["round"] for line in lines if line["kind"] == "round"]
-    films = {number: training.film(number) for number in {*rounds[:1], *rounds[-1:]}}
+    wanted = {*rounds[:1], *rounds[-1:], *([best_life(lines)] if rounds else [])}
+    films = {which: training.film(which) for which in wanted if which is not None}
     told = json.dumps({"lines": lines, "films": {n: pack(film) for n, film in films.items() if film}})
     data = f'<script type="application/json" id="training-data">{told.replace("<", "\\u003c")}</script>'
     return assemble(data, page_name="training.html")

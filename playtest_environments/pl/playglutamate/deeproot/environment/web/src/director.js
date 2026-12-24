@@ -5,14 +5,20 @@
 const PACE = 7; // frames a second when every step is shown
 const CUT_SECONDS = 88; // about how long the short version runs
 const INTRO = 5; // seconds of flying in before the first step
+const WAIT = 3; // the most seconds for a keeper that stands still while nothing happens
+const REEL = 40, REEL_INTRO = 2.6, REEL_HOLD = 5; // the same for a film of moments: all of it, the start, and the end
 const HOLD = 7; // seconds on the last picture, for the bloom
 
 class Timeline {
   // `cut` true: the short version. False: every step at a steady pace.
-  constructor(film, cut) {
+  // `moments`: only these stretches of frames, one after the other. Between them the film is cut.
+  constructor(film, cut, moments = null) {
     this.film = film;
     const n = film.count, cost = new Float32Array(n).fill(1 / PACE);
-    if (cut) {
+    if (moments) {
+      const all = moments.reduce((sum, [from, to]) => sum + to + 1 - from, 0), each = clamp((REEL - REEL_INTRO - REEL_HOLD) / all, 1 / 16, 1 / 6);
+      cost.fill(0); for (const [from, to] of moments) cost.fill(each, from, to + 1);
+    } else if (cut) {
       const interest = new Float32Array(n).fill(0.02);
       const lift = (from, to, value) => { for (let f = Math.max(0, Math.floor(from)); f < Math.min(n, to); f++) interest[f] = Math.max(interest[f], value); };
       lift(0, 20, 0.7); lift(n - 30, n, 0.8);
@@ -36,6 +42,7 @@ class Timeline {
       const soft = new Float32Array(n);
       for (let f = 0; f < n; f++) { let sum = 0, w = 0; for (let k = -5; k <= 5; k++) if (cost[f + k]) { sum += cost[f + k]; w++; } soft[f] = sum / w; }
       cost.set(soft);
+      if (film.frames) this.#hurryWaiting(cost);
       // The way home, from the dead worm to the sapling, is worth a shot of its own.
       const from = film.fight[1] + 12, to = Math.min(n, film.bloomFrame - 12);
       if (to - from > 5) {
@@ -50,10 +57,28 @@ class Timeline {
       for (const f of steps) if (f < n) cost[f] += read;
     }
     this.at = new Float64Array(n + 1);
-    this.at[0] = INTRO;
+    this.at[0] = moments ? REEL_INTRO : INTRO;
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];
-    this.length = this.at[n] + HOLD;
+    this.length = this.at[n] + (moments ? REEL_HOLD : HOLD);
+    this.scenes = moments?.map(([from, to]) => [this.at[from], this.at[to + 1]]);
     this.shared = film.partner ? this.#meetings() : [];
+  }
+
+  // Bots can stand still for hundreds of steps, also until they starve. That is told in a moment.
+  #hurryWaiting(cost) {
+    const { frames, count, partner } = this.film, foe = /^(husk|rootling|ember|gnaw)/;
+    if (partner) return;
+    const waits = (f) => {
+      const { player, events = [] } = frames[f], before = frames[Math.max(0, f - 1)].player;
+      return ["idle", "hurt", "eat"].includes(player.act) && String(player.pos) === String(before.pos) && events.every((e) => ["dusk", "dawn"].includes(e.kind) || (e.kind === "hurt" && !foe.test(e.by)) || (e.kind === "kill" && e.by === "sun"));
+    };
+    for (let f = 0; f < count; f++) {
+      if (!waits(f)) continue;
+      let end = f, spent = 0;
+      while (end < count && waits(end)) spent += cost[end++];
+      if (spent > WAIT) for (let k = f; k < end; k++) cost[k] *= WAIT / spent;
+      f = end;
+    }
   }
 
   // When two keepers are close enough for one picture: [from, to] in seconds. Never shorter than a proper shot.
@@ -80,11 +105,11 @@ class Timeline {
     if (second <= at[0]) return 0;
     let lo = 0, hi = n;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] <= second) lo = mid; else hi = mid; }
-    return Math.min(n - 1, lo + clamp((second - at[lo]) / (at[lo + 1] - at[lo])));
+    return Math.min(n - 1, lo + clamp((second - at[lo]) / (at[lo + 1] - at[lo] || 1)));
   }
 
   second(frame) { return this.at[clamp(Math.floor(frame), 0, this.film.count)]; }
-  rate(second) { return (this.frame(second + 0.25) - this.frame(second - 0.25)) * 2; }
+  rate(second) { return this.scenes ? PACE : (this.frame(second + 0.25) - this.frame(second - 0.25)) * 2; }
 }
 
 class Director {
@@ -135,20 +160,20 @@ class Director {
     if (film.bloomFrame === Infinity) anchors.push({ from: timeline.at[film.count] - 0.3, to: timeline.length, kind: "wide" });
     anchors.push({ from: 0, to: INTRO + 0.5, kind: "opening" });
     anchors.sort((a, b) => a.from - b.from);
-    const shots = [];
+    const shots = timeline.scenes ? this.#scenes() : [];
     let at = 0;
     const fill = (from, to) => {
       const parts = Math.max(1, Math.round((to - from) / (timeline.frame((from + to) / 2) > film.fight[0] && timeline.frame((from + to) / 2) < film.fight[1] ? 3.5 : 6)));
       for (let i = 0; i < parts; i++) shots.push({ from: mix(from, to, i / parts), to: mix(from, to, (i + 1) / parts), kind: null });
     };
-    for (const a of anchors) {
+    for (const a of timeline.scenes ? [] : anchors) {
       const from = Math.max(at, a.from);
       if (a.to - from < 1.5) { if (shots.length) at = shots.at(-1).to = Math.max(at, a.to); continue; }
       if (from - at > 2.4) fill(at, from); else if (shots.length) shots.at(-1).to = from;
       shots.push({ ...a, from: shots.length ? from : 0 });
       at = a.to;
     }
-    if (timeline.length - at > 0.2) fill(at, timeline.length);
+    if (!timeline.scenes && timeline.length - at > 0.2) fill(at, timeline.length);
     // A change between one picture and two is always a cut.
     for (const edge of timeline.shared.flat()) {
       const i = shots.findIndex((s) => edge > s.from && edge < s.to), shot = shots[i];
@@ -169,6 +194,17 @@ class Director {
       last = shot.turn;
     }
     this.shots = shots.flatMap((shot) => this.#halve(shot));
+  }
+
+  // A film of moments: each has a shot of its own, or two if it is long. Cuts are where the film is cut.
+  #scenes() {
+    const { film, timeline } = this, { scenes, length } = timeline, end = film.bloomFrame < Infinity ? timeline.second(film.bloomFrame) : timeline.at.at(-1), shots = [{ from: 0, to: scenes[0][0] + 0.2, kind: "opening" }];
+    for (const [from, to] of scenes) {
+      const a = Math.max(from, shots.at(-1).to), b = Math.min(to, end), parts = Math.max(1, Math.round((b - a) / 4));
+      if (b - a > 0.3) for (let i = 0; i < parts; i++) shots.push({ from: mix(a, b, i / parts), to: mix(a, b, (i + 1) / parts), kind: null });
+    }
+    shots.push({ from: shots.at(-1).to, to: length, kind: film.bloomFrame < Infinity ? "bloom" : null });
+    return shots;
   }
 
   #buried(f) {
@@ -306,8 +342,9 @@ class Director {
       }
       case "wide": return { eye: around([X / 2, ground, Z / 2], shot.turn + u * 0.35, 76, 28 - e * 6), target: [X / 2, ground - 7, Z / 2], fov: 0.72, free: true };
       case "section": {
-        const c = add3(this.#lerp(this.path, f), [0, 0.2, 0]);
-        return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(15, 11, e), 3.2), target: c, fov: 0.85, free: true };
+        // Where many steps go by in a second, the calmer of the two paths.
+        const c = add3(mix3(this.#lerp(this.path, f), this.#lerp(this.slow, f), smooth(12, 40, this.timeline.rate(mix(shot.from, shot.to, u)))), [0, 0.2, 0]);
+        return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(9.6, 7.4, e), 2), target: c, fov: 0.85, free: true };
       }
       case "bloom": {
         const heart = this.film.heart, t = smooth(0.0, 0.8, u), i = Math.min(19, Math.floor(u * 20)), lift = shot.lift ?? [];
@@ -379,14 +416,16 @@ function keepInFrame(view, subject, aspect) {
   return turned(hi);
 }
 
-// Two keepers in one picture: look between them, and widen the lens until both are well inside, and above the controls.
+// Two keepers in one picture, or a keeper and the worm: look between them, and widen the lens until all are well inside,
+// and above the controls.
 function bothInFrame(view, subjects, aspect) {
-  view = keepInFrame(view, mix3(...subjects, 0.5), aspect);
+  const middle = [0, 1, 2].map((k) => (Math.min(...subjects.map((p) => p[k])) + Math.max(...subjects.map((p) => p[k]))) / 2);
+  view = keepInFrame(view, middle, aspect);
   const outside = (fov) => {
     const lens = M.mul(M.perspective(lensFor(fov, aspect), aspect, 0.08, 700), M.look(view.eye, view.target));
     return subjects.some((p) => { const [x, y, z] = M.point(lens, p); return Math.abs(x) > 0.78 || y > 0.8 || y < -0.6 || z > 1; });
   };
   let { fov } = view;
-  while (fov < 1.5 && outside(fov)) fov += 0.05;
+  while (fov < 1.5 && outside(fov)) fov += 0.02;
   return { ...view, fov };
 }
