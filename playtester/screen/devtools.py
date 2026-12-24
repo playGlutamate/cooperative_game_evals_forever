@@ -304,7 +304,11 @@ class Browser:
             text = (self._profile / "log.txt").read_text(errors="replace")
         except OSError:
             return ""
-        reasons = [line[:500] for line in text.splitlines() if ":FATAL:" in line or "sandbox" in line.lower()]
+        reasons = [
+            line[:500]
+            for line in text.splitlines()
+            if any(word in line for word in (":FATAL:", "sandbox", "ZygoteHostImpl"))
+        ]
         return "\n".join([*reasons[:5], text[-1000:]])
 
     def close(self, *, politely: bool = True) -> None:
