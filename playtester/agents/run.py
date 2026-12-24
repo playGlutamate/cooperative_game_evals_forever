@@ -660,16 +660,6 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
     return Plan(**{**from_file, **{k: v for k, v in given.items() if v is not None}}, root=root)
 
 
-def _for_goal(settings: Settings, goal: str | None) -> tuple[Settings, str, str]:
-    """`Settings.for_goal`, also for a game in Python: only a program of its own has an environment."""
-    chosen, text, name = settings.for_goal(goal or "")
-    if chosen.game.env != settings.game.env and chosen.game.how == "python":
-        from playtester.scheduler import as_program
-
-        chosen = as_program(chosen)
-    return chosen, text, name
-
-
 def run(
     agent: str | Sequence[str] | None = None, *, game: Any = None, mode: str = "single",
     players: Sequence[str] | None = None,
@@ -705,7 +695,7 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
-        settings, given["goal"], given["goal_name"] = _for_goal(settings, goal)
+        settings, given["goal"], given["goal_name"] = settings.for_goal(goal or "")
         check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
@@ -733,7 +723,7 @@ def _agree(args: argparse.Namespace) -> Agree:
 def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
-    settings, goal, goal_name = _for_goal(load_settings(args.settings), args.goal)
+    settings, goal, goal_name = load_settings(args.settings).for_goal(args.goal or "")
     if args.container:
         settings = dataclasses.replace(
             settings, container=dataclasses.replace(settings.container, use="auto")

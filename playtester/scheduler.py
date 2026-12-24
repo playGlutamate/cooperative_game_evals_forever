@@ -17,22 +17,21 @@ from __future__ import annotations
 
 import dataclasses
 import difflib
-import os
 import queue
 import re
-import sys
 import threading
 import time
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, wait
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
 from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
+from playtester.games import as_program
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
 
 if TYPE_CHECKING:
@@ -45,6 +44,8 @@ MODES: tuple[Mode, ...] = get_args(Mode)
 # These players use no model, so they cost nothing.
 FREE_AGENTS = ("random", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
+ALL = "all"
+RULES = ("taste", "replay")  # true, false, or as in playtester.toml
 STOP_SEC = 10  # to let the players come to an end
 NOT_BEGUN = "not begun: the schedule was stopped"
 LEAST_MONEY = 0.01  # dollars. With less, a paid playtest would end before it began
@@ -82,7 +83,8 @@ class _Words:
     reflect_every: int | None = None
     """With taste: how many actions lie between two questions."""
     goal: str | None = None
-    """What the player goes for, instead of what the game asks for. Or a goal's name in playtester.toml."""
+    """What the player goes for, instead of what the game asks for. Or a goal's name in playtester.toml,
+    or "all" for each goal that has a name there."""
     replay: bool | None = None
     """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
@@ -242,23 +244,6 @@ def _say(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"
 
 
-def as_program(settings: Settings) -> Settings:
-    """A game in Python as a program of its own: two folders may both have a module `playtester_game`."""
-    game = settings.game
-    if game.how != "python":
-        return settings
-    package = str(Path(__file__).resolve().parents[1])
-    path = [package, game.env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")]
-    alone = dataclasses.replace(
-        game,
-        python="",
-        way="adapter",
-        command=(sys.executable, "-m", "playtester.adapters.python", game.python),
-        env={**game.env, "PYTHONPATH": os.pathsep.join(filter(None, path))},
-    )
-    return dataclasses.replace(settings, game=alone)
-
-
 def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
     """The settings of a game that has some, and what `open_game` gets."""
     if isinstance(game, Settings):
@@ -271,6 +256,7 @@ def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
             settings = load_settings(path)
     else:
         return None, game
+    # Two folders may both have a module `playtester_game`.
     settings = as_program(settings)
     return settings, settings
 
@@ -313,6 +299,19 @@ def _name_of(playtest: Playtest, settings: Settings | None) -> str:
 
 
 def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
+    """With the goal "all", those of each goal."""
+    names: list[str] = []
+    if playtest.goal == ALL:
+        with suppress(Exception):  # `_jobs_of` meets the same error, and says it
+            settings, _ = _source(playtest.game, folder)
+            names = list(settings.named_goals) if settings is not None else []
+    if not names or ALL in names:
+        return _jobs_of(playtest, folder)
+    each = (dataclasses.replace(playtest, goal=name) for name in names)
+    return [job for one in each for job in _jobs_of(one, folder)]
+
+
+def _jobs_of(playtest: Playtest, folder: Path) -> list[_Job]:
     """One for each run, and in mode single one for each agent too."""
     given = playtest.seats
     try:
@@ -331,7 +330,7 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
             raise ScheduleError("Nobody was chosen to play.", 'Say it, such as agents=["random"].')
         each = [(seat,) for seat in seats] if playtest.mode == "single" else [seats]
         name = _name_of(playtest, settings)
-        if goal_name and not playtest.name:
+        if goal_name:
             name = f"{name}, {goal_name}"  # each has results of its own
 
         def job(agents: tuple[str, ...], run: int) -> _Job:
@@ -647,7 +646,7 @@ def _fits(value: Any, default: Any, name: str) -> bool:
         return isinstance(value, int | float) and not isinstance(value, bool)
     if name in ("runs", "max_actions", "seed", "feelings_every", "parallel"):
         return isinstance(value, int) and not isinstance(value, bool)
-    return isinstance(value, bool if isinstance(default, bool) else str)
+    return isinstance(value, bool if isinstance(default, bool) or name in RULES else str)
 
 
 def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:
