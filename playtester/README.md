@@ -81,7 +81,7 @@ two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "
 
 | Your game | For one player | For several players |
 |---|---|---|
-| **three.js, or any web page** | Nothing. It needs Chrome, Edge or Chromium on your machine | Say how your server starts, see below. Each player gets a browser of its own |
+| **[three.js, or any web page](adapters/web/README.md)** | Nothing. It needs Chrome, Edge or Chromium on your machine | Say how your server starts, see below. Each player gets a browser of its own |
 | **Python** | Nothing for a class with ordinary methods, a [Pygame](adapters/pygame/README.md) file, a Gymnasium environment, or a game with `print` and `input` | Give the class `players`, and its methods an argument `player` |
 | **[MonoGame](adapters/monogame/README.md)** | Nothing: `init` copies an adapter and changes one line | Name the players and their keys, in about ten lines |
 | **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | Not tried yet |
