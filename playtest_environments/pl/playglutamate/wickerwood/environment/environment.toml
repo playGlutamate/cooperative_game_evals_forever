@@ -8,6 +8,10 @@ entrypoint = "wickerwood.env:Wickerwood"
 controls = ["keyboard", "mouse", "terminal", "api"]
 code_license = "Apache-2.0"
 
+[train]
+script = "../reference_bot/train_walker.py"
+page = "web/watch_training.py"
+
 [film]
 schema = "wickerwood-walk/1"
 player = "web/walk_page.py"
