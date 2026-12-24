@@ -99,6 +99,8 @@ class AgentSettings:
     feelings: tuple[str, ...] = ("enjoyment", "confusion")
     """Asked from 0 to 1 during the session. The first two are always there, and you can add your own."""
     feelings_every: int = 5
+    feelings_when: Literal["during", "after"] = "during"
+    """after: a player hears of feelings only once its play is over, so that nothing interrupts it."""
     """Actions between two questions."""
     show_state: bool = False
     parallel: int = 4

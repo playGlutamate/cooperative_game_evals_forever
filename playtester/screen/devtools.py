@@ -4,6 +4,7 @@ only."""
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import queue
@@ -18,6 +19,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn
+
+from .tree import end_tree
 
 Json = dict[str, Any]
 
@@ -135,12 +138,27 @@ class _WebSocket:
             f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
             f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode()
         )
-        self._file = self._socket.makefile("rb")
-        if b" 101 " not in self._file.readline():
+        self._rest = b""
+        head = b""
+        while not head.endswith(b"\r\n\r\n"):
+            head += self._read(1)
+        if b" 101 " not in head.partition(b"\r\n")[0]:
             raise BrowserGone("The browser refused the debugging connection.")
-        while self._file.readline().strip():
-            continue
         self._socket.settimeout(None)
+
+    def _read(self, count: int) -> bytes:
+        """Exactly so many bytes. Not with `makefile`: to close that waits for a read that is under way, and
+        on Windows nothing ends such a read."""
+        parts, missing = [self._rest], count - len(self._rest)
+        while missing > 0:
+            data = self._socket.recv(1 << 18)
+            if not data:
+                raise ConnectionError("The browser has closed the connection.")
+            parts.append(data)
+            missing -= len(data)
+        whole = b"".join(parts)
+        self._rest = whole[count:]
+        return whole[:count]
 
     def send(self, text: str) -> None:
         data, mask = text.encode(), os.urandom(4)
@@ -157,15 +175,13 @@ class _WebSocket:
     def receive(self) -> str | None:
         parts = []
         while True:
-            head = self._file.read(2)
-            if len(head) < 2:
-                return None
+            head = self._read(2)
             size = head[1] & 0x7F
             if size == 126:
-                (size,) = struct.unpack(">H", self._file.read(2))
+                (size,) = struct.unpack(">H", self._read(2))
             elif size == 127:
-                (size,) = struct.unpack(">Q", self._file.read(8))
-            data = self._file.read(size)
+                (size,) = struct.unpack(">Q", self._read(8))
+            data = self._read(size)
             if head[0] & 0x0F == 8:
                 return None
             if head[0] & 0x0F in (0, 1):
@@ -174,7 +190,8 @@ class _WebSocket:
                     return b"".join(parts).decode()
 
     def close(self) -> None:
-        self._file.close()
+        with contextlib.suppress(OSError):
+            self._socket.shutdown(socket.SHUT_RDWR)
         self._socket.close()
 
 
@@ -313,7 +330,11 @@ class Browser:
 
     def close(self, *, politely: bool = True) -> None:
         process = self._line.process
-        if not politely:
+        if sys.platform == "win32":
+            # Asked to close, it takes many seconds on a busy machine, and its helpers go on using the
+            # profile. There is nothing to save, so all of them end at once.
+            end_tree(process)
+        elif not politely:
             process.kill()
         elif not self.gone:
             try:

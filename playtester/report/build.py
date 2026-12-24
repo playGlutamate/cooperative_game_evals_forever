@@ -157,6 +157,7 @@ def build(folder: Path) -> JsonObject:
         ],
         "mode": run.get("mode", "single"),
         "scales": scales,
+        "feelings_when": run.get("feelings_when") or "during",
         "feelings": _feelings(by_player),
         "felt": {scale: _mean([p["felt"].get(scale) for p in players]) for scale in scales},
         "players": players,

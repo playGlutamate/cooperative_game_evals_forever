@@ -92,6 +92,7 @@ INSTALLS = re.compile(
     r"(?:pip install|pipx install|pipx run|uvx|uv add|uv tool install|uv tool run|--with|--from)\b"
     r"(?:[ ]--?[\w-]+(?:[ ][\d.]+)?)*[ ]+(\"[^\"\n]*\"?|[^\s`\"]+)([^\s`]*)"
 )
+FRONT = (PACKAGE.parent / "README.md", PACKAGE.parent / "docs" / "bring-your-game.md")
 WRITTEN = {".md", ".py", ".toml", ".yml", ".html", ".txt", ".cs", ".gd"}
 
 
@@ -110,7 +111,8 @@ def _wrong(text: str) -> list[str]:
 
 def test_every_install_command_names_the_right_place() -> None:
     texts = [f for f in PACKAGE.rglob("*") if f.suffix in WRITTEN]
-    found = {str(f.relative_to(PACKAGE)): _wrong(f.read_text(encoding="utf-8")) for f in texts}
+    texts += [page for page in FRONT if page.is_file()]
+    found = {str(f): _wrong(f.read_text(encoding="utf-8")) for f in texts}
     assert {name: lines for name, lines in found.items() if lines} == {}
 
 

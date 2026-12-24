@@ -122,6 +122,11 @@ def _alike(before: JsonObject, after: JsonObject) -> list[str]:
         warnings.append("The limits were different.")
     if before["seed"] != after["seed"]:
         warnings.append("The seeds were different, so chance can be the reason.")
+    if before.get("feelings_when", "during") != after.get("feelings_when", "during"):
+        warnings.append(
+            "In one run the players said how they felt while they played, in the other only afterwards. "
+            "Do not compare those numbers."
+        )
     return warnings
 
 

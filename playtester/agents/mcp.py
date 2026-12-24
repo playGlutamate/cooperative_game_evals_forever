@@ -33,15 +33,17 @@ from playtester.agents.run import (
 )
 from playtester.agents.session import (
     AGAIN,
+    DURING,
     FEEL,
     FINISH_TOOL,
     LOOK,
+    LOOK_BACK,
     NOTE_TOOL,
     OTHER,
     Limits,
     Session,
     feel_tool,
-    finish_tool,
+    own_tools,
     wrong_arguments,
 )
 from playtester.errors import PlaytesterError
@@ -154,9 +156,9 @@ class Table:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def tools(self) -> list[Tool]:
-        scales = self.plan.feelings
-        feel = [feel_tool(scales)] if scales else []
-        return [_start_tool(), act_tool(scales), LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *feel, finish_tool(scales)]
+        scales, when = self.plan.feelings, self.plan.feelings_when
+        act = act_tool(scales if when == DURING else ())
+        return [_start_tool(), act, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *own_tools(scales, when)]
 
     def call(self, name: str, arguments: JsonObject) -> Reply:
         """Never raises for anything that the agent, the game or the settings do."""
@@ -179,7 +181,8 @@ class Table:
                             return self._watch(felt)
                     return self._act(self.session, arguments["actions"])
                 reply = self.session.call(name, arguments)
-                return self._end() if name == FINISH_TOOL.name and self.session.over else self._watch(reply)
+                last = name in (FINISH_TOOL.name, LOOK_BACK)
+                return self._end() if last and self.session.over else self._watch(reply)
             except PlaytesterError as error:
                 fix = f"\nHow to fix it: {error.fix}" if error.fix else ""
                 return Reply(f"{error.message}{fix}", is_error=True)
@@ -235,6 +238,9 @@ class Table:
                 seed,
                 plan.ask,
                 plan.show_state,
+                feelings=tuple(plan.feelings),
+                feelings_every=plan.feelings_every,
+                feelings_when=plan.feelings_when,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))
             session.start()

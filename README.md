@@ -30,7 +30,8 @@ scripts and search programs in the rest. Most of these games still wait for thei
 - **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A pine duels a ginkgo on a real Game Boy Advance ROM. Root before the big hit lands.
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: The sea rises for 24 nights, and you know every tide in advance. Keep your island dry.
 - **[Your game here](docs/first-task.md)**: One command, and your game is in the gallery beside these, with a Play button. Games are Python, or
-  a program that Python can drive. Made it in Unity or Godot? [Rebuild one small level](docs/bring-your-game.md).
+  a program that Python can drive. Made it in an engine, or for the web? [Playtest it where it is](#playtest-your-own-game), or
+  [rebuild one small level](docs/bring-your-game.md) for the gallery.
 
 ## What you get back
 
@@ -48,6 +49,30 @@ After a playtest, the agent writes the designer a note. From two real ones:
 
 So far only Claude has been tried for real. Bring [another model](docs/models.md) or
 [your own agent](docs/your-agent.md), and be the first.
+
+## Playtest your own game
+
+You need no clone of this repository. In the folder of your game, made with three.js or anything else for the web, MonoGame, Godot or
+Python:
+
+```bash
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+playtester init
+playtester run --agent random              # free, no account: finds crashes
+playtester run --agent claude-haiku-5-5    # says the most it can cost, and asks first
+```
+
+One agent plays alone, or several play in one game, against each other or together. All the way through, each says from 0 to 1 how much
+it enjoys the game and how confused it is. **[How it works, and which games](playtester/README.md)**
+
+<img src="docs/media/playtester/how_it_felt.webp" width="800" alt="Two curves for each of two players, red and blue. Enjoyment rises from 0.3 to 0.7. Confusion starts at 0.6.">
+
+*Two players of Claude Haiku 5.5 in a small co-op game made with three.js. It is what a model says about itself, and not a measure of fun.*
+
+Tried by hand on Linux. On Windows and macOS only our automatic tests have run. For Unity, Unreal and Roblox there are
+adapters too, but nobody has tried them in those editors yet. If you have one, you can be the first:
+[Unity](playtester/adapters/unity/README.md), [Unreal](playtester/adapters/unreal/README.md),
+[Roblox](playtester/adapters/roblox/README.md).
 
 ## Try it
 

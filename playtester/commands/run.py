@@ -41,6 +41,9 @@ def add_command(commands: Commands) -> None:
         help="multi: several players in one game, each for themselves. co-op: with one goal")  # fmt: skip
     add("--player", action="append", metavar="KIND", help=f"what the player is like: {', '.join(KINDS)}, "
         "or your own .md or .txt file. Repeat it for several players")  # fmt: skip
+    add("--feelings-when", choices=("during", "after"),
+        help="ask an AI player how it feels while it plays (during), or only once it is done, so that "
+        "nothing interrupts it on its way to the goal (after)")  # fmt: skip
     add("--ask", metavar="QUESTION", help="what you want to know. The report answers it first")
     add("--max-actions", type=int, metavar="N", help="for each player (60)")
     add("--max-minutes", type=float, metavar="N", help="for each player (15)")
