@@ -75,7 +75,7 @@ def _start_tool() -> Tool:
                 },
                 "question": {
                     "type": "string",
-                    "description": "What the maker wants to know, if they said so",
+                    "description": "The maker's own question, word for word. Leave it out if they asked none",
                 },
                 "seed": {"type": "integer", "minimum": 0, "description": "For the same game again"},
             },
@@ -143,7 +143,8 @@ class Table:
                 spec = next((t for t in self.tools() if t.name == name), None)
                 if spec is None:
                     raise UsageError(f"there is no tool {name!r}")
-                if problem := wrong_arguments(spec.schema, arguments):
+                # The session looks at the calls that go through to it.
+                if name in (START, ACT) and (problem := wrong_arguments(spec.schema, arguments)):
                     raise UsageError(f"nothing was done: {problem}")
                 if name == START:
                     return self._start(arguments)
@@ -244,11 +245,16 @@ class Table:
             if stop and not last:
                 said.append(f"(Not done after that: {len(actions) - number}.)")
             if stop:
-                if reply.is_error and number > 1 and not session.over and not session.closing:
+                if (
+                    (reply.is_error or reply.refused)
+                    and number > 1
+                    and not session.over
+                    and not session.closing
+                ):
                     # A refusal shows nothing of the game, but the actions before it have changed it.
                     now = session.call(LOOK, {})
                     said.append(now.text)
-                    reply = Reply(reply.text, now.picture, is_error=True)
+                    reply = Reply(reply.text, now.picture)
                 break
         return self._watch(Reply("\n".join(said) or reply.text, reply.picture, reply.is_error))
 
@@ -282,7 +288,7 @@ class Table:
 def _news(text: str) -> str:
     """What happened, without the whole view of the game."""
     lines = text.splitlines()
-    news = [line for line in lines if line.startswith("* ")]
+    news = [line for line in lines if line.startswith(("* ", "[tester] Nothing"))]
     return " ".join(news) or "Done."
 
 

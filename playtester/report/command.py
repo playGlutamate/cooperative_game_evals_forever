@@ -12,10 +12,23 @@ from playtester.agents.scripted import find_run
 from playtester.report.write import write_report
 
 
+def _root() -> Path:
+    """The folder of the nearest playtester.toml, as `run` uses it, or this one."""
+    from playtester.settings import find_settings
+
+    found = find_settings()
+    return found.parent if found else Path()
+
+
 def command(args: argparse.Namespace) -> int:
     from playtester.report import compare
 
-    root = Path()
+    if args.schema:
+        from playtester.report.schema import REPORT
+
+        print(json.dumps(REPORT, indent=2))
+        return 0
+    root = _root()
     after = write_report(find_run(args.after or args.first, root))
     if args.after:
         before = write_report(find_run(args.first, root))
