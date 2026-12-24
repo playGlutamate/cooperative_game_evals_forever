@@ -93,7 +93,7 @@ ECHO = """
         if event.type == pygame.USEREVENT: ticks += 1
         if event.type == pygame.KEYDOWN:
             log.append(f"+{pygame.key.name(event.key)}{pygame.key.get_pressed()[event.key]:d}")
-            if event.key == pygame.K_q: sys.exit()
+            if event.key == pygame.K_q: pygame.quit(); sys.exit()
             if event.key == pygame.K_w: sys.exit(5)
             if event.key == pygame.K_e: raise RuntimeError("no such key")
         if event.type == pygame.KEYUP: log.append(f"-{pygame.key.name(event.key)}")
@@ -134,8 +134,9 @@ def test_timers_and_clocks_follow_the_game(open_pygame) -> None:
 
 def test_how_a_game_ends(open_pygame) -> None:
     game = open_pygame("python3 game.py", ECHO)
-    seen = game.act("press", {"keys": ["q"]})
+    seen = game.act("press", {"keys": ["q"]}, screenshot=True)
     assert (seen.status, seen.text) == ("over", "The game has closed itself.")
+    assert seen.media_type == "image/png" and seen.screenshot
     assert game.act("wait", {"seconds": 1}).error == "The game has ended."
     assert game.reset().status == "playing"
     with pytest.raises(playtester.GameCrashed, match="exit code 5"):
