@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evercarrot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 10V2M16 10l-7-6M16 10l7-6' stroke='%233aa63f' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M6 11h20L16 31z' fill='%23ff9f3a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<main id="stage">
+  <canvas id="field" tabindex="0" aria-label="A carrot in the earth. Click to bite. With the keyboard, arrows move your mouth and space bites."></canvas>
+  <header>
+    <h1>Evercarrot</h1>
+    <p id="count"></p>
+  </header>
+  <p id="message" role="status">One living cell</p>
+  <nav>
+    <button id="again">Plant a new one</button>
+    <button id="inside" aria-pressed="false">Look inside</button>
+    <button id="sound" aria-pressed="true">Sound</button>
+    <button id="share" hidden>Copy result</button>
+  </nav>
+</main>
+<script type="module" src="game.js"></script>
+</html>

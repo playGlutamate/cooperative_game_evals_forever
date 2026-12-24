@@ -1,0 +1,19 @@
+schema = "cge-task/1"
+id = "playglutamate/evercarrot/grow_a_carrot"
+version = "1.0.0"
+title = "Grow a carrot from one cell, so that it heals"
+kind = "workspace"
+capabilities = ["training_a_policy"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 7200
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/net.json"]
+image_tool = true
+
+[verifier]
+timeout_sec = 300

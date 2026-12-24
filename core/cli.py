@@ -31,6 +31,7 @@ from core import (
     scaffold,
     seal,
     site,
+    story,
     tasks,
     training,
 )
@@ -190,11 +191,14 @@ def cmd_run(args: argparse.Namespace) -> bool:
 
     for task in chosen:
         limit = f"{task.agent_timeout_sec / 60:.0f} minutes"
-        _say(f"{task.path.name} has started. It can take up to {limit}, and prints nothing until it is over.")
+        _say(
+            f"{task.path.name} has started. The attempt can take up to {limit}. The first time, building its "
+            "containers takes some minutes more. A line now and then says how far it is."
+        )
 
     def one(task: Task) -> bool:
         try:
-            record, folder = record_rollout(task, lineups[task.id], REPO / "runs")
+            record, folder = record_rollout(task, lineups[task.id], REPO / "runs", say=_say)
         except InfraError as error:
             print(f"INFRA {task.id}: {error}", file=sys.stderr)
             return False
@@ -378,6 +382,7 @@ def main() -> int:
     charting.set_defaults(run=cmd_chart)
 
     records.add_commands(commands)
+    story.add_commands(commands)
     replay.add_commands(commands)
     cards.add_commands(commands)
     rollouts.add_commands(commands)

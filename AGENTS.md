@@ -3,8 +3,8 @@
 You are in a repository of games, tasks built on them, and recorded attempts ("rollouts"). Run every command from the
 repository root, the folder that holds this file. Do the steps in order and compare what you see with what is written.
 
-Two commands are silent for a long time, and that is normal: `check` for some minutes the first time, and `run` for as long as
-the attempt lasts. Give them a long time limit, or run them in the background. Do not stop them because nothing is printed.
+Two commands say little for a long time, and that is normal: `check` for some minutes the first time, and `run` for as long as
+the attempt lasts, with a line about how far it is every ten minutes at most. Give them a long time limit, or run them in the background. Do not stop them because nothing is printed.
 
 If you see `No module named 'core'`, you are in the wrong folder: go to the one that holds this file.
 
@@ -99,7 +99,8 @@ list of such tasks, `list ladder` prints the way up from there (with `--open`, a
 keeps running until it is stopped), and [docs/models.md](docs/models.md) says how much each one shows the model.
 
 Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
-that the attempt could not be made: read the message, fix that and run it again. If the command is stopped, by Ctrl+C or by a
+that the attempt could not be made: read the message, fix that and run it again. The lines below the result say why the model
+stopped, and `uv run python -m core.cli read` prints every step of the newest attempt. If the command is stopped, by Ctrl+C or by a
 time limit of yours, the model stops too, and nothing is recorded.
 
 With OpenAI, or any server that speaks its API, plain `uv sync` is enough. Set `OPENAI_API_KEY`, `OPENAI_BASE_URL` or both, and write

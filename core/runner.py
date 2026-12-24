@@ -5,17 +5,18 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import itertools
 import json
 import shutil
 import tempfile
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from core import seal
+from core import seal, story
 from core.containers import Session, Workspace, build, end_gradings, verify
 from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
@@ -144,7 +145,13 @@ type Contestant = Callable[[Task, Arena], Awaitable[Attempt]]
 NO_ATTEMPT = Attempt("completed", (), (), ())
 
 
-def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
+def _news() -> Iterator[int]:
+    """Seconds after which a waiting person hears how far it is: soon at first, then every ten minutes."""
+    yield from (30, 60, 120, 300)
+    yield from itertools.count(600, 600)
+
+
+def model_contestant(lineup: Sequence[PlayerModel], say: Callable[[str], None] | None = None) -> Contestant:
     async def play(task: Task, arena: Arena) -> Attempt:
         runs = [AgentRun() for _ in range(task.players)]
         broken: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -169,11 +176,23 @@ def model_contestant(lineup: Sequence[PlayerModel]) -> Contestant:
         async def stop_when_broken() -> None:
             await broken
 
+        async def tell_how_far(say: Callable[[str], None]) -> None:
+            began = time.monotonic()
+            for moment in _news():
+                await asyncio.sleep(max(0.0, began + moment - time.monotonic()))
+                turns, calls = max(r.turns for r in runs), sum(r.tool_calls for r in runs)
+                after = f"{moment // 60} min" if moment >= 60 else f"{moment} seconds"
+                far = f"turn {turns} of {task.max_turns}, {calls} tool calls" if turns else "no answer yet"
+                say(f"{task.path.name}, {after}: {far}")
+
         status: RunStatus = "completed"
         try:
             async with asyncio.timeout(task.agent_timeout_sec), asyncio.TaskGroup() as group:
                 watcher = group.create_task(stop_when_broken())
+                teller = group.create_task(tell_how_far(say)) if say else None
                 await asyncio.wait([group.create_task(one(i, seat)) for i, seat in enumerate(lineup)])
+                if teller:
+                    teller.cancel()
                 if not broken.done():
                     watcher.cancel()
         except TimeoutError:
@@ -302,11 +321,16 @@ def check(task: Task) -> tuple[Verdict, Verdict]:
 
 
 def record_rollout(
-    task: Task, lineup: Sequence[PlayerModel], runs: Path, contestant: Contestant | None = None
+    task: Task,
+    lineup: Sequence[PlayerModel],
+    runs: Path,
+    contestant: Contestant | None = None,
+    say: Callable[[str], None] | None = None,
 ) -> tuple[RolloutRecord, Path]:
     """Run the models and write the rollout folder. Infrastructure failures raise and record nothing.
 
-    `contestant` replaces our own harnesses, for an agent that comes from outside.
+    `contestant` replaces our own harnesses, for an agent that comes from outside. `say` hears now and then
+    how far it is.
     """
     model = task.matchup(p.model for p in lineup)
     started = datetime.now(UTC)
@@ -316,7 +340,7 @@ def record_rollout(
     output.mkdir(parents=True)
     clock = time.monotonic()
     try:
-        result = _to_the_end(attempt(task, contestant or model_contestant(lineup), output))
+        result = _to_the_end(attempt(task, contestant or model_contestant(lineup, say), output))
     except asyncio.CancelledError:  # stopped by its owner
         shutil.rmtree(output, ignore_errors=True)
         raise
@@ -381,11 +405,7 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
         f"{describe_outcome(record, task)} {task.id} {record.model} {record.duration_sec}s: "
         f"{record.verdict.summary}\n  {folder}"
     ]
-    if record.agents and not all(agent.tool_calls for agent in record.agents):
-        lines.append(
-            "  NOTE: a model used no tool at all, so this may not be a real attempt. "
-            "Its server may not support tool calls: see docs/models.md"
-        )
+    lines += story.after(record, task, folder)
     if folder.is_dir() and not (folder / SUBMISSION).is_file():
         lines.append(
             f"  NOTE: what the agent handed in has over {MAX_BYTES // 1024**2} MB, so it is not part "
@@ -393,10 +413,13 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
         )
     if record.has_replay:
         lines.append(f"  watch it: uv run python -m core.cli replay {_from_here(folder)}")
+    lines.append(f"  read it: uv run python -m core.cli read {_from_here(folder)}")
     step = ladder_step(task, 1 if record.verdict.passed else -1)
     if step:
         which = "next step up" if record.verdict.passed else "one step down"
         lines.append(f"  {which}: {step.path.name}. All steps: uv run python -m core.cli list ladder")
+    elif not record.verdict.passed and ladder_step(task, 1):
+        lines.append("  more for small models: uv run python -m core.cli list starter")
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)

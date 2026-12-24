@@ -156,6 +156,27 @@ These are programs, not models. The rules are in the [game's README](../playtest
 
 <!-- end of tasks -->
 
+## Evercarrot
+
+A carrot that grows back while you eat it: `uv run python -m core.cli play evercarrot`. Nothing in it draws a carrot. Every cell follows
+the same small net, and the task is to train that net.
+
+![Six carrots grow side by side from one cell and are bitten. The first is a cloud that spreads, the last ones close the hole and get their face back](media/grow_a_carrot.webp)
+
+*One real training, from its first round to its last. All six carrots live the same life.*
+
+```bash
+uv run python -m core.cli train grow_a_carrot
+```
+
+<!-- tasks: playglutamate/evercarrot -->
+
+| | Task | Posted attempts |
+|---|---|---|
+| <img src="../playtest_environments/pl/playglutamate/evercarrot/derived_tasks/grow_a_carrot/picture.jpg" width="200" alt=""> | [`grow_a_carrot`](../playtest_environments/pl/playglutamate/evercarrot/derived_tasks/grow_a_carrot)<br>Grow a carrot from one cell, so that it heals. | None yet |
+
+<!-- end of tasks -->
+
 ## Wickerwood
 
 A roguelike of our own, played by picking numbers from a list: `uv run python -m core.cli play wickerwood`. Every turn has a

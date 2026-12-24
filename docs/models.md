@@ -58,6 +58,22 @@ uv run python -m core.cli run safe_till_dawn --model openai:<a model you have pu
 - Models that OpenAI serves only through its Responses API do not work.
 - `--effort` is sent as `reasoning_effort`. Leave it out if the server refuses it.
 
+## When an attempt ends too early
+
+Below the result, `run` says why the attempt ended and what the model said last. `core.cli read` prints your newest attempt as text, every
+step of it, and `core.cli read <folder>` any other one. The model gets only the task and its tools, so nobody tells it to go on.
+
+| What you read | What it often is | What to try |
+|---|---|---|
+| "a tool call written as text" | The server does not turn the model's calls into real ones | For vLLM, the `--tool-call-parser` of your model. For Ollama, a model that its library marks with "tools" |
+| "used no tool at all" | The model does not support tools, or only wrote about the task | Another model |
+| "its last answer was empty" | The model thought until the server's limit for one answer | A higher limit on the server, or less effort |
+| "cut off the beginning", "context was full" | The context is too short, and the model may have forgotten the task | `OLLAMA_CONTEXT_LENGTH`, as above. With vLLM, `--max-model-len` |
+| "tool calls were malformed" | The model often sends wrong arguments | That is the model's own mistake, and part of the result |
+| It "stopped by itself" after a sentence such as "Now I will repair it" | It wrote what it wants to do, and did not do it | The same: part of the result |
+
+The hints come from what the replies look like. They can be wrong, and a real server may show something that we have not seen.
+
 ## Bring your own agent
 
 Codex, Gemini CLI, OpenCode and other agents that speak MCP can join a task for one player, with the login they already have:
