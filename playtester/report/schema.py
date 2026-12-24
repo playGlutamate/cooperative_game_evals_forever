@@ -199,6 +199,8 @@ REPORT: JsonObject = {
             "complete": {"type": "boolean", "description": "false if the run was cut off"},
             "headline": TEXT,
             "game": _object({"name": TEXT, "version": TEXT, "engine": TEXT, "about": TEXT}),
+            "segment": {**TEXT, "description": "The part of the game that was played. Empty: all of it"},
+            "goal": {**TEXT, "description": "What the players were told to go for, if the maker chose it"},
             "seed": {"type": ["integer", "null"]},
             "limits": {"type": "object"},
             "players_saw_state": {"type": "boolean"},

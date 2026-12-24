@@ -54,6 +54,7 @@ def add_command(commands: Commands) -> None:
     )
     add("--reflect-every", type=int, metavar="N", help="with --taste: actions between two questions (8)")
     add("--goal", metavar="TEXT", help="what the player goes for, instead of what the game asks for")
+    add("--segment", metavar="NAME", help="only this part of the game: see [segments] in the README")
     add("--ask", metavar="QUESTION", help="what you want to know. The report answers it first")
     add("--max-actions", type=int, metavar="N", help="for each player (60)")
     add("--max-minutes", type=float, metavar="N", help="for each player (15)")

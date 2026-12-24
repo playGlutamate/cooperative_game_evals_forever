@@ -87,11 +87,11 @@ def since(before: JsonObject, after: JsonObject) -> JsonObject:
 
 
 def comparable(before: JsonObject, after: JsonObject) -> bool:
-    """The same game, played by the same players. Anything else would compare the players."""
+    """The same game or part of it, and the same players. Anything else would compare the players."""
 
-    def of(data: JsonObject) -> tuple[str, str, list[tuple[str, str]]]:
+    def of(data: JsonObject) -> tuple[str, str, str, list[tuple[str, str]]]:
         players = sorted((p["persona"], p["agent"]) for p in data["players"])
-        return data["game"]["name"], data.get("mode", "single"), players
+        return data["game"]["name"], data.get("segment", ""), data.get("mode", "single"), players
 
     return of(before) == of(after) and any(p["actions"] for p in before["players"])
 
@@ -116,6 +116,10 @@ def _alike(before: JsonObject, after: JsonObject) -> list[str]:
     warnings = []
     if before["game"]["name"] != after["game"]["name"]:
         warnings.append("They are runs of two different games.")
+    if before.get("segment", "") != after.get("segment", ""):
+        warnings.append("Different parts of the game were played.")
+    if before.get("goal", "") != after.get("goal", ""):
+        warnings.append("The players were given different goals.")
     if line_up(before) != line_up(after):
         warnings.append("Different players took part, so the players can be the reason for a difference.")
     if before["limits"] != after["limits"]:

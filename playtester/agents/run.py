@@ -67,6 +67,7 @@ class Plan:
     taste: bool = False  # the player also reflects aloud on the criteria of taste/criteria.py
     reflect_every: int = REFLECT_EVERY
     goal: str = ""  # what the player goes for. Empty: what the game asks for
+    segment: str = ""  # the part of the game that is played, for the report. Empty: all of it
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -312,7 +313,8 @@ def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
         feelings=list(plan.feelings), feelings_when=plan.feelings_when, taste=plan.taste, goal=plan.goal,
-        show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
+        segment=plan.segment, show_state=plan.show_state,
+        actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
                 "cost": plan.max_cost if paid else 0},
@@ -629,6 +631,7 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "max_cost": agent_settings.max_cost,
         "price": price,
         "effort": agent_settings.effort,
+        "goal": agent_settings.goal,
         "ask": agent_settings.ask,
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,
@@ -651,6 +654,7 @@ def run(
     feelings: Sequence[str] | None = None, feelings_every: int | None = None,
     feelings_when: str | None = None, replay: bool | None = None,
     taste: bool | None = None, reflect_every: int | None = None, goal: str | None = None,
+    segment: str | None = None,
 ) -> Report:  # fmt: skip
     """Has an agent play the game of playtester.toml, or `game`, and returns the report.
 
@@ -659,6 +663,7 @@ def run(
     With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
     With `taste`, the player also reflects aloud on what the game is like to play, about every
     `reflect_every` actions. `goal` is what it goes for.
+    `segment` is a part of the game that has a section of its own in playtester.toml.
     With `replay`, all actions are played again afterwards and must give the same game: see report.replay.
     """
     from playtester.settings import AgentSettings, load_settings
@@ -676,10 +681,15 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
+        if segment:
+            settings = settings.at(segment)
+            given["segment"] = segment
         check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
         return play_source(plan, settings, say=lambda _: None)
+    if segment:
+        raise UsageError("a Python object has no segments", "give the folder of its playtester.toml")
     plan = plan_from(AgentSettings(), Path(), given)
     if mode == "single" and len(plan.lineup()) > 1 and not callable(game):
         raise UsageError(
@@ -704,6 +714,8 @@ def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
     settings = load_settings(args.settings)
+    if args.segment:
+        settings = settings.at(args.segment)
     if args.container:
         settings = dataclasses.replace(
             settings, container=dataclasses.replace(settings.container, use="auto")
@@ -715,7 +727,8 @@ def command(args: argparse.Namespace) -> int:
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "feelings_when": args.feelings_when, "replay": args.replay,
         "taste": args.taste, "reflect_every": args.reflect_every, "goal": args.goal,
-        "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
+        "segment": args.segment, "seed": args.seed, "parallel": args.parallel,
+        "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)
     plan = plan_from(settings.agent, settings.root, given)

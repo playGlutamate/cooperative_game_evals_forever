@@ -168,6 +168,31 @@ In a game without turns, all players choose first, and then everything happens a
 co-op, agents can also talk to each other. One thing to know about a web game with a server: the browsers stand still while the agents
 think, and your server does not.
 
+## A long game, in segments
+
+Nobody finds out in 60 actions what the third hour of a game is like. Give each part that you want to know about a section of its own in
+`playtester.toml`, with its own start, goal and limits:
+
+```toml
+[game]
+command = "./build/river"
+env = { LANGUAGE = "en" }
+
+[segments.first-boat]
+goal = "Get both boats across the river."
+max_actions = 40
+
+[segments.night]
+env = { START_FROM = "saves/night.json" }    # added to the `env` of [game]. Your game reads it when it starts
+goal = "Find the lighthouse before the oil runs out."
+max_actions = 120
+max_minutes = 30
+```
+
+`playtester run --segment night` plays one, and `playtester play --segment night` lets you try it yourself. How a segment starts is
+yours to choose: by `env`, by a `command`, `url` or `python` of its own, or by a `seed`. A `reset` has to come back to that start.
+In a plan, `segments = "all"` plays each of them by itself.
+
 ## Many playtests, and regular ones
 
 Write them into a file, `plan.toml`, and start them with `playtester schedule plan.toml`:

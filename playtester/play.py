@@ -221,6 +221,8 @@ def _typed(*, prompt: bool) -> Iterator[str]:
 
 def play(args: argparse.Namespace) -> int:
     settings = load_settings(args.settings)
+    if args.segment:
+        settings = settings.at(args.segment)
     at_terminal = not args.actions and sys.stdin.isatty()
     pictures = args.pictures
     if pictures is None and at_terminal:
@@ -268,6 +270,9 @@ def add_command(commands: Commands) -> None:
     parser.add_argument("--state", action="store_true", help="also show what agents never see")
     parser.add_argument(
         "--listen", action="store_true", help="wait for a game that you start by hand, in an editor"
+    )
+    parser.add_argument(
+        "--segment", metavar="NAME", help="only this part of the game: see [segments] in the README"
     )
     parser.add_argument("--settings", metavar="FILE", help="another playtester.toml than the one here")
     parser.set_defaults(run=play)

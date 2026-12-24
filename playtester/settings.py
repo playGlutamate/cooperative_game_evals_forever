@@ -94,6 +94,8 @@ class AgentSettings:
     price: tuple[float, ...] = ()
     """Dollars for a million tokens in and out, for a model whose price we do not know."""
     effort: str = ""
+    goal: str = ""
+    """What a player goes for, instead of what the game asks for."""
     ask: str = ""
     """What the maker wants to know. The report answers it first."""
     feelings: tuple[str, ...] = ("enjoyment", "confusion")
@@ -145,6 +147,26 @@ class GoalSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class SegmentSettings:
+    """`[segments.<name>]`: a part of the game that is played by itself, with its own start, goal and limits.
+
+    What it leaves out is as under [game] and [agent].
+    """
+
+    about: str | None = None
+    command: str | tuple[str, ...] | None = None
+    url: str | None = None
+    python: str | None = None
+    env: Mapping[str, str] = field(default_factory=dict)
+    """Added to `env` of [game]. A program finds here where to start, such as a saved game."""
+    seed: int | None = None
+    goal: str | None = None
+    ask: str | None = None
+    max_actions: int | None = None
+    max_minutes: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     root: Path
     """The folder that holds playtester.toml. Every path in it starts there."""
@@ -153,6 +175,29 @@ class Settings:
     agent: AgentSettings = field(default_factory=AgentSettings)
     container: ContainerSettings = field(default_factory=ContainerSettings)
     goals: GoalSettings = field(default_factory=GoalSettings)
+    segments: Mapping[str, SegmentSettings] = field(default_factory=dict)
+    segment: str = ""
+    """The segment that `at` has chosen. Empty: the whole game."""
+
+    def at(self, name: str) -> Settings:
+        """The same game, but only this segment of it."""
+        if name not in self.segments:
+            near = difflib.get_close_matches(name, self.segments, n=1)
+            known = f"The segments are: {', '.join(self.segments)}." if self.segments else ""
+            raise SettingsError(
+                f"There is no segment {name!r} in {self.root / FILE_NAME}.",
+                f"Did you mean `{near[0]}`?" if near else known or f"Describe it under [segments.{name}].",
+            )
+        said = {key: value for key, value in _fields(self.segments[name]).items() if value is not None}
+        said["env"] = {**self.game.env, **said["env"]}
+        game = {key: value for key, value in said.items() if key in _hints(GameSettings)}
+        agent = {key: value for key, value in said.items() if key in _hints(AgentSettings)}
+        return dataclasses.replace(
+            self,
+            game=dataclasses.replace(self.game, **game),
+            agent=dataclasses.replace(self.agent, **agent),
+            segment=name,
+        )
 
     @property
     def folder(self) -> Path:
@@ -167,6 +212,7 @@ SECTIONS: Mapping[str, type] = {
     "container": ContainerSettings,
     "goals": GoalSettings,
 }
+SEGMENTS = "segments"
 
 
 def find_settings(start: Path | None = None) -> Path | None:
@@ -204,8 +250,8 @@ def read_settings(text: str, path: Path) -> Settings:
         ) from None
     reader = _Reader(text, path.name)
     for name in document:
-        if name not in SECTIONS:
-            raise reader.unknown(name, SECTIONS, section=None)
+        if name not in SECTIONS and name != SEGMENTS:
+            raise reader.unknown(name, {**SECTIONS, SEGMENTS: SegmentSettings}, section=None)
         if not isinstance(document[name], dict):
             raise reader.error(
                 None, name, f"`{name}` must be a section", f"Write it as [{name}] on a line of its own."
@@ -217,8 +263,10 @@ def read_settings(text: str, path: Path) -> Settings:
         agent=reader.section("agent", AgentSettings, document),
         container=reader.section("container", ContainerSettings, document),
         goals=reader.section("goals", GoalSettings, document),
+        segments=reader.segments(document.get(SEGMENTS, {})),
     )
     reader.check_game(settings)
+    reader.check_segments(settings)
     return settings
 
 
@@ -291,6 +339,53 @@ class _Reader:
                 ) from None
         return kind(**values)
 
+    def segments(self, tables: Mapping[str, Any]) -> dict[str, SegmentSettings]:
+        for name, table in tables.items():
+            if not isinstance(table, dict):
+                raise self.error(
+                    SEGMENTS, name, f"`{name}` must be a section", f"Write it as [{SEGMENTS}.<its name>]."
+                )
+        return {
+            name: self.section(f"{SEGMENTS}.{name}", SegmentSettings, {f"{SEGMENTS}.{name}": table})
+            for name, table in tables.items()
+        }
+
+    def check_segments(self, settings: Settings) -> None:
+        for name, segment in settings.segments.items():
+            section = f"{SEGMENTS}.{name}"
+            for key in ("command", "url", "python"):
+                if getattr(segment, key) is not None and not getattr(settings.game, key):
+                    raise self.error(
+                        section,
+                        key,
+                        f"[{section}] has `{key}`, but [game] has none",
+                        "A segment starts in the same way as the whole game. Give [game] one too.",
+                    )
+            if segment.python is not None:
+                self.check_python(section, segment.python)
+            if segment.seed is not None:
+                self.check_seed(section, segment.seed)
+            self.check_limits(section, segment)
+
+    def check_limits(self, section: str, given: AgentSettings | SegmentSettings) -> None:
+        for key in ("max_actions", "max_minutes", "parallel", "feelings_every"):
+            value = getattr(given, key, None)
+            if value is not None and value <= 0:
+                raise self.error(section, key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+
+    def check_python(self, section: str, python: str) -> None:
+        if not re.fullmatch(r"(?!.*\.py$)[\w.]+(:[\w.]+)?", python):
+            raise self.error(
+                section,
+                "python",
+                f"`python` must be a module and a name, but is {python!r}",
+                'Write python = "my_game:MyGame" for MyGame in my_game.py.',
+            )
+
+    def check_seed(self, section: str, seed: int) -> None:
+        if not 0 <= seed < 2**31:
+            raise self.error(section, "seed", "`seed` must be from 0 to 2147483647", "Write seed = 7.")
+
     def check_game(self, settings: Settings) -> None:
         game = settings.game
         ways = [name for name in ("command", "url", "python") if getattr(game, name)]
@@ -304,13 +399,8 @@ class _Reader:
         if game.python and len(ways) > 1:
             other = next(way for way in ways if way != "python")
             raise self.error("game", other, f"[game] has both `python` and `{other}`", "Keep one of them.")
-        if game.python and not re.fullmatch(r"(?!.*\.py$)[\w.]+(:[\w.]+)?", game.python):
-            raise self.error(
-                "game",
-                "python",
-                f"`python` must be a module and a name, but is {game.python!r}",
-                'Write python = "my_game:MyGame" for MyGame in my_game.py.',
-            )
+        if game.python:
+            self.check_python("game", game.python)
         if (game.way == "python") != (game.how == "python" and bool(game.python)) and game.way is not None:
             raise self.error(
                 "game", "way", f"way = {game.way!r} does not fit the other settings", "Leave `way` out."
@@ -324,18 +414,20 @@ class _Reader:
                 raise self.error(
                     "game", key, f"`{key}` must be more than 0", f"Write {key} = 60, or leave it out."
                 )
-        if game.seed is not None and not 0 <= game.seed < 2**31:
-            raise self.error("game", "seed", "`seed` must be from 0 to 2147483647", "Write seed = 7.")
+        if game.seed is not None:
+            self.check_seed("game", game.seed)
         if not re.fullmatch(r"[1-9]\d{1,4}x[1-9]\d{1,4}", settings.screen.size):
             raise self.error("screen", "size", "`size` must be width x height", 'Write size = "1280x720".')
         agent = settings.agent
-        for key in ("max_actions", "max_minutes", "parallel", "feelings_every"):
-            if getattr(agent, key) <= 0:
-                raise self.error("agent", key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+        self.check_limits("agent", agent)
         if len(agent.price) not in (0, 2):
             raise self.error(
                 "agent", "price", "`price` must be two numbers", "Write price = [1, 5]: in, out."
             )
+
+
+def _fields(one: SegmentSettings) -> dict[str, Any]:
+    return {each.name: getattr(one, each.name) for each in dataclasses.fields(one)}
 
 
 def _hints(kind: type) -> dict[str, Any]:

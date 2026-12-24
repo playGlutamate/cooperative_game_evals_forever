@@ -284,7 +284,7 @@ function card(f) {
 }
 
 document.title = "Playtest of " + (R.game.name || "the game");
-$("game").textContent = "Playtest of " + [R.game.name, R.game.version].filter(Boolean).join(" ") + (R.began ? ", " + R.began.slice(0, 10) : "");
+$("game").textContent = "Playtest of " + [R.game.name, R.game.version].filter(Boolean).join(" ") + (R.segment ? ": " + R.segment : "") + (R.began ? ", " + R.began.slice(0, 10) : "");
 $("headline").textContent = R.headline;
 if (R.replay) {
   const { result, action, fields, why } = R.replay;
@@ -292,6 +292,7 @@ if (R.replay) {
   $("headline").after(el("p", { class: "about" }, `Replay ${result}${more}. The same actions were played again in a fresh game, without a model. Pictures were not compared.`));
 }
 $("about").textContent = WHOLE.about + (R.complete ? "" : " This run was stopped before its end.") + (R.players_saw_state ? " The players could also read the game's hidden state, which a person cannot." : "");
+if (R.goal) $("about").before(el("p", { class: "about" }, "The goal that the players were given: " + R.goal));
 const list = $("findings");
 function section(title, hint, findings) {
   if (findings.length) list.append(el("h2", {}, title, el("small", {}, hint)), ...findings.map(card));
