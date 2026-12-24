@@ -32,7 +32,7 @@ const playing = [
   { name: "glide", async do() { await new Promise((go) => setTimeout(go, 1500)); jumps += 2; } },
   { name: "late", async do() {
     await new Promise((go) => setTimeout(go, 300));
-    throw new playtester.Refused("Too late.");
+    throw playtester.refuse("Too late.");
   } },
   { name: "broken", do() { undefined.x; } },
 ];

@@ -51,7 +51,7 @@
     playing() {
       [status, ending] = ["playing", ""];
     },
-    /** Return it from an action: `return playtester.refuse("There is a wall.")` */
+    /** Return it from an action, or throw it: `return playtester.refuse("There is a wall.")` */
     refuse: (reason) => new Refusal(reason),
     /** The same from deep within your code: `throw new playtester.Refused("You cannot pay for that.")` */
     Refused: class Refused extends Error {},
@@ -224,7 +224,11 @@
         else if (said === false) mine.refused = `${name} cannot be done now.`;
         else if (typeof said === "string" && said) events.push(said);
       })()
-        .catch((error) => (error instanceof api.Refused ? (mine.refused = error.message) : failed(error)))
+        .catch((error) => {
+          if (error instanceof Refusal) mine.refused = error.reason;
+          else if (error instanceof api.Refused) mine.refused = error.message;
+          else failed(error);
+        })
         .finally(() => (mine.done = true));
       for (let i = 0; i < 5 && !mine.done; i++) await newTasks(1); // most are done at once
       return plain(mine);
