@@ -1,0 +1,9 @@
+title = "Unreal"
+next = ["Open the project in the editor once and let it build the plugin, or build it from the command line"]
+
+[[detect]]
+file = "*.uproject"
+
+[[copy]]
+from = "Plugins/Playtester"
+to = "Plugins/Playtester"

@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 import shutil
 import sys
 import time
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from playtester.messages import argument_fault
 from playtester.screen.actions import Refused, offered, steps_for
 from playtester.screen.body import CannotStart, Ended
 from playtester.screen.browser import Page
@@ -360,3 +362,10 @@ def test_packed_files_of_a_unity_build_are_served_as_what_they_are(tmp_path):
         assert headers["Cross-Origin-Opener-Policy"] == "same-origin"
     finally:
         server.close()
+
+
+def test_the_example_in_the_description_of_do_is_accepted() -> None:
+    """A model copies it. Once every step with `keys` was refused before it reached the game."""
+    [do] = [one for one in offered((1280, 720), gamepad=False) if one["name"] == "do"]
+    steps = json.loads(re.search(r"\[\{.*\}\]", do["description"])[0])
+    assert argument_fault(do["arguments"], {"steps": steps}, "do") is None
