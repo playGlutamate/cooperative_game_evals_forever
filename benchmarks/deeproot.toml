@@ -1,10 +1,11 @@
 schema = "cge-benchmark/1"
 title = "Deeproot"
-version = "1.9.0"
+version = "1.10.0"
 description = "One original block-survival game, played from the first log to the bloom."
 tasks = [
   "playglutamate/deeproot/first_night",
   "playglutamate/deeproot/down_to_the_roots",
+  "playglutamate/deeproot/safe_till_dawn",
   "playglutamate/deeproot/night_bot",
   "playglutamate/deeproot/build_the_bot",
   "playglutamate/deeproot/fix_the_bot",

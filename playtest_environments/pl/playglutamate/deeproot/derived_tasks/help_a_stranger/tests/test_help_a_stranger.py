@@ -161,6 +161,10 @@ def test_the_planner_does_not_crash_when_the_head_of_the_worm_is_out_of_sight(lo
             seen["mobs"] = [m for m in seen["mobs"] if m["kind"] != "gnaw"]
             without += any(m["kind"] == "gnaw_segment" for m in seen["mobs"])
         action = planner.act(seen)
+        # A piece of its body is not taken for the head: the planner works out where that is.
+        if head := next((m for m in game.mobs if m.kind == "gnaw"), None):
+            assert planner.state[4][0] == (head.x, head.y, head.z)
+            assert planner.head or action["name"] != "attack"
         game.step(action["name"], action.get("args"), 0)
         game.step("wait", {}, 1)
     assert without > 10
@@ -250,3 +254,10 @@ def test_the_page_of_an_attempt_shows_the_best_fight(loaded, play, tmp_path):
             sys.modules[name] = old
     html = page.page_of(tmp_path, "An attempt")
     assert "slow striker" in html and "An attempt" in html
+    told = json.loads(re.search(r'id="attempt">(.*?)</script>', html, re.S)[1])
+    assert told["parts"]["seats"][0] == played[best].seat and told["parts"]["won"]
+    assert told["parts"]["end"] == len(played[best].actions)
+    assert told["parts"]["turns"][0]["fits"], "the solution finds its part"
+    assert sum(len(row["fights"]) for row in told["beside"]) == 4
+    assert [f["shown"] for row in told["beside"] for f in row["fights"]].count(True) == 1
+    assert told["habit"][0] == played[best].stranger.replace("_", " ") and told["habit"][1]

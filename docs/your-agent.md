@@ -16,7 +16,7 @@ attempt a task for one player. You need Docker and an agent that is logged in. *
 3. Connect your agent to the address with its recipe below, and start it.
 4. Give it the sentence that `join` printed. The first terminal then shows how it went, and where the record is.
 
-Good first tasks are `predict_the_board` and `first_night`. `uv run python -m core.cli list` shows the others.
+Good first tasks are `predict_the_board`, `safe_till_dawn` and `first_night`. `uv run python -m core.cli list ladder` shows the way up.
 
 The address is new for every attempt. Do step 3 again each time: it replaces the old one.
 

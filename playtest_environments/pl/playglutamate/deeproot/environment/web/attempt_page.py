@@ -21,6 +21,7 @@ sys.path[:0] = [str(p) for p in (WEB, WEB.parent, REPOSITORY) if str(p) not in s
 from deeproot.engine import Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from film_page import assemble, pack  # noqa: E402
+from two_parts import two_parts, wake_of  # noqa: E402
 
 from interfaces import ToolCall  # noqa: E402
 
@@ -134,4 +135,6 @@ def page_of_bots(folder: Path, note: str) -> str:
     film = film_of(run["seed"], run["actions"])
     if len(film["result"]["milestones"]) != games[shown]["milestones"]:
         raise ValueError("the recorded game does not end as the verdict says")
-    return build(film, record, note, games=games, shown=shown)
+    wake = wake_of(film) if film.get("player_count") == 2 else None
+    more = {} if wake is None else {"parts": two_parts(film, 0, ("bot 1", "bot 2"), begin=wake)}
+    return build(film, record, note, games=games, shown=shown, **more)
