@@ -214,8 +214,11 @@ def test_the_screen_way_needs_no_engine(game: Path, target: str, expected: dict)
     (game / "my game").touch()
     assert cli.run(["init", "--yes", "--screen", target]) == 0
     written = engines.tomllib.loads((game / "playtester.toml").read_text(encoding="utf-8"))["game"]
-    read_settings((game / "playtester.toml").read_text(encoding="utf-8"), game / "playtester.toml")
-    assert written == {"name": game.name, "way": "screen", **expected}
+    settings = read_settings((game / "playtester.toml").read_text(encoding="utf-8"), game / "playtester.toml")
+    assert settings.game.how == "screen"
+    # an address says it all; a command could also be a game with an adapter in it
+    way = {"way": "screen"} if "command" in expected else {}
+    assert written == {"name": game.name, **way, **expected}
 
 
 def test_a_screen_program_must_exist(game: Path, capsys: pytest.CaptureFixture) -> None:
