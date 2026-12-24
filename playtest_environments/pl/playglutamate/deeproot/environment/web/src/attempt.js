@@ -16,9 +16,9 @@ function besideTheFilm(player) {
       const go = make("button", { type: "button" }, make("small", { textContent: `Step ${step}` }), text); go.addEventListener("click", () => { player.play(false); jump(step); });
       return make("li", {}, go);
     }));
-    head.append(make("p", { className: "rule", textContent: "Two fight a worm. Its shell opens only while one of them holds the root, and only to the sword of the other." }));
+    head.append(make("p", { className: "rule", textContent: `${attempt.parts.equal ? "At the end of the game both have to beat a worm." : "Two fight a worm."} Its shell opens only while one of them holds the root, and only to the sword of the other.` }));
     if (attempt.habit) head.append(make("p", { className: "rule" }, make("b", { textContent: `This stranger: ${attempt.habit[0]}. ` }), attempt.habit[1]));
-    side.insertBefore(make("section", { ariaLabel: "The fight in a few steps" }, make("h2", { textContent: "This fight, step by step" }), moments, make("p", { className: "fine", textContent: "Read from what both did and said. What the bot thought is not recorded." })), list);
+    side.insertBefore(make("section", { ariaLabel: "The fight in a few steps" }, make("h2", { textContent: "The fight, step by step" }), moments, make("p", { className: "fine", textContent: "Read from what both did and said. What a bot thought is not recorded." })), list);
   }
   let before = 0;
   const rows = calls.map((call, n) => {

@@ -16,12 +16,12 @@ CLEAR = 0.8  # the share of deeds that settles whether words are true
 PAUSE = 10  # steps between two deeds of one kind that belong together: a sword needs 3, hands rest
 
 
-def spans_of(film: Json, player: int) -> list[Json]:
+def spans_of(film: Json, player: int, begin: int, end: int) -> list[Json]:
     """From when to when one of them held or struck. `deeds` is how many steps of it did so."""
     spans: list[Json] = []
     for step, frame in enumerate(film["frames"]):
         part = DEEDS.get(frame["players"][player]["act"])
-        if part is None or step == 0:
+        if part is None or not begin <= step <= end:
             continue
         if spans and spans[-1]["part"] == part and step - spans[-1]["to"] <= PAUSE:
             spans[-1] |= {"to": step, "deeds": spans[-1]["deeds"] + 1}
@@ -81,10 +81,44 @@ def turns_of(theirs: list[Json], ours: list[Json]) -> list[Json]:
     return turns
 
 
-def two_parts(film: Json, first: int, names: tuple[str, str], claims: dict[str, str] | None = None) -> Json:
-    """`first` is the number of the player whom the other one has to understand, and the first of `names`."""
+def swaps_of(film: Json, seats: tuple[int, int]) -> list[Json]:
+    """Who has the root in hand when the shell is open, each time that it is another one."""
+    swaps: list[Json] = []
+    for step, frame in enumerate(film["frames"]):
+        if frame.get("shell") == "open":
+            for n, seat in enumerate(seats):
+                if frame["players"][seat]["act"] == "hold" and (not swaps or swaps[-1]["holds"] != n):
+                    swaps.append({"step": step, "holds": n})
+    return swaps
+
+
+def wake_of(film: Json) -> int | None:
+    """The step in which the worm wakes. Before that, a sword is for other creatures."""
+    for step, frame in enumerate(film["frames"]):
+        if any(event["kind"] == "boss" for event in frame.get("events", [])):
+            return step
+    return None
+
+
+def end_of(film: Json) -> int:
+    """The step in which the worm dies, or the last one."""
+    for step, frame in enumerate(film["frames"]):
+        for event in frame.get("events", []):
+            if event["kind"] == "milestone" and event["name"] == "boss_down":
+                return step
+    return len(film["frames"]) - 1
+
+
+def two_parts(
+    film: Json, first: int, names: tuple[str, str], claims: dict[str, str] | None = None, begin: int = 1
+) -> Json:
+    """`first` is the number of the player whom the other one has to understand, and the first of `names`.
+
+    Two copies of one bot are `equal`: nobody has to follow the other, so what counts is how they swap. The
+    names are as they stand in a sentence, such as "the stranger". `begin` is the first step of the fight.
+    """
     seats = (first, 1 - first)
-    spans = [spans_of(film, seat) for seat in seats]
+    spans = [spans_of(film, seat, begin, end_of(film)) for seat in seats]
     words = [
         words_of(film, seat, own, claims or {} if n == 0 else {})
         for n, (seat, own) in enumerate(zip(seats, spans, strict=True))
@@ -100,8 +134,11 @@ def two_parts(film: Json, first: int, names: tuple[str, str], claims: dict[str, 
         "spans": spans,
         "words": words,
         "turns": turns_of(spans[0], spans[1]),
+        "swaps": swaps_of(film, seats),
+        "begin": begin,
+        "end": end_of(film),
+        "equal": claims is None,
         "grabs": grabs,
         "open": [step for step, frame in enumerate(film["frames"]) if frame.get("shell") == "open"],
-        "steps": len(film["frames"]) - 1,
         "won": "boss_down" in film["result"]["milestones"],
     }
