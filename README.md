@@ -69,8 +69,9 @@ it enjoys the game and how confused it is. **[How it works, and which games](pla
 
 *Two players of Claude Haiku 5.5 in a small co-op game made with three.js. It is what a model says about itself, and not a measure of fun.*
 
-Tried by hand on Linux. For Unity, Unreal and Roblox there are adapters too, but nobody has tried them in those editors yet. If you have
-one, you can be the first: [Unity](playtester/adapters/unity/README.md), [Unreal](playtester/adapters/unreal/README.md),
+Tried by hand on Linux. On Windows and macOS only our automatic tests have run. For Unity, Unreal and Roblox there are
+adapters too, but nobody has tried them in those editors yet. If you have one, you can be the first:
+[Unity](playtester/adapters/unity/README.md), [Unreal](playtester/adapters/unreal/README.md),
 [Roblox](playtester/adapters/roblox/README.md).
 
 ## Try it
