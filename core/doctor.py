@@ -22,10 +22,11 @@ from core import tasks
 from core.containers import docker
 from core.errors import InfraError
 from core.models import OPENAI_HARNESS, openai_url
-from core.openai_agent import Server
 from core.probes import UnavailableError, load_environment
 from interfaces import CLAUDE_HARNESS
 from interfaces.serialization import JsonObject
+from playtester.agents.openai import Server
+from playtester.errors import PlaytesterError
 
 type Goal = Literal["play", "check", "run"]
 GOALS: tuple[Goal, ...] = get_args(Goal.__value__)
@@ -198,8 +199,8 @@ def _openai() -> Need:
         return Need(name, ok=False, detail="none chosen", fix=fix)
     try:
         detail = _model_count(Server.from_environment().request("/models", timeout=WAIT_SEC))
-    except InfraError as error:
-        return Need(name, ok=False, detail=str(error), fix="see docs/models.md")
+    except PlaytesterError as error:
+        return Need(name, ok=False, detail=error.message, fix="see docs/models.md")
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return Need(name, ok=False, detail="refused the key", fix="set OPENAI_API_KEY to a valid key")

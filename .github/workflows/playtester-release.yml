@@ -1,0 +1,61 @@
+name: Publish playtester
+# Only by hand, from main, after the clicks in docs/release-playtester.md. No password or token is stored anywhere:
+# PyPI trusts exactly this file and the environment of the job `publish`, and that job runs none of our own code.
+# Actions are named by commit, because a tag can be moved.
+on:
+  workflow_dispatch:
+    inputs:
+      where:
+        description: "testpypi is for trying. A version on pypi can never be replaced"
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+permissions: {}
+concurrency: playtester-release
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version: "0.11.32"
+      - run: uv build --out-dir dist
+      - name: Only a finished version goes to PyPI
+        if: inputs.where == 'pypi'
+        run: |
+          if ls dist | grep -E '\.dev[0-9]'; then
+            echo "::error::Set __version__ in playtester/__init__.py to a version without .dev first"
+            exit 1
+          fi
+      - run: uv run --no-project --python 3.11 .github/try_playtester_wheel.py dist --extra all
+      - run: uv run --no-project --python 3.11 --with pytest --with pytest-xdist --with pillow pytest -n auto tests/playtester --confcutdir tests/playtester
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    environment:
+      name: ${{ inputs.where }}
+      url: https://${{ inputs.where == 'pypi' && 'pypi.org' || 'test.pypi.org' }}/project/cooperative-game-evals-forever/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: ${{ inputs.where == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}

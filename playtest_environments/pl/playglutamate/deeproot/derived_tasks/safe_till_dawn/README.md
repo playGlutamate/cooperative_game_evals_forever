@@ -22,8 +22,8 @@ time that it struck.
 uv run python playtest_environments/pl/playglutamate/deeproot/derived_tasks/safe_till_dawn/watch/page.py
 ```
 
-No Docker, key or account. It plays the same night twice, with the bot as it was and with the repaired one, and opens both films
-side by side. `--bot <folder>` shows a repair of your own. The page of an attempt looks the same. **It gives the answer away.**
+No Docker, key or account. It plays the same night twice, with the bot as it was and with the repaired one, and opens a page
+that shows both side by side and step for step, cut open so that one sees how deep the bots sit. `--bot <folder>` shows a repair of your own. The page of an attempt looks the same. **It gives the answer away.**
 
 ## Why 20 of 30
 

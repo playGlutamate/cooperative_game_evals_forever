@@ -12,8 +12,8 @@ import tarfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from core.containers import keep_plain_files
 from core.errors import UsageError
+from playtester.containers.files import keep_plain_files
 
 SUBMISSION = "submission.tar"
 # Stands next to the record instead, so that nobody can leave the other one out without saying so.

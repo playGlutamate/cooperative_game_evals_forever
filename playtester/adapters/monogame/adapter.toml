@@ -1,0 +1,5 @@
+title = "MonoGame"
+order = 30
+next = [
+  "Optional, for better reports: name your game's actions in Program.cs. The README.md beside the copied files shows how",
+]

@@ -161,9 +161,14 @@ def test_the_page_shows_the_night_before_and_after(loaded, play, tmp_path):
     record = {"verdict": verify.summarise([played]).to_json()}
     (tmp_path / "rollout.json").write_text(json.dumps(record), "utf-8")
     (tmp_path / "replay.json").write_text(json.dumps(verify.replay(seed, played).to_json()), "utf-8")
-    html = loaded["page"].page_of(tmp_path, "<An attempt>")
-    assert html.count("<iframe") == 2 and "&lt;An attempt&gt;" in html
-    assert "Before: <b>killed by a husk" in html and "After: <b>alive at sunrise" in html
+    html = loaded["page"].page_of(tmp_path, "</script>")
+    told = json.loads(re.search(r'id="facts-data">(.*?)</script>', html, re.S)[1])
+    assert told["title"] == "</script>" and told["said"].startswith("Not passed: alive at sunrise in 1 of 1")
+    [before, after] = told["nights"]
+    assert (before["name"], after) == ("Before", {"name": "After", "ending": "alive at sunrise"})
+    assert before["ending"].startswith("killed by a husk at step")
+    assert html.count('type="text/plain" id="film-') == 2 and html.count('id="play"') == 1
+    assert "src=" not in html.replace("img-src", "")  # everything is inside
 
 
 def test_the_prompt_names_the_mark(loaded):

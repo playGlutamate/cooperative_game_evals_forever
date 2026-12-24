@@ -1,0 +1,54 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Carry the Egg"
+config/version="1.0"
+run/main_scene="res://meadow.tscn"
+config/features=PackedStringArray("4.3")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+
+[input]
+
+red_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":87,"script":null)]
+}
+red_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":83,"script":null)]
+}
+red_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":65,"script":null)]
+}
+red_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":68,"script":null)]
+}
+blue_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194320,"script":null)]
+}
+blue_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194322,"script":null)]
+}
+blue_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194319,"script":null)]
+}
+blue_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194321,"script":null)]
+}
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

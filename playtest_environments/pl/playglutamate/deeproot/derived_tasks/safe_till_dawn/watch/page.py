@@ -5,33 +5,19 @@ It is also the page of an attempt, made from the folder of its rollout.
 """
 
 import argparse
-import html
 import json
 import sys
 import webbrowser
 from pathlib import Path
 
-TASK = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+TASK = HERE.parent
 sys.path[:0] = [str(TASK.parents[1] / "environment" / "web"), str(TASK / "task" / "shared")]
 
 from attempt_page import read  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from dusk import DAWN, begin, over  # noqa: E402
-from film_page import build_page  # noqa: E402
-
-PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{note}</title><style>
-body {{ margin: 0; background: #17112a; color: #f4eefc; font: 16px/1.4 system-ui, sans-serif }}
-header {{ padding: 14px 18px 4px }} h1 {{ margin: 0; font-size: 22px }} p {{ margin: 4px 0 }}
-main {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px }}
-h2 {{ margin: 0 0 6px 6px; font-size: 16px }} b {{ color: #ffcf70 }}
-iframe {{ width: 100%; height: calc(100vh - 150px); min-height: 380px; border: 0; border-radius: 8px }}
-@media (max-width: 800px) {{ main {{ grid-template-columns: 1fr }} iframe {{ height: 70vh }} }}
-</style></head><body><header><h1>{note}</h1><p>{said}</p></header><main>
-<section><h2>Before: <b>{before}</b></h2><iframe title="Before" srcdoc="{first}"></iframe></section>
-<section><h2>After: <b>{after}</b></h2><iframe title="After" srcdoc="{second}"></iframe></section>
-</main></body></html>
-"""
+from film_page import assemble, pack  # noqa: E402
 
 
 def load(folder: Path):
@@ -58,13 +44,18 @@ def night(seed: int, choose) -> tuple[dict, str]:
     return recorder.film(), "alive at sunrise" if game.step_count >= DAWN else f"stopped at {game.step_count}"
 
 
-def beside(seed: int, choose, note: str, said: str) -> str:
-    first, before = night(seed, load(TASK / "task" / "workspace" / "bot").act)
-    second, after = night(seed, choose)
-    films = [build_page(json.dumps(film).encode(), "One night in Deeproot") for film in (first, second)]
-    texts = {"note": note, "said": said, "before": before, "after": after}
-    pages = dict(zip(("first", "second"), films, strict=True))
-    return PAGE.format(**{name: html.escape(text) for name, text in (texts | pages).items()})
+def beside(seed: int, choose, title: str, said: str) -> str:
+    """The page. One clock, one button and one camera for both nights, in nights.js."""
+    before = night(seed, load(TASK / "task" / "workspace" / "bot").act)
+    films = {"Before": before, "After": night(seed, choose)}
+    told = [{"name": name, "ending": ending} for name, (_, ending) in films.items()]
+    facts = json.dumps({"title": title, "said": said, "nights": told}).replace("<", "\\u003c")
+    tags = [
+        f'<script type="text/plain" id="film-{number}">{pack(json.dumps(film).encode())}</script>'
+        for number, (film, _) in enumerate(films.values())
+    ]
+    tags.append(f'<script type="application/json" id="facts-data">{facts}</script>')
+    return assemble("\n".join(tags), page_name=str(HERE / "nights.html"))
 
 
 def page_of(folder: Path, note: str) -> str:

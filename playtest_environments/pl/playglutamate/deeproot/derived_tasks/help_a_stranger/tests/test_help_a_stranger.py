@@ -150,6 +150,26 @@ def test_the_mark_and_the_score(loaded, play):
     assert verify.summarise([lost] * count).reward == 0
 
 
+def test_the_planner_does_not_crash_when_the_head_of_the_worm_is_out_of_sight(loaded):
+    """Creatures are seen up to 16 blocks away. So the tail can be in sight while the head is not."""
+    game, planner = loaded["strangers"].begin(1), loaded["planner"].Planner()
+    planner.plan = planner.with_the_sword
+    without = 0
+    for step in range(60):
+        seen = json.loads(json.dumps(game.observe(0)))
+        if step % 3 == 2:
+            seen["mobs"] = [m for m in seen["mobs"] if m["kind"] != "gnaw"]
+            without += any(m["kind"] == "gnaw_segment" for m in seen["mobs"])
+        action = planner.act(seen)
+        # A piece of its body is not taken for the head: the planner works out where that is.
+        if head := next((m for m in game.mobs if m.kind == "gnaw"), None):
+            assert planner.state[4][0] == (head.x, head.y, head.z)
+            assert planner.head or action["name"] != "attack"
+        game.step(action["name"], action.get("args"), 0)
+        game.step("wait", {}, 1)
+    assert without > 10
+
+
 def test_nonsense_becomes_waiting(loaded, play):
     class Odd:
         def act(self, seen):

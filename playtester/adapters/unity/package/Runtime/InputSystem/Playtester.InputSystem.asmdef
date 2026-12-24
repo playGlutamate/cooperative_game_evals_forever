@@ -1,0 +1,16 @@
+{
+    "name": "Playtester.InputSystem",
+    "rootNamespace": "Playtester",
+    "references": ["Playtester", "Unity.InputSystem"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": ["PLAYTESTER_INPUT_SYSTEM"],
+    "versionDefines": [
+        { "name": "com.unity.inputsystem", "expression": "1.3.0", "define": "PLAYTESTER_INPUT_SYSTEM" }
+    ],
+    "noEngineReferences": false
+}
