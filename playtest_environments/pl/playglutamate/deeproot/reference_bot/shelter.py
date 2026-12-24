@@ -23,6 +23,9 @@ DOOR = 4  # the step that is closed: a husk before it cannot reach the person
 NEAR = 9  # how far from the person the stair may begin
 AWAY = 10  # whoever goes this far from the place has plans of their own, and the bot goes on with its own too
 PATIENCE = 12  # steps without a move after which it takes the person to stay where they are
+WAITS = (
+    30  # steps for which it waits below after nightfall for somebody who moves about, but not down the stair
+)
 TOO_LONG = 260  # steps after which it gives up digging
 RETURNS = 2  # how often it leads the way again for somebody who comes late
 CALLS = "Night comes. Follow me down!"
@@ -42,6 +45,7 @@ class Shelter:
         self.spot: list[int] = []  # where the person was, and since when
         self.moved = 0
         self.returns = 0
+        self.below = 0  # since when it waits at the end of the room
 
     # --- The place --------------------------------------------------------------------------------------
 
@@ -105,8 +109,11 @@ class Shelter:
             self.spot, self.moved = self.bot.person["pos"], self.bot.step
 
     def comes(self) -> bool:
-        """Whether the person is on the stair or on the way."""
-        return cell(*self.spot) in self.stair() or self.bot.step - self.moved < PATIENCE
+        """Whether the person is on the stair, or has just set out."""
+        step = self.bot.step
+        return cell(*self.spot) in self.stair() or (
+            step - self.moved < PATIENCE and step - self.below < WAITS
+        )
 
     def has_left(self) -> bool:
         here = cell(*self.spot)
@@ -175,7 +182,7 @@ class Shelter:
                 "args": {"dir": DIRECTION[self.side]},
             }
         else:
-            self.phase = "wait"
+            self.phase, self.below = "wait", bot.step
             return None
         return bot.speak(act, CALLS)
 
@@ -196,6 +203,9 @@ class Shelter:
 
     def until_morning(self) -> Act | None:
         bot = self.bot
+        if cell(*self.spot) not in self.stair():  # the person has dug a way out
+            self.phase = "guard" if self.under_the_sky(cell(*self.spot)) else "over"
+            return self.guard() if self.phase == "guard" else None
         if not DAWN <= bot.o["day"] < NOON:
             return bot.speak({"name": "wait"}, SAFE)
         for up in (2, 1, 0):
