@@ -39,6 +39,7 @@ def _as_json(result: Result) -> dict[str, object]:
     return {
         "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
         "status": result.status, "crashed": result.crashed, "error": result.error,
+        "problems": result.problems,
         "enjoyment": result.enjoyment, "confusion": result.confusion, "feelings": result.feelings,
         "actions": result.report.actions if result.report is not None else 0,
         "seconds": result.seconds, "cost": result.cost, "path": str(result.path) if result.path else None,
@@ -77,7 +78,7 @@ def _run(args: argparse.Namespace) -> int:
     )  # fmt: skip
     if args.json:
         print(json.dumps([_as_json(one) for one in results], ensure_ascii=False, indent=2))
-    failed = sum(one.report is None for one in results)
+    failed = sum(one.report is None or bool(one.problems) for one in results)
     crashed = sum(one.crashed for one in results)
     made = len(results) - failed
     tell(f"\n{len(results)} playtests: {made} made, {crashed} with a crash, {failed} failed.")

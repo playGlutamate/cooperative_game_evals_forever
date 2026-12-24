@@ -204,6 +204,49 @@ def test_several_players_share_a_game(
     }  # fmt: skip
 
 
+class Raft:
+    """Row together: you win together."""
+
+    players = ("red", "blue")
+
+    def __init__(self) -> None:
+        self.strokes = {"red": 0, "blue": 0}
+
+    def row(self, player: str) -> str:
+        self.strokes[player] += 1
+        return f"{player} rows."
+
+    def observe(self, player: str) -> str:
+        return f"You are {player}. {self.strokes}"
+
+    @property
+    def won(self) -> bool:
+        return min(self.strokes.values()) >= 3
+
+
+@pytest.mark.parametrize("mode", ["multi", "co-op"])
+@pytest.mark.parametrize("agents", ["random", ["random", "random"]])
+def test_two_players_in_one_real_game(mode: str, agents: object) -> None:
+    (result,) = schedule([Playtest(Raft, mode=mode, agents=agents, max_actions=20)])
+    assert (result.error, result.status, result.ok) == ("", "won", True)
+    assert {one["id"] for one in result.report.data["players"]} == {"red", "blue"}
+
+
+def test_a_game_for_two_is_not_played_alone() -> None:
+    (result,) = schedule([Playtest(Raft, agents="random")])
+    assert "red, blue" in result.error and "co-op" in result.error
+
+
+def test_a_player_who_cannot_go_on_is_not_a_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(self: object, session: object) -> None:
+        session.call("listen", {})
+        raise RuntimeError("the login has ended")
+
+    monkeypatch.setattr("playtester.agents.scripted.RandomPlayer.play", fail)
+    (result,) = schedule([Playtest(Lantern, agents="random")])
+    assert not result.ok and "the login has ended" in str(result)
+
+
 def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:
     class Slow(Lantern):
         def act(self, name: str, arguments: dict) -> None:
