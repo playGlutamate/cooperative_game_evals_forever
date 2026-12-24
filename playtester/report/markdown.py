@@ -126,8 +126,23 @@ def markdown(data: JsonObject) -> str:
                 out.append(f"- **{safe(finding['title'])}**{agreed}: {safe(finding['detail'])}")
                 out.append(f"  <sub>{where(finding)}</sub>")
             out.append("")
+    out += _reviews(data)
     out += _players(data)
     return "\n".join(out).rstrip() + "\n"
+
+
+def _reviews(data: JsonObject) -> list[str]:
+    """What the players wrote at the end, beside their notes."""
+    out = []
+    for p in data["players"]:
+        for field, title in (
+            ("fun", "Fun"),
+            ("confusing", "Confusing"),
+            ("change_first", "Would change first"),
+        ):
+            if text := p["review"].get(field):
+                out.append(f"- {title}, {p['id']}: {safe(text)}")
+    return ["### In their reviews", "", *out, ""] if out else []
 
 
 def _measured(finding: JsonObject, data: JsonObject) -> list[str]:
@@ -180,5 +195,6 @@ def _players(data: JsonObject) -> list[str]:
     if cost is None:
         out += ["", "The cost is not known."]
     elif cost:
-        out += ["", f"This playtest cost about {money(cost)}, at the API's prices."]
+        about = "" if cost < 0.01 else "about "
+        out += ["", f"This playtest cost {about}{money(cost)}, at the API's prices."]
     return out

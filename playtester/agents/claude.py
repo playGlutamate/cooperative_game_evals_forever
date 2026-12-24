@@ -127,7 +127,7 @@ class ClaudePlayer:
                         session.said(block.text)
                 bill.add_turn(message.message_id, message.usage or {})
             elif isinstance(message, ResultMessage):
-                bill.settle(message.total_cost_usd)
+                bill.settle(message.total_cost_usd, message.usage or {})
                 if message.subtype == "error_max_budget_usd":
                     session.end("the money for this playtest is used up")
                 elif message.subtype == "error_max_turns":
@@ -145,6 +145,7 @@ class Bill:
     def __init__(self, session: Session, price: Price | None) -> None:
         self.session, self.price = session, price
         self.known = 0.0
+        self.written = 0  # tokens, by the SDK's own sums
         self.seen: set[str | None] = set()
 
     def add_turn(self, message_id: str | None, usage: JsonObject) -> None:
@@ -161,7 +162,10 @@ class Bill:
             self.known += cost
         self.session.spend(turns=1, input_tokens=new + cached + written, output_tokens=out, cost=cost)
 
-    def settle(self, total: float | None) -> None:
+    def settle(self, total: float | None, usage: JsonObject) -> None:
+        # The parts of a turn arrive before it is written to its end, so only this count is whole.
+        self.written += int(usage.get("output_tokens") or 0)
+        self.session.spend(output_tokens=self.written - self.session.spent.output_tokens)
         if total is not None:
             self.session.spend(cost=total - self.known)
             self.known = total

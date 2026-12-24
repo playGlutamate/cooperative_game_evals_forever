@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 import pytest
-from tests.playtester.fake_model import FakeModel, call, one_after_the_other, says, turn
 from PIL import Image
 
 import playtester
@@ -21,9 +20,11 @@ from playtester.agents.record import Recorder
 from playtester.agents.run import Plan, play
 from playtester.agents.scripted import invent, lines_of, parse_moves
 from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, Limits, Session
+from playtester.commands.run import KINDS
 from playtester.examples.lantern import Lantern
 from playtester.games import open_game
 from playtester.settings import read_settings
+from tests.playtester.fake_model import FakeModel, call, one_after_the_other, says, turn
 
 REPO = Path(__file__).parents[2]
 CRASHY = """
@@ -275,7 +276,7 @@ def test_what_is_no_picture_is_left_out() -> None:
 
 
 def test_every_kind_of_player_can_be_read() -> None:
-    assert {"first-timer", "completionist", "breaker", "impatient", "colour-blind"} <= set(personas.names())
+    assert list(KINDS) == personas.names()
     for name in personas.names():
         found = personas.find(name)
         assert ": " in found.title and len(found.text) > 100 and "<!--" not in found.text
@@ -457,7 +458,7 @@ def test_nothing_is_asked_of_a_model_before_the_person_agrees(monkeypatch, model
         serve(monkeypatch, model)
         plan = models_plan(price=own_price([1, 5]), max_cost=0.25)
         with pytest.raises(UsageError, match="nothing was spent"):
-            play(plan, lantern, say=lambda _: None, agree=lambda offer: offers.append(offer))
+            play(plan, lantern, say=lambda _: None, agree=offers.append)
     assert model.requests == [] and not (tmp_path / ".playtester").exists()
     assert "60 actions" in offers[0] and "$0.25" in offers[0]
 
@@ -516,7 +517,7 @@ def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pyte
                 await playing.call_in_thread(FINISH, REVIEW)
             yield sdk.ResultMessage(
                 subtype="success", duration_ms=1, duration_api_ms=1, is_error=False, num_turns=1,
-                session_id="s", total_cost_usd=0.01 * len(seen["prompts"]),
+                usage={"output_tokens": 300}, session_id="s", total_cost_usd=0.01 * len(seen["prompts"]),
             )  # fmt: skip
 
     import asyncio
@@ -535,6 +536,7 @@ def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pyte
     assert "mcp__game__move" in options.allowed_tools
     assert len(seen["prompts"]) == 2 and s.review is not None
     assert s.spent.cost == pytest.approx(0.02) and s.spent.turns == 1
+    assert s.spent.output_tokens == 600
 
 
 # MCP

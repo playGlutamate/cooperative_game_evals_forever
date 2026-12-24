@@ -15,7 +15,6 @@ import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from playtester.agents import personas
@@ -366,21 +365,3 @@ def command(args: argparse.Namespace) -> int:
     plan.seed = settings.game.seed
     asyncio.run(_serve(Table(plan, open_with(settings))))
     return 0
-
-
-def add_command(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    here = Path("playtester.toml")
-    parser = commands.add_parser(
-        "mcp", help="offer your game to any agent that speaks MCP",
-        description="Speaks MCP over standard input and output, so that your own agent can play the game.\n"
-        "Your agent starts this command itself. For example:\n\n"
-        "  claude mcp add playtester -- playtester mcp\n"
-        "  codex mcp add playtester -- playtester mcp\n"
-        "  gemini mcp add playtester playtester mcp\n\n"
-        "Then say: Playtest my game and tell me what confused you.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )  # fmt: skip
-    parser.add_argument("--max-actions", type=int, metavar="N", help="for one playtest (60)")
-    parser.add_argument("--max-minutes", type=float, metavar="N", help="for one playtest (15)")
-    parser.add_argument("--settings", metavar="FILE", help=f"another {here}")
-    parser.set_defaults(run=command)
