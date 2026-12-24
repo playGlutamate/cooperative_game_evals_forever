@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parents[2]))
 from playtester import programs
 
 BEAT = "import sys, time\nwhile True:\n    open(sys.argv[1], 'a').write('x'); time.sleep(0.002)"
-START = "import subprocess, sys; [subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2] + str(i)]) for i in range(4)]; sys.stdin.read()"
+START = "import subprocess, sys; [subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2] + str(i)], stdin=subprocess.DEVNULL) for i in range(4)]; sys.stdin.read()"
 
 def old(job):
     programs._windows.TerminateJobObject(job, 1)
