@@ -141,6 +141,12 @@ class Result:
         return [f"{one['id']}: {one['problem']}" for one in players if one.get("problem")]
 
     @property
+    def answered_by(self) -> list[str]:
+        """The models that really played, as their server names them. Empty if it did not say."""
+        players = self.report.data.get("players", ()) if self.report is not None else ()
+        return list(dict.fromkeys(model for one in players for model in one.get("answered_by", ())))
+
+    @property
     def crashed(self) -> bool:
         return self.report is not None and self.report.crashed
 

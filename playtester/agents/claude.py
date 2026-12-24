@@ -22,6 +22,7 @@ from playtester.install import package
 # One tool result can hold a picture, which is far over the SDK's 1 MB default.
 MAX_MESSAGE_BYTES = 64 * 1024 * 1024
 TOOL_WAIT_MS = str(60 * 60 * 1000)
+NO_MODEL = "<synthetic>"  # on what Claude Code says by itself, such as that a login has ended
 ENVIRONMENT = {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, "MAX_MCP_OUTPUT_TOKENS": "100000"}
 
 
@@ -92,6 +93,8 @@ async def converse(request: Request, partner: Partner) -> None:
                             partner.called(block.name.removeprefix(prefix), block.input)
                     if message.usage:
                         partner.used_so_far(_used(message.usage), message.message_id)
+                    if message.model and message.model != NO_MODEL:
+                        partner.answered(message.model)
                 elif isinstance(message, ResultMessage):
                     partner.settled(message.num_turns, _used(message.usage or {}), message.total_cost_usd)
                     _raise_if_failed(message, partner)
