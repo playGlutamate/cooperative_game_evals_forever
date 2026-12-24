@@ -8,6 +8,11 @@ habits of their own, and the agent never sees them.
 do what is missing. In [Two bots, one world](../two_bots_one_world) an agent writes both sides and can agree with itself. Here it
 cannot.
 
+![One of the two holds the root, so the shell is open to the sword of the other. The stranger says that it holds the root, and strikes](../../../../../../docs/media/help_a_stranger.jpg)
+
+*The page of an attempt shows its best fight like this. Here the solution fights in an open world beside a stranger whose words are not
+true. The lanes show who holds the root (gold) and who strikes (red). `core.cli replay` opens the page of any attempt.*
+
 | | |
 |---|---|
 | Tools | `bash` in a container with the game's source, three open strangers and Python 3.12 |
