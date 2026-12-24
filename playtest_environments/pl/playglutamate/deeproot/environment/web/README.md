@@ -79,6 +79,23 @@ the bot's stands still while you do nothing. If one of you falls, the game ends 
 The words travel in the game's own `say`, so they are in the film too. The bot is `../../reference_bot/partner.py`, and its README says how much
 it helps. Without that file the button is not there.
 
+## Playtests
+
+An AI player of [playtester](../../../../../../playtester/README.md) gets this same live page: its picture, hints, bag and recipes. From the
+folder above this one:
+
+```bash
+uv run playtester fun --length short        # plays, thinks aloud, is judged, and ends with suggestions. It says the cost and asks
+uv run playtester run --agent random        # free
+uv run python web/playtest_film.py .playtester/runs/<run> --page run.html --by "who played"
+```
+
+- `playtest.py` serves the page and turns one action, such as "dig down 3 blocks", into the game's own steps. It stops early when the player is
+  hurt or the night begins or ends, and never walks over a drop that wounds. `playtest.js` offers the actions to the player.
+- `playtest_film.py` plays the steps of a run again and writes a film. The steps stand in the run's `transcript.jsonl`, under `state`.
+- The page draws only what is new, without wind and particles, since a machine without a graphics card needs long for each picture.
+- All runs play seed 7, so one can be compared with the next. The settings and both goals are in `../playtester.toml`.
+
 ## Watch it learn while it trains
 
 ```bash
@@ -229,6 +246,7 @@ Of twenty more, 9111 to 9130, it won 14 together. For two the game is harder: on
   `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `duo.js` films with two keepers, `live.js` live
   games, `hints.js` says in them what to do next, and `start.js` picks one.
 - `live.py`: the server for live games.
+- `playtest.py`, `playtest.js`, `playtest_film.py`: AI players on the live page, and films of what they did, see "Playtests".
 - `obey.py`: plays live games by doing what the hints say, see below.
 - `src/art.js`: every texture, drawn by code. A block name it does not know gets a look derived from the name.
 
