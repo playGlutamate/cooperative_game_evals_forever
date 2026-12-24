@@ -1,0 +1,559 @@
+"""Runs one program for as long as somebody plays it, in a container or directly on the machine."""
+
+from __future__ import annotations
+
+import atexit
+import contextlib
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import uuid
+import weakref
+from abc import ABC, abstractmethod
+from collections import deque
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+from playtester.containers import relay
+from playtester.containers.engine import LABEL, Engine, Output, find_engine, this_machine
+from playtester.containers.errors import ContainerError, ProgramNotStartedError
+from playtester.containers.files import copy_in, everybody_can_read, pack
+from playtester.containers.images import OURS, ensure_image, say_on_stderr
+
+Isolation = Literal["auto", "docker", "podman", "none"]
+
+PACKAGE = Path(__file__).parents[1]
+# Where things are inside a container.
+GAME = "/game"
+LIBRARY = "/opt/playtester"
+HOME = "/home/player"
+PLAYER = 1001
+START_SECONDS = 60
+LOG_BYTES = 256 * 1024
+SIZE = re.compile(r"^[1-9]\d{1,3}x[1-9]\d{1,3}$")
+# What a program on this machine has no business to know. An agent's keys are often in the environment.
+SECRET = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)", re.IGNORECASE)
+
+IN_CONTAINER = (
+    "The game runs in a container: it cannot reach the internet, your network or your files, except to read "
+    "its own folder. A container is not a wall against somebody who attacks it on purpose, so do not run a "
+    "game in it that you believe to be malicious."
+)
+WITH_NETWORK = (
+    "The game runs in a container WITH network: it cannot change your files, but it can reach the internet "
+    "and your local network."
+)
+NOT_ISOLATED = (
+    "The game runs directly on this machine, without a container: it can read and change your files, use "
+    "your network and take all memory, just as when you start it yourself."
+)
+
+
+@dataclass(frozen=True)
+class Limits:
+    """What a container may use. Without a container only `seconds` counts."""
+
+    memory: str = "4g"
+    cpus: float = 4
+    processes: int = 512
+    seconds: float = 3600
+    network: bool = False
+
+
+class Log:
+    """The end of what a program printed. It never grows beyond a fixed size."""
+
+    def __init__(self) -> None:
+        self._parts: deque[bytes] = deque()
+        self._size = 0
+        self._lock = threading.Lock()
+
+    def add(self, data: bytes) -> None:
+        with self._lock:
+            self._parts.append(data)
+            self._size += len(data)
+            while self._size - len(self._parts[0]) >= LOG_BYTES:
+                self._size -= len(self._parts.popleft())
+
+    def last(self, lines: int) -> str:
+        with self._lock:
+            text = b"".join(self._parts).decode(errors="replace")
+        return "\n".join(text.splitlines()[-lines:]) if lines > 0 else ""
+
+
+class Box(ABC):
+    """A running program. `open_box` makes one. Every method may be called from any thread."""
+
+    isolated: bool
+    """Whether a container holds the program."""
+    notice: str
+    """What is and what is not protected, in plain words. Show it to the person when `isolated` is False."""
+
+    def __init__(self) -> None:
+        self._log = Log()
+        self._ended = threading.Event()
+        self._code: int | None = None
+        self._reason = ""
+        self._closing = threading.Lock()
+        self._closed = False
+        _open.add(self)
+
+    def __enter__(self) -> Box:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @property
+    def exit_code(self) -> int | None:
+        """None while the program runs. Below zero: ended by that signal, as in `subprocess`."""
+        return self._code if self._ended.is_set() else None
+
+    @property
+    def reason(self) -> str:
+        """Why the program was ended from outside, such as too much memory or time. Empty if it was not."""
+        return self._reason
+
+    def log(self, lines: int = 50) -> str:
+        """The last lines that the program printed, output and errors together."""
+        return self._log.last(lines)
+
+    def wait(self, seconds: float | None = None) -> int | None:
+        """Until the program ends, at most `seconds`. The exit code, or None if it still runs."""
+        self._ended.wait(seconds)
+        return self.exit_code
+
+    @abstractmethod
+    def port(self, number: int) -> int:
+        """A port on this machine's 127.0.0.1 that leads to `number` on the program's own."""
+
+    def close(self) -> None:
+        """Ends the program and everything that it started. Twice is fine."""
+        with self._closing:
+            if not self._closed:
+                self._closed = True
+                self._stop()
+                self._finish(-int(signal.SIGTERM))
+        _open.discard(self)
+
+    @abstractmethod
+    def _stop(self) -> None: ...
+
+    def _finish(self, code: int, reason: str = "") -> None:
+        if not self._ended.is_set():
+            self._code, self._reason = code, self._reason or reason
+            self._ended.set()
+
+    def _limit(self, seconds: float) -> None:
+        def out_of_time() -> None:
+            if not self._ended.wait(seconds):
+                self._reason = f"it ran longer than the limit of {seconds:.0f} seconds"
+                self.close()
+
+        threading.Thread(target=out_of_time, daemon=True).start()
+
+
+_open: weakref.WeakSet[Box] = weakref.WeakSet()
+
+
+@atexit.register
+def _close_all() -> None:
+    for box in list(_open):
+        box.close()
+
+
+class LocalBox(Box):
+    """The program directly on this machine."""
+
+    isolated = False
+    notice = NOT_ISOLATED
+
+    def __init__(
+        self, command: Sequence[str], folder: Path, env: Mapping[str, str], limits: Limits, screen: str
+    ) -> None:
+        super().__init__()
+        kept = {k: v for k, v in os.environ.items() if not SECRET.search(k)}
+        whole = {**kept, **env}
+        self._helpers: list[subprocess.Popen[bytes]] = []
+        self._temporary: tempfile.TemporaryDirectory[str] | None = None
+        if screen and sys.platform.startswith("linux") and not (kept.keys() & {"DISPLAY", "WAYLAND_DISPLAY"}):
+            self._temporary = tempfile.TemporaryDirectory(prefix="playtester-screen-")
+            whole["XDG_RUNTIME_DIR"] = self._temporary.name
+            try:
+                found, self._helpers = relay.start_screen(screen, whole)
+            except relay.ScreenError as error:
+                self.close()
+                raise ContainerError(
+                    f"this machine has no screen, and a virtual one is not possible: {error}",
+                    "sudo apt install xvfb, or use a container",
+                ) from error
+            whole = {**whole, **found, **env}
+        try:
+            self._process = subprocess.Popen(
+                command, cwd=folder, env=whole, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, start_new_session=True,
+            )  # fmt: skip
+        except OSError as error:
+            self.close()
+            raise _not_started(command, error.errno, str(error)) from error
+        threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._watch, daemon=True).start()
+        self._limit(limits.seconds)
+
+    def _read(self) -> None:
+        assert self._process.stdout is not None
+        while data := os.read(self._process.stdout.fileno(), relay.CHUNK):
+            self._log.add(data)
+
+    def _watch(self) -> None:
+        self._finish(self._process.wait())
+
+    def port(self, number: int) -> int:
+        return number
+
+    def _stop(self) -> None:
+        if (process := getattr(self, "_process", None)) is not None:
+            _end_group(process)
+        for helper in self._helpers:
+            _end_group(helper)
+        if self._temporary is not None:
+            self._temporary.cleanup()
+
+
+def _end_group(process: subprocess.Popen[bytes]) -> None:
+    """The program and its children, also when the program itself has ended already."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+    else:
+        for how in (signal.SIGTERM, signal.SIGKILL):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, how)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(2)
+    process.wait()
+
+
+class ContainerBox(Box):
+    """The program in a container of its own. Everything that it says comes through one pipe."""
+
+    isolated = True
+
+    def __init__(
+        self, engine: Engine, image: str, options: Sequence[str], plan: dict[str, Any], limits: Limits,
+        reach: Mapping[int, int], files: Sequence[Callable[[str], None]],
+    ) -> None:  # fmt: skip
+        super().__init__()
+        self.notice = WITH_NETWORK if limits.network else IN_CONTAINER
+        self._engine = engine
+        self._memory = limits.memory
+        self._name = f"playtester-{uuid.uuid4().hex[:12]}"
+        self._answers: deque[dict[str, Any]] = deque()
+        self._answered = threading.Condition()
+        self._gone = threading.Event()
+        self._reach = reach
+        command = ["python3", "-I", f"{LIBRARY}/playtester/containers/relay.py"]
+        made = [*options, "--name", self._name, image, *command]
+        try:
+            if files:
+                engine.run("create", *made)
+                for put in files:
+                    put(self._name)
+                started = [engine.name, "start", "-a", "-i", self._name]
+            else:
+                started = [engine.name, "run", *made]
+            self._start(started)
+            self._expect("ready", image)
+            self._link.note(start=plan)
+            answer = self._expect("started", image)
+        except BaseException:
+            self.close()
+            raise
+        if "failed" in answer:
+            self.close()
+            raise _not_started(plan["command"], answer.get("errno"), str(answer["failed"]))
+        self._limit(limits.seconds)
+
+    def _start(self, command: Sequence[str]) -> None:
+        self._process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        process = self._process
+        assert process.stdin is not None and process.stdout is not None and process.stderr is not None
+        self._link = relay.Link(
+            process.stdout, process.stdin, first_channel=1, reach=self._connect, on_note=self._note,
+            on_log=self._log.add,
+        )  # fmt: skip
+        self._said = Log()
+        errors = process.stderr.fileno()
+
+        def read_errors() -> None:
+            while data := os.read(errors, relay.CHUNK):
+                self._said.add(data)
+
+        self._reading = threading.Thread(target=read_errors, daemon=True)
+        self._reading.start()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _connect(self, port: int) -> Any:
+        """The only way out of the container: to the ports that the caller named."""
+        if port not in self._reach:
+            raise OSError(f"port {port} is closed")
+        return relay.connect_to(self._reach[port])
+
+    def _run(self) -> None:
+        self._link.run()
+        code = self._process.wait()
+        with self._answered:
+            self._gone.set()
+            self._answered.notify_all()
+        self._finish(code, "its container ended")
+
+    def _note(self, note: dict[str, Any]) -> None:
+        if "exit" in note:
+            memory = f"it used more memory than its limit of {self._memory}" if note.get("memory") else ""
+            self._finish(int(note["exit"]), memory)
+        with self._answered:
+            if len(self._answers) < 16:
+                self._answers.append(note)
+            self._answered.notify_all()
+
+    def _expect(self, word: str, image: str) -> dict[str, Any]:
+        def find() -> dict[str, Any] | None:
+            return next((n for n in self._answers if word in n or "failed" in n), None)
+
+        with self._answered:
+            self._answered.wait_for(lambda: find() is not None or self._gone.is_set(), START_SECONDS)
+            answer = find()
+        if answer is not None:
+            return answer
+        if not self._gone.is_set():
+            raise ContainerError(f"the container did not start in {START_SECONDS} seconds")
+        self._reading.join(2)
+        said = self._said.last(20)
+        fix = "read the message above"
+        if "python3" in said and ("not found" in said or "no such file" in said):
+            fix = f"install python3 in the image {image}, or build it `FROM playtester/screen`"
+        elif "relay.py" in said:
+            fix = (
+                "the engine cannot see this machine's files, as when it runs elsewhere: "
+                "set `writable = true` under [container], which copies them"
+            )
+        raise ContainerError(f"the container did not start: {said}", fix)
+
+    def port(self, number: int) -> int:
+        return self._link.listen(0, number)
+
+    def _stop(self) -> None:
+        process = getattr(self, "_process", None)
+        if process is not None:
+            # The relay ends when nobody holds its input, and the whole container with it: the quick way.
+            with contextlib.suppress(OSError):
+                process.stdin.close()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(3)
+        if process is None or process.poll() is None or self._engine_keeps_it():
+            self._engine.remove(self._name)
+        if process is not None:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(5)
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+    def _engine_keeps_it(self) -> bool:
+        """`--rm` takes the container away when it ends. Make sure of it when something went wrong."""
+        return bool(self._process.returncode)
+
+
+def _not_started(command: Sequence[str], number: int | None, said: str) -> ProgramNotStartedError:
+    import errno
+
+    program = command[0]
+    if number == errno.EACCES:
+        fix = f"chmod +x {program} (a download or a build service often drops that mark)"
+    elif number == errno.ENOENT:
+        fix = "correct `command` under [game]; it starts from the game's folder"
+    elif number == errno.ENOEXEC:
+        fix = "give a program for Linux, or a script that starts with a line such as #!/bin/sh"
+    else:
+        fix = "try the same command by hand"
+    return ProgramNotStartedError(f"{program} could not be started: {said}", fix)
+
+
+# The machine that a Linux program was built for, from the first bytes of its file.
+ELF_MACHINES = {62: "amd64", 183: "arm64"}
+
+
+def look_at(program: Path) -> str:
+    """`amd64` or `arm64` for a Linux program, else empty. Raises if it is a program for another system."""
+    try:
+        with program.open("rb") as file:
+            start = file.read(20)
+    except OSError:
+        return ""
+    if start[:4] == b"\x7fELF":
+        return ELF_MACHINES.get(int.from_bytes(start[18:20], "little"), "")
+    system = "Windows" if start[:2] == b"MZ" else ""
+    if start[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+        system = "macOS"
+    if system:
+        raise ProgramNotStartedError(
+            f"{program.name} is a program for {system}, and containers run Linux programs",
+            'export the game for Linux, or run it here without a container: use = "none" under [container]',
+        )
+    return ""
+
+
+def _find_program(command: Sequence[str], folder: Path) -> list[str]:
+    """`Game.x86_64` means the file in the folder, even though a shell would want `./Game.x86_64`."""
+    if not command:
+        raise ProgramNotStartedError("there is no command to start the game", "set `command` under [game]")
+    program = Path(command[0])
+    if not program.is_absolute() and (folder / program).is_file():
+        return [str(folder / program), *command[1:]]
+    return list(command)
+
+
+def _inside(argument: str, places: Mapping[Path, str]) -> str:
+    """The same path as the container sees it, if it lies in something that is mounted."""
+    path = Path(argument)
+    if not path.is_absolute():
+        return argument
+    for outside, inside in places.items():
+        for whole in (path, path.resolve()):
+            if whole == outside or outside in whole.parents:
+                return str(PurePosixPath(inside, *whole.relative_to(outside).parts))
+    return argument
+
+
+def address_port(address: str) -> int:
+    """From `127.0.0.1:41873` or `ws://127.0.0.1:41873/path`."""
+    try:
+        port = urlsplit(address if "://" in address else f"tcp://{address}").port
+    except ValueError:
+        port = None
+    if port is None:
+        raise ContainerError(f"{address!r} is not an address", "write host:port, such as 127.0.0.1:41873")
+    return port
+
+
+def container_options(limits: Limits, engine: Engine) -> list[str]:
+    """What every container of ours gets: limits, no rights, no network, and nothing left behind."""
+    options = [
+        "-i", "--rm", "--label", f"{LABEL}=box", "--log-driver", "none",
+        "--memory", limits.memory, "--memory-swap", limits.memory, "--pids-limit", str(limits.processes),
+        "--cpus", f"{min(limits.cpus, engine.cpus):g}",
+        "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+    ]  # fmt: skip
+    if not limits.network:
+        options += ["--network", "none"]
+    if engine.name == "podman":
+        # Fedora and its relatives would else close every mounted folder to the container.
+        options += ["--security-opt", "label=disable"]
+    return options
+
+
+def open_box(
+    command: Sequence[str],
+    *,
+    folder: Path | str = ".",
+    env: Mapping[str, str] | None = None,
+    address: str | None = None,
+    isolation: Isolation = "auto",
+    image: str = "screen",
+    dockerfile: Path | None = None,
+    packages: Sequence[str] = (),
+    mounts: Sequence[Path] = (),
+    screen: str = "1280x720",
+    writable: bool = False,
+    limits: Limits | None = None,
+    say: Callable[[str], None] = say_on_stderr,
+) -> Box:
+    """Start a program, and keep it until `close`.
+
+    `address` is where you listen on this machine, as `127.0.0.1:41873` or `ws://127.0.0.1:41873/path`. The
+    program gets it as PLAYTESTER_ADDRESS and can connect to it, although a container has no network.
+
+    `folder` is the only thing of yours that a container sees, at `/game`, and it cannot change it. With
+    `writable` it gets a copy that it can change and that is thrown away. `mounts` are more files or folders
+    to show, such as an engine's own program; use their paths on this machine in `command`.
+
+    `isolation="none"` starts the program directly on this machine; show `notice` to the person then.
+    `screen` is the size of a virtual screen, or empty for none.
+    """
+    limits = limits or Limits()
+    folder = Path(folder).resolve()
+    if not folder.is_dir():
+        raise ContainerError(f"there is no folder {folder}", "correct `folder` under [game]")
+    if screen and not SIZE.match(screen):
+        raise ContainerError(f"{screen!r} is not a size", "write width x height, such as 1280x720")
+    given = dict(env or {})
+    if address is not None:
+        given.setdefault("PLAYTESTER_ADDRESS", address)
+    command = _find_program(command, folder)
+    if isolation == "none":
+        return LocalBox(command, folder, given, limits, screen)
+    built_for = (
+        look_at(Path(shutil.which(command[0]) or command[0])) if Path(command[0]).is_absolute() else ""
+    )
+    if command[0] == sys.executable:
+        command, built_for = ["python3", *command[1:]], ""
+    engine = find_engine(isolation)
+    platform = f"linux/{built_for}" if built_for and built_for != engine.architecture else ""
+    if platform:
+        say(f"This game is built for {built_for} and will be slow: the machine is {engine.architecture}.")
+    image = ensure_image(
+        engine, image, packages=packages, dockerfile=dockerfile, platform=platform, say=say
+    )  # fmt: skip
+    places: dict[Path, str] = {folder: GAME}
+    for i, path in enumerate(mounts):
+        whole = path.resolve()
+        if not whole.exists():
+            raise ContainerError(f"there is no {path}", "correct `mounts` under [container]")
+        places[whole] = f"/mnt/{i}/{whole.name}"
+    options = container_options(limits, engine)
+    options += ["--user", f"{PLAYER}:{PLAYER}", "--shm-size", "512m"]
+    if platform:
+        options += ["--platform", platform]
+    files: list[Callable[[str], None]] = []
+    shown = {**places, PACKAGE: f"{LIBRARY}/playtester"}
+    if writable or not everybody_can_read(folder):
+        files = [_copier(engine, path, inside) for path, inside in shown.items()]
+    else:
+        options += ["--read-only"]
+        for path, inside in shown.items():
+            options += ["--mount", f"type=bind,source={path},target={inside},readonly"]
+    for place in ("/tmp", HOME):
+        options += ["--tmpfs", f"{place}:rw,exec,nosuid,nodev,mode=1777"]
+    ports = [address_port(address)] if address is not None else []
+    plan = {
+        "command": [_inside(argument, places) for argument in command],
+        "cwd": GAME,
+        "env": {
+            "HOME": HOME, "USER": "player", "LOGNAME": "player",
+            "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/games",
+            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **given,
+        },
+        "ports": ports,
+        "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
+    }  # fmt: skip
+    return ContainerBox(engine, image, options, plan, limits, {p: p for p in ports}, files)
+
+
+def _copier(engine: Engine, path: Path, inside: str) -> Callable[[str], None]:
+    def put(container: str) -> None:
+        write = pack(path, inside.lstrip("/"), PLAYER)
+        copy_in([engine.name, "cp", "-a", "-", f"{container}:/"], write, 600)
+
+    return put
+
+
+__all__ = ["OURS", "Box", "Isolation", "Limits", "Output", "address_port", "open_box", "this_machine"]
