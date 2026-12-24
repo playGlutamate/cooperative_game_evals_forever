@@ -21,6 +21,9 @@ const TOUCH = [
   ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat, wait", "The buttons below"],
 ];
 const HOLE = { shuts: 0.35, opens: 0.55, steady: 0.35, far: 6 }; // room for a camera: below and above these shares, for so many seconds
+// What somebody needs who has never played: what it is about, what is at stake, and enough keys to begin.
+const FIRST = FINGERS ? [["Walk", "The arrows"], ["Look", "Drag the picture"], ["Cut, dig", "Press a block and hold"], ["Build", "The button Craft"]] : [["Walk", "W A S D or arrows"], ["Look", "Drag the picture"], ["Cut, dig", "Hold the mouse on a block"], ["Build", "C shows what you can craft"]];
+const STORY = "You wake beside a sick sapling. Deep below, a worm is eating its roots. Gather, build, live through the nights, dig down to it, and bring back the seed that heals the tree. You have one life.";
 const SLOW = { rate: 10, window: 3000, looks: 5 }; // pictures a second, milliseconds for one look, and how many looks
 const HELP = [
   ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
@@ -108,9 +111,12 @@ class Live extends Player {
     this.goal = make("p", { id: "goal" }); this.say = make("p", { id: "say", role: "status" });
     this.craft = make("section", { id: "craft", hidden: true });
     const card = (id, title, rows) => make("div", { id }, make("h2", { textContent: title }), make("dl", {}, ...rows.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])));
-    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("keys", "Time stands still until you act", FINGERS ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
-      make("div", { className: "actions" }, this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner))));
-    this.pairing.id = "pairing";
+    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("first", "Heal the tree", FIRST), card("keys", "Time stands still until you act", FINGERS ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
+      make("div", { className: "actions" }, this.starting = button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner)),
+        this.turning = button("", () => this.#card($("first").hidden && !$("keys").hidden ? "duties" : "keys"))));
+    this.pairing.id = "pairing"; this.starting.id = "starting"; this.pairing.title = "It gathers, digs and fights beside you. If one of you falls, the game is over for both";
+    this.help.querySelector("#first h2").after(make("p", { textContent: STORY }), make("p", { className: "still", textContent: "Time stands still until you act." }));
+    this.about = make("p", { id: "about", textContent: "Or not alone: the bot gathers, digs and fights beside you. If one of you falls, the game is over for both." }); this.help.querySelector("#first").append(this.about);
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
     this.pointer = make("i", { id: "point", hidden: true, ariaHidden: "true" });
     document.body.append(this.pointer, this.goal, this.say, this.craft, this.help, this.end);
@@ -134,20 +140,22 @@ class Live extends Player {
     }
     tools.append(this.cutButton = button("Cut open", () => this.#cut(), "Open the island in front of the keeper. In a hole it opens by itself"), button("Film", () => this.#openFilm(), "Watch this run so far as a film"),
       button("New world", () => this.#restart()));
-    if (!this.bot) tools.append(button("Help", () => { this.help.hidden = !this.help.hidden; }));
+    if (!this.bot) tools.append(button("Help", () => this.#helpAgain()));
     $("controls").append(tools);
     if (this.canPair) this.company = new Company(this);
   }
 
   // The card has two sides when you play together.
-  #card(duties) {
-    $("duties").hidden = !duties; $("keys").hidden = duties;
-    this.turning.hidden = !this.film.partner; this.turning.textContent = duties ? "How to play" : "You and the bot";
+  // Before those comes a short one, for the first look.
+  #card(side) {
+    for (const one of ["first", "keys", "duties"]) $(one).hidden = one !== side;
+    this.turning.hidden = side === "keys" && !this.film.partner; this.turning.textContent = side === "keys" ? "You and the bot" : side === "first" ? "All the controls" : "How to play";
   }
+  #helpAgain() { if (this.help.hidden && !$("first").hidden) this.#card("keys"); this.help.hidden = !this.help.hidden; }
 
   // The help card also changes between playing alone and playing with the bot.
   #offer() {
-    this.#card(Boolean(this.film.partner));
+    this.#card(this.film.partner ? "duties" : this.film.count > 1 ? "keys" : "first"); this.about.hidden = !this.canPair;
     this.pairing.hidden = !this.canPair;
     this.pairing.textContent = this.film.partner ? "Play alone instead" : "Play with the bot";
   }
@@ -194,7 +202,7 @@ class Live extends Player {
       else if (single[key]) { if (!e.repeat || key === "f" || key === "t") this.once = single[key]; e.preventDefault(); }
       else if (key === "c") this.#recipes();
       else if (key === "v") this.#cut();
-      else if (key === "h" || key === "escape") { this.help.hidden = key === "escape" || !this.help.hidden; if (key === "escape") this.craft.hidden = true; }
+      else if (key === "h" || key === "escape") { if (key === "h") this.#helpAgain(); else this.help.hidden = this.craft.hidden = true; }
       else if (/^[1-9]$/.test(key)) this.#choose(this.#blocksInBag()[key - 1]);
     });
     addEventListener("keyup", (e) => this.keys.delete(chart[e.key] ?? e.key.toLowerCase()));

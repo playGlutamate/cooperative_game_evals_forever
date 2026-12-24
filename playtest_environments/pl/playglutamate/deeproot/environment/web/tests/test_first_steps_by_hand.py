@@ -306,3 +306,20 @@ def test_nothing_is_told_that_nobody_has_seen(play):
         """
     )
     assert told[0]["aim"] is None and not told[0]["shown"]
+
+
+def test_the_first_card_is_short_and_help_has_the_rest(play):
+    told, _ = play(
+        """
+        const card = () => page.evaluate(() => document.getElementById("help").innerText);
+        told.push(await card()); await page.click("text=All the controls"); told.push(await card());
+        await page.click("#help >> text=Start"); await page.keyboard.press("h"); told.push(await card());
+        await page.click("text=Play with the bot"); await page.waitForFunction(() => deeproot.film.partner);
+        await page.waitForTimeout(500); told.push(await card());
+        """
+    )
+    first, keys, again, bot = told
+    assert "a worm is eating its roots" in first and "You have one life." in first
+    assert "Or not alone: the bot gathers" in first and "Choose a block" not in first
+    assert "Choose a block" in keys and again == keys
+    assert bot.startswith("You and the bot") and "How to play" in bot
