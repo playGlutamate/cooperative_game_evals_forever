@@ -122,7 +122,7 @@ async function record(browser, shot) {
     await page.goto(`${pathToFileURL(html)}?still&bare&motion`);
     await page.waitForSelector("html[data-ready]");
     const size = args.sheet ? [640, 360] : (shot.size ?? [1600, 900]);
-    const pace = shot.rate ?? RATE;
+    const pace = shot.rate ?? (Number(process.env.ROUGH) || RATE); // ROUGH=10 for a first cut.
     const rate = args.sheet ? 5 / shot.seconds : pace;
     const turn = await page.evaluate(prepare, { shot, rate: args.sheet ? 30 : pace, size });
     const count = args.sheet ? 6 : Math.ceil(shot.seconds * pace) + 1;

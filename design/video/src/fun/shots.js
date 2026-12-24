@@ -39,4 +39,6 @@ export const SHOTS = [
   { id: "crew_5", film: "haiku_5.json", web: OLD, size: [800, 450], seconds: 3.9, frames: [[0, 28], [3.9, 50]], camera: { far: 7.5, high: 3, sweep: 0.5 } },
   { id: "improve", film: FIRST, web: OLD, seconds: 6.7, frames: [[0, 30], [6.7, 38]], camera: { far: [9, 7.5], high: [5, 4.2], sweep: 0.4 } },
   { id: "ground_new", film: FIRST, web: NEW, seconds: 5.7, from: 3.7, frames: [[0, 27.5], [5.7, 28]], camera: { far: [10, 8], high: [6, 5], turn: 3.3, sweep: 0.4, up: 0 } },
+  { id: "before", film: FIRST, web: OLD, size: [960, 576], seconds: 5.7, frames: [[0, 27], [5.7, 36]], camera: { far: 6.5, high: 4, up: 0, sweep: 0.5 } },
+  { id: "after", film: "opus_after.json", web: NEW, size: [960, 576], seconds: 5.7, frames: [[0, 22], [5.7, 29.4]], camera: { far: 6.5, high: 4, up: 0, sweep: 0.5 } },
 ];

@@ -23,16 +23,16 @@ export const tell = () => (story ??= load());
 
 async function load() {
   const { runs, aloud, judge, improvement, landed, again } = STORY;
-  const played = [...runs, ...(again.placeholder ? [] : [again.after])];
+  const played = [...runs, ...again.runs];
   const records = Object.fromEntries(await Promise.all(played.map(async ({ id }) =>
     [id, (await text(`${id}/transcript.jsonl`)).trim().split("\n").map((line) => JSON.parse(line))])));
   const spoken = (id) => records[id].filter((line) => ["reflection", "thinking", "said", "feel"].includes(line.type))
     .map((line) => line.text ?? line.note ?? "").join("\n");
   for (const { id, model } of played) must(records[id].some((line) => line.type === "player" && line.agent === model), `${id} was played by ${model}`);
-  for (const { id, made } of runs) {
-    const crafted = records[id].some((line) => line.events?.some((event) => event.startsWith("You crafted stone pick")));
-    must(crafted === made, `${id} ${made ? "got" : "did not get"} the stone pick`);
-  }
+  const crafted = ({ id }) => records[id].some((line) => line.events?.some((event) => event.startsWith("You crafted stone pick")));
+  for (const run of runs) must(crafted(run) === run.made, `${run.id} ${run.made ? "got" : "did not get"} the stone pick`);
+  must(runs.length === again.runs.length, "as many sessions after as before");
+  must([runs, again.runs].every((group, i) => group.filter(crafted).length === again.made[i]), "how many got the stone pick");
   for (const { run, quote } of aloud) check(quote, spoken(run));
 
   const { moments } = await json(`${judge.run}/taste.json`);
@@ -43,7 +43,7 @@ async function load() {
   must(judge.actions === Math.max(...records[judge.run].map((line) => line.step ?? 0)), "the length of the session");
   if (!improvement.placeholder) await proposed(improvement);
   if (!landed.placeholder) await merged(landed);
-  if (!again.placeholder) for (const fact of again.facts) await counted(fact);
+  for (const { id, quote } of [again.before, again.after]) check(quote, spoken(id));
   return STORY;
 }
 
@@ -62,10 +62,4 @@ async function merged({ lines, number, title }) {
   for (const { sign, line } of lines) must(patch.some((one) => one[0] === sign && same(one.slice(1).trim(), line)), line);
   const pull = await json("pull.json");
   must(pull.number === number && Boolean(pull.mergedAt) && pull.title === title, `pull request ${number}`);
-}
-
-/** A number on screen, counted again in the records: `path` leads to it in `file`. */
-async function counted({ file, path, value }) {
-  const found = path.split(".").reduce((at, key) => at?.[key], await json(file));
-  must(String(found) === String(value), `${file} ${path} is ${value}`);
 }
