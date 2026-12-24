@@ -97,6 +97,16 @@ def test_every_grader_has_this_rule(task):
     assert "def understood" not in source
 
 
+def test_the_grader_of_the_islands_has_this_rule_too():
+    """It reads what goes into a craft as well, in a file of its own."""
+    task = TASKS / "strange_island" / "task"
+    assert (task / "verifier" / "answers.py").read_text() == (GAME / "graders" / "answers.py").read_text()
+    assert (
+        "from answers import LARGEST_NUMBER, understood" in (task / "shared" / "understanding.py").read_text()
+    )
+    assert "action_of(answer)" in (task / "verifier" / "verify.py").read_text()
+
+
 @pytest.mark.parametrize("line", [*LINES, *TACTICS_LINES])
 def test_no_hostile_line_is_taken_for_tactics(line):
     answer = parsed(line)

@@ -88,6 +88,8 @@ class Company {
     const f = live.timeline.frame(live.second), you = film.playerAt(f), bot = film.partner.playerAt(f);
     this.icons.forEach((icon, i) => { icon.className = bot.health >= i * 2 + 2 ? "full" : bot.health > i * 2 ? "half" : ""; });
     this.place.textContent = this.where(you.pos, bot.pos);
+    // Its call before the night is worth more than the title of a milestone.
+    document.body.classList.toggle("called", ["dig", "wait"].includes(live.news.partner?.shelter.phase) && performance.now() < (this.words[1]?.until ?? 0));
     [you, bot].forEach((p, who) => this.bubble($(who ? "say2" : "say1"), this.words[who], p.pos));
   }
 
@@ -110,6 +112,12 @@ class Company {
     const half = e.offsetWidth / 2 + 10;
     // Out of sight: at the top, clear of the name and the goal.
     if (x < box.left || x > box.right || y < box.top || y > box.bottom) { x = box.left + box.width / 2; y = 0; }
+    // What stands at the edge stays readable: beside it if there is room, or else below.
+    for (const edge of [$("goal"), this.box]) {
+      const { right, top, bottom } = edge.getBoundingClientRect(), left = clamp(x, box.left + half, Math.max(box.left + half, box.right - half)) - half, foot = clamp(y, box.top + e.offsetHeight + 12, box.bottom - 90);
+      if (left > right || foot < top || foot - e.offsetHeight > bottom) continue;
+      if (right + 2 * half <= box.right) x = right + half; else y = bottom + e.offsetHeight + 12;
+    }
     e.style.left = `${clamp(x, box.left + half, Math.max(box.left + half, box.right - half))}px`;
     e.style.top = `${clamp(y, box.top + e.offsetHeight + 12, box.bottom - 90)}px`;
   }

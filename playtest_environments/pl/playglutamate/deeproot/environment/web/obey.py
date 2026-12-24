@@ -39,7 +39,8 @@ MILESTONES = (
     "bloom",
 )
 NODE = """
-const { chromium } = require("playwright");
+let chromium;
+try { ({ chromium } = require("playwright")); } catch { console.error("no Playwright"); process.exit(1); }
 (async () => {
   const [url, most] = process.argv.slice(1), browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

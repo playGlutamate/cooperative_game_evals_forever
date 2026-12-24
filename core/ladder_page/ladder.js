@@ -88,11 +88,11 @@ async function ready() {
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }, one = (list, r) => list[Math.floor(r * list.length)];
 function draw() {
   if (narrow.matches) return;
-  const canvas = $("land"), W = canvas.clientWidth, H = canvas.clientHeight, dots = Math.min(2, devicePixelRatio || 1), pen = canvas.getContext("2d"), { top, rise } = stands, B = 16, L = 12, wide = (W - TREE) / 7;
+  const canvas = $("land"), W = canvas.clientWidth, H = canvas.clientHeight, dots = Math.min(2, devicePixelRatio || 1), pen = canvas.getContext("2d"), { top, rise } = stands, B = 16, L = 12, wide = (W - TREE) / steps.length;
   canvas.width = W * dots; canvas.height = H * dots; pen.scale(dots, dots);
   const sky = pen.createLinearGradient(0, 0, W, H * 0.25); [[0, "#141a3a"], [0.35, "#2f2f64"], [0.62, "#7a4d7c"], [0.82, "#e08a66"], [1, "#ffd08a"]].forEach(([at, c]) => sky.addColorStop(at, c)); pen.fillStyle = sky; pen.fillRect(0, 0, W, H);
   for (let i = 0; i < 90; i++) { const x = hash(i, 1) * W * 0.62, s = hash(i, 3) > 0.8 ? 3 : 2; pen.fillStyle = `rgba(255,248,234,${(1 - x / (W * 0.66)) * 0.8})`; pen.fillRect(x, hash(i, 2) * top, s, s); }
-  const ground = (x) => top - Math.min(6, Math.floor((x + B / 2) / wide)) * rise + 8;
+  const ground = (x) => top - Math.min(steps.length - 1, Math.floor((x + B / 2) / wide)) * rise + 8;
   // The tree that the whole game is about, in bloom beside the last step. Its leaves reach over that step's picture.
   const foot = ground(W), tx = W - 62, crown = Math.max(74, foot - (wide - 20) * 0.625 - 82), reach = 7;
   for (let y = crown; y < foot; y += L) for (const x of [-L, 0]) { pen.fillStyle = one(["#6b4138", "#5b3a34", "#774a3e"], hash(x, y | 0)); pen.fillRect(tx + x, y, L + 0.5, L + 0.5); }
@@ -116,14 +116,14 @@ function draw() {
 
 // Everything in one screen if it is high enough: the stairs get what the words leave.
 function size() {
-  const s = $("steps").style, picture = ((document.documentElement.clientWidth - TREE) / 7 - 14) * 0.625, words = document.querySelector("header").offsetHeight, room = innerHeight - $("foot").offsetHeight - WORDS - 14 - 32;
+  const s = $("steps").style, picture = ((document.documentElement.clientWidth - TREE) / steps.length - 14) * 0.625, words = document.querySelector("header").offsetHeight, room = innerHeight - $("foot").offsetHeight - WORDS - 14 - 32;
   const third = words + picture + 60; // where the third step must at least stand, below the words
-  let top = Math.max(room, picture + 360), rise = Math.max(24, Math.min(58, (top - picture - 8 - 136) / 6));
+  let top = Math.max(room, picture + 360), rise = Math.max(24, Math.min(58, (top - picture - 8 - 136) / (steps.length - 1)));
   if (top - rise * 2 < third) { rise = Math.max(24, Math.min(rise, (top - third) / 2)); top = Math.max(top, third + rise * 2); }
   stands = { top, rise }; s.setProperty("--rise", `${rise}px`); s.setProperty("--top", `${top}px`); s.setProperty("--stairs", `${top + 32}px`); place();
 }
 
-document.documentElement.style.setProperty("--beside", `${TREE}px`); $("one").style.setProperty("--words", `${WORDS}px`);
+document.documentElement.style.setProperty("--beside", `${TREE}px`); $("steps").style.setProperty("--count", steps.length); $("one").style.setProperty("--words", `${WORDS}px`);
 guide(); choose(chosen); size(); addEventListener("resize", size); ready();
 new ResizeObserver(() => { if (stands) draw(); }).observe($("one"));
 document.documentElement.dataset.ready = "yes";

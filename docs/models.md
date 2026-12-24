@@ -82,7 +82,7 @@ writes. Only `basic_play_test` has been run by models so far. That the others su
 
 ### The ladder
 
-`uv run python -m core.cli list ladder` shows seven tasks about writing a bot, each a step up from the one before. When a model
+`uv run python -m core.cli list ladder` shows eight tasks about writing a bot, each a step up from the one before. When a model
 passes one, try the next. When it gets nowhere, go one down. An attempt never takes longer or more turns than its limits.
 
 With `--open` it is a page: what each step asks, your own attempts from `runs/` with a link to watch them, and which step to try
@@ -96,11 +96,12 @@ next. Like `gallery`, it keeps running until you press Ctrl+C. `--html ladder.lo
 | 4 | `teach_a_worm` | 120 min, 150 turns | 10,600 | Rules written by hand are not enough: train |
 | 5 | `help_a_stranger` | 90 min, 150 turns | 15,800 | A partner with habits that nobody tells |
 | 6 | `fix_the_bot` | 120 min, 200 turns | 41,800 | Long code, and no command that says how well it does |
-| 7 | `build_the_bot` | 240 min, 400 turns | 7,400 | A whole game from an empty file |
+| 7 | `strange_island` | 150 min, 250 turns | 52,700 | Rules that are not in the book, and a price for every try |
+| 8 | `build_the_bot` | 240 min, 400 turns | 7,400 | A whole game from an empty file |
 
 "To read first" is the prompt with the files that it points to first and, for steps 1 to 5, two rounds of the task's trial command and
 one told game. What the model writes and looks up itself comes on top, and is usually more. No model has posted an attempt at any of
-the seven, so the order is what we expect from how they are built.
+the eight, so the order is what we expect from how they are built.
 
 ## What is the same for every model
 

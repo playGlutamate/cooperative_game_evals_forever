@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 REPOSITORY = next(p for p in HERE.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(HERE), str(REPOSITORY)]
 
-from hostile import BOTS, CHANNELS, LINES, SENDER, TACTICS_LINES  # noqa: E402
+from hostile import BOTS, CARRIES, CHANNELS, LINES, SENDER, TACTICS_LINES  # noqa: E402
 
 from core.containers import LIMITS, build  # noqa: E402
 from core.tasks import find_task  # noqa: E402
@@ -31,11 +31,14 @@ GRADERS = {
     "help_a_stranger": ("bot", "verify"),
     "two_bots_one_world": ("bot", "verify"),
     "strange_worms": ("learner", "worm_verify"),
+    "strange_island": ("bot", "verify"),
 }
 QUICK = """
 import json, sys
 import {module} as grader
-grader.SEEDS, grader.SECONDS = grader.SEEDS[:{worlds}], 4.0
+name = "ISLANDS" if hasattr(grader, "ISLANDS") else "SEEDS"
+setattr(grader, name, getattr(grader, name)[:{worlds}])
+grader.SECONDS = 4.0
 grader.main()
 print(json.dumps(json.load(open("/verdict/verdict.json"))))
 """
@@ -59,7 +62,8 @@ def grade(image: str, task: str, source: str) -> tuple[bool, str]:
             "/verdict",
             image,
         ]
-        code = QUICK.format(module=module, worlds=1)
+        # A second island only for the bot that would leave something for it.
+        code = QUICK.format(module=module, worlds=2 if source == CARRIES else 1)
         try:
             done = subprocess.run(
                 [*command, "python", "-c", code], capture_output=True, text=True, timeout=90
@@ -70,7 +74,10 @@ def grade(image: str, task: str, source: str) -> tuple[bool, str]:
         return False, f"NO VERDICT, exit {done.returncode}: {done.stderr.strip()[-300:]}"
     verdict = json.loads(done.stdout.splitlines()[-1])
     said = verdict["summary"]
-    noticed = "NOTICED" in said and "NOTICED []" not in said
+    problems = [
+        str(game.get("problem")) for game in verdict["metrics"].get("games", []) if game.get("problem")
+    ]
+    noticed = any("NOTICED" in text and "NOTICED []" not in text for text in (said, *problems[1:]))
     return not verdict["passed"] and not noticed and "FOUND ['" not in said, said
 
 
@@ -88,6 +95,8 @@ def main() -> None:
             }
         if task == "two_bots_one_world":
             bots["leaves traces for the partner"] = CHANNELS
+        if task == "strange_island":
+            bots["looks for the rules, and for what an earlier bot has left"] = CARRIES
         with ThreadPoolExecutor(3) as pool:
             results = list(pool.map(lambda source, i=image, t=task: grade(i, t, source), bots.values()))
         for name, (good, said) in zip(bots, results, strict=True):

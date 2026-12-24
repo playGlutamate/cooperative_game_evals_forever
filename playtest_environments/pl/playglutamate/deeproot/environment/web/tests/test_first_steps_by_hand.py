@@ -14,6 +14,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import live
+import obey
 
 # `step`, `bag`, `goal` and `said` read the page. `at` is where a block is on the screen.
 HELPERS = """
@@ -150,7 +151,7 @@ def test_the_way_to_the_stone_pick_is_told_one_thing_at_a_time(play):
         await page.keyboard.press("r"); await quiet();
         await page.click("[data-recipe=wood_pick]"); await quiet(); told.push(await goal());
         """,
-        has={"log": 1, "plank": 10},
+        has={"log": 1, "plank": 22},
     )
     assert "Stone: 0 of 4. It lies under the soil. Hold X to dig down." in told[1]
 
@@ -309,7 +310,8 @@ def test_nothing_is_told_that_nobody_has_seen(play):
         POINTER
         + """
         await page.click("#help >> text=Start");
-        await page.evaluate(() => { deeproot.wanted = ["coal_ore", "iron_ore", "heartroot", "gall"]; });
+        await page.evaluate(() => { deeproot.guide.read = () => "";
+          deeproot.wanted = ["coal_ore", "iron_ore", "heartroot", "gall"]; });
         await page.waitForTimeout(1500); told.push(await pointer());
         """
     )
@@ -405,3 +407,88 @@ def test_whoever_has_food_is_told_to_eat(play):
 def test_before_dusk_the_shelter_comes_first(play):
     told, _ = play("told.push(await goal());", steps=310)
     assert "Night falls in 50 steps. By then, dig yourself in with X, three blocks deep." in told[0]
+
+
+def test_at_night_nobody_is_sent_up_for_food(play):
+    """The hints sent whoever was hungry up to the husks, and then down again, until dawn."""
+
+    told, _ = play(
+        """
+        await page.click("#help >> text=Start"); await page.waitForFunction(() => deeproot.inHole);
+        await page.waitForTimeout(1000); told.push(await goal());
+        """,
+        before=hungry_in_a_hole_at_night,
+    )
+    assert "Climb out" not in told[0] and "bush" not in told[0]
+
+
+def hungry_in_a_hole_at_night(session):
+    keeper = session.game.players[0]
+    for _ in range(3):
+        depth = keeper.y
+        while keeper.y == depth:
+            session.step("mine", {"at": [keeper.x, keeper.y - 1, keeper.z]})
+    session.game.step_count = 400
+    keeper.food = 5
+    session.step("wait", {})
+
+
+@pytest.mark.parametrize(
+    ("bag", "said"),
+    [
+        ({"wood_pick": 1, "stone_pick": 1, "plank": 9}, "Stone: 0 of 13"),
+        ({"stone_pick": 1, "stone_sword": 1, "plank": 9, "furnace": 1}, "Take the workbench with you"),
+        (
+            {"stone_pick": 1, "stone_sword": 1, "plank": 9, "furnace": 1, "workbench": 1, "berry": 6},
+            "find coal",
+        ),
+        ({"heartseed": 1, "stone": 9}, "Plant the heartseed at the sapling: P."),
+    ],
+)
+def test_what_the_keeper_carries_decides_what_comes_next(play, bag, said):
+    def carries(session):
+        cut_a_log(session)
+        keeper = session.game.players[0]
+        keeper.inventory = {"plank": 6}
+        session.step("craft", {"item": "workbench"})
+        if "workbench" not in bag:
+            session.step("place", {"block": "workbench", "at": [keeper.x, keeper.y, keeper.z + 1]})
+        session.game._latch("stone_tools")
+        keeper.inventory = dict(bag)
+        session.step("wait", {})
+
+    told, _ = play(
+        """
+        await page.click("#help >> text=Start"); await page.waitForTimeout(800);
+        told.push(await goal(), await page.isVisible("#tools >> text=Plant"));
+        """,
+        before=carries,
+    )
+    assert said.lower() in told[0].lower()
+    assert told[1] == ("heartseed" in bag), "a phone has no key for it"
+
+
+def test_whoever_is_close_enough_to_strike_comes_first(play):
+    def beside(session):
+        keeper = session.game.players[0]
+        session.game._add("husk", keeper.x + 1, keeper.y, keeper.z)
+        session.step("wait", {})
+
+    told, _ = play(
+        'await page.click("#help >> text=Start"); await page.waitForTimeout(800); told.push(await goal());',
+        before=beside,
+    )
+    assert "A husk is upon you. Strike it with F until it falls." in told[0]
+
+
+def test_the_hints_alone_lead_past_the_first_tools(play):
+    """The measure itself, for a few hundred steps. `obey.py` plays whole games."""
+    if not shutil.which("node"):
+        pytest.skip("no node here")
+    try:
+        game = obey.play(1, 200)
+    except RuntimeError as error:
+        if "playwright" in str(error).lower():
+            pytest.skip("no Playwright or no browser here")
+        raise
+    assert [m["name"] for m in game["told"]] == ["wood", "workbench", "stone_tools"]
