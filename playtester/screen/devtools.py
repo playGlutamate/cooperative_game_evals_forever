@@ -4,6 +4,7 @@ only."""
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import queue
@@ -174,6 +175,9 @@ class _WebSocket:
                     return b"".join(parts).decode()
 
     def close(self) -> None:
+        # The thread that listens may still wait in `_file`, and closing that would wait for it in turn.
+        with contextlib.suppress(OSError):
+            self._socket.shutdown(socket.SHUT_RDWR)
         self._file.close()
         self._socket.close()
 
