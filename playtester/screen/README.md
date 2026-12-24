@@ -39,6 +39,7 @@ A model needs seconds for each move. So time in the game passes only during an a
 half a second is half a second in the game, however fast or slow your machine is.
 
 - **A web page** has its clock held: `requestAnimationFrame`, timers, `Date`, `performance.now()`, CSS animations and sound all wait.
+  Each second of the game gets 60 pictures, or down to 20 on a slow machine. The length of the second stays the same.
 - **A program** is stopped between two actions, and a small library takes the pauses out of its clock, so it never notices them. If
   your machine draws under 30 pictures a second, the clock is also slowed down, so that the game still plays as it should.
 - After an action, a game that was at rest goes on until the picture is still, for at most one second. A game that never rests gets
