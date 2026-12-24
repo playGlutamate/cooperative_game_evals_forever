@@ -1,7 +1,8 @@
 # Playtest a Unity game
 
 An agent plays your game like a new player: it sees the screen, and has a keyboard, a mouse and a gamepad. Your game stands still
-while it thinks. For Unity 2021.3 to Unity 6, with the older Input Manager, the newer Input System, or both.
+while it thinks. For Unity 2021.3 to Unity 6, with the older Input Manager, the newer Input System (1.3 or later),
+or both.
 
 > **Not yet tried in Unity itself.** Unity needs a licence, so it does not run where this was written. [What was tried and what was
 > not](#what-was-tried) is below, with a checklist of ten minutes. If you have Unity, you may be the first.
@@ -143,7 +144,7 @@ In a container (`playtester run --container`) or on a server you need a Linux bu
 | | |
 |---|---|
 | Tried on Linux | The part without Unity: the protocol, actions, controls, pictures, time. The same code runs in the [MonoGame adapter](https://github.com/playglutamate/cooperative_game_evals_forever/blob/main/playtester/adapters/monogame/README.md), in real games |
-| Tried in a stand-in for Unity that we wrote | That the package compiles as C# 9 with the references of its assembly definitions, in five kinds of project, and that a playtest runs from start to end: both inputs, uGUI, scenes, errors, the example. It shows mistakes in our code. It cannot show where we are wrong about Unity |
+| Tried in a stand-in for Unity that we wrote | That the package compiles as C# 9 with the references of its assembly definitions, in five kinds of project, and that a playtest runs from start to end: both inputs, uGUI, scenes, errors, the example, and two players at once or in turns. It shows mistakes in our code. It cannot show where we are wrong about Unity |
 | Confirmed by a web search of Unity's documentation, not by opening it | `Time.captureDeltaTime` and what it leaves alone, coroutines in batch mode, `AlwaysLinkAssembly`, `BackgroundBehavior.IgnoreFocus`, `KeyboardState`, `inputOverride`, git addresses with `?path=`. The other members that we use are from memory |
 | **Not tried** | Unity itself, every version. The build from the command line, IL2CPP, the menu in the editor, the sample's scene, installing from a git address, macOS, Windows |
 
@@ -163,6 +164,23 @@ About ten minutes, in a copy of a project. Tell us which line failed, with the C
 8. `playtester run --agent random --max-actions 20`. The pictures in the report are the right way up, and not black.
 9. If you ship with IL2CPP: set it in Player Settings, and repeat 7.
 10. Import the sample Fireflies, open its scene, and press Play.
+
+### Where to look first, if it does not compile
+
+These members we could not compare with Unity's documentation. If one of them is wrong, the Console names the file:
+
+| File in `Runtime/` or `Editor/` | What we are not sure of |
+|---|---|
+| `Input/Input.cs` | Each member of `UnityEngine.Input` that is passed on, most of all `gyro`, `compass`, `location`, `imeCompositionMode` |
+| `InputSystem/InputSystemDevices.cs` | `MouseState.WithButton`, `GamepadState.WithButton`, `QueueStateEvent`, `QueueTextEvent`, and the names and order in `Key` and `GamepadButton` |
+| `UI/ScreenReader.cs` | `ProcessEvent` and `ForceLabelUpdate` of `TMP_InputField`; `Resources.FindObjectsOfTypeAll` for texts in a scene |
+| `Runner.cs` | `ReadPixels` with `GetRawTextureData` (is the picture the right way up?), `logMessageReceivedThreaded`, `developerConsoleVisible` |
+| `MouseMessages.cs` | `Physics.Raycast` and `Physics2D.GetRayIntersection` with these arguments, `Camera.eventMask` |
+| `PlaytestBuild.cs` | `IsBuildTargetSupported`, `BuildPlayerOptions`, `BuildReport.summary` |
+| the `.asmdef` files | That Unity ignores the reference to `Unity.TextMeshPro` in a project without it |
+
+What compiles and can still be wrong: whether `Input` without a namespace wins over `UnityEngine.Input` in all your scripts, whether the
+editor's pause holds the game between two actions, and the hand-written scene of the sample.
 
 ## For a coding agent that sets this up
 

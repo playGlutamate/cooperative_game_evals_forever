@@ -335,6 +335,7 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
 def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStarted:
     code = box.exit_code
     log = box.log()
+    screen = settings.game.how == "screen"
     if listener.turned_away:
         return GameNotStarted(
             f"The game connected, but {listener.turned_away[-1]}.",
@@ -345,7 +346,8 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     if code is not None:
         return GameNotStarted(
             f"The game ended with exit code {code} before it connected.",
-            "Its last lines say why. If it ran well, the adapter is not switched on: see its README.md.",
+            "Its last lines say why."
+            + ("" if screen else " If it ran well, the adapter is not switched on: see its README.md."),
             log=log,
             exit_code=code,
         )

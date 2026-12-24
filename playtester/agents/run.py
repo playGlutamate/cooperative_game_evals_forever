@@ -453,19 +453,27 @@ Watch = Callable[[Sequence[Game]], None]
 def open_with(source: Any, watch: Watch = lambda games: None) -> Callable[[], Game]:
     """Opens the game for one player. `watch` is told of every game that was opened."""
     from playtester.games import open_game
+    from playtester.settings import Settings
 
-    def start() -> Game:
-        game = open_game(source)
-        watch([game])
-        names = game.info.players
+    def check(name: str, names: Sequence[str]) -> None:
         if len(names) > 1:
-            game.close()
             raise UsageError(
-                f"{game.info.name} is a game for {len(names)} players ({', '.join(names)}), "
+                f"{name or 'this'} is a game for {len(names)} players ({', '.join(names)}), "
                 "so nobody can play it alone",
                 "choose the mode co-op, or multi if they play against each other: --mode co-op, or in Python "
                 'mode="co-op"',
             )
+
+    def start() -> Game:
+        if isinstance(source, Settings) and source.game.server:
+            check(source.game.name, source.game.players or ("player 1", "player 2"))
+        game = open_game(source)
+        watch([game])
+        try:
+            check(game.info.name, game.info.players)
+        except BaseException:
+            game.close()
+            raise
         return game
 
     return start

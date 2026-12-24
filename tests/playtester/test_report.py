@@ -156,6 +156,18 @@ def test_errors_of_the_engine_are_counted_once_each(tmp_path: Path) -> None:
     assert report.findings[0]["times"] == 2 and "1 error" in report.headline
 
 
+def test_an_error_in_python_is_named_by_its_last_line(tmp_path: Path) -> None:
+    class Leaky(Lantern):
+        def act(self, name: str, arguments: dict) -> None:
+            raise KeyError("plank 3 is not there")
+
+    report = play(
+        Plan("random", max_actions=2, seed=1, root=tmp_path), lambda: open_game(Leaky), say=lambda _: None
+    )
+    assert len(report.errors) == 1
+    assert re.fullmatch(r"KeyError: 'plank 3 is not there' \(test_report\.py, line \d+\)", report.errors[0])
+
+
 def test_a_claimed_win_is_not_a_win(tmp_path: Path) -> None:
     tape = Tape(tmp_path)
     tape.player("1-a")
