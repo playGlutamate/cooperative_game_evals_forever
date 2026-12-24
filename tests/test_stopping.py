@@ -43,6 +43,27 @@ def test_an_interrupt_ends_what_goes_on_and_what_waits(monkeypatch, capsys, para
     assert not runner._going
 
 
+def test_an_interrupt_while_a_result_is_read_ends_the_others_too(monkeypatch):
+    monkeypatch.setattr(runner, "end_gradings", lambda: None)
+    both, closed = threading.Barrier(2), []
+
+    async def attempt(name):
+        if name == "slow":
+            both.wait(10)
+            try:
+                await asyncio.sleep(60)
+            finally:
+                closed.append(name)
+        else:
+            await asyncio.to_thread(both.wait, 10)
+
+    clock = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        for _ in cli._each(lambda name: runner._to_the_end(attempt(name)), ["quick", "slow"], 2):
+            raise KeyboardInterrupt
+    assert time.monotonic() - clock < 10 and closed == ["slow"]
+
+
 def test_results_come_as_they_are_ready_and_a_failure_is_raised():
     assert sorted(cli._each(lambda n: n * 2, [1, 2, 3], 2)) == [2, 4, 6]
     with pytest.raises(ZeroDivisionError):
