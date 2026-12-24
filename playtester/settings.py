@@ -41,6 +41,8 @@ class GameSettings:
     python: str = ""
     """An object in Python, as "module:name"."""
     way: Way | None = None
+    by_hand: bool = False
+    """A person starts the game, in an editor for example. Then nothing else has to be said."""
     folder: str = "."
     """Where `command` runs."""
     env: Mapping[str, str] = field(default_factory=dict)
@@ -268,7 +270,7 @@ class _Reader:
     def check_game(self, settings: Settings) -> None:
         game = settings.game
         ways = [name for name in ("command", "url", "python") if getattr(game, name)]
-        if not ways and not game.engine:
+        if not ways and not game.engine and not game.by_hand:
             raise self.error(
                 None,
                 "game",
