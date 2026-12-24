@@ -3,8 +3,9 @@
 **Schedule AI agents to playtest your game: alone, against each other, or together. They tell you what was fun and what was
 confusing, and how much, from 0 to 1, all the way through.**
 
-For three.js and any other web page, MonoGame, Godot, Unity, Unreal and any Python code. You stay in your game's own repository. The agent plays
-like a new player: it sees the screen, presses keys, and your game waits while it thinks.
+For three.js and any other web page, MonoGame, Godot and any Python code. Adapters for Unity, Unreal and Roblox are written, but nobody has
+tried them in those editors yet. You stay in your game's own repository. The agent plays like a new player: it sees the screen, presses
+keys, and your game waits while it thinks.
 
 ```python
 from playtester import Playtest, schedule
@@ -87,6 +88,7 @@ two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "
 | **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | Not tried yet |
 | **[Unity](adapters/unity/README.md)** | `init` copies a package. **Not yet tried in Unity itself** | The same |
 | **[Unreal](adapters/unreal/README.md)** | `init` copies a plugin. **Not yet tried in Unreal itself** | Not tried yet |
+| **[Roblox](adapters/roblox/README.md)** | By text only, and you press Play in Studio. **Not yet tried in Studio** | The same |
 | **Any other Linux program** | Nothing: `playtester init --screen ./build/MyGame` | Not tried yet |
 
 In every engine, a few lines that name your game's own actions make better reports. The page of each engine shows how. An engine that is
