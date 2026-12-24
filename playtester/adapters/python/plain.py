@@ -28,6 +28,7 @@ import io
 import json
 import linecache
 import random
+import re
 import sys
 import types
 import typing
@@ -371,7 +372,7 @@ class PlainGame:
         if trace is None or not isinstance(error, ValueError):
             return False
         line = linecache.getline(trace.tb_frame.f_code.co_filename, trace.tb_lineno)
-        return line.strip().startswith("raise ")
+        return re.search(r"\braise\b", line) is not None
 
     def _turn(self) -> list[str] | None:
         turn = self._read(TURNS)

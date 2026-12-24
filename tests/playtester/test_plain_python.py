@@ -258,6 +258,8 @@ class Seats:
         self.stones, self.turn = 3, 0
 
     def take(self, player: int, stones: int = 1) -> None:
+        if stones > 2:
+            raise ValueError("Two at most.")
         self.stones -= stones
         self.turn = 1 - player
 
@@ -275,4 +277,5 @@ def test_players_with_numbers_and_a_class_that_does_not_name_them() -> None:
 
     with playtester.open_game(Named) as game:
         assert game.info.players == ("0", "1") and game.reset().turn == ("0",)
+        assert game.act("take", {"stones": 3}, player="0").error == "Two at most."
         assert game.act("take", {"stones": 2}, player="0").turn == ("1",)

@@ -117,3 +117,14 @@ def test_the_checks_have_what_doctor_needs() -> None:
     for check in plugins.load_all(checks.__name__):
         assert check.TITLE and callable(check.needs)
     assert engines.engines()
+
+
+def test_a_game_for_several_players(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = "class Duel:\n    players, turn = (1, 2), 2\n    def hit(self, player): self.turn = 1\n"
+    (tmp_path / "duel_for_doctor.py").write_text(code + "    def __str__(self): return str(self.turn)\n")
+    (tmp_path / "playtester.toml").write_text('[game]\npython = "duel_for_doctor:Duel"\n')
+    monkeypatch.chdir(tmp_path)
+    assert cli.run(["doctor"]) == 0
+    assert "answers to `hit`" in capsys.readouterr().out
