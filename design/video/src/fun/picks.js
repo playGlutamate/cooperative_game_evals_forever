@@ -20,8 +20,7 @@ export const STORY = {
     run: "opus_1", index: 0, title: "Paint blight as sick soil, not as grey cobblestone", files: ["web/src/art.js"], shot: "improve",
   },
   landed: {
-    placeholder: true, // Until the pull request is merged.
-    file: "web/src/art.js", number: 157, title: "Deeproot: sick soil no longer looks like stone",
+    file: "web/src/art.js", number: 157, title: "Deeproot: paint blight as sick soil, not as grey cobblestone",
     lines: [
       ["-", "blight: (x, y) => { const c = cobbles(x, y, …"],
       ["+", "// Sick soil: plum-brown, with thin veins of rot. It must not look like stone."],
