@@ -36,4 +36,6 @@ No password or token is copied anywhere.
 3. Run the same workflow again with `pypi`. It builds the package, installs it in clean environments with pip, uv and uvx, runs
    its tests, and then waits for you.
 4. Press **Review deployments > Approve and deploy**. A minute later `uvx playtester --version` works for everybody.
-5. If you like, make a GitHub release with the tag `playtester-v0.1.0`.
+5. The first time only: until now every page installs from this repository's address, because the name on PyPI was not ours. Set
+   `ADDRESS = ""` in `playtester/install.py`. Then `uv run pytest tests/playtester/test_texts.py` names each text to change.
+6. If you like, make a GitHub release with the tag `playtester-v0.1.0`.

@@ -3,7 +3,7 @@
 You write no adapter. In your game's folder:
 
 ```bash
-uv add --dev playtester    # or: pip install playtester
+uv add --dev "playtester @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 uv run playtester init
 uv run playtester doctor
 ```

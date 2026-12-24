@@ -1,4 +1,4 @@
-# The package that people install: `pip install playtester`. The pyproject.toml one folder up is for this
+# The package that people install. playtester/install.py says from where. The pyproject.toml one folder up is for this
 # repository's own tools and is never published. tests/playtester/test_package.py checks what the wheel holds.
 [build-system]
 requires = ["hatchling>=1.26"]
