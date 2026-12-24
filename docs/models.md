@@ -85,6 +85,9 @@ writes. Only `basic_play_test` has been run by models so far. That the others su
 `uv run python -m core.cli list ladder` shows seven tasks about writing a bot, each a step up from the one before. When a model
 passes one, try the next. When it gets nowhere, go one down. An attempt never takes longer or more turns than its limits.
 
+With `--open` it is a page: what each step asks, your own attempts from `runs/` with a link to watch them, and which step to try
+next. Like `gallery`, it keeps running until you press Ctrl+C. `--html ladder.local.html` writes the same as one file instead.
+
 | Step | Task | Limits | To read first | What is new |
 |---|---|---|---|---|
 | 1 | `safe_till_dawn` | 15 min, 40 turns | 4,800 characters | One mistake, and a story that shows it |

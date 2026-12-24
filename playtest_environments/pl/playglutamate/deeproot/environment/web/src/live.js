@@ -6,22 +6,25 @@ const PACE_LIVE = 0.15; // seconds that one step takes to show
 const EYES = 1; // the game measures reach from this height above the feet
 const HINTS = {
   wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft a workbench.",
-  stone_tools: "Put the workbench down. Craft a wooden pick, mine stone, then craft a stone pick.",
-  first_night: "Live to see the dawn. Light keeps husks away, and so do walls.",
   iron: "Craft a furnace. Iron lies deep, and so does the coal that smelts it.", armour: "Craft an iron helm, plate and boots.",
   rootworld: "With an iron pick, dig through the dark rock at the bottom.", boss_down: "Cut the four glowing galls, then fight what wakes. Only an iron sword hurts it.",
   bloom: "Bring the heartseed back up to the sapling and plant it.",
 };
+const FINGERS = matchMedia("(pointer: coarse)").matches;
+const DUSK = 360, DAWN = 760, DAY = 800; // steps from the start of a day; the game begins with one
+const PUT_DOWN = ["workbench", "furnace", "torch"]; // made to be put down, so the next thing placed is that
+const DEAR = [...PUT_DOWN, "log", "pale_log", "plank"];
+const PRESS = 130; // milliseconds after which a press is no longer the start of looking around
 // The help says what the device at hand can do: a phone has no keys and no right button.
 const TOUCH = [
-  ["Walk", "The arrows. Ahead is where you look"], ["Look", "Drag the picture, or pinch it"], ["Mine", "Press a block and hold"], ["Place", "Tap a block in the bag, then tap where it goes"],
-  ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat", "The buttons below"],
+  ["Walk", "The arrows. Ahead is where you look"], ["Look", "Drag the picture, or pinch it"], ["Mine", "Press a block and hold. Dig goes down, Up lifts you by a block"], ["Place", "Tap a block in the bag, then tap where it goes"],
+  ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat, wait", "The buttons below"],
 ];
 const SLOW = { rate: 10, window: 3000, looks: 5 }; // pictures a second, milliseconds for one look, and how many looks
 const HELP = [
   ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
   ["Place", "Right-click, or R ahead, B under your feet"], ["Choose a block", "1 to 9, or click it in the bag"], ["Attack", "F, or click a creature"],
-  ["Craft", "C"], ["Eat", "E"], ["Plant the heartseed", "P"], ["Wait a step", "T"], ["Cut the island open", "V"],
+  ["Craft", "C"], ["Eat", "E"], ["Plant the heartseed", "P"], ["Wait", "T, or the button Wait"], ["Cut the island open", "V"],
 ];
 
 // Turns seconds into frames as they arrive.
@@ -98,7 +101,7 @@ class Live extends Player {
     this.goal = make("p", { id: "goal" }); this.say = make("p", { id: "say", role: "status" });
     this.craft = make("section", { id: "craft", hidden: true });
     const card = (id, title, rows) => make("div", { id }, make("h2", { textContent: title }), make("dl", {}, ...rows.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])));
-    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("keys", "Time stands still until you act", matchMedia("(pointer: coarse)").matches ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
+    this.help = make("section", { id: "help", hidden: Boolean(this.bot) }, card("keys", "Time stands still until you act", FINGERS ? TOUCH : HELP), card("duties", "You and the bot", DUTIES),
       make("div", { className: "actions" }, this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner))));
     this.pairing.id = "pairing";
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
@@ -110,14 +113,15 @@ class Live extends Player {
       tools.append(this.playButton, button("1×", (b) => { this.botSpeed = { 1: 2, 2: 5, 5: 1 }[this.botSpeed]; b.textContent = `${this.botSpeed}×`; }, "Speed"));
     } else {
       this.placeButton = button("Mine", () => this.#toggle(), "What a tap on a block does"); this.placeButton.className = "touch";
-      tools.append(button("Craft", () => { this.craft.hidden = !this.craft.hidden; }), button("Attack", () => { this.once = ["attack"]; }), button("Eat", () => { this.once = ["eat"]; }), this.placeButton);
+      tools.append(button("Craft", () => this.#recipes()), button("Attack", () => { this.once = ["attack"]; }), button("Eat", () => { this.once = ["eat"]; }), this.placeButton, this.waitButton = button("Wait", () => this.#letPass(!this.passing), "Let time pass until something happens")); this.waitButton.className = "wait";
       const pad = make("div", { id: "pad" });
-      for (const [label, key, name] of [["▲", "w", "Ahead"], ["◀", "a", "Left"], ["▼", "s", "Back"], ["▶", "d", "Right"]]) {
+      for (const [label, key, name] of [["▲", "w", "Ahead"], ["◀", "a", "Left"], ["▼", "s", "Back"], ["▶", "d", "Right"], ["Dig", "x", "Dig down"]]) {
         const b = make("button", { type: "button", textContent: label, className: key }); b.setAttribute("aria-label", name);
         b.addEventListener("pointerdown", (e) => { e.preventDefault(); this.keys.add(key); this.tapped.add(key); });
         for (const kind of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(kind, () => this.keys.delete(key));
         pad.append(b);
       }
+      const up = make("button", { type: "button", textContent: "Up", className: "b" }); up.setAttribute("aria-label", "Put a block under your feet"); up.addEventListener("click", () => this.#lift()); pad.append(up);
       document.body.append(pad);
     }
     tools.append(button("Cut open", () => this.#cut(), "Open the island in front of the keeper"), button("Film", () => this.#openFilm(), "Watch this run so far as a film"),
@@ -141,6 +145,7 @@ class Live extends Player {
   }
 
   #toggle(on = !this.placing) { this.placing = on; if (this.placeButton) this.placeButton.textContent = on ? "Place" : "Mine"; }
+  #recipes() { this.craft.hidden = !this.craft.hidden; this.help.hidden ||= !this.craft.hidden; }
   #cut() { this.cutOpen = this.cutOpen === null ? true : null; }
 
   // Everything the player does comes through here, one action at a time.
@@ -152,16 +157,17 @@ class Live extends Player {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
       const key = chart[e.key] ?? e.key.toLowerCase();
       if (this.bot) { if (key === "v") this.#cut(); return; }
-      const here = this.film.frames.at(-1).player.pos.map(Math.floor);
       if (this.film.partner) {
         const word = Object.keys(ORDERS).find((w) => ORDERS[w][1] === key);
         if (word && !e.repeat) { this.company.tell(word); return; }
         if (key === "g") { this.keys.add(key); if (!e.repeat) this.tapped.add(key); this.help.hidden = true; return; }
       }
-      const single = { f: ["attack"], e: ["eat"], p: ["plant"], t: ["wait"], r: ["place", { block: this.choice }], b: ["place", { block: this.choice, at: here }] };
+      const single = { f: ["attack"], e: ["eat"], p: ["plant"], t: ["wait"], r: ["place", { block: this.#block() }] };
       if ("wasd ".includes(key) || key === "x") { this.keys.add(key); if (!e.repeat) this.tapped.add(key); this.help.hidden = true; e.preventDefault(); }
+      else if (key === "b") { if (!e.repeat) this.#lift(); }
+      else if (key === "r" && !this.#block()) { if (!e.repeat) this.#tell("No blocks to place"); }
       else if (single[key]) { if (!e.repeat || key === "f" || key === "t") this.once = single[key]; e.preventDefault(); }
-      else if (key === "c") this.craft.hidden = !this.craft.hidden;
+      else if (key === "c") this.#recipes();
       else if (key === "v") this.#cut();
       else if (key === "h" || key === "escape") { this.help.hidden = key === "escape" || !this.help.hidden; if (key === "escape") this.craft.hidden = true; }
       else if (/^[1-9]$/.test(key)) this.#choose(this.#blocksInBag()[key - 1]);
@@ -177,15 +183,15 @@ class Live extends Player {
       const hit = this.#pick(e);
       if (hit?.mob) this.once = ["attack", { id: hit.mob }];
       else if (this.placing && hit && e.pointerType !== "mouse") this.tap = hit;
-      else if (hit?.near) this.hold = hit.cell;
-      else if (hit) this.#tell("Too far away");
+      // Looking around begins like a press, and must neither strike nor scold.
+      else if (hit) { this.pressed = hit; this.pressing = setTimeout(() => { if (this.pressed?.near) { this.hold = this.pressed.cell; this.pressed = null; } }, PRESS); }
     });
     view.addEventListener("pointermove", (e) => {
       const before = fingers.get(e.pointerId);
       if (!before) { this.hover = this.bot ? null : this.#pick(e); return; }
       const dx = e.clientX - before[0], dy = e.clientY - before[1];
       if (!moved && Math.hypot(dx, dy) < 7) return;
-      moved = true; this.hold = this.tap = null;
+      moved = true; this.hold = this.tap = this.pressed = null; clearTimeout(this.pressing);
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingers.size > 1) {
         const [a, b] = [...fingers.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -195,7 +201,11 @@ class Live extends Player {
       this.manual.turn -= dx * 0.006; this.manual.tilt = clamp(this.manual.tilt + dy * 0.005, -0.5, 1.45);
     });
     for (const kind of ["pointerup", "pointercancel"]) view.addEventListener(kind, (e) => {
-      fingers.delete(e.pointerId); pinch = 0; this.hold = null;
+      fingers.delete(e.pointerId); pinch = 0; clearTimeout(this.pressing);
+      // A short press is one blow.
+      if (this.pressed && !this.pressed.near) this.#tell("Too far away. Walk closer");
+      else if (this.pressed && kind === "pointerup") this.once = ["mine", { at: this.pressed.cell }];
+      this.hold = this.pressed = null;
       if (this.tap && kind === "pointerup") this.#place(this.tap);
       this.tap = null;
     });
@@ -203,12 +213,18 @@ class Live extends Player {
   }
 
   #blocksInBag() { return Object.keys(this.film.inventories.at(-1)).filter((name) => this.rules.placeable.includes(name)); }
+  // What goes down next: the chosen block while there is one, or else earth and stone before what is needed for crafting.
+  #block() { const have = this.#blocksInBag(); return have.includes(this.choice) ? this.choice : have.find((name) => !DEAR.includes(name)) ?? have[0]; }
+  // A block under your own feet lifts you by one.
+  #lift() { const block = this.#block(); if (block) this.once = ["place", { block, at: this.film.frames.at(-1).player.pos.map(Math.floor) }]; else this.#tell("No blocks to place"); }
+  // Time passes until something happens or you do something.
+  #letPass(on) { if (this.film.partner) { this.company.passing(on); return; } this.passing = on; this.waitButton?.setAttribute("aria-pressed", String(on)); this.help.hidden ||= on; }
   #choose(name) { if (name && this.rules.placeable.includes(name)) { this.choice = name; this.#toggle(true); this.#tell(`Placing ${name.replaceAll("_", " ")}`); } }
   #place(hit) {
     if (this.bot || !hit?.free) return;
-    const have = this.#blocksInBag();
-    if (!have.length) { this.#tell("No blocks to place"); return; }
-    this.once = ["place", { block: have.includes(this.choice) ? this.choice : have[0], at: hit.free }];
+    const block = this.#block();
+    if (!block) { this.#tell("No blocks to place"); return; }
+    this.once = ["place", { block, at: hit.free }];
   }
 
   // What the mouse is on: a creature, or a block and the free cell in front of it.
@@ -235,16 +251,16 @@ class Live extends Player {
 
   // The next action, from what is pressed right now.
   #wish() {
-    if (this.once) { const action = this.once; this.once = null; if (!action[1]?.say) this.company?.passing(false); return action; }
+    if (this.once) { const action = this.once; this.once = null; if (!action[1]?.say) this.#letPass(false); return action; }
     if (this.hold) {
-      this.company?.passing(false);
+      this.#letPass(false);
       if (this.world.shape[this.world.get(...this.hold)] !== "none") return ["mine", { at: this.hold }];
       this.hold = null;
     }
     // However short a press was, it counts for one step.
     const keys = new Set([...this.keys, ...this.tapped]), here = this.film.frames.at(-1).player.pos.map(Math.floor);
     this.tapped.clear();
-    if (this.passing && keys.size) this.company.passing(false);
+    if (this.passing && keys.size) this.#letPass(false);
     if (keys.has("g") && this.film.partner) return this.company.grip();
     if (keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
     if (keys.has(" ")) return ["mine", {}];
@@ -270,6 +286,7 @@ class Live extends Player {
         if (this.film.partner) this.company.hear(frame, this.film.frames.at(-1).player);
         this.film.push(frame, mining); this.timeline.add(this.second);
         if (!done) this.pause = 0.25;
+        this.#after(frame);
       }
       this.news = news; this.#showNews();
     } catch (error) {
@@ -277,6 +294,15 @@ class Live extends Player {
       this.pause = 1;
     }
     this.busy = false;
+  }
+
+  // What a step changes for the next one.
+  #after({ player, events = [], set = [] }) {
+    const before = this.film.frames.at(-2)?.player, made = events.find((e) => e.kind === "craft" && !e.player && PUT_DOWN.includes(e.item));
+    if (this.hold && set.some(([x, y, z]) => String([x, y, z]) === String(this.hold))) this.hold = null; // it broke
+    if (made) this.#choose(made.item);
+    else if (PUT_DOWN.includes(this.choice) && !this.#blocksInBag().includes(this.choice)) { this.choice = null; this.#toggle(false); }
+    if (this.passing && !this.film.partner && (player.health < before?.health || events.some((e) => ["milestone", "dusk", "dawn", "death"].includes(e.kind)))) this.#letPass(false);
   }
 
   // With the bot or without it, as before if nothing else is said.
@@ -313,13 +339,31 @@ class Live extends Player {
   // What to do for the first workbench, in the numbers of the server.
   #hint(next) {
     const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0];
+    if (next === "stone_tools") return this.#stoneHint(recipe);
+    if (next === "first_night") return this.#nightHint();
     if (next !== "workbench" || have >= needed) return (this.film.partner && TOGETHER[next]) || HINTS[next];
     return recipe(name).ready ? `Craft planks: ${have} of ${needed}.` : `Cut one more log: ${have} of ${needed} planks.`;
   }
 
+  // One thing at a time on the way to the stone pick.
+  #stoneHint(recipe) {
+    const bag = this.film.inventories.at(-1), { near } = recipe("wood_pick"), { plank = 0, stone = 0 } = bag, wood = (n, what) => (bag.log ? `Craft planks. ${what} takes ${n}.` : `Cut another log: ${what.toLowerCase()} takes ${n} planks, and you have ${plank}.`);
+    if (!near && bag.workbench) return `Put the workbench down: ${FINGERS ? "tap" : "right-click"} the ground beside you.`;
+    if (!bag.wood_pick) return plank < 4 ? wood(4, "A wood pick") : near ? "Craft a wood pick." : "Go back to the workbench and craft a wood pick.";
+    if (stone < 4) return `Now stone: ${stone} of 4. It lies under the soil. Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
+    if (plank < 2) return wood(2, "A stone pick");
+    return near ? "Craft a stone pick." : `Go back to the workbench and craft a stone pick. ${FINGERS ? "Up" : "B"} puts a block under your feet, and lifts you out of a hole.`;
+  }
+
+  // Husks reach nobody who stands three blocks down, even without a lid: 37 of 40 worlds, against 3 of 20 in the open.
+  #nightHint() {
+    const now = this.film.frames.at(-1).step % DAY, dark = now >= DUSK && now < DAWN, dig = `dig yourself in with ${FINGERS ? "Dig" : "X"}, three blocks deep`;
+    return dark ? `It is night. Husks hunt you in the open: ${dig}, and wait. Dawn comes in ${DAWN - now} steps.` : `Live to see the dawn. Night falls in ${(DUSK - now + DAY) % DAY} steps. By then, ${dig}. Husks cannot reach you there.`;
+  }
+
   #showNews() {
     const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
-    if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1));
+    if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1).replace(/ of tier ([123])/, (_, tier) => ` of ${["wood", "stone", "iron"][tier - 1]}${tier < 3 ? " or better" : ""}`));
     this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
     this.company?.news(this.news);
     if (status !== "playing" && this.end.hidden) {
@@ -327,7 +371,7 @@ class Live extends Player {
       const death = this.film.events.findLast((e) => e.kind === "death"), by = death?.name;
       const [title, meaning] = this.film.partner ? this.company.ending(status, death) : [status === "won" ? "The tree blooms" : "The keeper falls", ""];
       this.end.children[0].textContent = title;
-      this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.`;
+      this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.${by === "husk" ? " Husks hunt at night, and cannot reach you three blocks down." : ""}`;
       this.ends = setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
     }
     if (this.bot) return;
@@ -360,7 +404,7 @@ class Live extends Player {
     if (++this.looks < 2 || rate >= SLOW.rate) return;
     if (!this.help.hidden) { this.looks--; return; }
     this.looks = SLOW.looks;
-    const { make } = this, close = make("button", { type: "button", textContent: "Close" }), note = make("p", { id: "slow", role: "status" }, matchMedia("(pointer: coarse)").matches ? "This device draws the world slowly. Closing other tabs and apps may help. "
+    const { make } = this, close = make("button", { type: "button", textContent: "Close" }), note = make("p", { id: "slow", role: "status" }, FINGERS ? "This device draws the world slowly. Closing other tabs and apps may help. "
       : "This browser draws the world slowly, perhaps without the graphics card. A smaller window helps. So does turning on hardware acceleration in the browser's settings. ", close);
     close.addEventListener("click", () => note.remove());
     document.body.append(note);
