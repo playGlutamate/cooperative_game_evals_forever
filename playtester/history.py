@@ -42,6 +42,8 @@ class Kept:
     game: str
     mode: str
     agents: tuple[str, ...]
+    answered_by: tuple[str, ...] = ()
+    """The models that really played, as their server names them. Empty if it did not say."""
     seed: int | None
     commit: str
     """Of the game. It ends in `+` if there were changes that nobody had committed."""
@@ -109,6 +111,7 @@ def _kept(data: Mapping[str, Any], about: Mapping[str, Any], root: Path) -> Kept
         game=data["game"]["name"],
         mode=data["mode"],
         agents=tuple(about["agents"]),
+        answered_by=tuple(dict.fromkeys(m for p in data["players"] for m in p.get("answered_by", ()))),
         seed=data["seed"],
         commit=about["commit"],
         version=about["version"],
@@ -196,7 +199,12 @@ def read(history: Path, name: str) -> list[Kept]:
             raise PlaytesterError(
                 f"{path} cannot be read: {error!r}.", "Restore it, or delete it."
             ) from error
-        one = dataclasses.replace(one, agents=tuple(one.agents), findings=tuple(one.findings))
+        one = dataclasses.replace(
+            one,
+            agents=tuple(one.agents),
+            answered_by=tuple(one.answered_by),
+            findings=tuple(one.findings),
+        )
         if one.name == name:
             found.append(one)
     return sorted(found, key=lambda one: (one.began, one.run))

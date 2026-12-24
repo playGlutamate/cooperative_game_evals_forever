@@ -138,7 +138,14 @@ def _table(head: Sequence[str], rows: Iterable[str]) -> str:
 
 def _measured_by(one: Kept) -> tuple[object, ...]:
     """Numbers of two runs can be compared only if this is the same."""
-    return one.agents, one.judge, tuple(sorted(one.scores))
+    return one.agents, one.answered_by, one.judge, tuple(sorted(one.scores))
+
+
+def _who(one: Kept) -> str:
+    """Who was asked to play, and who answered if that was somebody else."""
+    asked = " + ".join(one.agents)
+    other = [model for model in one.answered_by if not any(agent.endswith(model) for agent in one.agents)]
+    return f"{asked} (answered by {', '.join(other)})" if other else asked
 
 
 def _history(kept: Sequence[Kept]) -> str:
@@ -149,7 +156,7 @@ def _history(kept: Sequence[Kept]) -> str:
         after = kept[number + 1] if number + 1 < len(kept) else one
         result = one.status if one.whole else f"{one.status}, broken off"
         cells = [
-            _when(one.began), escape(result), escape(" + ".join(one.agents)), escape(one.judge or "–"),
+            _when(one.began), escape(result), escape(_who(one)), escape(one.judge or "–"),
             *(_number(one.number(name)) for name in names), "–" if one.cost is None else f"${one.cost:.2f}",
             escape(one.container or "–"), escape(one.commit or "–"),
             escape(", ".join(f"{key} {value}" for key, value in one.labels.items()) or "–"),

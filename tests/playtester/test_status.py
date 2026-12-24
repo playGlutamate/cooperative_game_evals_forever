@@ -79,3 +79,5 @@ def test_a_line_where_the_numbers_cannot_be_compared() -> None:
     same = [_run(1, judge="a", scores={"clarity": 0.5}), _run(2, judge="a", scores={"clarity": 0.7})]
     assert "class=soft" not in _history(same) and 'class="other"' not in _history(same)
     assert _history([*same, _run(3, judge="b", scores={"clarity": 0.2})]).count('class="other"') == 1
+    swapped = _history([same[0], _run(2, judge="a", scores={"clarity": 0.7}, answered_by=("n",))])
+    assert "m (answered by n)" in swapped and swapped.count('class="other"') == 1
