@@ -1,0 +1,266 @@
+"""Many playtests at once: order, isolation, money and plans. No model is asked."""
+
+import json
+import sys
+import threading
+import time
+import types
+from pathlib import Path
+
+import pytest
+
+import playtester
+from playtester import Playtest, Result, cli, schedule
+from playtester.examples.lantern import Lantern
+from playtester.scheduler import ScheduleError, read_plan
+
+GAME = """\
+class Moon:
+    '''A quiet game.'''
+    actions = [{{"name": "wait"}}]
+    turns = 0
+    def reset(self): self.turns = 0
+    def act(self, name, arguments):
+        self.turns += 1
+        {more}
+    def observe(self): return "{word} " + str(self.turns)
+"""
+
+
+def _folder(root: Path, name: str, word: str, more: str = "pass", settings: str = "") -> Path:
+    """All of them call their module the same, as `playtester init` does."""
+    folder = root / name
+    folder.mkdir()
+    (folder / "playtester_game.py").write_text(GAME.format(word=word, more=more))
+    (folder / "playtester.toml").write_text(f'[game]\npython = "playtester_game:Moon"\n{settings}')
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def _texts(result: Result) -> set[str]:
+    lines = [json.loads(line) for line in (result.path / "transcript.jsonl").read_text().splitlines()]
+    return {line["text"].split()[0] for line in lines if line["type"] == "step" and line["text"]}
+
+
+def test_folders_with_the_same_module_name_and_a_class_side_by_side(here: Path) -> None:
+    _folder(here, "one", "Sun")
+    _folder(here, "two", "Rain", settings='[agent]\nmodel = "random"\nmax_actions = 3\n')
+    done: list[Result] = []
+    results = schedule(
+        [
+            Playtest("one", agents="random", max_actions=4),
+            Playtest("two"),
+            Playtest(Lantern, agents=["random"], runs=2, max_actions=5, name="cave"),
+        ],
+        on_done=done.append,
+    )
+    assert [(r.name, r.run, r.error) for r in results] == [
+        ("one", 1, ""), ("two", 1, ""), ("cave", 1, ""), ("cave", 2, ""),
+    ]  # fmt: skip
+    assert _texts(results[0]) == {"Sun"} and _texts(results[1]) == {"Rain"}
+    assert [r.report.actions for r in results] == [4, 3, 5, 5]
+    assert all((r.path / "report.html").exists() and r.ok for r in results)
+    assert len({r.path for r in results}) == 4
+    assert {id(r) for r in done} == {id(r) for r in results}
+    # Random players have no feelings, and none are made up.
+    assert all((r.feelings, r.enjoyment, r.confusion, r.cost) == ([], None, None, 0) for r in results)
+
+
+def test_one_failure_never_stops_the_others(here: Path) -> None:
+    _folder(here, "good", "Sun")
+    _folder(here, "dies", "Rain", more="import os; os._exit(3)")
+    broken = _folder(here, "broken", "Hail")
+    (broken / "playtester_game.py").write_text("class Moon oh no")
+    results = schedule(
+        [Playtest(name, agents="random", max_actions=3) for name in ("nowhere", "broken", "dies", "good")]
+    )
+    nowhere, broken_one, dies, good = results
+    assert nowhere.status == "failed" and "nowhere" in nowhere.error and nowhere.path is None
+    assert "SyntaxError" in broken_one.error
+    assert dies.crashed and not dies.ok and dies.error == ""
+    assert good.ok
+    assert "FAILED" in str(nowhere) and "CRASHED" in str(dies)
+
+
+def test_each_agent_of_a_single_playtest_has_its_own_game(here: Path) -> None:
+    (here / "moves.txt").write_text("listen\n")
+    results = schedule([Playtest(Lantern, agents=["random", "script:moves.txt"], max_actions=2)])
+    assert [r.agents for r in results] == [("random",), ("script:moves.txt",)]
+    assert [r.error for r in results] == ["", ""]
+
+
+def test_an_object_is_played_by_one_at_a_time_and_a_class_by_several(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now, most = 0, 0
+    lock = threading.Lock()
+
+    def play(plan: object, open_game: object, *, say: object) -> types.SimpleNamespace:
+        nonlocal now, most
+        with lock:
+            now += 1
+            most = max(most, now)
+        time.sleep(0.05)
+        with lock:
+            now -= 1
+        return types.SimpleNamespace(data={"cost": 0.0}, crashed=False)
+
+    monkeypatch.setattr("playtester.agents.run.play", play)
+    schedule([Playtest(Lantern(), agents="random", runs=4)], parallel=4)
+    assert most == 1
+    schedule([Playtest(Lantern, agents="random", runs=8)], parallel=3)
+    assert most == 3
+
+
+@pytest.mark.parametrize(
+    ("spends", "made"),
+    [(0.1, 5), (0.5, 4), (None, 4)],
+    ids=["what is not spent goes back", "all of it is spent", "unknown counts as all"],
+)
+def test_all_playtests_share_one_limit_on_money(
+    monkeypatch: pytest.MonkeyPatch, spends: float | None, made: int
+) -> None:
+    given: list[float] = []
+
+    def play(plan: object, open_game: object, *, say: object) -> types.SimpleNamespace:
+        given.append(plan.max_cost)
+        return types.SimpleNamespace(data={"cost": spends}, crashed=False)
+
+    monkeypatch.setattr("playtester.agents.run.play", play)
+    paid = Playtest(Lantern, agents="claude-haiku-5-5", runs=5, max_cost=0.5)
+    results = schedule([paid, Playtest(Lantern, agents="random")], max_cost=2.0, parallel=3)
+    assert sum(not r.error for r in results[:5]) == made
+    assert not results[5].error  # What costs nothing is always played.
+    assert sorted(given) == [*[0.5] * made, 1.0]  # The last one is the free one, whose limit means nothing.
+
+
+def test_a_build_runs_once_for_all_runs(here: Path) -> None:
+    command = f"prepare = ['{sys.executable}', '-c', 'open(\"built\", \"a\").write(\"x\")']\n"
+    game = _folder(here, "one", "Sun")
+    program = (
+        "import playtester_game as g, playtester.adapters.python.playtester_adapter as a; a.serve(g.Moon())"
+    )
+    (game / "main.py").write_text(program.replace("; ", "\n"))
+    package = Path(playtester.__file__).parents[1].as_posix()
+    settings = (
+        f"[game]\ncommand = ['{sys.executable}', 'main.py']\n{command}env = {{ PYTHONPATH = '{package}' }}\n"
+    )
+    (game / "playtester.toml").write_text(settings)
+    results = schedule([Playtest("one", agents="random", runs=3, max_actions=2)])
+    assert [r.error for r in results] == ["", "", ""]
+    assert (game / "built").read_text() == "x"
+
+
+def test_several_players_go_to_the_shared_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = {}
+
+    def play_together(plan: object, source: object, agents: tuple, mode: str, *, say: object) -> object:
+        seen.update(source=source, agents=agents, mode=mode, actions=plan.max_actions)
+        return types.SimpleNamespace(
+            data={"cost": 0.0}, crashed=False, status="won", actions=1, path=Path(),
+            feelings=[{"enjoyment": 0.5, "confusion": 0.0}, {"enjoyment": 1}],
+        )  # fmt: skip
+
+    fake = types.ModuleType("playtester.together")
+    fake.play_together = play_together
+    monkeypatch.setitem(sys.modules, "playtester.together", fake)
+    (result,) = schedule([Playtest(Lantern, mode="co-op", agents=["random", "random"], max_actions=7)])
+    assert seen == {"source": Lantern, "agents": ("random", "random"), "mode": "co-op", "actions": 7}
+    assert (result.enjoyment, result.confusion) == (0.75, 0.0)
+
+
+def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Slow(Lantern):
+        def act(self, name: str, arguments: dict) -> None:
+            started.set()
+            time.sleep(0.02)
+
+    started = threading.Event()
+
+    def interrupt(*args: object, **more: object) -> None:
+        started.wait(10)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("playtester.scheduler.wait", interrupt)
+    began = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        schedule([Playtest(Slow, agents="random", max_actions=2000, runs=6)], parallel=2)
+    assert time.monotonic() - began < 10
+
+
+@pytest.mark.parametrize(
+    ("bad", "words"),
+    [
+        (Playtest(Lantern, mode="coop"), "no mode 'coop'"),
+        (Playtest(Lantern, runs=0), "runs"),
+        (Lantern, "no Playtest"),
+    ],
+)
+def test_a_wrong_schedule_plays_nothing(bad: object, words: str) -> None:
+    with pytest.raises(ScheduleError, match=words):
+        schedule([Playtest(Lantern, agents="random"), bad])
+
+
+PLAN = """\
+parallel = 2
+[[playtest]]
+game = "one"
+agents = ["random"]
+max_actions = 3
+[[playtest]]
+game = "playtester.examples.lantern:Lantern"
+agents = "random"
+runs = 2
+max_actions = 3
+"""
+
+
+def test_a_plan_from_the_command_line(here: Path, capsys: pytest.CaptureFixture) -> None:
+    (here / "plans").mkdir()
+    _folder(here / "plans", "one", "Sun")
+    (here / "plans/plan.toml").write_text(PLAN)
+    assert cli.run(["schedule", "plans/plan.toml", "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [(row["name"], row["run"], row["actions"]) for row in rows] == [
+        ("one", 1, 3),
+        (cave := "playtester.examples.lantern:Lantern", 1, 3),
+        (cave, 2, 3),
+    ]
+
+
+def test_a_plan_with_a_failure_ends_with_2(here: Path, capsys: pytest.CaptureFixture) -> None:
+    (here / "plan.toml").write_text(PLAN)
+    assert cli.run(["schedule", "plan.toml"]) == 2
+    assert "3 playtests: 2 made, 0 with a crash, 1 failed." in capsys.readouterr().out
+
+
+def test_nothing_paid_starts_without_a_yes(here: Path, capsys: pytest.CaptureFixture) -> None:
+    (here / "plan.toml").write_text(PLAN.replace('"random"', '"claude-haiku-5-5"'))
+    assert cli.run(["schedule", "plan.toml"]) == 2
+    said = capsys.readouterr()
+    assert "at most $1.00" in said.out and "--yes" in said.err
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("[[playtest]]\ngame = 'a'\nagent = 'random'", "agents"),
+        ("[[playtest]]\ngame = 'a'\nruns = 'two'", "'two'"),
+        ("[[playtest]]\nruns = 2", "names no game"),
+        ("paralel = 3", "parallel"),
+        ("parallel = 3", r"\[\[playtest\]\]"),
+        ("oh no", "TOML"),
+    ],
+)
+def test_a_wrong_plan_says_what_to_change(here: Path, text: str, words: str) -> None:
+    (here / "plan.toml").write_text(text)
+    with pytest.raises(ScheduleError) as error:
+        read_plan(here / "plan.toml")
+    import re
+
+    assert re.search(words, f"{error.value.message} {error.value.fix}")
