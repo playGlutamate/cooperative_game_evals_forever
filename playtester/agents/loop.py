@@ -47,7 +47,7 @@ class Request:
     prompt: str
     tools: Sequence[Tool]
     effort: str = ""
-    picture: Image | None = None  # beside the prompt. Only the loop for OpenAI's API can send it
+    pictures: Sequence[Image] = ()  # after the prompt, in this order
     max_turns: int | None = None
     max_cost: float | None = None  # dollars. Only the Agent SDK keeps it by itself
     name: str = "task"  # what Claude knows the tools' server as

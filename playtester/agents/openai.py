@@ -289,8 +289,8 @@ async def converse(request: Request, partner: Partner) -> None:
     """Returns when the model stops, or is stopped. Raises PlayerError if it could not be asked."""
     server = Server.from_environment()
     prompt: str | list[JsonObject] = request.prompt
-    if request.picture is not None:
-        prompt = [{"type": "text", "text": request.prompt}, _picture(request.picture)]
+    if request.pictures:
+        prompt = [{"type": "text", "text": request.prompt}, *map(_picture, request.pictures)]
     messages: list[JsonObject] = [
         {"role": "system", "content": request.system},
         {"role": "user", "content": prompt},

@@ -75,7 +75,9 @@ async def converse(request: Request, partner: Partner) -> None:
         )
         if request.thoughts:  # Otherwise nothing is said about it, as for an eval.
             options.thinking = {"type": "adaptive", "display": "summarized"}
-        prompt = _messages(request.prompt, more) if partner.talks_back else request.prompt
+        # Pictures go in only as a message, and then we have to say when there is no other one.
+        streamed = partner.talks_back or bool(request.pictures)
+        prompt = _messages(_first(request), more) if streamed else request.prompt
         try:
             async for message in query(prompt=prompt, options=options):
                 if isinstance(message, SystemMessage) and message.subtype == "init":
@@ -102,8 +104,20 @@ async def converse(request: Request, partner: Partner) -> None:
                 raise PlayerError(f"Claude could not play: {error}", "claude auth status") from error
 
 
-async def _messages(first: str, more: asyncio.Queue[str | None]) -> AsyncIterator[JsonObject]:
-    text: str | None = first
+def _first(request: Request) -> str | list[JsonObject]:
+    if not request.pictures:
+        return request.prompt
+    pictures: list[JsonObject] = [
+        {"type": "image", "source": {"type": "base64", "media_type": p.media_type, "data": p.base64}}
+        for p in request.pictures
+    ]
+    return [{"type": "text", "text": request.prompt}, *pictures]
+
+
+async def _messages(
+    first: str | list[JsonObject], more: asyncio.Queue[str | None]
+) -> AsyncIterator[JsonObject]:
+    text: str | list[JsonObject] | None = first
     while text is not None:
         yield {
             "type": "user",
@@ -160,4 +174,5 @@ class ClaudePlayer:
         return claude_price(self.model)
 
     def play(self, session: Session) -> None:
-        play_with(converse, session, self.model, self.effort, self.price)
+        # As in every playtest so far, or old and new ones could not be compared.
+        play_with(converse, session, self.model, self.effort, self.price, shown=False)

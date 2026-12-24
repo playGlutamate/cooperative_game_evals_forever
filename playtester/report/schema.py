@@ -165,10 +165,21 @@ TASTE = _object(
                     "score": {**MAYBE_NUMBER, "description": "0 to 1. null: this session does not show it"},
                     "why": TEXT,
                     "moments": PLACES,
-                }
+                },
+                {"pictures": _list(COUNT, "Places in the list of pictures, from 0")},
             )
         ),
         "dropped": {**COUNT, "description": "Moments left out, as their quote is not in the transcript"},
+    },
+    {
+        "pictures": _list(
+            _object({"player": TEXT, "action": COUNT, "frame": TEXT}), "What the judge has seen, if anything"
+        ),
+        "pictures_taken": {**COUNT, "description": "How many different pictures there were to choose from"},
+        "observations": _list(
+            _object({"picture": COUNT, "criterion": TEXT, "what": TEXT, "where": TEXT}),
+            "What the judge saw in a picture itself, whether or not the player spoke of it",
+        ),
     },
     about="What the judge read in the session. Only there once the run was judged. Not a measure of fun",
 )

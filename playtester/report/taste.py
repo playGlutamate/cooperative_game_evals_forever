@@ -26,6 +26,8 @@ NOT_A_MEASURE = "What a model says about itself is not a measure of fun."
 MOST_MOMENTS = 8  # in report.md
 MOMENT = ("player", "action", "emotion", "strength", "quote", "cause")
 VERDICT = ("criterion", "score", "why", "moments")
+OBSERVED = ("picture", "criterion", "what", "where")
+SHOT = ("player", "action", "frame")
 IMPROVEMENT = ("title", "problem", "change", "files", "moments", "helps", "effort", "check")
 
 EVIDENCE = ("run", "player", "action", "emotion", "quote")
@@ -59,6 +61,15 @@ def _places(numbers: Iterable[int], moments: list[JsonObject]) -> list[int]:
     return [n for n in numbers if 0 <= n < len(moments)]
 
 
+def _seen(found: JsonObject, shots: list[JsonObject]) -> JsonObject:
+    seen = [{name: o[name] for name in OBSERVED} for o in found["observations"]]
+    return {
+        "pictures": shots,
+        "pictures_taken": found["pictures_taken"],
+        "observations": [o for o in seen if _places([o["picture"]], shots)],
+    }
+
+
 def add_taste(folder: Path, data: JsonObject, lines: list[JsonObject]) -> None:
     """Puts `taste` and `improvements` into the report's data, if the run has them."""
     found = _read(folder / TASTE_FILE, TASTE_SCHEMA)
@@ -70,16 +81,19 @@ def add_taste(folder: Path, data: JsonObject, lines: list[JsonObject]) -> None:
             {**{name: m[name] for name in MOMENT}, "tone": TONES[m["emotion"]], "frame": _picture(m, lines)}
             for m in found["moments"]
         ]
+        shots = [{name: s[name] for name in SHOT} for s in found.get("pictures", ())]
         data["taste"] = {
             "judge": found["judge_model"],
             "summary": found["summary"],
             "moments": moments,
             "verdicts": [
-                {**{name: v[name] for name in VERDICT}, "moments": _places(v["moments"], moments)}
+                {**{name: v[name] for name in VERDICT}, "moments": _places(v["moments"], moments),
+                 **({"pictures": _places(v.get("pictures", ()), shots)} if shots else {})}
                 for v in found["verdicts"]
             ],
             "dropped": found["dropped"],
-        }
+            **(_seen(found, shots) if shots else {}),
+        }  # fmt: skip
         improved = _read(folder / IMPROVEMENTS_FILE, IMPROVEMENTS_SCHEMA)
         if improved is not None:
             path = folder / IMPROVEMENTS_FILE
@@ -113,8 +127,10 @@ def _strongest(moments: list[JsonObject]) -> list[JsonObject]:
     return [m for m in moments if m in best]
 
 
-def _at(numbers: list[int], taste: JsonObject) -> str:
-    return ", ".join(str(a) for a in dict.fromkeys(taste["moments"][n]["action"] for n in numbers))
+def _at(numbers: list[int], taste: JsonObject, pictures: Iterable[int] = ()) -> str:
+    actions = [taste["moments"][n]["action"] for n in numbers]
+    actions += [taste["pictures"][n]["action"] for n in pictures]
+    return ", ".join(map(str, sorted(set(actions)) if pictures else dict.fromkeys(actions)))
 
 
 def taste_lines(data: JsonObject) -> list[str]:
@@ -127,6 +143,9 @@ def taste_lines(data: JsonObject) -> list[str]:
     moments = taste["moments"]
     out = ["### Was it fun?", "", safe(taste["summary"]), ""]
     by = f"Read from the session by {safe(taste['judge'])}. The quotes are the player's own words"
+    if taste.get("pictures"):
+        saw = f"{len(taste['pictures'])} of {count(taste['pictures_taken'], 'picture')}"
+        by = by.replace(". The", f", which also saw {saw}. The", 1)
     out += [f"{by}, the feelings are the judge's reading. {NOT_A_MEASURE}", ""]
     if moments:
         out += [f"{count(len(moments), 'moment')}: {safe(how_many(moments))}.", ""]
@@ -145,7 +164,14 @@ def taste_lines(data: JsonObject) -> list[str]:
         for v in taste["verdicts"]:
             title = titles().get(v["criterion"], named(v["criterion"]))
             score = "not shown" if v["score"] is None else f"{v['score']:.1f}"
-            out.append(f"| {safe(title)} | {score} | {safe(v['why'])} | {_at(v['moments'], taste)} |")
+            at = _at(v["moments"], taste, v.get("pictures", ()))
+            out.append(f"| {safe(title)} | {score} | {safe(v['why'])} | {at} |")
+    if taste.get("observations"):
+        out += ["", "What the judge saw in the pictures itself:", ""]
+        for o in taste["observations"]:
+            at = taste["pictures"][o["picture"]]["action"]
+            title = titles().get(o["criterion"], named(o["criterion"]))
+            out.append(f"- **{safe(title)}** (action {at}, {safe(o['where'])}): {safe(o['what'])}")
     if data.get("improvements"):
         out += ["", "### What to change, most useful first", ""]
         for number, i in enumerate(data["improvements"], 1):

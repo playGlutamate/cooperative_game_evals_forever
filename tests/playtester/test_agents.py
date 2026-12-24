@@ -13,7 +13,7 @@ import pytest
 from PIL import Image
 
 import playtester
-from playtester.agents import personas
+from playtester.agents import loop, personas
 from playtester.agents.confirm import Confirmer
 from playtester.agents.interface import PlayerError, UsageError
 from playtester.agents.pictures import alike, prepare
@@ -715,6 +715,30 @@ def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pyte
     assert len(seen["prompts"]) == 2 and s.review is not None
     assert s.spent.cost == pytest.approx(0.02) and s.spent.turns == 1
     assert s.spent.output_tokens == 600
+
+
+def test_claude_gets_the_pictures_of_a_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    sdk = pytest.importorskip("claude_agent_sdk")
+    from playtester.agents.claude import converse
+
+    told = []
+
+    async def query(*, prompt, options):
+        async for message in prompt:
+            told.append(message["message"]["content"])
+            yield sdk.ResultMessage(
+                subtype="success",
+                duration_ms=1,
+                duration_api_ms=1,
+                is_error=False,
+                num_turns=1,
+                session_id="s",
+            )
+
+    monkeypatch.setattr(sdk, "query", query)
+    asyncio.run(converse(loop.Request("m", "s", "Look.", (), pictures=[loop.Image("QUJD")]), loop.Partner()))
+    source = {"type": "base64", "media_type": "image/png", "data": "QUJD"}
+    assert told == [[{"type": "text", "text": "Look."}, {"type": "image", "source": source}]]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot start a script in place of a program")
