@@ -214,9 +214,10 @@ def _running(words: str) -> list[str]:
 @everywhere
 @linux_only
 def test_closing_ends_everything_that_the_game_started(game, isolation) -> None:
-    box = start(game, isolation, "child")
+    mark = f"300.{uuid.uuid4().int % 10**9:09d}5"
+    box = start(game, isolation, "child", mark)
     printed(box, "child started")
-    assert _running("300.125")
+    assert _running(mark)
     started = time.monotonic()
     threads = [threading.Thread(target=box.close) for _ in range(3)]
     for thread in threads:
@@ -224,7 +225,7 @@ def test_closing_ends_everything_that_the_game_started(game, isolation) -> None:
     for thread in threads:
         thread.join()
     assert time.monotonic() - started < 10
-    assert not _running("300.125")
+    assert not _running(mark)
     assert box.exit_code is not None
 
 

@@ -354,10 +354,8 @@ class SharedSeat(Seat):
             raise
 
     def _act_all(self, moves: dict[str, Move], options: Mapping[str, Any]) -> dict[str, Observation]:
-        at_once = getattr(self._game, "act_together", None)
-        if at_once is not None and len(moves) > 1:
-            answers: dict[str, Observation] = at_once(moves, screenshot=options["screenshot"])
-            return answers
+        if "together" in self._game.info.can and len(moves) > 1:
+            return self._game.act_together(moves, screenshot=options["screenshot"])
         seen = {}
         for who, (name, given) in moves.items():
             seen[who] = self._game.act(name, given, player=who, **options)
