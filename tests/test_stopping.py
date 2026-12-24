@@ -15,6 +15,14 @@ from core.tasks import REPO
 from tests.test_openai_agent import StubServer, needs_docker, says
 
 
+@pytest.fixture(autouse=True)
+def heeds_ctrl_c():
+    """A shell script that starts the tests with `&` has them, and all they start, ignore Ctrl+C."""
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
 @pytest.mark.parametrize("parallel", [1, 2])
 def test_an_interrupt_ends_what_goes_on_and_what_waits(monkeypatch, capsys, parallel):
     monkeypatch.setattr(runner, "end_gradings", lambda: None)
