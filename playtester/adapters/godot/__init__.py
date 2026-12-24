@@ -68,3 +68,9 @@ def needs(root: Path) -> list[Need]:
             Need("A screen", screen, detail, "" if screen else "sudo apt install xvfb", optional=True)
         )
     return found
+
+
+def name(root: Path) -> str | None:
+    """What the maker calls the game."""
+    found = re.search(r'^config/name="(.+)"', engine.project(root), re.MULTILINE)
+    return found[1] if found else None
