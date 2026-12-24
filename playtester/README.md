@@ -84,7 +84,7 @@ two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "
 | **[three.js, or any web page](adapters/web/README.md)** | Nothing. It needs Chrome, Edge or Chromium on your machine | Say how your server starts, see below. Each player gets a browser of its own |
 | **Python** | Nothing for a class with ordinary methods, a [Pygame](adapters/pygame/README.md) file, a Gymnasium environment, or a game with `print` and `input` | Give the class `players`, and its methods an argument `player` |
 | **[MonoGame](adapters/monogame/README.md)** | Nothing: `init` copies an adapter and changes one line | Name the players and their keys, in about ten lines |
-| **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | Not tried yet |
+| **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | On one screen, with one line. Not with a server |
 | **[Unity](adapters/unity/README.md)** | `init` copies a package. **Not yet tried in Unity itself** | The same |
 | **[Unreal](adapters/unreal/README.md)** | `init` copies a plugin. **Not yet tried in Unreal itself** | Not tried yet |
 | **Any other Linux program** | Nothing: `playtester init --screen ./build/MyGame` | Not tried yet |

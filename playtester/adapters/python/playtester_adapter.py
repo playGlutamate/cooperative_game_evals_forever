@@ -53,7 +53,8 @@ class Host:
         self.game = game
         self.players = list(getattr(game, "players", ()))
         self.status: dict[str | None, str] = {}
-        self._later: dict[str, dict[str, Any]] = {}
+        # for each player, since two of them may have an action of the same name with choices of their own
+        self._later: dict[str | None, dict[str, dict[str, Any]]] = {}
 
     def hello(self, token: str = "") -> dict[str, Any]:
         game = self.game
@@ -114,7 +115,8 @@ class Host:
         answer["status"] = str(answer.get("status", "playing"))
         self.status[player.get("player")] = answer["status"]
         # an observation can bring new actions, for a menu or a shop
-        self._later |= {one["name"]: one for one in answer.get("actions") or () if isinstance(one, dict)}
+        named = {one["name"]: one for one in answer.get("actions") or () if isinstance(one, dict)}
+        self._later.setdefault(player.get("player"), {}).update(named)
         if problems:
             answer["problems"] = [*answer.get("problems", ()), *problems]
         if callable(getattr(self.game, "state", None)):
@@ -157,7 +159,9 @@ class Host:
         if self.status.get(player, "playing") != "playing":
             raise Refused("The game has ended.")
         name = request.get("name")
-        actions = {action["name"]: action for action in self.game.actions} | self._later
+        actions = {action["name"]: action for action in self.game.actions}
+        for described_to in (*self._later, player):  # what this player was told comes last, and counts
+            actions |= self._later.get(described_to, {})
         if name not in actions:
             raise Refused(f"There is no action {name}. The actions are: {', '.join(actions)}.")
         arguments = request.get("arguments") or {}

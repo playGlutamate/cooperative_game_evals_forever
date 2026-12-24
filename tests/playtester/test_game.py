@@ -467,6 +467,31 @@ class Rowers(Two):
         return {"text": f"{player}: {self.at} after {self.strokes}", "status": status}
 
 
+class Colours(Two):
+    """Both can paint, and each has colours of their own."""
+
+    def __init__(self) -> None:
+        self.painted = []
+
+    def act(self, name, arguments, player):
+        self.painted.append((player, arguments["colour"]))
+
+    def observe(self, player):
+        choices = {"red": ["pink", "ruby"], "blue": ["navy", "sky"]}[player]
+        properties = {"colour": {"type": "string", "enum": choices}}
+        paint = {"type": "object", "properties": properties, "required": ["colour"]}
+        return {"text": str(self.painted), "actions": [{"name": "paint", "arguments": paint}]}
+
+
+def test_two_players_have_an_action_of_the_same_name_with_choices_of_their_own() -> None:
+    with playtester.open_game(Colours) as game:
+        for player in ("red", "blue"):  # blue comes last, and must not decide for red
+            game.observe(player=player)
+        assert game.act("paint", {"colour": "ruby"}, player="red").ok
+        assert game.act("paint", {"colour": "navy"}, player="blue").ok
+        assert "pink" in game.act("paint", {"colour": "navy"}, player="red").error
+
+
 def test_players_who_act_at_the_same_moment() -> None:
     pull, rest = ("pull", {}), ("rest", {})
     with playtester.open_game(Rowers) as game:

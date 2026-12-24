@@ -99,18 +99,22 @@ def test_the_usual_places_on_windows_are_looked_at(tmp_path, monkeypatch, file: 
 # With the engine
 
 
-@pytest.fixture(scope="module")
-def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("ruler") / "game"
-    shutil.copytree(PROJECT, root, ignore=shutil.ignore_patterns(".godot"))
+def _set_up(root: Path) -> None:
     found = adapter("godot")
     for source, target in found.copies(root):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(source, target)
     for change in found.changes(root):
         (root / change.path).write_text(change.text)
-    assert found.changes(root) == []
     (root / "playtester.toml").write_text('[game]\nengine = "godot"\n')
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("ruler") / "game"
+    shutil.copytree(PROJECT, root, ignore=shutil.ignore_patterns(".godot"))
+    _set_up(root)
+    assert adapter("godot").changes(root) == []
     return root
 
 
@@ -195,3 +199,73 @@ def test_pictures(play: Open):
     assert seen.screenshot is not None
     assert seen.screenshot[:4] == b"\x89PNG"
     assert len(seen.frames) == 3
+
+
+# Several players
+
+
+@needs_godot
+def test_players_take_turns_and_end_differently(play: Open):
+    game = play("turns")
+    assert game.info.players == ("ann", "bob")
+    assert "screenshot" not in game.info.can
+    assert game.observe(player="ann").turn == ("ann",)
+    game.observe(player="bob")
+    assert [action.name for action in game.actions("ann")] == ["say", "peek"]
+    assert [action.name for action in game.actions("bob")] == ["say"]
+    assert game.act("say", {"by": 1}, player="bob").error == "It is not your turn."
+    seen = game.act("say", {"by": 6}, player="ann")
+    assert (seen.text, seen.events, seen.turn) == ("ann sees 6", ("ann said 6",), ("bob",))
+    heard = game.observe(player="bob")
+    assert (heard.text, heard.events) == ("bob sees 6", ("a whisper",))
+    assert game.act("say", {"by": 4}, player="bob").status == "won"
+    assert game.observe(player="ann").status == "lost"
+    assert game.observe(player="ann").text == "ann sees 10\nToo slow."
+    assert game.reset().status == "playing"
+    assert game.observe(player="bob").status == "playing"
+
+
+@needs_godot
+def test_players_act_at_the_same_moment(play: Open):
+    game = play("at once")
+    before = game.observe(player="ann").time or 0
+    seen = game.act_together({"ann": ("run", {"seconds": 1.0}), "bob": ("run", {"seconds": 0.5})})
+    state = seen["ann"].state or {}
+    assert state["ann_began"] == state["bob_began"]
+    # Godot's own timers may round to the next frame.
+    assert abs(state["ann_ended"] - state["bob_ended"] - 30) <= 1
+    assert (seen["ann"].events, seen["bob"].events) == (("ann ran",), ("bob ran",))
+    # Time passed once, and not once for each.
+    assert 1.0 <= (seen["bob"].time or 0) - before < 1.3
+    seen = game.act_together({"ann": ("run", {"seconds": 9.0}), "bob": ("run", {"seconds": 0.1})})
+    assert seen["ann"].error == "Too far."
+    assert seen["bob"].ok
+
+
+@needs_godot
+def test_the_egg_is_carried_home_by_two(tmp_path: Path):
+    root = tmp_path / "egg"
+    shutil.copytree(Path(playtester.__file__).parent / "examples/godot/carry_the_egg", root)
+    _set_up(root)
+    with playtester.open_game(root) as game:
+
+        def go(red: list[str], blue: list[str], seconds: float) -> dict[str, playtester.Observation]:
+            keys = {"red": red, "blue": blue}
+            return game.act_together(
+                {
+                    who: ("input", {"actions": [f"{who}_{way}" for way in ways], "seconds": seconds})
+                    for who, ways in keys.items()
+                }
+            )
+
+        for who in ("red", "blue"):
+            game.observe(player=who)
+        assert "blue_up" in (game.act("input", {"actions": ["blue_up"]}, player="red").error or "")
+        go(["right"], ["right"], 2.0)
+        go(["right", "down"], ["left", "up"], 0.36)
+        seen = go(["right"], ["right"], 3.9)
+        assert {who: one.status for who, one in seen.items()} == {"red": "won", "blue": "won"}
+        game.reset()
+        torn = go(["right"], ["left"], 2.0)
+        assert "cloth tore" in torn["red"].text
+        assert torn["blue"].status == "lost"
