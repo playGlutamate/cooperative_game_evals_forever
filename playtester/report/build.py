@@ -24,7 +24,7 @@ TRIED = 3  # times that an action must have been tried before we say that it doe
 HAVE_OPINIONS = ("model", "outside")
 AGAIN_FIELDS = ("tries", "happened", "shortened", "file", "seed")
 # Controls that every engine offers. That a game does not use the mouse wheel is no news.
-GENERIC = frozenset({a.name for a in STANDARD_ACTIONS} | {"wait", "input", "look", "do", "talk"})
+GENERIC = frozenset({*STANDARD_ACTIONS, "wait", "input", "look", "do", "talk"})
 TROUBLE, FUN, BUG, IDEA = "confusing", "fun", "bug", "idea"
 FAMILY = {"confusing": TROUBLE, "stuck": TROUBLE, "fun": FUN, "bug": BUG, "idea": IDEA}
 NUMBERS = re.compile(r"0x[0-9a-fA-F]+|\d+")
