@@ -874,7 +874,7 @@ class Session:
             "step", self.player, step=self.actions, action=action, arguments=arguments, ok=seen.ok,
             error=seen.error, status=seen.status, text=seen.text, events=events, problems=problems,
             state=seen.state, frame=frame, place=place,
-            seconds=round(seconds, 3),
+            seconds=round(seconds, 3), game_time=seen.time,
         )  # fmt: skip
         lines = []
         if not seen.ok:
