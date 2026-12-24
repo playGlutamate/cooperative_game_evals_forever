@@ -444,13 +444,44 @@ def _headline(data: JsonObject) -> str:
         worst += f"{count(kinds['problem'], 'error')} in the engine's log. "
     actions = sum(p["actions"] for p in players)
     winners = sum(any(o["status"] == "won" for o in p["outcomes"]) for p in players)
-    if len(players) == 1:
+    if not _told_result(data):
+        result = f"The game reported neither a win nor a loss in {count(actions, 'action')}."
+        if len(players) == 1 and players[0]["review"].get("ending") == "gave_up":
+            result += " The player gave up."
+    elif len(players) == 1:
         result = f"The player {_result(players[0])}."
     elif data["mode"] == "single":
         result = f"{winners} of {len(players)} players won, with {count(actions, 'action')} in all."
     else:
         result = f"{_shared_result(data)}, with {count(actions, 'action')} in all."
-    return worst + result
+    return worst + result + _claims(players)
+
+
+def _told_result(data: JsonObject) -> bool:
+    """Whether the game said even once that somebody has won or lost. One that is only watched never can."""
+    return any(o["status"] in ("won", "lost") for p in data["players"] for o in p["outcomes"])
+
+
+def _claims(players: list[JsonObject]) -> str:
+    """What players say about their end, where the game itself said nothing of the kind."""
+    said = ""
+    for ending in ("won", "lost"):
+        number = sum(
+            1
+            for p in players
+            if p["review"].get("ending") == ending and all(o["status"] != ending for o in p["outcomes"])
+        )
+        if not number:
+            continue
+        if len(players) == 1:
+            said += f" The player says that it {ending}."
+        elif number == len(players):
+            said += f" {'Both' if number == 2 else f'All {number}'} players say that they {ending}."
+        elif number == 1:
+            said += f" 1 of {len(players)} players says that it {ending}."
+        else:
+            said += f" {number} of {len(players)} players say that they {ending}."
+    return said
 
 
 def _shared_result(data: JsonObject) -> str:

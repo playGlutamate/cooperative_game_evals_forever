@@ -52,3 +52,19 @@ def test_a_page_with_a_server(tmp_path: Path, package: dict, lock: str, command:
     (tmp_path / "dist/index.html").touch()
     got = _settings(tmp_path)
     assert (got["command"], got["url"]) == (command, f"http://localhost:{port}")
+
+
+@pytest.mark.parametrize(
+    ("code", "port"),
+    [
+        ("const port = process.env.PORT || 8423;", 8423),
+        ("const PORT = Number(process.env.PORT ?? 9000)", 9000),
+        ("app.listen(4321, () => {})", 4321),
+        ("console.log('hello')", 8080),
+    ],
+)
+def test_the_port_of_a_server_comes_from_its_own_file(tmp_path: Path, code: str, port: int) -> None:
+    (tmp_path / "package.json").write_text('{"scripts": {"start": "node server.js"}}')
+    (tmp_path / "server.js").write_text(code)
+    (tmp_path / "index.html").touch()
+    assert _settings(tmp_path)["url"] == f"http://localhost:{port}"
