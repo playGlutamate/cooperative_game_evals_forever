@@ -40,11 +40,16 @@ class Tool:
 
 @dataclass(frozen=True, slots=True)
 class Reply:
-    """What a player gets back from a call."""
+    """What a player gets back from a call.
+
+    `refused` is the game's own no, such as a wall. `is_error` is a call that could not be made at all. Agents
+    take an error for a fault of the tool, so the two are kept apart.
+    """
 
     text: str
     picture: Picture | None = None
     is_error: bool = False
+    refused: bool = False
 
 
 class Player(Protocol):

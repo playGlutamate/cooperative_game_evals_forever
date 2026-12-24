@@ -32,6 +32,7 @@ ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
 MOST_STARTS_AFTER_FAILURE = 3
 GRACE_SEC = 120.0  # to write the review after a limit is reached
 LONGEST_NOTE = 4000
+LEAKED = re.compile(r'<(?:(?:\w+:)?parameter name=")?(\w+)"?>(.*?)(?=</|$)', re.DOTALL)
 WORD = re.compile(r"[^\W\d_]{3,}")
 JSON_TYPES: dict[str, type | tuple[type, ...]] = {
     "string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict,
@@ -142,6 +143,32 @@ def _as_tool(name: str, action: Action) -> Tool:
     return Tool(name, action.description or action.name, dict(action.arguments) or Tool("", "").schema)
 
 
+def untangled(arguments: JsonObject, schema: JsonObject) -> JsonObject:
+    """Sorts a review back into its fields.
+
+    Small models sometimes write all that is left into one field, with the marks between them as text:
+    `Dark.</confusing> <parameter name="goal">Find the key.</goal>`. Their words stay as they are.
+    """
+    fields: JsonObject = schema["properties"]
+    sorted_out = dict(arguments)
+    for name, value in arguments.items():
+        if not isinstance(value, str):
+            continue
+        end = re.search(rf"</(?:\w+:)?(?:{re.escape(name)}|parameter)>", value)
+        if end is None:
+            continue
+        sorted_out[name] = value[: end.start()].strip()
+        for other, text in LEAKED.findall(value[end.end() :]):
+            if other not in fields or other in arguments:
+                continue
+            text = text.strip()
+            whole = fields[other].get("type") == "integer"
+            if whole and not text.isdecimal():
+                continue
+            sorted_out[other] = int(text) if whole else text
+    return sorted_out
+
+
 def failure_kind(error: GameError) -> str:
     return "hang" if isinstance(error, GameHung) else "crash"
 
@@ -249,6 +276,8 @@ class Session:
                 return self._refuse("the arguments must be an object")
             if tool == OTHER and isinstance(arguments.get("name"), str):
                 tool, arguments = arguments["name"], arguments.get("arguments") or {}
+            if tool in (NOTE, FINISH):
+                arguments = untangled(arguments, (NOTE_TOOL if tool == NOTE else FINISH_TOOL).schema)
             spec = next((t for t in [*self.tools, *self.possible] if t.name == tool), None)
             if spec is None or spec is OTHER_TOOL:
                 return self._refuse(
@@ -496,4 +525,4 @@ class Session:
         picture = self._seen.picture if self._seen and seen.screenshot and self.pictures else None
         if not lines and picture is None:
             lines.append("Done. The game shows nothing in words.")
-        return Reply("\n".join(lines) or "Here is the picture.", picture, is_error=not seen.ok)
+        return Reply("\n".join(lines) or "Here is the picture.", picture, refused=not seen.ok)
