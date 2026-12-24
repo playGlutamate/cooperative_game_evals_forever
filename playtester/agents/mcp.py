@@ -161,7 +161,8 @@ class Table:
     def tools(self) -> list[Tool]:
         scales, when = self.plan.feelings, self.plan.feelings_when
         act = act_tool(scales if when == DURING else ())
-        return [_start_tool(), act, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *own_tools(scales, when)]
+        ours = own_tools(scales, when, taste=self.plan.taste)
+        return [_start_tool(), act, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *ours]
 
     def call(self, name: str, arguments: JsonObject) -> Reply:
         """Never raises for anything that the agent, the game or the settings do."""
@@ -245,6 +246,9 @@ class Table:
                 feelings=tuple(plan.feelings),
                 feelings_every=plan.feelings_every,
                 feelings_when=plan.feelings_when,
+                taste=plan.taste,
+                reflect_every=plan.reflect_every,
+                goal=plan.goal,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))
             session.start()
