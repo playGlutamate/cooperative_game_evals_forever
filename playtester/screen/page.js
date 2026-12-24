@@ -1,6 +1,7 @@
 // The voice of a web page. What it shows in words is read out, and its maker can say more with a few lines:
 //
 //   window.playtester?.connect({
+//     name: "Starfall",                                      // the page's title if left out
 //     about: "Catch ten stars before three fall down.",
 //     observe: () => `Score ${score}`,                       // or { text, status: "won", events: [...] }
 //     state: () => ({ stars }),                              // for you and the report. The agent never sees it
@@ -8,15 +9,15 @@
 //       { name: "jump", description: "Jump up", press: ["space"], seconds: 0.3 },
 //       { name: "buy", description: "Buy an item", arguments: { item: ["hat", "boat"] }, do: ({ item }) => shop.buy(item) },
 //     ],
-//     controls: ["wait"],      // general controls to keep beside your own actions: a list, true for all, false for none
+//     controls: ["wait"],                                    // general controls to keep beside your own actions, or true
 //   });
 //   window.playtester?.won("You did it.");                   // or lost(), over(), event("The bell rings.")
 //
 // `window.playtester` exists only while somebody playtests, so `?.` makes all of it do nothing for your players.
 (() => {
   "use strict";
-  if (window.top !== window) return;
   const MOST_LINES = 60;
+  let connected = false;
   const own = { name: "", about: "", observe: null, state: null, actions: [], controls: null };
   const events = [];
   let status = "playing";
@@ -34,10 +35,12 @@
   const api = {
     /** Everything is optional, and a later call adds to an earlier one. */
     connect(more = {}) {
+      connected = true;
       Object.assign(own, more);
     },
     /** Offers one action, or replaces the one of that name. */
     action(name, description, run, args = {}) {
+      connected = true;
       own.actions = [...own.actions.filter((one) => one.name !== name), { name, description, arguments: args, do: run }];
     },
     event: (text) => void (events.length < 100 && events.push(String(text))),
@@ -48,8 +51,10 @@
     playing() {
       [status, ending] = ["playing", ""];
     },
-    /** Return it from an action, or throw it: `return playtester.refuse("There is a wall.")` */
+    /** Return it from an action: `return playtester.refuse("There is a wall.")` */
     refuse: (reason) => new Refusal(reason),
+    /** The same from deep within your code: `throw new playtester.Refused("You cannot pay for that.")` */
+    Refused: class Refused extends Error {},
   };
   Object.defineProperty(window, "playtester", { value: api, configurable: true, writable: true });
 
@@ -159,21 +164,34 @@
       return `cannot be shown: ${error}`;
     }
   };
-  const failed = (error) => window.reportError(error); // as if it had happened in the game
-  /** Copies what the maker's code returned, if it is an object that can be sent. */
-  const add = (answer, what, value) => {
-    const sent = plain(value);
-    if (sent && typeof sent === "object") Object.assign(answer, sent);
-    else if (sent !== null) failed(new Error(`playtester: ${what} ${sent}`));
+  // The game's clock stands still now, so an answer that waits for it would never come.
+  const soon = async (told) => {
+    if (typeof told?.then !== "function") return told;
+    const late = {};
+    const first = await Promise.race([told, newTasks(20).then(() => late)]);
+    if (first === late) throw new Error("playtester: `observe` and `state` must answer without waiting for time to pass");
+    return first;
   };
+  const newTasks = async (count) => {
+    const channel = new MessageChannel();
+    for (let i = 0; i < count; i++) {
+      await new Promise((go) => {
+        channel.port1.onmessage = go;
+        channel.port2.postMessage(0);
+      });
+    }
+    channel.port1.close();
+  };
+  const failed = (error) => window.reportError(error); // as if it had happened in the game
 
   const page = {
-    look() {
-      const answer = { name: String(own.name || document.title).trim(), about: String(own.about ?? ""), text: "", status, events: [], state: {} };
+    isConnected: () => connected,
+    async look() {
+      const answer = { name: String(own.name || (window.top === window ? document.title : "")), about: String(own.about ?? ""), text: "", status, events: [], state: {} };
       try {
-        const told = own.observe?.();
+        const told = await soon(own.observe?.());
         if (typeof told === "string") answer.text = told;
-        else if (told) add(answer, "observe", told);
+        else if (told) Object.assign(answer, plain(told));
         if (!answer.text) answer.text = read();
       } catch (error) {
         failed(error);
@@ -184,14 +202,15 @@
       const facts = three();
       if (facts) answer.state.three = facts;
       try {
-        if (own.state) add(answer.state, "state", own.state());
+        const told = JSON.parse(JSON.stringify((await soon(own.state?.())) ?? null));
+        if (told !== null) Object.assign(answer.state, typeof told === "object" ? told : { state: told });
       } catch (error) {
         failed(error);
       }
       answer.actions = own.actions.map(({ name, description = "", arguments: args, press, seconds }) => ({
         name, description, arguments: schema(args), press, seconds,
       }));
-      answer.controls = own.controls;
+      answer.controls = own.controls === false ? [] : own.controls;
       return answer;
     },
     /** Begins one of the maker's actions. It may take game time, so ask `progress` until it is done. */
@@ -205,9 +224,9 @@
         else if (said === false) mine.refused = `${name} cannot be done now.`;
         else if (typeof said === "string" && said) events.push(said);
       })()
-        .catch((error) => (error instanceof Refusal ? (mine.refused = error.reason) : failed(error)))
+        .catch((error) => (error instanceof api.Refused ? (mine.refused = error.message) : failed(error)))
         .finally(() => (mine.done = true));
-      for (let i = 0; i < 5; i++) await null; // most are done at once
+      for (let i = 0; i < 5 && !mine.done; i++) await newTasks(1); // most are done at once
       return plain(mine);
     },
     progress: () => plain(running),

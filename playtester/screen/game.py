@@ -37,8 +37,7 @@ class ScreenGame:
         self._sent: list[Json] = []  # what the tester knows
         self._first: list[Json] = []
         self._unfinished = False
-        self.about = ""
-        self.name = ""
+        self.name = self.about = ""
 
     def actions(self) -> list[Json]:
         return self._listed or offered(self._size, gamepad=self._body.has_gamepad)
@@ -50,8 +49,7 @@ class ScreenGame:
     def _look(self) -> Json:
         """What the game says about itself, and what can be done in it now."""
         said = self._body.look()
-        self.about = said.get("about") or self.about
-        self.name = said.get("name") or self.name
+        self.name, self.about = said.get("name") or self.name, said.get("about") or self.about
         self._ending = said.get("status") or "playing"
         own = [one for one in said.get("actions") or [] if one.get("name")]
         self._own = {one["name"]: one for one in own}
@@ -60,10 +58,8 @@ class ScreenGame:
         ]
         # Whoever names the game's own actions wants those to be used, and says which others are to stay.
         kept = said.get("controls")
-        if isinstance(kept, bool):
-            kept = [one["name"] for one in general] if kept else []
-        if kept is None:
-            kept = [] if own else [one["name"] for one in general]
+        if kept is None or kept is True:
+            kept = [] if own and kept is None else [one["name"] for one in general]
         shown = [{key: one[key] for key in ("name", "description", "arguments")} for one in own]
         self._listed = shown + [one for one in general if one["name"] in kept]
         return said
