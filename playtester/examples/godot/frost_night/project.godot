@@ -1,0 +1,19 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Frost Night"
+config/version="1.0"
+run/main_scene="res://garden.tscn"
+config/features=PackedStringArray("4.3")
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

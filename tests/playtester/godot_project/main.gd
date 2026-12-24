@@ -61,6 +61,9 @@ func offer() -> void:
 	Playtester.action("shop", "Open the shop", func() -> void:
 		Playtester.remove_action("shop")
 		Playtester.action("buy", "Buy a hat", func() -> void: pass))
+	Playtester.action("odd", "Say odd things", func() -> String:
+		seen["odd"] = [INF, NAN, Vector2i(1, 2), {3: "three"}]
+		return "one\vtwo \u0001 \\v \"ä\" 🌱\tend")
 	Playtester.action("win", "Win", func() -> void: Playtester.won("You did it."))
 	Playtester.action("leave", "Leave the game", func() -> void: get_tree().quit())
 

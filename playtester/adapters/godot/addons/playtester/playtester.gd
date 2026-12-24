@@ -37,6 +37,7 @@ var _fast := false
 
 var _stream: StreamPeerTCP
 var _received := PackedByteArray()
+var _control_characters := RegEx.create_from_string("[\\x{01}-\\x{08}\\x{0B}-\\x{1F}]")
 var _pending: Variant = null
 var _leaving := false
 
@@ -58,7 +59,8 @@ var _at_rest := false
 var _told := ""
 var _step_started := 0
 var _skip_drawing := false
-var _slow_frames := 0
+var _slowness := 0
+var _late := 0
 var _film: Array = []
 var _film_every := 0
 var _film_count := 0
@@ -552,10 +554,26 @@ func _keep_pace() -> void:
 	var spent := Time.get_ticks_usec() - _step_started
 	if spent < step and not _fast:
 		OS.delay_usec(step - spent)
-	_slow_frames = _slow_frames + 1 if spent > 2 * step else maxi(0, _slow_frames - 1)
-	if _slow_frames > 20:
-		_skip_drawing = true
+	# One long frame is a level that loads. Many are a machine that cannot keep up.
+	_late += clampi(spent - step, 0, 4 * step)
+	if _late > 400_000 and _slowness < 2:
+		_late = 0
+		_slowness += 1
+		_draw_less()
 	_step_started = Time.get_ticks_usec()
+
+
+## Without a graphics card, 3D takes a tenth of a second or more for each frame. Draw it coarser first. If that is not
+## enough, draw only the frames that somebody will see.
+func _draw_less() -> void:
+	var root := get_tree().root
+	if _slowness == 1 and root.get_camera_3d() != null:
+		root.scaling_3d_scale = minf(root.scaling_3d_scale, 0.5)
+		root.msaa_3d = Viewport.MSAA_DISABLED
+		root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	else:
+		_slowness = 2
+		_skip_drawing = true
 
 
 func _keep_picture() -> void:
@@ -607,11 +625,11 @@ func _read_line() -> String:
 		if searched > LARGEST_MESSAGE:
 			return ""
 		_stream.poll()
+		if _stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			return ""
 		var waiting := _stream.get_available_bytes()
 		if waiting > 0:
 			_received.append_array(_stream.get_data(waiting)[1])
-		elif _stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
-			return ""
 		else:
 			OS.delay_msec(1)
 			if Time.get_ticks_msec() - looked_at > 100:
@@ -636,7 +654,23 @@ func _hide_pause(seconds: float) -> void:
 
 
 func _send(message: Dictionary) -> void:
-	_stream.put_data((JSON.stringify(message) + "\n").to_utf8_buffer())
+	_stream.put_data((JSON.stringify(_clean(message)) + "\n").to_utf8_buffer())
+
+
+## Godot writes some control characters, and numbers such as INF, in a way that is no JSON.
+func _clean(value: Variant) -> Variant:
+	if value is Dictionary:
+		var clean := {}
+		for key: Variant in value:
+			clean[_clean(str(key))] = value[key] if key in ["screenshot", "frames"] else _clean(value[key])
+		return clean
+	if value is Array:
+		return value.map(_clean)
+	if value is String or value is StringName:
+		return _control_characters.sub(value, " ", true)
+	if value is float and not is_finite(value):
+		return str(value)
+	return value
 
 
 func _quit(why: String) -> void:

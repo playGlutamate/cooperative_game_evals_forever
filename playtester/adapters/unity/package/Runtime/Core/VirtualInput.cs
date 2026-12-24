@@ -27,6 +27,7 @@ namespace Playtester
             "dpad_left", "dpad_right",
         };
 
+        readonly List<string> hands = new List<string>(); // each key once for every player who holds it
         readonly HashSet<string> keys = new HashSet<string>(), keysBefore = new HashSet<string>();
         readonly HashSet<string> mouse = new HashSet<string>(), mouseBefore = new HashSet<string>();
         readonly HashSet<string> pad = new HashSet<string>(), padBefore = new HashSet<string>();
@@ -98,7 +99,25 @@ namespace Playtester
             to.UnionWith(from);
         }
 
-        public void HoldKeys(IEnumerable<string> names) { keys.UnionWith(names); }
+        public void HoldKeys(IEnumerable<string> names)
+        {
+            foreach (string name in names)
+            {
+                hands.Add(name);
+                keys.Add(name);
+            }
+        }
+
+        /// <summary>Lets go of keys that HoldKeys took. A key that another player holds as well stays down.</summary>
+        public void ReleaseKeys(IEnumerable<string> names)
+        {
+            foreach (string name in names)
+            {
+                hands.Remove(name);
+                if (!hands.Contains(name)) keys.Remove(name);
+            }
+        }
+
         public void HoldMouse(string button) { mouse.Add(button); }
 
         public void HoldPad(IEnumerable<string> names, float leftX, float leftY, float rightX, float rightY)
@@ -136,9 +155,9 @@ namespace Playtester
 
         public void Type(string text) { Typed += text; }
 
-        public void ReleaseAll()
+        /// <summary>Lets go of the mouse and the gamepad.</summary>
+        public void ReleaseButtons()
         {
-            keys.Clear();
             mouse.Clear();
             pad.Clear();
             LeftX = LeftY = RightX = RightY = 0;

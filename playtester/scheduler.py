@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
 from playtester.errors import PlaytesterError
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
@@ -43,6 +43,7 @@ MODES: tuple[Mode, ...] = get_args(Mode)
 # These players use no model, so they cost nothing.
 FREE_AGENTS = ("random", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
+STOP_SEC = 10  # to let the players come to an end
 LEAST_MONEY = 0.01  # dollars. With less, a paid playtest would end before it began
 
 
@@ -466,6 +467,62 @@ def _run(job: _Job, stage: _Stage) -> Result:
             stage.pot.put_back(taken, spent)
 
 
+class Schedule:
+    """Playtests that are being played: what `schedule(..., wait=False)` returns.
+
+    running = schedule([...], wait=False)
+    running.done                    # the results that are there already
+    results = running.results()     # waits for all of them
+    running.stop()                  # closes all games. What was not played comes back with an error
+    """
+
+    def __init__(
+        self,
+        jobs: Sequence[_Job],
+        stage: _Stage,
+        parallel: int,
+        on_done: Callable[[Result], object] | None,
+    ) -> None:
+        self._stage = stage
+        self._on_done = on_done
+        self._telling = threading.Lock()
+        self._pool = ThreadPoolExecutor(parallel, thread_name_prefix="playtest")
+        self._futures = [self._pool.submit(self._work, job) for job in jobs]
+        # Takes no more work, and ends by itself when all of it is done.
+        self._pool.shutdown(wait=False)
+
+    def _work(self, job: _Job) -> Result:
+        result = _run(job, self._stage)
+        if self._on_done is not None:
+            with self._telling:
+                self._on_done(result)
+        return result
+
+    @property
+    def done(self) -> list[Result]:
+        """In the order given, without those that are still to come."""
+        return [one.result() for one in self._futures if one.done() and one.exception() is None]
+
+    @property
+    def finished(self) -> bool:
+        return all(one.done() for one in self._futures)
+
+    def results(self) -> list[Result]:
+        """Waits until all are done. Ctrl+C closes all games before it goes on as usual."""
+        try:
+            while wait(self._futures, timeout=0.2).not_done:
+                pass
+        except BaseException:
+            self.stop()
+            wait(self._futures, timeout=STOP_SEC)
+            raise
+        return [one.result() for one in self._futures]
+
+    def stop(self) -> None:
+        self._stage.stop()
+
+
+@overload
 def schedule(
     playtests: Iterable[Playtest],
     *,
@@ -474,38 +531,45 @@ def schedule(
     on_done: Callable[[Result], object] | None = None,
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
-) -> list[Result]:
+    wait: Literal[True] = True,
+) -> list[Result]: ...
+
+
+@overload
+def schedule(
+    playtests: Iterable[Playtest],
+    *,
+    parallel: int = 4,
+    max_cost: float = 1.0,
+    on_done: Callable[[Result], object] | None = None,
+    say: Callable[[str], None] | None = None,
+    folder: str | Path = ".",
+    wait: Literal[False],
+) -> Schedule: ...
+
+
+def schedule(
+    playtests: Iterable[Playtest],
+    *,
+    parallel: int = 4,
+    max_cost: float = 1.0,
+    on_done: Callable[[Result], object] | None = None,
+    say: Callable[[str], None] | None = None,
+    folder: str | Path = ".",
+    wait: bool = True,
+) -> list[Result] | Schedule:
     """Plays all of them, at most `parallel` at the same time, and returns when the last one is done.
 
     The results come in the order given: one for each run, and in mode single one for each agent of a run.
     `max_cost` is the most that all of them together may spend, in dollars. `on_done` gets each result as
     soon as it is there, one at a time. `say` gets a line for every step. Paths start at `folder`, and so do
-    the reports of games without a folder. Ctrl+C closes all games before it goes on as usual.
+    the reports of games without a folder. With `wait=False` it returns a `Schedule` at once.
     """
     playtests = list(playtests)
     _check(playtests, parallel, max_cost)
     jobs = [job for one in playtests for job in _jobs(one, Path(folder))]
-    stage = _Stage(_Pot(max_cost), say or (lambda line: None))
-    telling = threading.Lock()
-
-    def work(job: _Job) -> Result:
-        result = _run(job, stage)
-        if on_done is not None:
-            with telling:
-                on_done(result)
-        return result
-
-    with ThreadPoolExecutor(parallel, thread_name_prefix="playtest") as pool:
-        futures = [pool.submit(work, job) for job in jobs]
-        try:
-            while wait(futures, timeout=0.2).not_done:
-                pass
-        except BaseException:
-            for future in futures:
-                future.cancel()
-            stage.stop()
-            raise
-    return [future.result() for future in futures]
+    running = Schedule(jobs, _Stage(_Pot(max_cost), say or (lambda line: None)), parallel, on_done)
+    return running.results() if wait else running
 
 
 # plan.toml

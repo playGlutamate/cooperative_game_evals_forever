@@ -1,5 +1,6 @@
 """Many playtests at once: order, isolation, money and plans. No model is asked."""
 
+import dataclasses
 import json
 import sys
 import threading
@@ -247,23 +248,38 @@ def test_a_player_who_cannot_go_on_is_not_a_success(monkeypatch: pytest.MonkeyPa
     assert not result.ok and "the login has ended" in str(result)
 
 
+class Slow(Lantern):
+    def act(self, name: str, arguments: dict) -> None:
+        time.sleep(0.02)
+
+
 def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:
-    class Slow(Lantern):
-        def act(self, name: str, arguments: dict) -> None:
-            started.set()
-            time.sleep(0.02)
-
-    started = threading.Event()
-
     def interrupt(*args: object, **more: object) -> None:
-        started.wait(10)
+        monkeypatch.undo()
+        time.sleep(0.5)
         raise KeyboardInterrupt
 
     monkeypatch.setattr("playtester.scheduler.wait", interrupt)
     began = time.monotonic()
     with pytest.raises(KeyboardInterrupt):
         schedule([Playtest(Slow, agents="random", max_actions=2000, runs=6)], parallel=2)
-    assert time.monotonic() - began < 10
+    assert time.monotonic() - began < 8
+
+
+def test_a_schedule_in_the_background_can_be_stopped() -> None:
+    quick, slow = Playtest(Lantern, agents="random", max_actions=2), Playtest(Slow, agents="random", runs=3)
+    began = time.monotonic()
+    running = schedule([quick, dataclasses.replace(slow, max_actions=2000)], parallel=2, wait=False)
+    assert time.monotonic() - began < 0.5
+    while not running.done:
+        time.sleep(0.01)
+    assert running.done[0].ok and not running.finished
+    running.stop()
+    results = running.results()
+    assert running.finished and len(results) == 4 and results[0].ok
+    assert not any(one.ok and one.report.actions >= 2000 for one in results[1:])
+    assert results[-1].error == "The schedule was stopped."
+    assert time.monotonic() - began < 8
 
 
 @pytest.mark.parametrize(
