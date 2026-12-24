@@ -350,6 +350,37 @@ def test_a_websocket_does_as_well_as_a_pipe():
         body.close()
 
 
+@pytest.fixture(params=["[1:FATAL:zygote.cc(1)] No usable sandbox!", "#5 content::ZygoteHostImpl::Init()"])
+def broken_browser(tmp_path, request):
+    """As an unpacked Chromium behaves on Ubuntu 24.04."""
+    path = tmp_path / "chromium"
+    noise = "echo noise; " * 500
+    path.write_text(f"#!/bin/sh\necho '{request.param}' >&2\n{noise}\nexit 1\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+@pytest.mark.parametrize("websocket", [False, True])
+def test_a_browser_that_does_not_start_says_why(broken_browser, monkeypatch, websocket):
+    monkeypatch.setenv("PLAYTESTER_BROWSER", broken_browser)
+    body = Page("screen_page.html", folder=HERE, size=SIZE, websocket=websocket)
+    with pytest.raises(CannotStart, match=r"(No usable sandbox!|ZygoteHostImpl)(.|\n)*Install Google Chrome"):
+        body.start()
+    body.close()
+
+
+@needs_browser
+def test_the_next_browser_is_taken_if_one_does_not_start(broken_browser, monkeypatch):
+    monkeypatch.setattr("playtester.screen.browser.browsers", lambda: [broken_browser, find_browser()])
+    body = Page("screen_page.html", folder=HERE, size=SIZE)
+    try:
+        body.start()
+        assert not body.shot().is_blank()
+    finally:
+        body.close()
+
+
 @needs_browser
 def test_a_page_that_is_not_there_is_explained():
     body = Page("http://127.0.0.1:9/", folder=HERE, size=SIZE)
