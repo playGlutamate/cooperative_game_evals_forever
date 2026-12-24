@@ -2,4 +2,4 @@ title = "a class in Python"
 # Many games in other engines have a script somewhere too.
 fallback = true
 order = 88
-next = ["Install playtester where your game's own packages are, such as: uv add --dev playtester"]
+next = ["Install playtester where your game's own packages are, such as: uv add --dev {package}"]
