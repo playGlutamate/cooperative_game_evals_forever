@@ -10,9 +10,11 @@ A frame is a kind (1 byte), a channel (4), a length (4) and that many bytes.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import socket
@@ -146,8 +148,12 @@ class Link:
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         if os.name != "nt":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((LOOPBACK, port))
-        listener.listen(16)
+        try:
+            listener.bind((LOOPBACK, port))
+            listener.listen(16)
+        except OSError:
+            listener.close()
+            raise
 
         def accept() -> None:
             while True:
@@ -301,12 +307,30 @@ def _killed_for_memory() -> bool:
     return False
 
 
+def _open_ports(plan: dict[str, Any], link: Link) -> dict[str, Any]:
+    """Listen where the program will look for the tester. Returns the plan with the addresses that hold here.
+
+    The number was free outside. In here a server or another player may have it, also for a connection that
+    goes out, since players share one loopback. Then any free one does, if the program is told.
+    """
+    for port in plan["ports"]:
+        try:
+            link.listen(port, port)
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            old, new = re.compile(rf"\b127\.0\.0\.1:{port}\b"), f"{LOOPBACK}:{link.listen(0, port)}"
+            command = [old.sub(new, word) for word in plan["command"]]
+            env = {name: old.sub(new, value) for name, value in plan["env"].items()}
+            plan = {**plan, "command": command, "env": env}
+    return plan
+
+
 def _start(plan: dict[str, Any], link: Link) -> int:
+    plan = _open_ports(plan, link)
     env = {**os.environ, **plan["env"]}
     for name in ("HOME", "XDG_RUNTIME_DIR"):
         os.makedirs(env[name], mode=0o700, exist_ok=True)
-    for port in plan["ports"]:
-        link.listen(port, port)
     if plan["screen"] and shutil.which("Xvfb") is None:
         link.send(LOG, 0, b"playtester: this image has no Xvfb, so the game has no screen\n")
     elif plan["screen"]:
