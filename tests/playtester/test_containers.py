@@ -207,7 +207,8 @@ def test_a_crash_has_its_code_and_last_words(game, isolation) -> None:
 
 
 def _running(words: str) -> list[str]:
-    listed = subprocess.run(["ps", "-ww", "-eo", "pid,args"], capture_output=True, text=True).stdout.splitlines()
+    command = ["ps", "-ww", "-eo", "pid,args"]
+    listed = subprocess.run(command, capture_output=True, text=True).stdout.splitlines()
     return [line for line in listed if words in line and "ps -ww" not in line]
 
 
