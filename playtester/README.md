@@ -105,8 +105,9 @@ def test_random_buttons_do_not_crash_it():
 
 ## On GitHub
 
-`playtester init --github` writes a workflow that comments a report on a pull request. It uses the random player, which costs no
-model credits. A model plays only if a maintainer adds the label `playtest`, and never on a pull request from a fork.
+`playtester init --github` writes a workflow that runs only when somebody asks. Add the label `playtest` to a pull request, and
+the random player leaves a comment with its report, without any model credits. The label `playtest-with-model` lets an AI agent
+play with the key that you saved as a secret. A pull request from a fork never gets a key.
 
 ## What leaves your machine
 
