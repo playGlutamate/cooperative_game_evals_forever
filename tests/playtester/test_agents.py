@@ -1,8 +1,10 @@
 """Who plays: sessions and their limits, players without a model, and a model on a stand-in server."""
 
+import asyncio
 import io
 import json
 import random
+import sys
 import threading
 import time
 from pathlib import Path
@@ -595,54 +597,62 @@ def test_prices_and_estimates(tmp_path: Path) -> None:
 
 
 def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """With a stand-in for the SDK's client: no model is asked."""
+    """With a stand-in for the SDK: no model is asked."""
     sdk = pytest.importorskip("claude_agent_sdk")
     from playtester.agents.claude import ClaudePlayer
 
-    seen = {}
+    seen = {"prompts": []}
 
-    class Client:
-        def __init__(self, options) -> None:
-            seen["options"] = options
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args) -> None:
-            pass
-
-        async def query(self, prompt: str) -> None:
-            seen.setdefault("prompts", []).append(prompt)
-
-        async def receive_response(self):
-            usage = {"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 0}
-            blocks = [sdk.TextBlock(text="Hm.")]
+    async def query(*, prompt, options):
+        seen["options"] = options
+        usage = {"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 0}
+        blocks = [sdk.TextBlock(text="Hm.")]
+        async for message in prompt:
+            seen["prompts"].append(message["message"]["content"])
             for _ in range(2):  # one turn can come in two parts
                 yield sdk.AssistantMessage(content=blocks, model="m", usage=usage, message_id="m1")
             if len(seen["prompts"]) == 2:
-                await playing.call_in_thread(FINISH, LAST)
+                await asyncio.to_thread(s.call, FINISH, LAST)
             yield sdk.ResultMessage(
                 subtype="success", duration_ms=1, duration_api_ms=1, is_error=False, num_turns=1,
                 usage={"output_tokens": 300}, session_id="s", total_cost_usd=0.01 * len(seen["prompts"]),
             )  # fmt: skip
 
-    import asyncio
-
-    class Playing:
-        async def call_in_thread(self, name, arguments):
-            return await asyncio.to_thread(s.call, name, arguments)
-
-    playing = Playing()
-    monkeypatch.setattr(sdk, "ClaudeSDKClient", Client)
+    monkeypatch.setattr(sdk, "query", query)
     s = session(tmp_path, limits=Limits(cost=0.5))
     ClaudePlayer("claude-haiku-5-5").play(s)
     options = seen["options"]
     assert options.tools == [] and options.setting_sources == [] and options.max_budget_usd == 0.5
     assert all(name.startswith("mcp__game__") for name in options.allowed_tools)
     assert "mcp__game__move" in options.allowed_tools
+    assert seen["prompts"][0] == s.prompt and "review" in seen["prompts"][1]
     assert len(seen["prompts"]) == 2 and s.review is not None
     assert s.spent.cost == pytest.approx(0.02) and s.spent.turns == 1
     assert s.spent.output_tokens == 600
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot start a script in place of a program")
+def test_claude_is_reminded_of_its_review_in_the_same_talk(tmp_path: Path, monkeypatch) -> None:
+    """The real SDK, with a program of ours in place of Claude Code. It hands in its review when reminded."""
+    transport = pytest.importorskip("claude_agent_sdk._internal.transport.subprocess_cli")
+    from playtester.agents.claude import ClaudePlayer
+    from tests.test_what_an_eval_sends import PROGRAM
+
+    calls = f'([("listen", {{}})] if turn == 1 else [("{FINISH}", {LAST!r})])'
+    source = PROGRAM.replace('[("act", {"steps": 2}), ("look", {})]', calls).replace('"task"', '"game"')
+    source = source.replace("mcp__task__", "mcp__game__")
+    log, program = tmp_path / "log", tmp_path / "claude"
+    program.write_text(source % (sys.executable, str(log)), encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setattr(transport.SubprocessCLITransport, "_find_cli", lambda self: str(program))
+    s = session(tmp_path)
+    prompt = s.prompt
+    ClaudePlayer("claude-haiku-5-5").play(s)
+    lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    told = [m["message"]["content"] for kind, m in lines if kind == "stdin" and m["type"] == "user"]
+    assert len(told) == 2 and told[0] == prompt and FINISH in told[1]
+    assert s.actions == 1 and s.review is not None and s.over == "finished"
+    assert s.spent.cost == pytest.approx(0.5)
 
 
 # MCP
@@ -651,9 +661,6 @@ def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pyte
 def test_an_outside_agent_plays_over_mcp(tmp_path: Path) -> None:
     """The real server as a process of its own, with the MCP package's own client."""
     pytest.importorskip("mcp")
-    import asyncio
-    import sys
-
     from mcp import ClientSession
     from mcp.client.stdio import StdioServerParameters, stdio_client
 

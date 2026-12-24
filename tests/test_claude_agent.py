@@ -14,8 +14,6 @@ LOOK = ToolSpec("look", "Look.", {"type": "object", "properties": {}})
 
 
 def attempt(monkeypatch, messages):
-    from core import agent
-
     seen = {}
 
     async def query(*, prompt, options):
@@ -26,7 +24,7 @@ def attempt(monkeypatch, messages):
     async def handler(tool, arguments):
         return ToolResult((TextContent("done"),))
 
-    monkeypatch.setattr(agent, "query", query)
+    monkeypatch.setattr(sdk, "query", query)
     run = AgentRun()
     loop = load(CLAUDE_HARNESS)
     asyncio.run(

@@ -36,8 +36,8 @@ A **harness** is what runs the model. New rollouts name their harness; the first
 
 | Harness | Runs | Isolated |
 |---|---|---|
-| `claude-agent-sdk` | Claude models, in `core/agent.py` | Yes: only the task's tools. Built-in tools, settings and plugins are off |
-| `openai-chat` | Any OpenAI-compatible server, in `core/openai_agent.py` | Yes: it sends only the task's tools and refuses any other name |
+| `claude-agent-sdk` | Claude models, in `playtester/agents/claude.py` | Yes: only the task's tools. Built-in tools, settings and plugins are off |
+| `openai-chat` | Any OpenAI-compatible server, in `playtester/agents/openai.py` | Yes: it sends only the task's tools and refuses any other name |
 | `outside-<agent>` | Your own agent over MCP, in `core/outside.py` | **No.** It has its own shell and internet, so its results have a table of their own |
 
 `core/harness.py` says what a new one must do, and [Choosing a model](models.md) how to use them.

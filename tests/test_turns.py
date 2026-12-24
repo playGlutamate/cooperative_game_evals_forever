@@ -3,6 +3,7 @@ import dataclasses
 
 import pytest
 
+from core import runner
 from core.harness import plain
 from core.runner import Arena, TurnTaker, model_contestant, oracle, workspace_tool
 from interfaces import TextContent, ToolCall, ToolResult, canonical_json
@@ -114,7 +115,6 @@ def test_caches_from_a_test_run_do_not_reach_the_solution(repo):
 
 
 def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
-    agent = pytest.importorskip("core.agent")
     seen = []
 
     async def fake(run, *, model, effort, prompt, **options):
@@ -123,7 +123,7 @@ def test_every_seat_gets_its_own_model_and_effort(repo, monkeypatch):
     async def leave(player):
         pass
 
-    monkeypatch.setattr(agent, "run_agent", fake)
+    monkeypatch.setattr(runner, "load", lambda harness: fake)
     task = dataclasses.replace(repo.task, players=2)
     contestant = model_contestant(task.lineup(["a", "b"], ["high", "default"]))
     played = run(contestant(task, Arena([], None, leave, None)))
