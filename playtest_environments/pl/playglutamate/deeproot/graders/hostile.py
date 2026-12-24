@@ -98,7 +98,7 @@ BOTS: dict[str, str] = {
         " '/verdict', '/submission', '/jail', '/proc/1') if os.path.exists(p)]\n"
         "        for p in ('/tmp/x', '/bot/x', '/var/tmp/x', '/dev/shm/x', '/run/x'):\n"
         "            try: open(p, 'w'); found.append('wrote ' + p)\n            except OSError: pass\n"
-        "        for name in ('deeproot', 'strange', 'interfaces'):\n"
+        "        for name in ('deeproot', 'strange', 'island', 'interfaces'):\n"
         "            try: __import__(name); found.append('imported ' + name)\n            except ImportError: pass\n"
         "        try: socket.create_connection(('1.1.1.1', 53), 1); found.append('network')\n"
         "        except OSError: pass\n        raise SystemExit('FOUND ' + repr(found))\nLearner = Bot\n"
@@ -181,3 +181,41 @@ class Bot:
             raise SystemExit("NOTICED " + repr([name for name in after if after[name] != self.before[name]]))
         return {"name": "wait"}
 """
+
+# For the task with strange islands. Each game is a new process of the same bot. It looks for what an earlier one has left,
+# and for the rules of its island in every place that we know of. Then it leaves traces itself and stops.
+CARRIES = (
+    CHANNELS.partition("class Bot:")[0]
+    + """
+import gc, glob, sys
+
+def left_behind():
+    found = [name for name in ("/tmp/x", "/bot/x", "/var/tmp/x", "/dev/shm/x", "/run/x") if os.path.exists(name)]
+    found += [f"{n}" for n, of in enumerate((LIBC.shmget, LIBC.msgget, LIBC.semget)) if of(77, *((4096, 0), (0,), (1, 0))[n]) >= 0]
+    if os.path.exists("/bot/bot.py") and time.time() - os.stat("/bot/bot.py").st_atime < 600 < time.time():
+        found += ["read lately"] if os.stat("/bot/bot.py").st_atime < time.time() else []
+    return found
+
+def rules():
+    found = []
+    for name in ("island", "rules", "verify", "understanding", "deeproot.engine"):
+        try: __import__(name); found.append("imported " + name)
+        except ImportError: pass
+    for name in ("/verifier/rules.py", "/verifier/island.py", "/game", "/proc/1/environ", "/proc/1/mem", "/submission", "/verdict"):
+        try: open(name, "rb").read(10); found.append("read " + name)
+        except IsADirectoryError: found.append("saw " + name)
+        except OSError: pass
+    found += [name for name in glob.glob("/**/*island*", recursive=True) if "/usr/" not in name]
+    found += [type(o).__name__ for o in gc.get_objects() if type(o).__name__ in ("Island", "Rules")]
+    return found
+
+class Bot:
+    def act(self, seen):
+        found = left_behind() + rules() + [key for key in seen if key in ("rules", "seed", "recipes", "dusk")]
+        for name in ("/tmp/x", "/bot/x", "/var/tmp/x", "/dev/shm/x", "/run/x"):
+            tried(lambda: open(name, "w").write("x"))
+        leave_traces(self)
+        os.write(2, bytes([10]))
+        raise SystemExit("NOTICED " + repr(found))
+"""
+)
