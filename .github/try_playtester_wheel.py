@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 from typing import NoReturn
 
-COMMANDS = ("init", "doctor", "play", "run", "report", "mcp", "conformance")
+COMMANDS = ("init", "doctor", "play", "run", "schedule", "report", "mcp", "conformance")
 LONGEST_SEC = 600
 AT_ONCE = 3
 
@@ -83,6 +83,11 @@ def use(playtester: list[str | Path], folder: Path) -> None:
     for name in ("report.md", "report.html", "report.json"):
         if not (plain / "report" / name).is_file():
             fail(f"`run` wrote no {name}")
+    plan = '[[playtest]]\ngame = "."\nagents = "random"\nruns = 2\nmax_actions = 5\n'
+    (plain / "plan.toml").write_text(plan, encoding="utf-8")
+    said = call(*playtester, "schedule", "plan.toml", folder=plain)
+    if "2 playtests: 2 made, 0 with a crash, 0 failed." not in said:
+        fail(f"`schedule` did not play twice:\n{said}")
 
 
 def with_pip(source: str, folder: Path) -> None:

@@ -13,7 +13,7 @@ import dataclasses
 import json
 import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -32,12 +32,15 @@ from playtester.agents.run import (
 )
 from playtester.agents.session import (
     AGAIN,
+    FEEL,
     FINISH_TOOL,
     LOOK,
     NOTE_TOOL,
     OTHER,
     Limits,
     Session,
+    feel_tool,
+    finish_tool,
     wrong_arguments,
 )
 from playtester.errors import PlaytesterError
@@ -75,12 +78,24 @@ def _start_tool() -> Tool:
                 },
                 "question": {
                     "type": "string",
-                    "description": "What the maker wants to know, if they said so",
+                    "description": "The maker's own question, word for word. Leave it out if they asked none",
                 },
                 "seed": {"type": "integer", "minimum": 0, "description": "For the same game again"},
             },
         },
     )
+
+
+def act_tool(scales: Sequence[str]) -> Tool:
+    feel = feel_tool(scales).schema
+    more = {
+        "feel": {
+            **feel,
+            "description": "How it feels right now, before these actions. Saves a call of `feel`",
+        }
+    }
+    schema = {**ACT_TOOL.schema, "properties": {**ACT_TOOL.schema["properties"], **(more if scales else {})}}
+    return Tool(ACT, ACT_TOOL.description, schema)
 
 
 ACT_TOOL = Tool(
@@ -134,7 +149,9 @@ class Table:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def tools(self) -> list[Tool]:
-        return [_start_tool(), ACT_TOOL, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, FINISH_TOOL]
+        scales = self.plan.feelings
+        feel = [feel_tool(scales)] if scales else []
+        return [_start_tool(), act_tool(scales), LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *feel, finish_tool(scales)]
 
     def call(self, name: str, arguments: JsonObject) -> Reply:
         """Never raises for anything that the agent, the game or the settings do."""
@@ -143,13 +160,18 @@ class Table:
                 spec = next((t for t in self.tools() if t.name == name), None)
                 if spec is None:
                     raise UsageError(f"there is no tool {name!r}")
-                if problem := wrong_arguments(spec.schema, arguments):
+                # The session looks at the calls that go through to it.
+                if name in (START, ACT) and (problem := wrong_arguments(spec.schema, arguments)):
                     raise UsageError(f"nothing was done: {problem}")
                 if name == START:
                     return self._start(arguments)
                 if self.session is None:
                     raise UsageError(f"no playtest is running. Call {START} first")
                 if name == ACT:
+                    if arguments.get("feel"):
+                        felt = self.session.call(FEEL, arguments["feel"])
+                        if felt.is_error:
+                            return self._watch(felt)
                     return self._act(self.session, arguments["actions"])
                 reply = self.session.call(name, arguments)
                 return self._end() if name == FINISH_TOOL.name and self.session.over else self._watch(reply)
@@ -244,11 +266,16 @@ class Table:
             if stop and not last:
                 said.append(f"(Not done after that: {len(actions) - number}.)")
             if stop:
-                if reply.is_error and number > 1 and not session.over and not session.closing:
+                if (
+                    (reply.is_error or reply.refused)
+                    and number > 1
+                    and not session.over
+                    and not session.closing
+                ):
                     # A refusal shows nothing of the game, but the actions before it have changed it.
                     now = session.call(LOOK, {})
                     said.append(now.text)
-                    reply = Reply(reply.text, now.picture, is_error=True)
+                    reply = Reply(reply.text, now.picture)
                 break
         return self._watch(Reply("\n".join(said) or reply.text, reply.picture, reply.is_error))
 
@@ -282,7 +309,7 @@ class Table:
 def _news(text: str) -> str:
     """What happened, without the whole view of the game."""
     lines = text.splitlines()
-    news = [line for line in lines if line.startswith("* ")]
+    news = [line for line in lines if line.startswith(("* ", "[tester] Nothing"))]
     return " ".join(news) or "Done."
 
 

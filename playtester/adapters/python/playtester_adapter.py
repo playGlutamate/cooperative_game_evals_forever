@@ -47,11 +47,14 @@ class Host:
     def __init__(self, game: Any) -> None:
         self.game = game
         self.players = list(getattr(game, "players", ()))
-        self.status = "playing"
+        self.status: dict[str | None, str] = {}
+        self._later: dict[str, dict[str, Any]] = {}
 
     def hello(self, token: str = "") -> dict[str, Any]:
         game = self.game
         can = [name for name in ("reset", "screenshot", "state") if callable(getattr(game, name, None))]
+        if callable(getattr(game, "act_together", None)):
+            can.append("together")
         if "reset" in can and inspect.signature(game.reset).parameters:
             can.append("seed")
         hello = {
@@ -78,6 +81,8 @@ class Host:
         op = request.get("op")
         if op == "quit":
             return {}
+        if op == "act" and "together" in request:
+            return {"players": self._together(request)}
         if op not in ("reset", "act", "observe"):
             raise Refused(f"Unknown op: {op}")
         player = {"player": request.get("player") or self.players[0]} if self.players else {}
@@ -87,7 +92,7 @@ class Host:
             if op == "reset":
                 if not callable(getattr(self.game, "reset", None)):
                     raise Refused("This game cannot start again by itself.")
-                self.status = "playing"
+                self.status.clear()
                 if "seed" in request and inspect.signature(self.game.reset).parameters:
                     self.game.reset(int(request["seed"]))
                 else:
@@ -101,7 +106,10 @@ class Host:
         if result is None:
             result = self.game.observe(**player)
         answer = {"text": result} if isinstance(result, str) else dict(result)
-        self.status = answer["status"] = str(answer.get("status", "playing"))
+        answer["status"] = str(answer.get("status", "playing"))
+        self.status[player.get("player")] = answer["status"]
+        # an observation can bring new actions, for a menu or a shop
+        self._later |= {one["name"]: one for one in answer.get("actions") or () if isinstance(one, dict)}
         if problems:
             answer["problems"] = [*answer.get("problems", ()), *problems]
         if callable(getattr(self.game, "state", None)):
@@ -113,11 +121,38 @@ class Host:
             answer["screenshot"] = base64.b64encode(picture).decode("ascii")
         return answer
 
+    def _together(self, request: dict[str, Any]) -> dict[str, Any]:
+        """All players at the same moment, for a game with `act_together({player: (name, arguments)})`."""
+        answers: dict[str, dict[str, Any]] = {}
+        moves = {}
+        for player, move in request["together"].items():
+            try:
+                moves[player] = (move.get("name"), self._checked(move, player))
+            except Refused as refusal:
+                answers[player] = {"ok": False, "error": str(refusal)}
+        problems = []
+        if moves:
+            try:
+                self.game.act_together(moves)
+            except Exception as error:  # noqa: BLE001 - as in _do
+                problems = [where(error)]
+        for player in moves:
+            look = {"op": "observe", "player": player, "screenshot": request.get("screenshot")}
+            answers[player] = {"ok": True, **self._do(look)}
+        if problems:
+            next(iter(answers.values())).setdefault("problems", []).extend(problems)
+        return answers
+
     def _act(self, request: dict[str, Any], player: dict[str, Any]) -> Any:
-        if self.status != "playing":
+        arguments = self._checked(request, player.get("player"))
+        return self.game.act(request["name"], arguments, **player)
+
+    def _checked(self, request: dict[str, Any], player: str | None) -> dict[str, Any]:
+        """The arguments of an act that fits what the game offers."""
+        if self.status.get(player, "playing") != "playing":
             raise Refused("The game has ended.")
         name = request.get("name")
-        actions = {action["name"]: action for action in self.game.actions}
+        actions = {action["name"]: action for action in self.game.actions} | self._later
         if name not in actions:
             raise Refused(f"There is no action {name}. The actions are: {', '.join(actions)}.")
         arguments = request.get("arguments") or {}
@@ -129,7 +164,7 @@ class Host:
             choices = described.get("properties", {}).get(one, {}).get("enum")
             if choices and value not in choices:
                 raise Refused(f"{one} must be one of: {', '.join(map(str, choices))}.")
-        return self.game.act(name, arguments, **player)
+        return arguments
 
 
 class Tester:
@@ -164,7 +199,7 @@ class Tester:
         self._socket.close()
 
 
-def connect() -> Tester | None:
+def connect_to_tester() -> Tester | None:
     """None without PLAYTESTER_ADDRESS, which is how the game knows that nobody tests it."""
     address = os.environ.get("PLAYTESTER_ADDRESS")
     return Tester(address) if address else None
@@ -172,7 +207,7 @@ def connect() -> Tester | None:
 
 def serve(game: Any) -> bool:
     """Lets the tester play until it is done. False at once if nobody tests the game."""
-    tester = connect()
+    tester = connect_to_tester()
     if tester is None:
         return False
     host = Host(game)

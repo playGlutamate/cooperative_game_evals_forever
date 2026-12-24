@@ -1,9 +1,11 @@
 """The box, the workspace and the grader, both in a container and directly on this machine."""
 
 import contextlib
+import hashlib
 import http.client
 import json
 import os
+import platform
 import signal
 import socket
 import subprocess
@@ -12,6 +14,7 @@ import threading
 import time
 import urllib.request
 import uuid
+import zipfile
 from contextlib import closing
 from pathlib import Path
 
@@ -97,6 +100,7 @@ def test_a_game_connects_and_long_messages_come_through_whole(game, isolation) -
         # The tester hung up, and the game notices.
         assert box.wait(20) == 0
         assert box.isolated == (isolation != "none")
+        assert isolation in box.where or not box.isolated
     assert box not in _open
 
 
@@ -300,9 +304,16 @@ def test_more_files_can_be_shown(game, isolation, tmp_path) -> None:
     tool.write_text('#!/bin/sh\necho "the tool runs in $PWD with $1"\n')
     tool.chmod(0o755)
     command = [str(tool), str(game / "probe.py")]
-    with open_box(command, folder=game, isolation=isolation, image="base", mounts=[tool]) as box:
+    with open_box(command, folder=game, isolation=isolation, image="base") as box:
         assert box.wait(30) == 0
         assert "the tool runs in /game with /game/probe.py" in printed(box, "runs")
+    # The same through a variable, and with a folder that is not a program.
+    (tool.parent / "data.txt").write_text("some data")
+    command = ["sh", "-c", '"$TOOL" you; cat "$1/data.txt"', "sh", str(tool.parent)]
+    more = {"env": {"TOOL": str(tool)}, "mounts": [tool.parent]}
+    with open_box(command, folder=game, isolation=isolation, image="base", **more) as box:
+        assert box.wait(30) == 0
+        assert "with you" in printed(box, "some data")
 
 
 @in_containers
@@ -310,6 +321,28 @@ def test_the_screen_image_gives_a_screen(game, isolation) -> None:
     with start(game, isolation, "display", image="screen", screen="640x480") as box:
         assert box.wait(30) == 0
         assert "DISPLAY :" in printed(box, "DISPLAY")
+
+
+def test_godot_is_checked_before_it_is_used(tmp_path) -> None:
+    """The script that the image `godot:<version>` runs, with a release in a folder."""
+    release = tmp_path / "4.9-stable"
+    release.mkdir()
+    kind = "arm64" if platform.machine() == "aarch64" else "x86_64"
+    name = f"Godot_v4.9-stable_linux.{kind}"
+    with zipfile.ZipFile(release / f"{name}.zip", "w") as archive:
+        archive.writestr(name, "the engine")
+    right = hashlib.sha512((release / f"{name}.zip").read_bytes()).hexdigest()
+    script = REPO / "playtester/containers/images/fetch_godot.py"
+    for sums, code in ((right, 0), ("0" * 128, 1)):
+        (release / "SHA512-SUMS.txt").write_text(f"{sums}  {name}.zip\n")
+        target = tmp_path / f"godot-{code}"
+        run = (
+            f"import runpy; main = runpy.run_path({str(script)!r})['main']\n"
+            f"main.__globals__['TARGET'] = {str(target)!r}; main('4.9')"
+        )
+        env = {**os.environ, "GODOT_RELEASES": tmp_path.as_uri()}
+        assert subprocess.run([sys.executable, "-c", run], env=env, capture_output=True).returncode == code
+        assert target.exists() == (code == 0)
 
 
 def test_an_address_is_read_in_both_forms() -> None:

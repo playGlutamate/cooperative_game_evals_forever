@@ -7,7 +7,7 @@ with open_box(["./Game.x86_64"], folder="build", address="127.0.0.1:41873") as b
 from playtester.containers.box import Box, Isolation, Limits, open_box
 from playtester.containers.engine import Engine, find_engine
 from playtester.containers.errors import ContainerError, ProgramNotStartedError
-from playtester.containers.images import ensure_image, remove_images
+from playtester.containers.images import ensure_image, our_images, remove_images
 from playtester.containers.workspace import Workspace, grade, open_workspace
 
 __all__ = [
@@ -23,5 +23,6 @@ __all__ = [
     "grade",
     "open_box",
     "open_workspace",
+    "our_images",
     "remove_images",
 ]

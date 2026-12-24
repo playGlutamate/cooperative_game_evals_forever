@@ -94,6 +94,8 @@ class Box(ABC):
 
     isolated: bool
     """Whether a container holds the program."""
+    where: str
+    """`on this machine`, or `in a container (docker)`."""
     notice: str
     """What is and what is not protected, in plain words. Show it to the person when `isolated` is False."""
 
@@ -174,6 +176,7 @@ class LocalBox(Box):
     """The program directly on this machine."""
 
     isolated = False
+    where = "on this machine"
     notice = NOT_ISOLATED
 
     def __init__(
@@ -182,6 +185,10 @@ class LocalBox(Box):
         super().__init__()
         kept = {k: v for k, v in os.environ.items() if not SECRET.search(k)}
         whole = {**kept, **env}
+        if command[0] == sys.executable and any(word.startswith("playtester.") for word in command[1:4]):
+            # One of our own modules, which must be found from a checkout too.
+            parts = [str(PACKAGE.parent), whole.get("PYTHONPATH", "")]
+            whole["PYTHONPATH"] = os.pathsep.join(filter(None, parts))
         self._helpers: list[subprocess.Popen[bytes]] = []
         self._temporary: tempfile.TemporaryDirectory[str] | None = None
         if screen and sys.platform.startswith("linux") and not (kept.keys() & {"DISPLAY", "WAYLAND_DISPLAY"}):
@@ -256,9 +263,10 @@ class ContainerBox(Box):
     ) -> None:  # fmt: skip
         super().__init__()
         self.notice = WITH_NETWORK if limits.network else IN_CONTAINER
+        self.where = f"in a container ({engine.name})"
         self._engine = engine
         self._memory = limits.memory
-        self._name = f"playtester-{uuid.uuid4().hex[:12]}"
+        self.name = self._name = f"playtester-{uuid.uuid4().hex[:12]}"
         self._answers: deque[dict[str, Any]] = deque()
         self._answered = threading.Condition()
         self._gone = threading.Event()
@@ -287,8 +295,10 @@ class ContainerBox(Box):
 
     def _start(self, command: Sequence[str]) -> None:
         self._process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            # Podman leaves a file `oom` where it was started, when a game has used too much memory.
+            cwd=tempfile.gettempdir(),
+        )  # fmt: skip
         process = self._process
         assert process.stdin is not None and process.stdout is not None and process.stderr is not None
         self._link = relay.Link(
@@ -429,6 +439,13 @@ def _find_program(command: Sequence[str], folder: Path) -> list[str]:
     return list(command)
 
 
+def _is_program(path: Path) -> bool:
+    try:
+        return path.is_file() and os.access(path, os.X_OK)
+    except (OSError, ValueError):
+        return False
+
+
 def _shown(program: Path, places: Sequence[Path]) -> bool:
     return any(place in (program, *program.parents, *program.resolve().parents) for place in places)
 
@@ -456,7 +473,7 @@ def address_port(address: str) -> int:
     return port
 
 
-def container_options(limits: Limits, engine: Engine) -> list[str]:
+def container_options(limits: Limits, engine: Engine, beside: Box | None = None) -> list[str]:
     """What every container of ours gets: limits, no rights, no network, and nothing left behind."""
     options = [
         "-i", "--rm", "--label", f"{LABEL}=box", "--log-driver", "none",
@@ -464,7 +481,10 @@ def container_options(limits: Limits, engine: Engine) -> list[str]:
         "--cpus", f"{min(limits.cpus, engine.cpus):g}",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     ]  # fmt: skip
-    if not limits.network:
+    if isinstance(beside, ContainerBox):
+        # The same closed loopback: they reach each other, and still nothing else.
+        options += ["--network", f"container:{beside.name}"]
+    elif not limits.network:
         options += ["--network", "none"]
     if engine.name == "podman":
         # Fedora and its relatives would else close every mounted folder to the container.
@@ -483,6 +503,7 @@ def open_box(
     dockerfile: Path | None = None,
     packages: Sequence[str] = (),
     mounts: Sequence[Path] = (),
+    beside: Box | None = None,
     screen: str = "1280x720",
     writable: bool = False,
     limits: Limits | None = None,
@@ -496,7 +517,9 @@ def open_box(
     `folder` is the only thing of yours that a container sees, at `/game`, and it cannot change it. With
     `writable` it gets a copy that it can change and that is thrown away. `mounts` are more files or folders
     to show; use their paths on this machine in `command`. A program that `command` names with its whole path,
-    such as an engine's own, is shown by itself.
+    such as an engine's own, is shown by itself, and so is one that is the whole value of a variable in `env`.
+
+    `beside` is another box, such as the game's server: on 127.0.0.1 both reach each other.
 
     `isolation="none"` starts the program directly on this machine; show `notice` to the person then.
     `screen` is the size of a virtual screen, or empty for none.
@@ -518,9 +541,12 @@ def open_box(
     )
     if command[0] == sys.executable:
         command, built_for = ["python3", *command[1:]], ""
-    elif (program := Path(command[0])).is_absolute() and not _shown(program, [folder, *mounts]):
-        # A program of this machine that the command names, such as the engine itself.
-        mounts = [*mounts, Path(command[0])]
+    # Programs of this machine that the caller names, such as the engine itself.
+    named = [] if command[0] == "python3" else [command[0]]
+    for word in [*named, *(value for name, value in given.items() if name != "PATH")]:
+        program = Path(word)
+        if program.is_absolute() and not _shown(program, [folder, PACKAGE, *mounts]) and _is_program(program):
+            mounts = [*mounts, program]
     engine = find_engine(isolation)
     platform = f"linux/{built_for}" if built_for and built_for != engine.architecture else ""
     if platform:
@@ -534,7 +560,7 @@ def open_box(
         if not whole.exists():
             raise ContainerError(f"there is no {path}", "correct `mounts` under [container]")
         places[whole] = f"/mnt/{i}/{whole.name}"
-    options = container_options(limits, engine)
+    options = container_options(limits, engine, beside)
     options += ["--user", f"{PLAYER}:{PLAYER}", "--shm-size", "512m"]
     if platform:
         options += ["--platform", platform]
@@ -549,16 +575,21 @@ def open_box(
     for place in ("/tmp", HOME):
         options += ["--tmpfs", f"{place}:rw,exec,nosuid,nodev,mode=1777"]
     ports = [address_port(address)] if address is not None else []
+    seen = {name: _inside(value, places) for name, value in given.items()}
+    if "PYTHONPATH" in seen:
+        # Folders of this machine mean nothing there, and our own package always comes first.
+        kept = [part for part in seen["PYTHONPATH"].split(os.pathsep) if part.startswith((GAME, "/mnt/"))]
+        seen["PYTHONPATH"] = ":".join([LIBRARY, *kept])
     plan = {
         "command": [_inside(argument, places) for argument in command],
         "cwd": GAME,
         "env": {
             "HOME": HOME, "USER": "player", "LOGNAME": "player",
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/games",
-            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **given,
+            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **seen,
         },
         "ports": ports,
-        "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
+        "screen": screen,
     }  # fmt: skip
     return ContainerBox(engine, image, options, plan, limits, {p: p for p in ports}, files)
 
