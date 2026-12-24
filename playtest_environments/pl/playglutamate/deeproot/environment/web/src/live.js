@@ -47,11 +47,14 @@ class Live extends Player {
   constructor(state) {
     super(new Film(state.film));
     this.rules = state.rules; this.bot = state.bot; this.canPair = state.can_pair;
-    this.keys = new Set(); this.tapped = new Set(); this.botSpeed = 1; this.guide = new Guide(this);
+    this.keys = new Set(); this.tapped = new Set(); this.botSpeed = 1; this.guide = this.hints();
     this.#panel(); this.#start(state.news);
     this.playing = true;
     document.body.classList.add("live");
   }
+
+  // `island.js` has other hints and another way to craft.
+  hints() { return new Guide(this); }
 
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
@@ -475,8 +478,11 @@ class Live extends Player {
       this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.${by === "husk" ? " Husks hunt at night, and cannot reach you three blocks down." : ""}`;
       this.ends = setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
     }
-    if (this.bot) return;
-    const focus = document.activeElement?.dataset.recipe;
+    if (!this.bot) this.showRecipes(recipes);
+  }
+
+  showRecipes(recipes) {
+    const { make } = this, focus = document.activeElement?.dataset.recipe;
     this.craft.replaceChildren(make("h2", { textContent: "Craft" }), ...recipes.filter((r) => !r.worn).map((r) => {
       const icon = make("canvas"), row = make("button", { type: "button", disabled: !r.ready });
       drawIcon(icon, r.item, this.renderer.tiles);

@@ -25,15 +25,17 @@ def games() -> dict[str, Path]:
     """Every game that ships an `environment/play.py`, by folder name.
 
     A `page/play.py` beside `environment/` comes first. There a page can change without changing any task.
+    A task with rules of its own can be played too, if it has a `watch/play.py`.
     """
     found: dict[str, Path] = {}
-    for folder in ("environment", "page"):
+    for folder in ("derived_tasks/*/watch", "environment", "page"):
         found |= {p.parent.parent.name: p for p in sorted(tasks.ENVIRONMENTS.glob(f"*/*/*/{folder}/play.py"))}
     return found
 
 
 def _controls(script: Path) -> set[str]:
-    file = script.parent.parent / "environment" / "environment.toml"
+    game = script.parents[3] if script.parent.name == "watch" else script.parent.parent
+    file = game / "environment" / "environment.toml"
     settings = tomllib.loads(file.read_text(encoding="utf-8"))
     return set(settings.get("controls", ()))
 
