@@ -221,6 +221,7 @@ gates = { at_least = { clarity = 0.6 } }   # added to those above
 
 ```bash
 playtester schedule plan.toml     # plays, and keeps the results
+playtester status plan.toml       # one page: every playtest, its state, container, history and findings
 playtester ready plan.toml        # plays nothing: ready or not, and every reason. Ends with 0 only if all are ready
 ```
 

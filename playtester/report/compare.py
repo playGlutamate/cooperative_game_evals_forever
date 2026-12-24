@@ -13,7 +13,7 @@ SCHEMA = "playtester-comparison/1"
 MEASURED_LIKE = {"crash", "hang", "problem", "no_effect", "no_start"}
 
 
-def _same(a: JsonObject, b: JsonObject) -> bool:
+def same_finding(a: JsonObject, b: JsonObject) -> bool:
     if a["basis"] != b["basis"] or a["kind"] != b["kind"]:
         return False
     if a["kind"] in MEASURED_LIKE:
@@ -52,7 +52,7 @@ def compare(before: JsonObject, after: JsonObject) -> JsonObject:
     left = list(after["findings"])
     gone, still = [], []
     for finding in before["findings"]:
-        match = next((f for f in left if _same(finding, f)), None)
+        match = next((f for f in left if same_finding(finding, f)), None)
         if match is None:
             gone.append(finding)
         else:
