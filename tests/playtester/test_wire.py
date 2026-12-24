@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import threading
 import time
@@ -30,3 +31,25 @@ def test_a_silent_program_is_called_silent_also_after_its_time_is_up():
         with socket.create_connection((host, int(port))):
             assert listener.wait(0.5) is None
         assert listener.has_silent and not listener.turned_away
+
+
+def test_closing_the_listener_leaves_the_game_that_came_alone(monkeypatch):
+    """The thread that greeted it may not have ended yet, and once such a game was taken for a silent one."""
+    listener = Listener()
+    closed, put = threading.Event(), listener._arrived.put
+
+    def put_and_be_slow(connection):
+        put(connection)
+        closed.wait(5)
+
+    monkeypatch.setattr(listener._arrived, "put", put_and_be_slow)
+    host, port = listener.address.split(":")
+    with socket.create_connection((host, int(port))) as game:
+        game.sendall(json.dumps({"op": "hello", "token": listener.token}).encode() + b"\n")
+        connection = listener.wait(5)
+        assert connection is not None
+        listener.close()
+        closed.set()
+        game.sendall(b'{"id": 1, "ok": true}\n')
+        assert connection.ask({"id": 1, "op": "observe"}, 5)["ok"] is True
+        connection.close()

@@ -9,11 +9,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5]
+        machine: [1, 2, 3]
+        old: ["", "yes"]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --no-project --python 3.11 --with pillow --with pytest python .github/look/look.py
+      - run: uv run --no-project --python 3.11 --with pillow --with pytest --with pytest-xdist python .github/look/look.py
+        env:
+          LOOK_OLD: ${{ matrix.old }}

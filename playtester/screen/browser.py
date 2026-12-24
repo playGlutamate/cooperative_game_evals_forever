@@ -6,6 +6,7 @@ import base64
 import json
 import queue
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -24,6 +25,9 @@ from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
 from .tree import end_tree
+
+if sys.platform == "win32":
+    from ..programs import hold
 
 Json = dict[str, Any]
 
@@ -196,6 +200,8 @@ class Page(Body):
             )
         except OSError as error:
             raise CannotStart(f"The page's server cannot be started: {error}") from error
+        if sys.platform == "win32":
+            hold(self._server)
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         end = time.monotonic() + self._start_seconds / 2
         while time.monotonic() < end:

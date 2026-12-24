@@ -12,6 +12,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -33,6 +34,9 @@ from playtester.containers.box import (
 from playtester.containers.engine import KEPT_OUTPUT, Drain, Engine, Output, find_engine, run_bounded
 from playtester.containers.errors import ContainerError
 from playtester.containers.images import ensure_image, say_on_stderr
+
+if sys.platform == "win32":
+    from playtester.programs import end_all
 
 FOLDER = "/workspace"
 OUTPUT_LIMIT = 16_000
@@ -241,8 +245,8 @@ class LocalWorkspace(Workspace):
         except subprocess.TimeoutExpired:
             late = True
         # What the command left running in the background ends with it.
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        if sys.platform == "win32":
+            end_all(process)
         else:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
