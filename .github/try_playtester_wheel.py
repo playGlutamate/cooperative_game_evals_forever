@@ -101,7 +101,7 @@ def with_pip(source: str, folder: Path) -> None:
 
 
 def with_uv(source: str, folder: Path) -> None:
-    call("uv", "init", "--quiet", "--bare", "--python", sys.executable, folder=folder)
+    call("uv", "init", "--quiet", "--bare", "--name", "stranger", "--python", sys.executable, folder=folder)
     call("uv", "add", "--quiet", source, folder=folder)
     use(["uv", "run", "--project", folder, "playtester"], folder)
 

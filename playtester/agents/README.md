@@ -47,8 +47,8 @@ feelings = ["enjoyment", "confusion", "tension"]
 feelings_every = 5
 ```
 
-These are a model's words about itself. They are useful to compare moments, and one version with the next. They do not say
-how much a person will like your game. The random player has no feelings, and an answer that did not come is counted, not guessed.
+These are a model's words about itself. Use them to find moments worth a look and to compare runs, not as a measure of fun:
+we found no study that shows that a model's score agrees with what people feel. The random player has no feelings, and an answer that did not come is counted, not guessed.
 
 ## The report
 
