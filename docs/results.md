@@ -171,6 +171,20 @@ little: on 200 others, training took the bot from 55 wins to 170.*
 uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
 ```
 
+Or train a walker yourself, and watch it learn while it does. It starts with the rules and nothing else, not even that dying is
+bad. This takes two to three minutes on four cores, without a key or Docker:
+
+```bash
+uv run python -m core.cli train wickerwood
+```
+
+![Nine rounds of one training. Threads climb a dark wood and end higher every time, until most pass the Feller at the top. Beside it, twenty cards change places on their shelf](media/wickerwood_training.webp)
+
+*Nine of the 24 rounds of one real training, on seed 0. Each thread is one of the round's 600 walks, and the light is where it
+ended. The number on a card says how often it was taken when it was offered. In 1,000 woods that no training here used, this walker beat
+the Feller 811 times, and those of seeds 1 and 2 did 783 and 770 times. The bot above, trained for 27 minutes from numbers that a person
+gave it, does 820 times. [What is learned and what is written by hand](../playtest_environments/pl/playglutamate/wickerwood/reference_bot/README.md).*
+
 <!-- tasks: playglutamate/wickerwood -->
 
 | | Task | Posted attempts |

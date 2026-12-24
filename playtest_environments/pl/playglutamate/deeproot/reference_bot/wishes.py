@@ -13,7 +13,27 @@ from __future__ import annotations
 
 from typing import Any
 
-from bot import DEFAULTS, HOSTILE, MEALS, SIDES, SIX, TALL, Act, Bot, Observation, Y, cell, far, place
+from bot import (
+    DEFAULTS,
+    HARDNESS,
+    HOSTILE,
+    MEALS,
+    NEVER,
+    OPEN,
+    SIDES,
+    SIX,
+    TALL,
+    UNKNOWN,
+    Act,
+    Bot,
+    Observation,
+    Y,
+    Z,
+    cell,
+    far,
+    place,
+)
+from bot import TOOLS as PICKS
 
 # Things to keep a stock of, and the largest amount worth trying.
 STOCKS = {
@@ -41,6 +61,8 @@ LIMITS |= {
 }
 FIGHT = tuple(name for name in DEFAULTS if "." in name)
 PICKS_AND_AXES = ("iron_pick", "stone_pick", "wood_pick", "stone_axe", "wood_axe")
+APART = [[abs(a - b) for b in range(64)] for a in range(64)]
+STONE = ord("s")
 PATIENCE, VAIN, SET_ASIDE = 8, 250, 300  # steps
 
 
@@ -59,7 +81,9 @@ class Wisher(Bot):
         self.was_below = False
         self.view: Any = None
         self.tools: list[bool] = []
-        self.air = 0
+        self.air = 0  # how many blocks of air the map has
+        self.near: dict[tuple[str, int, int], list[int]] = {}  # what `find` has found from here
+        self.near_at = (-1, 0)
         self.places: dict[str, list[int]] = {}  # where each kind of block is, until the map changes
         self.gains: dict[str, tuple[int, int]] = {}  # stock: how much, and steps since there was more
         self.refusals: dict[str, dict[str, int]] = {}  # wish: what the game said was missing, and how much
@@ -70,24 +94,46 @@ class Wisher(Bot):
     # --- The same as in `bot.py`, but faster --------------------------------------------------------------
 
     def look(self, o: Observation) -> None:
-        """Most steps show the same as the step before, and then the map does not change."""
-        view, tools = o["blocks"], [n in o["inventory"] for n in PICKS_AND_AXES]
-        if view != self.view or tools != self.tools:
-            self.view, self.tools = view, tools
-            super().look(o)
-            self.air = self.map.count(b".")
-            self.places.clear()
-            return
-        self.o, self.inv, self.me, self.y, self.step = (
-            o,
-            o["inventory"],
-            cell(*o["pos"]),
-            o["pos"][1],
-            o["step"],
-        )
+        """Only the rows of the map that have changed are written."""
+        self.o, self.inv = o, o["inventory"]
+        x, y, z = o["pos"]
+        self.me, self.y, self.step = cell(x, y, z), y, o["step"]
+        view, tools = o["blocks"], [n in self.inv for n in PICKS_AND_AXES]
+        if view != self.view:
+            self.view = view
+            (x0, y0, z0), (wide, high, deep) = view["origin"], view["size"]
+            cells, at, world, changed = view["cells"].encode(), 0, self.map, False
+            for level in range(y0, y0 + high):
+                for i in range(cell(x0, level, z0), cell(x0, level, z0 + deep), Z):
+                    new, old = cells[at : at + wide], world[i : i + wide]
+                    if new != old:
+                        self.air += new.count(b".") - old.count(b".")
+                        world[i : i + wide], changed = new, True
+                    at += wide
+            if changed:
+                self.places.clear()
+                self.near.clear()
+        if tools != self.tools:
+            self.tools, self.costs = tools, self.prices()
         self.enemies = [m for m in o["mobs"] if m["kind"] in HOSTILE]
-        spot = (o["pos"][0] // 6, self.y // 8, o["pos"][2] // 6)
+        spot = (x // 6, y // 8, z // 6)
         self.seen[spot] = self.seen.get(spot, 0) + 1
+
+    def prices(self) -> list[int]:
+        """The steps that each kind of block takes to mine with the tools at hand."""
+        costs = [NEVER] * 256
+        for code in OPEN:
+            costs[code] = 0
+        for letter, (hard, kind, tier) in HARDNESS.items():
+            speed, have = 1, 0
+            for name, level, fast in PICKS.get(kind, ()):
+                if name in self.inv:
+                    speed, have = fast, level
+                    break
+            if have >= tier:
+                costs[ord(letter)] = -(-hard // speed)
+        costs[UNKNOWN] = int(self.p["unknown_cost"])
+        return costs
 
     def act(self, observation: Observation) -> Act:
         self.look(observation)
@@ -229,27 +275,47 @@ class Wisher(Bot):
             self.looked_at += 1
             return bool(goals(c))
 
-        return super().search(goal, guess, ready)
+        known: dict[int, int] = {}
+
+        def guessed(c: int) -> int:
+            if c not in known:
+                known[c] = guess(c)
+            return known[c]
+
+        return super().search(goal, guessed, ready)
 
     def find(self, letters: str, low: int = 1, high: int = TALL - 1) -> list[int]:
-        """Stone is everywhere, so only what is near is looked at."""
-        if letters != "s":
+        """The nearest first. It is the same as before until the bot moves or the map changes."""
+        now = (self.me, len(self.avoid))
+        if now != self.near_at:
+            self.near_at = now
+            self.near.clear()
+        asked = (letters, low, high)
+        if asked in self.near:
+            return self.near[asked]
+        found = self.stone(low, high) if letters == "s" else []
+        left = [c for c in found if self.avoid.get(c, 0) <= self.step]
+        if not left:
             start, stop = low * Y, (high + 1) * Y
-            known = [c for letter in letters for c in self.everywhere(letter) if start <= c < stop]
-            known = [c for c in known if self.avoid.get(c, 0) <= self.step]
-            known.sort(key=lambda c: far(c, self.me))
-            return known
+            found = [c for letter in letters for c in self.everywhere(letter) if start <= c < stop]
+            left = [c for c in found if self.avoid.get(c, 0) <= self.step]
+        dx, dy, dz = APART[self.me & 63], APART[self.me >> 12], APART[self.me >> 6 & 63]
+        left.sort(key=lambda c: dx[c & 63] + dz[c >> 6 & 63] + dy[c >> 12])
+        if self.avoid.keys().isdisjoint(found):
+            self.near[asked] = left
+        return left
+
+    def stone(self, low: int, high: int) -> list[int]:
+        """Stone is everywhere, so only what is near is looked at."""
         x, z = self.me & 63, self.me >> 6 & 63
         left, wide, found = max(0, x - 5), min(63, x + 5) - max(0, x - 5) + 1, []
         for y in range(max(low, self.y - 5), min(high, self.y + 6) + 1):
             for row in range(max(0, z - 5), min(63, z + 5) + 1):
                 start = cell(left, y, row)
                 line = self.map[start : start + wide]
-                if ord("s") in line:
-                    found += [start + i for i, c in enumerate(line) if c == ord("s")]
-        found = [c for c in found if self.avoid.get(c, 0) <= self.step]
-        found.sort(key=lambda c: far(c, self.me))
-        return found or super().find(letters, low, high)
+                if STONE in line:
+                    found += [start + i for i, c in enumerate(line) if c == STONE]
+        return found
 
     # --- How to do single things ------------------------------------------------------------------------
 

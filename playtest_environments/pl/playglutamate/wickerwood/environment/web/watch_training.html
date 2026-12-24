@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wickerwood: a walker learns</title>
+<link rel="stylesheet" href="watch_training.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="defs"><defs id="patterns"></defs></svg>
+<header>
+  <div id="title"></div>
+  <div id="state">
+    <h1 id="now">Waiting for the first walk</h1>
+    <p id="more"></p>
+  </div>
+  <div id="curve"><p>Walks of 100 that beat the Feller, round by round</p><div id="rounds"></div></div>
+</header>
+<main>
+  <section id="climb" aria-label="Every walk of the round">
+    <div id="wood"><canvas id="walks"></canvas><ol id="floors"></ol><div id="lost"></div></div>
+    <p id="way"></p>
+  </section>
+  <section id="shelf">
+    <h2>What it takes</h2>
+    <p>Of every 100 times that a card was offered in this round, how often it took it.</p>
+    <div id="cards"></div>
+  </section>
+  <section id="deck">
+    <div><h2 id="deck-title"></h2><button id="watch" type="button" hidden>Watch it</button></div>
+    <div id="bundle"></div>
+  </section>
+  <section id="fights">
+    <h2>What it can beat</h2>
+    <p>Of every 100 fights with each foe in this round, how many it won.</p>
+    <ol id="foes"></ol>
+  </section>
+</main>
+<p id="alert" role="status"></p>
+<dialog id="film" aria-label="A walk"><form method="dialog"><strong id="film-title"></strong><button>Close</button></form><iframe id="frame" title="The walk"></iframe></dialog>
+<script src="art.js"></script>
+<script src="watch_training.js"></script>
+</body>
+</html>
