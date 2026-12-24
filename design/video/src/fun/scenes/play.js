@@ -51,7 +51,7 @@ export default {
       layer.beginPath();
       layer.roundRect(960 - 640, 540 - 105, 1280, 210, 50);
       layer.fill();
-      say(layer, s - 0.5, [`${COUNT[runs.length]} players, *${runs.length === 6 ? "six" : "their"} sessions*`], { x: 960, y: 580, size: 118 });
+      say(layer, s - 0.5, [`${COUNT[runs.length]} agents, *one goal*`], { x: 960, y: 580, size: 118 });
     });
   },
 };

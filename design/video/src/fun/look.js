@@ -1,11 +1,17 @@
 // What this film adds to the shared look: one colour for each kind of feeling, and code.
-import { COLOR, FONT, say } from "../dendrology/look.js";
+import { COLOR, FONT, fade as whole, say } from "../dendrology/look.js";
 import { ramp } from "../lib/ease.js";
 
-export { COLOR, FONT, fade, measure, say, card } from "../dendrology/look.js";
+export { COLOR, FONT, measure, say, card } from "../dendrology/look.js";
 export const TONE = { good: COLOR.win, mixed: COLOR.gold, bad: "#ff7a59" };
 const TONES = { curiosity: "good", joy: "good", satisfaction: "good", impressed: "good", tension: "mixed", surprise: "mixed", confusion: "bad", frustration: "bad", boredom: "bad", disappointment: "bad" };
 export const toneOf = (emotion) => TONE[TONES[emotion]];
+/** `fade` of the shared look, and what `paint` moves or scales ends with it. */
+export const fade = (ctx, alpha, paint) => whole(ctx, alpha, (layer) => {
+  layer.save();
+  paint(layer);
+  layer.restore();
+});
 export const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
 /** Breaks `text` into lines no wider than `width` at `size`. */

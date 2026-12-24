@@ -25,12 +25,11 @@ async function load() {
   if (STORY.placeholder) return STORY;
   const { runs, aloud, judge, improvement, landed, again } = STORY;
   const records = Object.fromEntries(await Promise.all([...runs, again.after].map(async (run) => [run.id, {
-    run: await json(`${run.id}/run.json`),
-    transcript: await text(`${run.id}/transcript.jsonl`),
+    lines: (await text(`${run.id}/transcript.jsonl`)).trim().split("\n").map((line) => JSON.parse(line)),
   }])));
-  const spoken = (id) => records[id].transcript.trim().split("\n").map((line) => JSON.parse(line))
-    .filter((line) => ["reflection", "thinking", "said"].includes(line.type)).map((line) => line.text ?? "").join("\n");
-  for (const run of [...runs, again.after]) must(JSON.stringify(records[run.id].run).includes(run.model), `${run.id} was played by ${run.model}`);
+  const spoken = (id) => records[id].lines
+    .filter((line) => ["reflection", "thinking", "said", "feel"].includes(line.type)).map((line) => line.text ?? line.note ?? "").join("\n");
+  for (const run of [...runs, again.after]) must(records[run.id].lines.some((line) => line.type === "player" && line.agent === run.model), `${run.id} was played by ${run.model}`);
   for (const { run, quote } of aloud) check(quote, spoken(run));
 
   const taste = await json(`${judge.run}/taste.json`);
@@ -39,6 +38,7 @@ async function load() {
     const found = taste.moments[one.moment];
     must(found.emotion === one.emotion && found.action === one.action, `${one.emotion} at action ${one.action}`);
   }
+  must(judge.actions >= Math.max(...judge.lights.map((one) => one.action)), "the length of the session");
   const { improvements } = await json(`${improvement.run}/improvements.json`);
   const proposal = improvements[improvement.index];
   must(proposal.title === improvement.title, improvement.title);
