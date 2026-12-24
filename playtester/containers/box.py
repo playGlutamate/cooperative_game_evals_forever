@@ -94,6 +94,8 @@ class Box(ABC):
 
     isolated: bool
     """Whether a container holds the program."""
+    where: str
+    """`on this machine`, or `in a container (docker)`."""
     notice: str
     """What is and what is not protected, in plain words. Show it to the person when `isolated` is False."""
 
@@ -174,6 +176,7 @@ class LocalBox(Box):
     """The program directly on this machine."""
 
     isolated = False
+    where = "on this machine"
     notice = NOT_ISOLATED
 
     def __init__(
@@ -256,6 +259,7 @@ class ContainerBox(Box):
     ) -> None:  # fmt: skip
         super().__init__()
         self.notice = WITH_NETWORK if limits.network else IN_CONTAINER
+        self.where = f"in a container ({engine.name})"
         self._engine = engine
         self._memory = limits.memory
         self._name = f"playtester-{uuid.uuid4().hex[:12]}"

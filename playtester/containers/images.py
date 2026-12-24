@@ -85,7 +85,7 @@ def _build(
 def _ours(engine: Engine, stage: str, platform: str, say: Callable[[str], None]) -> str:
     if stage not in OURS:
         raise ContainerError(f"there is no image playtester/{stage}", f"use one of: {', '.join(OURS)}")
-    files = {f.name: f.read_bytes() for f in sorted(FOLDER.iterdir()) if f.is_file()}
+    files = {name: (FOLDER / name).read_bytes() for name in ("Dockerfile", "chromium.sh", "packages.sh")}
     files["clock.c"] = CLOCK.read_bytes() if CLOCK.is_file() else b""
     parts = [name.encode() + b"\0" + data for name, data in files.items()]
     name = f"playtester/{stage}:{_digest(*parts, platform.encode())}"
@@ -185,10 +185,16 @@ def _from_dockerfile(engine: Engine, dockerfile: Path, platform: str, say: Calla
     return name
 
 
+def our_images(engine: Engine) -> list[tuple[str, str]]:
+    """The name and the size of every image that we built."""
+    listed = engine.run("image", "ls", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}").stdout.decode()
+    pairs = [line.split("\t") for line in listed.splitlines() if "\t" in line]
+    return [(n, size) for n, size in pairs if n.removeprefix("localhost/").startswith("playtester/")]
+
+
 def remove_images(engine: Engine) -> int:
     """Removes every image that we built. The next run builds what it needs again."""
-    listed = engine.run("image", "ls", "--format", "{{.Repository}}:{{.Tag}}").stdout.decode().split()
-    ours = [name for name in listed if name.removeprefix("localhost/").startswith("playtester/")]
+    ours = [name for name, _ in our_images(engine)]
     if ours:
         engine.run("image", "rm", "-f", *ours, timeout=300)
     return len(ours)

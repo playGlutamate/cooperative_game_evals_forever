@@ -1,4 +1,4 @@
-"""Puts an official Godot into an image: the program itself, checked against the hashes that its release lists."""
+"""Puts an official Godot into an image: the program itself, checked against the hashes of its release."""
 
 import hashlib
 import io

@@ -100,6 +100,7 @@ def test_a_game_connects_and_long_messages_come_through_whole(game, isolation) -
         # The tester hung up, and the game notices.
         assert box.wait(20) == 0
         assert box.isolated == (isolation != "none")
+        assert isolation in box.where or not box.isolated
     assert box not in _open
 
 
