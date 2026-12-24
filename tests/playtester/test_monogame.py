@@ -91,12 +91,38 @@ def test_a_second_init_changes_nothing(one_project):
 
 
 @pytest.mark.parametrize(
+    ("program", "changed"),
+    [
+        ("using var game = new A.B(); game.Run();", "using var game = new A.B(); RUN(game);"),
+        ("using (var g = new B())\n    g.Run();\n", "using (var g = new B())\n    RUN(g);\n"),
+        ("using (var g = new B()) { g.Run(); }", "using (var g = new B()) { RUN(g); }"),
+        ("static void Main() => new A.B(1).Run();", "static void Main() => RUN(new A.B(1));"),
+        (
+            "B game = null;\ngame = new B(args);\ngame . Run ( ) ;",
+            "B game = null;\ngame = new B(args);\nRUN(game);",
+        ),
+    ],
+)
+def test_other_ways_to_start_a_game(one_project, program, changed):
+    (one_project / "Program.cs").write_text(program)
+    (change,) = monogame.changes(one_project)
+    assert change.text == changed.replace("RUN", "Playtester.MonoGamePlaytest.Run")
+    assert monogame.steps(one_project) == []
+
+
+@pytest.mark.parametrize(
     "program",
-    ["game.Run();\n", PROGRAM + "using var other = new B(); other.Run();\nother.Run();\n", "// nothing\n"],
+    [
+        "game.Run();\n",
+        "// using var game = new A(); game.Run();\n",
+        PROGRAM + "using var other = new B(); other.Run();\nother.Run();\n",
+        "// nothing\n",
+    ],
 )
 def test_an_unusual_start_is_left_to_the_person(one_project, program):
     (one_project / "Program.cs").write_text(program)
     assert monogame.changes(one_project) == []
+    assert "MonoGamePlaytest.Run(game)" in monogame.steps(one_project)[0]
     (missing,) = [need for need in monogame.needs(one_project) if "through the adapter" in need.name]
     assert not missing.ok and "MonoGamePlaytest.Run(game)" in missing.fix
 

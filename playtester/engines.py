@@ -23,6 +23,7 @@ They use the standard library only:
     def copies(root: Path) -> list[tuple[str, str]]                 # more [[copy]], where the place differs
     def find(folder: Path) -> Path | None                           # the game in just this folder
     def name(root: Path) -> str | None                              # what the project calls itself
+    def steps(root: Path) -> list[str]                              # more `next`, before the others
     def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
     def environment(settings: Settings) -> dict[str, str]   # added to a [game] command
@@ -100,7 +101,9 @@ class Engine:
 
     def steps(self, root: Path) -> tuple[str, ...]:
         name = self.game_name(root)
-        return tuple(fill(step, root, name) for step in self.next)
+        more = self.function("steps")
+        first = more(root) if more is not None else []
+        return tuple(fill(step, root, name) for step in (*first, *self.next))
 
     def game_name(self, root: Path) -> str:
         """What the project calls itself, or else the name of its folder."""
