@@ -5,7 +5,7 @@
 holds `playtester.toml`.
 
 **Is it fun, and what should we change?** Follow the skill in `.agents/skills/is-it-fun/SKILL.md`. It covers the whole way: a goal, a
-playtest of 5 or 30 minutes, a judge, and suggestions for the code. The steps below are for a playtest alone.
+playtest of up to 5 or 30 minutes, a judge, and suggestions for the code. The steps below are for a playtest alone.
 
 1. `playtester doctor`. Success: a line that starts with `ready`. If not, do what the output says and run it again.
    If the command is not found, run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"` first.

@@ -19,8 +19,8 @@ Tell me what a playtest costs, and wait for my yes.
 
 ## What happens then
 
-1. Your agent reads the game and writes two goals into `playtester.toml`: a short one, for about 5 minutes of play, and a long one, for
-   about 30.
+1. Your agent reads the game and writes two goals into `playtester.toml`: a short one, for up to 5 minutes of play, and a long one, for
+   up to 30.
 2. It tells you what everything may cost, and waits for your yes.
 3. **A player** that has never seen your code plays towards the goal. On the way it thinks aloud about eight things: clear goal,
    control, feedback, challenge, curiosity, pace, delight, and whether it would go on.
@@ -34,8 +34,8 @@ Tell me what a playtest costs, and wait for my yes.
 ```bash
 playtester init                      # once
 playtester fun --estimate            # what it may cost. Spends nothing
-playtester fun                       # about 5 minutes of play, then the judge and the suggestions
-playtester fun --length long         # about 30 minutes of play
+playtester fun                       # up to 5 minutes of play, then the judge and the suggestions
+playtester fun --length long         # up to 30 minutes of play
 playtester fun --max-cost 2          # never more than this, in dollars, for all steps together
 playtester fun --new                 # play again, after a change
 playtester report OLD NEW            # what is different
@@ -64,8 +64,8 @@ long = "Light the whole valley before the first snow."
 ```
 
 **5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
-done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it often ended
-early all the same, see below.
+done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it
+always ended early all the same, see below. So `long` means a larger goal and more room, not half an hour of play.
 
 ## What it took us
 
@@ -85,6 +85,18 @@ chance.
 
 A long playtest of the same game, to win three rounds, ran for 10 minutes and 120 actions and then reached the limit of money that we had
 set: 75 cents for the player. Each action costs more than the one before, because the player reads everything again.
+
+Then two long playtests of Deeproot, a much larger game, each with a limit of 6 dollars. The goal was to live through the first night, to
+smelt iron, and to go on towards iron armour. Again Claude Haiku 5.5 played, and Claude Opus 5.6 judged and suggested.
+
+| | The player | Why it ended | Player, judge, suggestions | All steps |
+|---|---|---|---|---|
+| First | 4 min 57 s, 87 of 300 actions | It lived through the night, found no iron, and wrongly believed that its 30 minutes were nearly over | $0.20, $0.50, $0.96 | 7 min |
+| Second | 3 min 18 s, 58 of 300 actions | It had lived through the night and smelted iron, and saw no need to go on | $0.05, $0.38, $1.22 | 5 min |
+
+Between the two we changed one thing: when the player is asked to reflect, it now also hears how many actions and minutes it has used. The
+second player did not think that its time was over, though it still counted its actions wrongly, and it was done even
+sooner. **No playtest of ours has come near 30 minutes.** For more of the game, write a larger goal.
 
 A whole circle on a larger game, with twelve playtests and their numbers: [Is Deeproot fun?](fun-runs-deeproot.md)
 

@@ -28,8 +28,8 @@ def add_command(commands: Commands) -> None:
     )  # fmt: skip
     add = parser.add_argument
     add("folder", nargs="?", default=".", help="where the game is (default: here)")
-    add("--length", choices=("short", "long"), default="short", help="short: about 5 minutes of play. "
-        "long: about 30. The goal of each stands under [goals] in playtester.toml (short)")  # fmt: skip
+    add("--length", choices=("short", "long"), default="short", help="short: up to 5 minutes of play. "
+        "long: up to 30. The goal of each stands under [goals] in playtester.toml (short)")  # fmt: skip
     add("--agent", "--model", metavar="WHO", help="the model that plays, as in `playtester run` "
         "(the one in playtester.toml, or claude-haiku-5-5)")  # fmt: skip
     add("--judge", metavar="WHO", help="the model that judges and suggests, such as openai:<name> "

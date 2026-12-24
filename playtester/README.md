@@ -64,9 +64,9 @@ One of the files that it writes is .agents/skills/is-it-fun/SKILL.md. Follow it 
 Tell me what a playtest costs, and wait for my yes.
 ```
 
-It sets up the game, has it played for about 5 minutes by an agent that thinks aloud, has a second agent find every moment of joy,
+It sets up the game, has it played for up to 5 minutes by an agent that thinks aloud, has a second agent find every moment of joy,
 confusion or boredom in its words, and a third one suggest changes to your code. You choose, it builds them, and the game is played
-again. By hand it is one command, `playtester fun`, and `playtester fun --length long` plays for about 30 minutes.
+again. By hand it is one command, `playtester fun`, and `playtester fun --length long` gives the player a larger goal and up to 30 minutes.
 [How it works](../docs/is-it-fun.md).
 
 ## What you get back

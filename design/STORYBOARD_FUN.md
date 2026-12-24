@@ -9,7 +9,7 @@ the game gets better.
 | Bars | Time | Scene | On screen |
 |---|---|---|---|
 | 4 | 0.000-7.500 | `hook` | The world of Deeproot, moving, full frame. "Agents can finish your game." Then, at 3.750: "But is it *fun*?" |
-| 3.5 | 7.500-14.063 | `prompt` | One prompt typed into a coding agent. At 11.250 it is sent, and the game comes up |
+| 3.5 | 7.500-14.063 | `prompt` | The first words of the prompt, typed into a coding agent, and where the full one stands. At 11.250 it is sent, and the game comes up |
 | 4 | 14.063-21.563 | `play` | The real players in Deeproot. One picture, then all six from 17.813, then how many reached the goal; the others go dark |
 | 4 | 21.563-29.063 | `aloud` | Taste mode: the world fills the frame and a player says what it feels. One quote, then another at 25.313 |
 | 4.5 | 29.063-37.500 | `judge` | Another agent reads the whole session. From 30.938 the moments light up on a timeline, one each half bar |
