@@ -1,0 +1,216 @@
+"""The first minutes of somebody who plays by the hints, in Chromium: by mouse and keys, and by touch."""
+
+import json
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import live
+
+# `step`, `bag`, `goal` and `said` read the page. `at` is where a block is on the screen.
+HELPERS = """
+  const last = () => page.evaluate(() => deeproot.film.frames.at(-1));
+  const step = async () => (await last()).step;
+  const bag = () => page.evaluate(() => deeproot.film.inventories.at(-1));
+  const goal = () => page.textContent("#goal"), said = () => page.textContent("#say");
+  const quiet = async () => {
+    do await page.waitForTimeout(250); while (await page.evaluate(() => deeproot.busy)); };
+  const at = (x, y, z) => page.evaluate(([x, y, z]) => {
+    const spot = deeproot.onScreen([x + 0.5, y + 0.95, z + 0.5]); return [spot.x, spot.y]; }, [x, y, z]);
+"""
+PAGE = """
+let chromium; try { ({ chromium } = require("playwright")); } catch { process.exit(77); }
+(async () => {
+  const browser = await chromium.launch().catch(() => process.exit(77)), told = [];
+  const page = await (await browser.newContext(OPTIONS)).newPage();
+  page.on("pageerror", (error) => { console.error(error.message); process.exit(1); });
+  await page.goto(process.argv[1]);
+  await page.waitForSelector("html[data-ready=yes]", { timeout: 60000 });
+  HELPERS
+  BODY
+  console.log(JSON.stringify(told)); await browser.close();
+})().catch((error) => { console.error(error); process.exit(1); });
+"""
+KEYS = "{ viewport: { width: 900, height: 600 } }"
+TOUCH = "{ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }"
+
+
+def cut_a_log(session):
+    """By the rules, since the first log is what the first milestone counts."""
+    for way in ["north"] * 3 + ["west"] * 4:
+        session.step("move", {"dir": way})
+    player = session.game.players[0]
+    x, y, z = player.x, player.y, player.z
+    spots = [(x + a, y + b, z + c) for a in range(-3, 4) for b in range(3) for c in range(-3, 4)]
+    for at in spots:
+        while (
+            session.game.blocks[at[0] + live.ROW * at[2] + live.LAYER * at[1]] == live.ID["log"]
+            and "log" not in player.inventory
+        ):
+            session.step("mine", {"at": list(at)})
+    assert session.game.milestones == ["wood"]
+
+
+@pytest.fixture
+def play():
+    """Runs a script on a fresh game, in which the keeper has what the test gives."""
+    if not shutil.which("node"):
+        pytest.skip("no node here")
+    server = live.make_server(0, seed=7)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def run(body, options=KEYS, has=None, steps=0, nearly_dead=False):
+        session = server.session
+        for _ in range(steps):
+            session.step("wait", {})
+        while nearly_dead and session.game.players[0].health > 4:
+            session.step("wait", {})
+        if has:
+            cut_a_log(session)
+            session.game.players[0].inventory = dict(has)
+            session.step("wait", {})
+        script = PAGE.replace("OPTIONS", options).replace("HELPERS", HELPERS).replace("BODY", body)
+        url = f"http://127.0.0.1:{server.server_port}/"
+        done = subprocess.run(["node", "-e", script, url], capture_output=True, text=True, timeout=240)
+        if done.returncode == 77:
+            pytest.skip("no Playwright or no browser here")
+        assert done.returncode == 0, done.stderr[-2000:]
+        return json.loads(done.stdout), server.session
+
+    yield run
+    server.shutdown()
+    server.server_close()
+
+
+DRAG = """
+  const [x, , z] = (await last()).player.pos.map(Math.floor), [px, py] = await at(x + 1, 28, z);
+"""
+
+
+def test_looking_around_costs_no_step_and_a_press_does(play):
+    told, _ = play(
+        DRAG
+        + """
+        await page.mouse.move(px, py); await page.mouse.down();
+        for (let i = 1; i < 9; i++) await page.mouse.move(px + i * 9, py);
+        await page.waitForTimeout(300); await page.mouse.up(); await quiet();
+        told.push(await step(), await said());
+        await page.mouse.click(450, 20); await quiet(); told.push(await step(), await said());
+        const [qx, qy] = await at(x + 1, 28, z);
+        await page.mouse.move(qx, qy); await page.mouse.down(); await page.waitForTimeout(3000);
+        await page.mouse.up();        await quiet(); told.push(await step(), await bag(), await said());
+        """
+    )
+    assert told[:2] == [0, ""]
+    assert told[2] == 0
+    # It takes two steps to break this block. A finger that stays down does not strike the air behind it.
+    assert told[4:6] == [2, {"dirt": 1}]
+    assert "cannot be mined" not in told[6]
+
+
+def test_what_was_just_built_is_what_goes_down(play):
+    told, _ = play(
+        DRAG
+        + """
+        await page.keyboard.press("c"); told.push(await goal());
+        await page.click("[data-recipe=workbench]"); await quiet();
+        await page.keyboard.press("c"); told.push(await goal());
+        const [qx, qy] = await at(x + 1, 28, z); // the camera has come to rest
+        await page.mouse.click(qx, qy, { button: "right" }); await quiet();
+        told.push(await bag(), await goal());
+        await page.keyboard.press("b"); await quiet(); told.push(await bag());
+        """,
+        has={"log": 1, "plank": 12, "dirt": 1},
+    )
+    assert "Put the workbench down: right-click the ground" in told[1]
+    assert told[2] == {"log": 1, "plank": 6, "dirt": 1}, "the workbench went down, and not a plank"
+    assert "Craft a wood pick." in told[3]
+    assert told[4] == {"log": 1, "plank": 6}, "then earth goes down, before wood that is needed"
+
+
+def test_the_way_to_the_stone_pick_is_told_one_thing_at_a_time(play):
+    told, _ = play(
+        """
+        await page.keyboard.press("c");
+        await page.click("[data-recipe=workbench]"); await quiet(); told.push(await goal());
+        await page.keyboard.press("r"); await quiet();
+        await page.click("[data-recipe=wood_pick]"); await quiet(); told.push(await goal());
+        """,
+        has={"log": 1, "plank": 10},
+    )
+    assert "Now stone: 0 of 4. It lies under the soil. Hold X to dig down." in told[1]
+
+
+def test_a_tool_is_named_in_words(play):
+    told, _ = play(
+        """
+        await page.keyboard.down("x"); await page.waitForSelector("#say:has-text('Stone needs')");
+        told.push(await said()); await page.keyboard.up("x");
+        """
+    )
+    assert told == ["Stone needs a pick of wood or better"]
+
+
+def test_the_end_says_why(play):
+    told, session = play(
+        """
+        const alive = () => page.evaluate(() => deeproot.news.status === "playing");
+        while (await alive()) { await page.keyboard.press("t"); await page.waitForTimeout(20); }
+        await page.waitForSelector("#end:not([hidden])"); told.push(await page.textContent("#end p"));
+        """,
+        nearly_dead=True,
+    )
+    assert session.game.status == "lost"
+    assert "Husks hunt at night, and cannot reach you three blocks down." in told[0]
+
+
+def test_the_night_is_announced_and_waiting_is_a_button(play):
+    told, session = play(
+        """
+        told.push(await goal()); await page.click("#help >> text=Start"); await page.click("text=Wait");
+        await page.waitForFunction(() => !deeproot.passing, null, { timeout: 60000 });
+        await quiet(); told.push(await step(), await goal());
+        """,
+        steps=345,
+    )
+    assert session.game.is_night and told[1] <= 362, "time stops passing when the night falls"
+
+
+def test_touch_builds_and_mines_again_without_a_hint_in_the_help(play):
+    told, _ = play(
+        """
+        await page.tap("#help >> text=Start"); await page.tap("#tools >> text=Craft");
+        const goalBox = await page.locator("#goal").boundingBox();
+        const list = await page.locator("#craft").boundingBox();
+        told.push(goalBox.y + goalBox.height <= list.y);
+        await page.tap("[data-recipe=workbench]"); await quiet(); await page.tap("#tools >> text=Craft");
+        told.push(await page.locator("#tools .touch").textContent());
+        const [x, , z] = (await last()).player.pos.map(Math.floor), [px, py] = await at(x - 1, 28, z);
+        await page.touchscreen.tap(px, py); await quiet();
+        told.push(await bag(), await page.locator("#tools .touch").textContent());
+        const pad = await page.locator("#pad").boundingBox(), say = await page.locator("#say").boundingBox();
+        told.push(say.y + say.height <= pad.y);
+        const high = async () => (await last()).player.pos[1], top = await high();
+        const dig = await page.locator("#pad .x").boundingBox();
+        const finger = await page.context().newCDPSession(page);
+        const touchPoints = [{ x: dig.x + 20, y: dig.y + 20 }];
+        await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+        while (await high() > top - 3) await page.waitForTimeout(50);
+        await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await quiet(); const low = await high();
+        await page.tap("#pad .b"); await quiet(); told.push(await high() - low);
+        """,
+        options=TOUCH,
+        has={"log": 1, "plank": 6},
+    )
+    assert told[0], "the list of recipes leaves the goal in sight"
+    assert told[1] == "Place"
+    assert told[2] == {"log": 1} and told[3] == "Mine"
+    assert told[4], "what the game says is clear of the arrows"
+    assert told[5] == 1, "a phone can dig itself in, and climb out"
