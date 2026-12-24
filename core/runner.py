@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import shutil
 import tempfile
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from core import seal
-from core.containers import Session, Workspace, build, verify
+from core.containers import Session, Workspace, build, end_gradings, verify
 from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
 from core.models import harness_label
@@ -260,11 +262,42 @@ async def attempt(task: Task, contestant: Contestant, output: Path) -> Result:
     return Result(played, verdict)
 
 
+_going: set[tuple[asyncio.AbstractEventLoop, asyncio.Task[Any]]] = set()
+
+
+def _to_the_end[T](work: Coroutine[Any, Any, T]) -> T:
+    """`asyncio.run`, but `stop_all` can end it from another thread."""
+
+    async def main() -> T:
+        me = asyncio.current_task()
+        if me is None:
+            raise RuntimeError("a coroutine without a task")
+        entry = (asyncio.get_running_loop(), me)
+        _going.add(entry)
+        try:
+            return await work
+        finally:
+            _going.discard(entry)
+
+    return asyncio.run(main())
+
+
+def stop_all() -> bool:
+    """Ends every attempt that is going on: the models stop, and the containers close. False if none was."""
+    any_left = bool(_going)
+    for loop, task in tuple(_going):
+        with contextlib.suppress(RuntimeError):  # it has just ended by itself
+            loop.call_soon_threadsafe(task.cancel)
+    with contextlib.suppress(InfraError):
+        end_gradings()
+    return any_left
+
+
 def check(task: Task) -> tuple[Verdict, Verdict]:
     """Grade the reference solution and an empty attempt."""
     with tempfile.TemporaryDirectory(prefix="cge-check-") as name:
-        solved = asyncio.run(attempt(task, oracle, Path(name).resolve() / "oracle"))
-        empty = asyncio.run(attempt(task, nothing, Path(name).resolve() / "nothing"))
+        solved = _to_the_end(attempt(task, oracle, Path(name).resolve() / "oracle"))
+        empty = _to_the_end(attempt(task, nothing, Path(name).resolve() / "nothing"))
     return solved.verdict, empty.verdict
 
 
@@ -282,7 +315,11 @@ def record_rollout(
     output = (runs / run_id).resolve()
     output.mkdir(parents=True)
     clock = time.monotonic()
-    result = asyncio.run(attempt(task, contestant or model_contestant(lineup), output))
+    try:
+        result = _to_the_end(attempt(task, contestant or model_contestant(lineup), output))
+    except asyncio.CancelledError:  # stopped by its owner
+        shutil.rmtree(output, ignore_errors=True)
+        raise
     if task.hash() != task_hash:
         raise InfraError("the task changed while it was being attempted; run it again")
     seconds = result.attempt.seconds

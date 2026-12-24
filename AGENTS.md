@@ -88,18 +88,19 @@ players it has, and which models have tried it. The name above a task's title is
 **This uses the person's plan, credits or server. Ask them first.** With a Claude login:
 
 ```bash
-uv sync --all-extras    # once: adds the Claude runner, about 160 MB
+uv sync --all-extras    # once, only for Claude and for `join`: about 160 MB
 uv run python -m core.cli doctor run
-uv run python -m core.cli run predict_the_board --model claude-haiku-5-5
+uv run python -m core.cli run safe_till_dawn --model claude-haiku-5-5
 ```
 
-`predict_the_board` is short and suits a small model, and so does `safe_till_dawn`. `run starter` runs a list of such tasks,
-`list ladder` prints the way up from there, and [docs/models.md](docs/models.md) says how much each one shows the model.
+`safe_till_dawn` has the shortest limits, 15 minutes and 40 turns, and `predict_the_board` is short too. `run starter` runs a
+list of such tasks, `list ladder` prints the way up from there, and [docs/models.md](docs/models.md) says how much each one shows the model.
 
 Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
-that the attempt could not be made: read the message, fix that and run it again.
+that the attempt could not be made: read the message, fix that and run it again. If the command is stopped, by Ctrl+C or by a
+time limit of yours, the model stops too, and nothing is recorded.
 
-With OpenAI, or any server that speaks its API, set `OPENAI_API_KEY`, `OPENAI_BASE_URL` or both, and write
+With OpenAI, or any server that speaks its API, plain `uv sync` is enough. Set `OPENAI_API_KEY`, `OPENAI_BASE_URL` or both, and write
 `--model openai:<name>`. [docs/models.md](docs/models.md) has the values for common servers. Never ask the person to paste
 a key into the chat, and never write one into a file.
 
