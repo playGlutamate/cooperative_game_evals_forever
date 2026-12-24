@@ -21,7 +21,7 @@ from core.probes import PROBE_IMAGE
 from core.replay import find_rollout
 from core.rollouts import load_record
 from core.runner import BASH, Arena, finish_rollout, model_contestant, record_rollout, workspace_tool
-from core.tasks import find_task
+from core.tasks import REPO, find_task
 from interfaces import AgentUsage, ImageContent, TextContent, ToolResult, ToolSpec
 from tests.stub_model_server import StubServer, says
 
@@ -205,6 +205,22 @@ def test_a_model_that_only_writes_is_pointed_out():
     assert "NOTE" not in finish_rollout(task, record, Path("x"), post=False)
     silent = dataclasses.replace(record, agents=(AgentUsage(1, 0, 10, 10),))
     assert "used no tool at all" in finish_rollout(task, silent, Path("x"), post=False)
+
+
+def test_after_a_run_it_says_how_to_watch_it_and_which_step_is_next():
+    record = load_record(find_rollout("basic_play_test"))
+    lost = dataclasses.replace(record, verdict=dataclasses.replace(record.verdict, passed=False))
+    folder = REPO / "runs" / "a run" / "rollout"
+
+    def told(name, record):
+        return finish_rollout(find_task(name), record, folder, post=False)
+
+    assert f'replay "{folder.relative_to(REPO)}"' in told("night_bot", record)
+    assert "next step up: halfway_bot." in told("night_bot", record)
+    assert "one step down: safe_till_dawn." in told("night_bot", lost)
+    for name, end in (("build_the_bot", record), ("safe_till_dawn", lost), ("basic_play_test", record)):
+        assert " step " not in told(name, end)
+    assert "watch it" not in told("night_bot", dataclasses.replace(record, has_replay=False))
 
 
 def test_the_doctor_notices_a_missing_v1(monkeypatch):

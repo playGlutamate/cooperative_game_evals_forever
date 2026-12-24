@@ -1,0 +1,15 @@
+schema = "cge-benchmark/1"
+title = "The ladder"
+version = "1.0.0"
+description = "Tasks about writing a bot, from one small repair to a bot that wins a whole game. Each is a step up from the one before."
+# Made for models that cannot do the last ones yet. The order follows how the tasks are built: how much has to be written, how much
+# chance hides a mistake, and how much the agent is told about how well it does. No model has shown that it is right.
+tasks = [
+  "playglutamate/deeproot/safe_till_dawn",
+  "playglutamate/deeproot/night_bot",
+  "playglutamate/wickerwood/halfway_bot",
+  "playglutamate/deeproot/teach_a_worm",
+  "playglutamate/deeproot/help_a_stranger",
+  "playglutamate/deeproot/fix_the_bot",
+  "playglutamate/deeproot/build_the_bot",
+]
