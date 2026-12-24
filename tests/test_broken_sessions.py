@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from core import containers
+from core import containers, runner
 from core.containers import InfraError, Session
 from core.runner import Arena, model_contestant
 from interfaces import ToolCall
@@ -85,7 +85,6 @@ async def leave(player):
 
 def play(repo, monkeypatch, handler):
     """One attempt by a model that, like the real SDK, turns every failed call into a message and goes on."""
-    agent = pytest.importorskip("core.agent")
     heard = []
 
     async def stubborn(run, *, handler, **options):
@@ -95,7 +94,7 @@ def play(repo, monkeypatch, handler):
             except (InfraError, ValueError) as error:
                 heard.append(str(error))
 
-    monkeypatch.setattr(agent, "run_agent", stubborn)
+    monkeypatch.setattr(runner, "load", lambda harness: stubborn)
     contestant = model_contestant(repo.task.lineup(["a"]))
     return heard, lambda: asyncio.run(contestant(repo.task, Arena([], handler, leave, None)))
 

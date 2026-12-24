@@ -13,16 +13,18 @@ from pathlib import Path
 
 import pytest
 
-from core import containers, doctor, openai_agent
+from core import containers, doctor
 from core.errors import InfraError
-from core.harness import AgentRun
-from core.models import seat
+from core.harness import AgentRun, load
+from core.models import OPENAI_HARNESS, seat
 from core.probes import PROBE_IMAGE
 from core.replay import find_rollout
 from core.rollouts import load_record
 from core.runner import BASH, Arena, finish_rollout, model_contestant, record_rollout, workspace_tool
 from core.tasks import find_task
 from interfaces import AgentUsage, ImageContent, TextContent, ToolResult, ToolSpec
+from playtester.agents import openai as openai_agent
+from playtester.errors import PlaytesterError
 from tests.stub_model_server import StubServer, says
 
 KEY = "stub-key-that-must-never-be-written-down"
@@ -65,7 +67,7 @@ def attempt(*, result=None, max_turns=10, effort=None):
         return result or ToolResult((TextContent(f"{tool} done"),))
 
     asyncio.run(
-        openai_agent.run_agent(
+        load(OPENAI_HARNESS)(
             run,
             model="stub",
             effort=effort,
@@ -208,7 +210,7 @@ def test_a_model_that_only_writes_is_pointed_out():
 
 
 def test_the_doctor_notices_a_missing_v1(monkeypatch):
-    def request(self, path, body=None, timeout=0):
+    def request(self, path, body=None, timeout=0, client=""):
         if not self.url.endswith("/v1"):
             raise urllib.error.HTTPError(self.url, 404, "", {}, None)
         return {"data": []}
@@ -241,10 +243,10 @@ def test_giving_up_does_not_wait_for_a_slow_server():
 def test_openai_itself_needs_a_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
-    with pytest.raises(InfraError, match="OPENAI_API_KEY"):
+    with pytest.raises(PlaytesterError, match="OPENAI_API_KEY"):
         openai_agent.Server.from_environment()
     monkeypatch.setenv("OPENAI_BASE_URL", "localhost:11434")
-    with pytest.raises(InfraError, match="http://"):
+    with pytest.raises(PlaytesterError, match="http://"):
         openai_agent.Server.from_environment()
 
 

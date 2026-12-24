@@ -13,7 +13,7 @@ task, look for "no model has posted an attempt" in `uv run python -m core.cli li
 | You write | Harness in the record | What runs the model |
 |---|---|---|
 | `claude-opus-5-6` or `claude:<name>` | `claude-agent-sdk` | The Claude Agent SDK |
-| `openai:<name>` | `openai-chat` | Our own loop over the Chat Completions API, in `core/openai_agent.py` |
+| `openai:<name>` | `openai-chat` | Our own loop over the Chat Completions API, in `playtester/agents/openai.py` |
 
 ## What has really been tried
 
