@@ -6,7 +6,7 @@ New fields can appear at any time. What is here keeps its name and meaning in `p
 from __future__ import annotations
 
 from playtester.agents.interface import JsonObject
-from playtester.agents.session import ENDINGS
+from playtester.agents.session import ENDINGS, FEELINGS
 from playtester.report.build import SCHEMA
 
 TEXT: JsonObject = {"type": "string"}
@@ -70,6 +70,24 @@ FINDING = _object(
         },
     },
 )
+FELT: JsonObject = {
+    "type": "object",
+    "additionalProperties": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "description": "The mean of each scale, from 0 (none at all) to 1 (as much as can be)",
+}
+FEELING = {
+    **_object(
+        {
+            "player": TEXT,
+            "action": {**COUNT, "description": "How many actions it had done"},
+            "time": {"type": "number", "description": "Seconds since its session began"},
+            "note": {**TEXT, "description": "Why, in its own words. Can be empty"},
+            **{name: {"type": "number", "minimum": 0, "maximum": 1} for name in FEELINGS},
+        },
+        about="What a player said it felt at one moment. The maker's own scales are further numbers",
+    ),
+    "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1},
+}
 PLAYER = _object(
     {
         "id": TEXT,
@@ -90,6 +108,8 @@ PLAYER = _object(
         "input_tokens": COUNT,
         "output_tokens": COUNT,
         "cost": MAYBE_NUMBER,
+        "felt": FELT,
+        "feelings_missed": {**COUNT, "description": "How often it was asked and gave no usable answer"},
         "review": _object(
             {},
             {
@@ -123,6 +143,12 @@ REPORT: JsonObject = {
             "players_saw_state": {"type": "boolean"},
             "question": TEXT,
             "answers": _list(_object({"player": TEXT, "text": TEXT})),
+            "mode": {"enum": ["single", "multi", "co-op"]},
+            "scales": _list(TEXT, "The feelings that were asked for"),
+            "feelings": _list(
+                FEELING, "A model's words about itself, not a measurement. Players without one: none"
+            ),
+            "felt": FELT,
             "players": _list(PLAYER),
             "with_opinions": {**COUNT, "description": "How many of the players can have an opinion at all"},
             "findings": _list(FINDING, "The measured ones first, then what was said"),

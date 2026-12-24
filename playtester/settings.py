@@ -46,6 +46,10 @@ class GameSettings:
     env: Mapping[str, str] = field(default_factory=dict)
     prepare: str | tuple[str, ...] = ()
     """A command that runs to its end before the game starts, such as a build."""
+    server: str | tuple[str, ...] = ()
+    """For several players with a program each: what they all connect to. It starts once, before them."""
+    players: tuple[str, ...] = ()
+    """The names of the seats, with `server`. Each program finds its own in PLAYTESTER_PLAYER."""
     seed: int | None = None
     start_seconds: float = 120
     answer_seconds: float = 60
@@ -90,6 +94,10 @@ class AgentSettings:
     effort: str = ""
     ask: str = ""
     """What the maker wants to know. The report answers it first."""
+    feelings: tuple[str, ...] = ("enjoyment", "confusion")
+    """Asked from 0 to 1 during the session. The first two are always there, and you can add your own."""
+    feelings_every: int = 5
+    """Actions between two questions."""
     show_state: bool = False
     parallel: int = 4
 
@@ -295,7 +303,7 @@ class _Reader:
         if not re.fullmatch(r"[1-9]\d{1,4}x[1-9]\d{1,4}", settings.screen.size):
             raise self.error("screen", "size", "`size` must be width x height", 'Write size = "1280x720".')
         agent = settings.agent
-        for key in ("max_actions", "max_minutes", "parallel"):
+        for key in ("max_actions", "max_minutes", "parallel", "feelings_every"):
             if getattr(agent, key) <= 0:
                 raise self.error("agent", key, f"`{key}` must be more than 0", f"Write {key} = 4.")
         if len(agent.price) not in (0, 2):
