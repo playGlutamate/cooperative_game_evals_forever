@@ -23,6 +23,6 @@ def add(commands: Commands, name: str, module: str, summary: str) -> None:
         return
 
     def run(args: argparse.Namespace) -> int:
-        raise PlaytesterError(f"`playtester {name}` is not written yet")
+        raise PlaytesterError(f"`playtester {name}` is not written yet.")
 
     commands.add_parser(name, help=summary).set_defaults(run=run)

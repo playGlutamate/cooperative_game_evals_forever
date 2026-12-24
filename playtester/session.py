@@ -1,0 +1,240 @@
+"""One `Game` for everything that speaks the protocol, wherever it runs."""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import threading
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from playtester import messages
+from playtester.containers import Box
+from playtester.controls import tidy_arguments
+from playtester.game import (
+    Action,
+    Game,
+    GameCrashed,
+    GameError,
+    GameHung,
+    GameInfo,
+    Observation,
+    ProtocolError,
+    Status,
+    UnknownAction,
+)
+from playtester.wire import BadMessage, ConnectionLost, Link, NoAnswer
+
+QUIT_PATIENCE = 5.0
+
+
+@dataclasses.dataclass(frozen=True)
+class Running:
+    """A game that has said hello, and the program that runs it, if we started one."""
+
+    link: Link
+    box: Box | None = None
+
+
+Start = Callable[[], Running]
+
+
+class ProtocolGame(Game):
+    """`name` and `about` replace what the game says about itself."""
+
+    def __init__(
+        self,
+        start: Start,
+        *,
+        answer_seconds: float = 60,
+        seed: int | None = None,
+        name: str = "",
+        about: str = "",
+    ) -> None:
+        self._name, self._about = name, about
+        self._start = start
+        self._seconds = answer_seconds
+        self._default_seed = seed
+        self._lock = threading.RLock()
+        self._closed = False
+        self._next_id = 1
+        self._running: Running | None = None
+        self._fresh = False
+        self._connect()
+
+    def _connect(self) -> None:
+        running = self._start()
+        faults = messages.hello_faults(running.link.hello)
+        if faults:
+            self._end(running)
+            raise ProtocolError("The game's hello is not right: " + "; ".join(faults) + ".")
+        self._running = running
+        info = messages.read_hello(running.link.hello)
+        self._info = dataclasses.replace(info, name=self._name or info.name, about=self._about or info.about)
+        self._known = {action.name: action for action in self._info.actions}
+        self._now: dict[str | None, tuple[Action, ...]] = {}
+        self._status = Status.PLAYING
+        self._fresh = True
+        if self._closed:
+            self._stop()
+
+    @property
+    def info(self) -> GameInfo:
+        return self._info
+
+    def actions(self, player: str | None = None) -> tuple[Action, ...]:
+        return self._now.get(player, self._info.actions)
+
+    def reset(self, seed: int | None = None, *, screenshot: bool = False) -> Observation:
+        with self._lock:
+            if self._running is None and not self._closed:
+                self._connect()
+            can_reset = "reset" in self._info.can
+            if not can_reset and not self._fresh:
+                self._stop()
+                self._connect()
+            self._now.clear()
+            self._status = Status.PLAYING
+            player = self._info.players[0] if self._info.players else None
+            if not can_reset:
+                return self.observe(player=player, screenshot=screenshot)
+            request: dict[str, Any] = {"op": "reset"}
+            seed = self._default_seed if seed is None else seed
+            if seed is not None and "seed" in self._info.can:
+                request["seed"] = seed
+            answer = self._ask(request, player=player, screenshot=screenshot)
+            if not answer.ok:
+                raise ProtocolError(
+                    f"The game says that it can reset, but refused: {answer.error}", log=self._log()
+                )
+            return answer
+
+    def act(
+        self,
+        name: str,
+        arguments: Mapping[str, Any] | None = None,
+        *,
+        player: str | None = None,
+        screenshot: bool = False,
+        frames: int = 0,
+    ) -> Observation:
+        with self._lock:
+            self._check_player(player)
+            action = self._known.get(name)
+            if action is None:
+                real = ", ".join(one.name for one in self.actions(player))
+                raise UnknownAction(f"There is no action `{name}`. The actions are: {real}.")
+            now = [one.name for one in self.actions(player)]
+            if name not in now:
+                return self._refusal(
+                    f"`{name}` is not possible now. Possible now: {', '.join(now) or 'nothing'}."
+                )
+            tidy = tidy_arguments(name, arguments or {})
+            if fault := messages.argument_fault(action.arguments, tidy, name):
+                return self._refusal(fault)
+            request: dict[str, Any] = {"op": "act", "name": name, "arguments": tidy}
+            if frames and "frames" in self._info.can:
+                request["frames"] = frames
+            return self._ask(request, player=player, screenshot=screenshot)
+
+    def observe(self, *, player: str | None = None, screenshot: bool = False) -> Observation:
+        with self._lock:
+            self._check_player(player)
+            return self._ask({"op": "observe"}, player=player, screenshot=screenshot, changes=False)
+
+    def _check_player(self, player: str | None) -> None:
+        players = self._info.players
+        if players and player not in players:
+            raise ValueError(f"This game has several players. Say which one: {', '.join(players)}.")
+        if not players and player is not None:
+            raise ValueError("This game has only one player, so leave `player` out.")
+
+    def _refusal(self, why: str) -> Observation:
+        return Observation(self._status, ok=False, error=why)
+
+    def _ask(
+        self, request: dict[str, Any], *, player: str | None, screenshot: bool, changes: bool = True
+    ) -> Observation:
+        running = self._running
+        if running is None:
+            raise GameCrashed("The game is not running any more. A reset starts it again.")
+        if player is not None and request["op"] != "reset":
+            request["player"] = player
+        if screenshot and "screenshot" in self._info.can:
+            request["screenshot"] = True
+        what = f"`{request['name']}`" if request["op"] == "act" else f"a request to {request['op']}"
+        self._fresh = self._fresh and not changes
+        request["id"] = self._next_id
+        self._next_id += 1
+        try:
+            answer = running.link.ask(request, self._seconds)
+        except NoAnswer:
+            raise self._failure(
+                GameHung, f"The game did not answer {what} within {self._seconds:g} seconds."
+            ) from None
+        except ConnectionLost as lost:
+            raise self._failure(GameCrashed, str(lost) or f"The game ended during {what}") from lost.__cause__
+        except BadMessage as error:
+            raise self._failure(
+                ProtocolError, f"The game's answer to {what} is not right: {error}."
+            ) from None
+        faults = messages.answer_faults(answer, self._known)
+        if faults:
+            raise self._failure(
+                ProtocolError, f"The game's answer to {what} is not right: {'; '.join(faults)}."
+            )
+        observation = messages.read_answer(answer, self._known, self._status)
+        if observation.ok:
+            self._status = observation.status
+        if observation.actions is not None:
+            self._known |= {action.name: action for action in observation.actions}
+            self._now[player] = observation.actions
+        return observation
+
+    def _log(self) -> str:
+        box = self._running.box if self._running else None
+        return box.log() if box else ""
+
+    def _failure(self, kind: type[GameError], message: str) -> GameError:
+        running, code = self._running, None
+        if self._closed:
+            return kind("The game has been closed.")
+        if running and running.box:
+            # a crashing program closes its connection a moment before it ends
+            code = running.box.wait(3) if kind is GameCrashed else running.box.exit_code
+        if running and running.box and running.box.reason:
+            message = message.rstrip(".") + f": {running.box.reason}."
+        elif kind is GameCrashed and running and running.box:
+            message += f", with exit code {code}." if code is not None else ". It closed the connection."
+        elif kind is GameCrashed and not message.endswith("."):
+            message += "."
+        log = self._log()
+        self._stop()
+        return kind(message, log=log, exit_code=code)
+
+    def _stop(self) -> None:
+        running, self._running = self._running, None
+        if running:
+            self._end(running)
+
+    @staticmethod
+    def _end(running: Running) -> None:
+        running.link.close()
+        if running.box:
+            running.box.close()
+
+    def close(self) -> None:
+        self._closed = True
+        running = self._running
+        if running is None:
+            return
+        # another thread may wait for an answer and hold the lock; then the closed connection wakes it
+        if self._lock.acquire(blocking=False):
+            try:
+                with contextlib.suppress(ConnectionLost, NoAnswer, BadMessage):
+                    running.link.ask({"id": self._next_id, "op": "quit"}, QUIT_PATIENCE)
+                if running.box:
+                    running.box.wait(1)
+            finally:
+                self._lock.release()
+        self._stop()

@@ -24,15 +24,16 @@ classifiers = [
   "Typing :: Typed",
 ]
 # Keep this short. What only one kind of agent or game needs belongs in an extra.
-dependencies = []
+dependencies = ["pillow>=11"]
 
 [project.optional-dependencies]
-claude = ["claude-agent-sdk>=0.2.100", "anthropic>=0.50"]
-# Speaks the OpenAI API with what Python has already. The extra exists so that its name works.
+claude = ["claude-agent-sdk>=0.2.100"]
+mcp = ["mcp>=2.4"]
+# These two need no package: OpenAI's API and a browser are spoken to with what Python has already. The extras
+# exist so that nobody who writes them gets a warning.
 openai = []
-mcp = ["mcp>=1.10"]
-browser = ["playwright>=1.45"]
-all = ["playtester[claude,openai,mcp,browser]"]
+browser = []
+all = ["playtester[claude,mcp,openai,browser]"]
 
 [project.scripts]
 playtester = "playtester.cli:main"

@@ -1,0 +1,151 @@
+"""`playtester doctor`: says whether an agent can play this game here, and if not, how to mend it.
+
+The first line is `ready` or `not ready`. It looks at everything that the game needs, and if nothing is
+missing, it starts the game and tries one action. It changes nothing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+import traceback
+from collections.abc import Iterator
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from playtester import plugins
+from playtester.checks import Need, Place
+from playtester.errors import PlaytesterError
+
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+    from playtester.game import Action, Game
+
+CHECKS = "playtester.checks"
+GAME = "The game"
+# Harmless in every game, and needs nothing to be known about it.
+QUIET = "wait"
+
+
+def look(folder: Path) -> Place:
+    from playtester.settings import find_settings, load_settings
+
+    try:
+        return Place(folder, load_settings(find_settings(folder) or folder))
+    except PlaytesterError as error:
+        return Place(folder, None, error.message, error.fix or "correct playtester.toml")
+
+
+def examine(place: Place) -> list[tuple[str, list[Need]]]:
+    groups: list[tuple[str, list[Need]]] = []
+    for check in plugins.load_all(CHECKS):
+        try:
+            needs = check.needs(place)
+        except PlaytesterError as error:
+            needs = [Need(check.TITLE, ok=False, detail=error.message, fix=error.fix)]
+        except Exception as error:  # noqa: BLE001 - one broken check must not hide what the others found
+            if os.environ.get("PLAYTESTER_DEBUG"):
+                traceback.print_exc()
+            detail = f"could not be looked at: {type(error).__name__}: {error}"
+            needs = [Need(check.TITLE, ok=False, detail=detail, optional=True)]
+        if needs:
+            groups.append((check.TITLE, needs))
+    return groups
+
+
+def _simplest(actions: tuple[Action, ...]) -> tuple[str, dict[str, object]] | None:
+    """An action that can be tried without knowing the game: one that needs no argument, or a short wait."""
+    names = {action.name: action for action in actions}
+    if QUIET in names and "seconds" in names[QUIET].arguments.get("properties", {}):
+        return QUIET, {"seconds": 0.1}
+    free = [action.name for action in actions if not action.arguments.get("required")]
+    return (free[0], {}) if free else None
+
+
+def _play_a_little(game: Game) -> Need:
+    game.reset()
+    seen = game.observe(screenshot="screenshot" in game.info.can)
+    actions = game.actions()
+    if not actions:
+        fix = "name at least one action, as the adapter's README.md shows"
+        return Need(GAME, ok=False, detail=f"{game.info.name} starts, but offers no action", fix=fix)
+    if not seen.text and seen.screenshot is None:
+        fix = "let the game send a text or a picture"
+        return Need(GAME, ok=False, detail=f"{game.info.name} starts, but shows a player nothing", fix=fix)
+    trial = _simplest(actions)
+    if trial is None:
+        return Need(GAME, ok=True, detail=f"{game.info.name} starts, and offers {len(actions)} actions")
+    game.act(*trial)  # A refusal is an answer too.
+    return Need(GAME, ok=True, detail=f"{game.info.name} starts, and answers to `{trial[0]}`")
+
+
+def start_game(place: Place) -> Need:
+    from playtester.games import open_game
+
+    started = time.monotonic()
+    try:
+        with open_game(place.settings, notice=_notice) as game:
+            need = _play_a_little(game)
+    except PlaytesterError as error:
+        log = str(getattr(error, "log", "") or "").strip()
+        detail = error.message + (f"\n{log}" if log else "")
+        return Need(GAME, ok=False, detail=detail, fix=error.fix)
+    took = time.monotonic() - started
+    return Need(need.name, need.ok, f"{need.detail} ({took:.1f} s)", need.fix, need.optional)
+
+
+def missing(needs: list[Need]) -> list[Need]:
+    return [need for need in needs if not need.ok and not need.optional]
+
+
+def lines(need: Need) -> Iterator[str]:
+    mark = "ok     " if need.ok else "note   " if need.optional else "MISSING"
+    first, *more = need.detail.splitlines() or [""]
+    yield f"  {mark} {need.name}" + (f": {first}" if first else "")
+    yield from (f"            {line}" for line in more)
+    if not need.ok and need.fix:
+        yield f"          fix: {need.fix}"
+
+
+def _notice(text: str) -> None:
+    """Not on standard output, where the first line is the answer."""
+    print(text, file=sys.stderr, flush=True)
+
+
+def doctor(args: argparse.Namespace) -> int:
+    folder = Path(args.folder).expanduser().resolve()
+    if not folder.is_dir():
+        raise PlaytesterError(f"There is no folder {folder}.")
+    place = look(folder)
+    groups = examine(place)
+    gaps = [need for _, needs in groups for need in missing(needs)]
+    started = not gaps and not args.no_start
+    if started:
+        groups.append(("Trying it", [start_game(place)]))
+        gaps = missing(groups[-1][1])
+    if gaps:
+        print(f"not ready: {gaps[0].name if len(gaps) == 1 else f'{len(gaps)} things are missing'}")
+    else:
+        print("ready" if started else "ready, but the game was not started")
+    for title, needs in groups:
+        print(f"\n{title}")
+        print("\n".join(line for need in needs for line in lines(need)))
+    if gaps:
+        print("\nMend what is MISSING, then run this again: playtester doctor")
+        return 1
+    print("\nNext: playtester run --agent random    (random buttons: no account, no cost)")
+    return 0
+
+
+def add_command(commands: Commands) -> None:
+    parser = commands.add_parser(
+        "doctor",
+        help="say what is missing, and how to fix it",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("folder", nargs="?", default=".", help="where playtester.toml is (default: here)")
+    parser.add_argument("--no-start", action="store_true", help="do not start the game")
+    parser.set_defaults(run=doctor)
