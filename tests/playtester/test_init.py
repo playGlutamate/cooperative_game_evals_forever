@@ -1,6 +1,6 @@
 """`playtester init` on made-up engines and games."""
 
-import shutil
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -227,14 +227,20 @@ def test_a_screen_program_must_exist(game: Path, capsys: pytest.CaptureFixture) 
     assert "no program" in capsys.readouterr().err
 
 
-@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("script"), reason="needs a terminal")
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such terminals")
 @pytest.mark.parametrize(("answer", "written"), [("y", True), ("", True), ("n", False)])
 def test_it_asks_at_a_terminal(game: Path, answer: str, written: bool) -> None:
-    command = f"{sys.executable} -m playtester init --screen http://localhost:1"
-    env = {"PYTHONPATH": str(Path(__file__).parents[2]), "PATH": "/usr/bin:/bin"}
-    subprocess.run(
-        ["script", "-qec", command, "/dev/null"], input=answer + "\n", text=True, env=env, timeout=30
-    )
+    import pty
+
+    ours, theirs = pty.openpty()
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[2])}
+    command = [sys.executable, "-m", "playtester", "init", "--screen", "http://localhost:1"]
+    with subprocess.Popen(command, stdin=theirs, stdout=subprocess.PIPE, env=env) as running:
+        os.write(ours, (answer + "\n").encode())
+        said, _ = running.communicate(timeout=30)
+    os.close(ours)
+    os.close(theirs)
+    assert b"Write this?" in said
     assert (game / "playtester.toml").exists() is written
 
 

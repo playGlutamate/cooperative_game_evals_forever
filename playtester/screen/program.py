@@ -336,8 +336,9 @@ class Program(Body):
 
     @property
     def _hangs(self) -> bool:
-        """It drew pictures all the time, and now draws none, whatever the player does. A program that
-        draws only when something changes is not meant."""
+        """It drew pictures all the time, and now draws none, whatever the player does.
+        A program that draws only
+        when something changes is not meant."""
         assert self._display is not None
         counts = self._display.counts_frames and self._drew_steadily
         return counts and self._last_sign[1] > _HANGS_AFTER
