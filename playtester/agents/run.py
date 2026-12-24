@@ -459,7 +459,8 @@ def check_ready(settings: Settings) -> None:
 
     for need in repository.needs(Place(settings.root, settings)):
         if not need.ok and not need.optional:
-            raise PlaytesterError(f"{need.name}: {need.detail}", need.fix)
+            detail = f": {need.detail}" if need.detail else ""
+            raise PlaytesterError(f"Missing: {need.name}{detail}", need.fix)
 
 
 def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
