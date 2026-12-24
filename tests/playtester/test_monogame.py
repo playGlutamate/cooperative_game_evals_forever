@@ -111,8 +111,8 @@ def test_an_old_target_needs_a_newer_language(tmp_path):
     assert any("LangVersion" in need.fix for need in monogame.needs(tmp_path) if not need.ok)
 
 
-def on_a_screen(program):
-    return Line(["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", str(program)], seconds=60)
+def on_a_screen(program, *arguments):
+    return Line(["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", str(program), *arguments], seconds=60)
 
 
 @pytest.fixture(scope="module")
@@ -187,28 +187,66 @@ def test_the_gamepad_is_plugged_in_when_it_is_used(probe):
     assert heard["stick"][1] > 0
 
 
+@pytest.fixture(scope="module")
+def fireflies(tmp_path_factory):
+    return build(ADAPTER / "example" / "Fireflies.csproj", tmp_path_factory.mktemp("fireflies")) / "Fireflies"
+
+
+def to_a_firefly(text, choose=lambda flies: flies[0]):
+    """The arguments of `walk` for the way to a firefly that the text names. The nearest comes first."""
+    flies = []
+    for fly in text.split("Fireflies: ")[1].strip(".").split(", "):
+        x, x_way, _, y, y_way = fly.split()
+        flies.append((int(x) * (-1 if x_way == "left" else 1), int(y) * (-1 if y_way == "up" else 1)))
+    x, y = choose(flies)
+    direction = ("left" if x < 0 else "right") if abs(x) > abs(y) else ("up" if y < 0 else "down")
+    return {"direction": direction, "seconds": min(4, max(0.1, round(max(abs(x), abs(y)) / 160, 2)))}
+
+
 @screen
-def test_the_example_game_can_be_won(tmp_path):
-    out = build(ADAPTER / "example" / "Fireflies.csproj", tmp_path)
-    game = on_a_screen(out / "Fireflies")
+def test_the_example_game_can_be_won(fireflies):
+    game = on_a_screen(fireflies)
     try:
         seen = game.ask("reset", seed=3)
-        assert seen["state"] == {**seen["state"], "x": 480, "y": 270, "caught": 0}
+        assert seen["state"]["places"] == {"red": [480, 270]}
         assert seen["text"] == game.ask("reset", seed=3)["text"], "the same seed is the same garden"
         for _ in range(60):
             if seen["status"] != "playing":
                 break
-            across, x_way, _, down, y_way = (
-                seen["text"].split("Fireflies: ")[1].split(",")[0].strip(".").split()
-            )
-            x, y = int(across), int(down)
-            direction, far = (x_way, x) if x > y else (y_way, y)
-            seen = game.act("walk", direction=direction, seconds=max(0.1, round(far / 160, 2)))
+            seen = game.act("walk", **to_a_firefly(seen["text"]))
             assert seen["ok"], json.dumps(seen)
         assert seen["status"] == "won", seen["text"]
         assert game.act("walk", direction="up", seconds=1)["error"] == "The game has ended."
         assert game.ask("reset", seed=3)["status"] == "playing"
         left = game.act("press", keys=["escape"])
         assert left["status"] == "over", "a player who quits did not crash the game"
+    finally:
+        game.close()
+
+
+@screen
+@pytest.mark.parametrize("way", ["--co-op", "--race"])
+def test_two_play_the_example(fireflies, way):
+    game = on_a_screen(fireflies, way)
+    try:
+        assert game.hello["players"] == ["red", "blue"] and "together" in game.hello["can"]
+        game.ask("reset", seed=3)
+        seen = {who: game.ask("observe", player=who) for who in ("red", "blue")}
+        for _ in range(40):
+            if seen["red"]["status"] != "playing":
+                break
+            # One takes those on the left, the other those on the right, so they do not run after the same.
+            side = {"red": min, "blue": max}
+            walks = {who: to_a_firefly(seen[who]["text"], side[who]) for who in seen}
+            each = {who: {"name": "walk", "arguments": walk} for who, walk in walks.items()}
+            seen = game.ask("act", together=each)["players"]
+        caught = seen["red"]["state"]["caught"]
+        assert sum(caught.values()) == 6 and min(caught.values()) > 0
+        results = [seen["red"]["status"], seen["blue"]["status"]]
+        if way == "--co-op":
+            assert results == ["won", "won"]
+        else:
+            winner = {who: "won" if n > sum(caught.values()) - n else "lost" for who, n in caught.items()}
+            assert results == [winner["red"], winner["blue"]]
     finally:
         game.close()

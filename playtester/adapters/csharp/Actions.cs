@@ -109,6 +109,9 @@ namespace Playtester
     {
         readonly Dictionary<string, object> values;
 
+        /// <summary>Who acts, in a game that names its players. Otherwise null.</summary>
+        public string Player { get; internal set; }
+
         internal Arguments(Dictionary<string, object> values) { this.values = values; }
 
         public bool Has(string name) { return values.TryGetValue(name, out object value) && value != null; }
