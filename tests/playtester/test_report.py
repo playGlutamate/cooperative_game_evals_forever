@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -153,9 +154,17 @@ def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
     plan = Plan("random", max_actions=60, seed=3, root=tmp_path)
     report = play(plan, lambda: open_game(Lantern), say=lambda _: None)
     with api.sync_playwright() as p:
-        try:
-            browser = p.chromium.launch()
-        except api.Error:
+        ours = [
+            None,
+            *filter(None, map(shutil.which, ("chromium", "google-chrome", "/opt/pw-browsers/chromium"))),
+        ]
+        for program in ours:
+            try:
+                browser = p.chromium.launch(executable_path=program)
+                break
+            except api.Error:
+                continue
+        else:
             pytest.skip("no browser here")
         page = browser.new_page(viewport={"width": 390, "height": 800})
         problems: list[str] = []

@@ -164,6 +164,27 @@ def test_a_players_strange_words_do_not_break_the_record(tmp_path: Path) -> None
     assert kinds(tmp_path).count("note") == 1
 
 
+def test_a_wall_is_no_error_of_the_tool(tmp_path: Path) -> None:
+    s = session(tmp_path)
+    replies = [s.call("move", {"direction": d}) for d in ("up", "left") * 4]
+    walls = [r for r in replies if "rock in the way" in r.text]
+    assert walls and all(r.refused and not r.is_error for r in walls)
+
+
+def test_a_review_in_one_heap_is_sorted_into_its_fields(tmp_path: Path) -> None:
+    """Claude Haiku 5.5 wrote one like this."""
+    s = session(tmp_path)
+    heap = (
+        'It is <b>dark</b>.</confusing> <parameter name="goal">The key.</goal> <rules>Seen: oil < 9.</rules> '
+        "<play_again>3</play_again> <answer>Yes.</answer>"
+    )
+    assert not s.call(FINISH, {**REVIEW, "confusing": heap}).is_error
+    assert s.review == {
+        **REVIEW, "confusing": "It is <b>dark</b>.", "goal": "The key.", "rules": "Seen: oil < 9.",
+        "play_again": 3, "answer": "Yes.",
+    }  # fmt: skip
+
+
 # Games that change or fail
 
 
@@ -588,7 +609,7 @@ def test_an_agent_that_leaves_still_gets_a_report(tmp_path: Path) -> None:
     blocked = table.call(
         "act", {"actions": [{"name": "listen"}, {"name": "move", "arguments": {"direction": "x"}}]}
     )
-    assert blocked.is_error and "Oil: 27" in blocked.text
+    assert not blocked.is_error and "must be one of" in blocked.text and "Oil: 27" in blocked.text
     table.close()
     report = next((tmp_path / ".playtester" / "runs").glob("*/report.json"))
     assert "left" in json.loads(report.read_text(encoding="utf-8"))["players"][0]["ended"]
