@@ -1,0 +1,8 @@
+title = "a game in Python with a window"
+# Tools for a game in another engine may open a window too.
+fallback = true
+order = 82
+
+[[detect]]
+file = "*.py"
+contains = '(?m)^\s*(import|from)\s+(turtle|tkinter|arcade|pyglet|pyray|raylib|ursina|kivy|panda3d|direct|wx|PyQt[56]|PySide[26])\b'
