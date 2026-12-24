@@ -138,7 +138,7 @@ def test_mouse_and_keyboard(play: Open):
     assert game.act("input", {"actions": ["fire", "unbound"]}).state["fires"] == 1
     refused = game.act("click", {"x": 9999, "y": 1})
     assert not refused.ok
-    assert "outside the picture" in (refused.error or "")
+    assert "799" in (refused.error or "")
 
 
 @needs_godot

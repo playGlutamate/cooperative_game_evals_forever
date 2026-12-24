@@ -9,6 +9,7 @@ const HEAVY := 700_000
 
 var _playtester: Node
 var _photos := false
+var _on_buttons := {}
 
 
 func _init(playtester: Node) -> void:
@@ -85,6 +86,20 @@ func choose(film: Array, wanted: int) -> Array:
 	return chosen
 
 
+## Whether the whole picture has one colour.
+func is_empty() -> bool:
+	var image := _image()
+	if image == null or image.is_empty():
+		return true
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(64, 64, Image.INTERPOLATE_BILINEAR)
+	var data := image.get_data()
+	for i in data.size():
+		if absi(data[i] - data[i % 3]) > 6:
+			return false
+	return true
+
+
 ## Two equal numbers mean that nothing moved.
 func fingerprint() -> int:
 	return hash(_image().get_data())
@@ -135,7 +150,9 @@ func _place_of(item: Control, inside: Vector2) -> Variant:
 ## The text that the interface shows now, from top to bottom, with the place of everything that can be clicked.
 func read() -> String:
 	var found := []
+	_on_buttons.clear()
 	_walk(_root(), found)
+	found = found.filter(func(entry: Array) -> bool: return entry.size() < 3 or not _on_buttons.has(entry[2]))
 	found.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0].y < b[0].y if absf(a[0].y - b[0].y) > 12.0 else a[0].x < b[0].x)
 	var lines := PackedStringArray()
@@ -180,7 +197,10 @@ func _read_control(item: Control, found: Array) -> void:
 		clickable = true
 		words = _shown(item, item.text) if item is Button else ""
 		if words == "":
-			words = item.tooltip_text if item.tooltip_text != "" else str(item.name)
+			words = _label_on(item)
+		if words == "":
+			# Godot's own names for nodes made by code start with @ and say nothing.
+			words = item.tooltip_text if item.tooltip_text != "" else str(item.name).lstrip("@")
 		var kind := "box" if item is CheckBox or item is CheckButton else "button"
 		words = "%s \"%s\"" % [kind, _one_line(words)]
 		if item.toggle_mode:
@@ -214,7 +234,17 @@ func _read_control(item: Control, found: Array) -> void:
 		words += " at %d, %d" % [middle.x, middle.y]
 		if item.has_focus():
 			words += " (selected)"
-	found.append([middle, words if clickable else _one_line(words)])
+	found.append([middle, words if clickable else _one_line(words), item])
+
+
+## Many games put a label on or beside a picture that can be clicked. Then that is its name.
+func _label_on(button: Control) -> String:
+	var area := button.get_global_rect()
+	for other: Node in button.find_children("*", "Label", true, false) + button.get_parent().get_children():
+		if other is Label and other.is_visible_in_tree() and other.text != "" and area.has_point(other.get_global_rect().get_center()):
+			_on_buttons[other] = true
+			return _shown(other, other.text)
+	return ""
 
 
 ## A text that appears letter by letter is known only as far as it can be read.
