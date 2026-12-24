@@ -50,6 +50,22 @@ over 50%, one that is told over 70%. They won 4%, 73% and 81.5% there. The bots 
 No model has attempted the task yet. The solution took its author, an agent who knew the engine and the bot well, about 300 lines on top of the given ones and two
 rounds of repair, so a strong model may find it easy.
 
+## Watch it find out
+
+```bash
+uv run python playtest_environments/pl/playglutamate/deeproot/derived_tasks/strange_island/watch/page.py
+```
+
+![A keeper stands at a furnace. Above it: spoiled, no coal or plank in an ingot, more log. Beside it a notebook lists what each thing takes, with crossed-out materials, numbers and question marks](../../../../../../docs/media/strange_island.jpg)
+
+No Docker, key or account. The film of one life opens with a notebook beside it. Question marks become numbers, and what has no place in a recipe is
+crossed out. At the end, or whenever you ask, the true rules stand beside it. The notebook holds what follows from the tries and from
+what the game said. What a bot thought is not recorded.
+
+Without a number it shows island 4242, the world of all our films, chosen before anybody had seen how it ends: the bot dies in its second night.
+`--island 4` ends well, and is the one in the picture. `--bot <folder>` shows a bot of yours. The page of an attempt looks the same, with the best of its
+40 games and the results of all.
+
 ## Sit in the agent's place
 
 ```bash

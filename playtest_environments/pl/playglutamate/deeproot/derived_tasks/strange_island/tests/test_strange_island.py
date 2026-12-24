@@ -3,6 +3,9 @@
 import importlib.util
 import json
 import re
+import runpy
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -327,3 +330,72 @@ def test_the_table_is_what_was_measured():
         )
     }
     assert rows == {(r["wins"], r["reward"], round(r["milestones"], 1)) for r in results["bots"].values()}
+
+
+def test_the_page_tells_what_can_be_known_and_the_truth(our, tmp_path):
+    page = runpy.run_path(str(TASK / "watch/page.py"))
+    rules = our.island.rules_of(7)
+    main, n = next(iter(rules.recipes["workbench"].items()))
+    other = "log" if main == "plank" else "plank"
+    game = on_island(our, 7)
+    actions = [
+        {"name": "craft", "args": {"item": "workbench", "use": {other: 3, main: 1}}},
+        {"name": "craft", "args": {"item": "workbench", "use": {main: 8}}},
+        {"name": "craft", "args": {"item": "workbench", "use": {main: 8}}},
+    ]
+    film, notes = page["film_of"](game, actions)
+    assert len(film["frames"]) == 4
+    assert notes == [
+        {"step": 1, "craft": "workbench", "use": {other: 3, main: 1}, "no": [other], "little": [main],
+         "missing": False, "lost": True},
+        {"step": 2, "craft": "workbench", "use": {main: 8}},
+    ]  # fmt: skip
+    record = {
+        "model": "</script>",
+        "task": page["NAME"],
+        "verdict": {"passed": False, "summary": "", "checks": []},
+    }
+    whole = page["page"](film, notes, our.island, rules, record, "a <b>test")
+    assert "a &lt;b&gt;test" in whole and '"</script>"' not in whole
+    told = json.loads(whole.split('id="notebook-data">', 1)[1].split("</script>", 1)[0])
+    assert told["truth"]["recipes"] == rules.recipes
+    assert told["ranges"]["wood_pick"] == {"plank": [1, 6], "log": [1, 6], "dirt": [1, 3]}
+    if not shutil.which("node"):
+        return
+    # What the notebook makes of it, before and after the second try.
+    script = (GAME / "environment/web/notebook.js").read_text()
+    around = """const document = { documentElement: { dataset: { ready: "yes" } } }, window = {};
+    const requestAnimationFrame = () => 0;
+    const $ = (id) => (id === "beside" ? null : { textContent: DATA });"""
+    ask = """const at = (s) => knowledge(TOLD.notes.filter((n) => n.step <= s)).items.workbench;
+    console.log(JSON.stringify([at(1), at(9)]));"""
+    file = tmp_path / "ask.js"
+    source = f"const DATA = {json.dumps(json.dumps(told))};\n{around}\n{script}\n{ask}"
+    file.write_text(source.replace('"use strict";', ""), encoding="utf-8")
+    answer = subprocess.run(["node", file], capture_output=True, text=True, check=True).stdout
+    first, second = json.loads(answer)
+    assert first["made"] is None
+    assert first["parts"] == {
+        main: {"low": 3, "high": 8, "is": "yes"},
+        other: {"low": 3, "high": 8, "is": "no"},
+    }
+    assert second["made"]["use"] == {main: 8}
+    assert first["parts"][main]["low"] <= n <= first["parts"][main]["high"]
+
+
+def test_the_page_of_an_attempt_is_the_game_that_was_graded(our, play, tmp_path):
+    actions = iter([{"name": "wait"}, {"name": "craft", "args": {"item": "plank", "use": {"log": 1}}}] * 9)
+    played = play(stop_after(our, 18, lambda o: next(actions)), 11, 12)
+    games = [{"milestones": 0, "steps": 18, "status": "playing", "problem": "enough"}]
+    verdict = {"passed": False, "summary": "a test", "checks": [], "metrics": {"games": games}}
+    record = {"task": "playglutamate/deeproot/strange_island", "model": "nobody", "verdict": verdict}
+    (tmp_path / "rollout.json").write_text(json.dumps(record))
+    (tmp_path / "replay.json").write_text(json.dumps(our.verify.replay(11, 12, played).to_json()))
+    page_of = runpy.run_path(str(TASK / "watch/page.py"))["page_of"]
+    page = page_of(tmp_path, "nobody: a test")
+    told = json.loads(page.split('id="notebook-data">', 1)[1].split("</script>", 1)[0])
+    assert told["truth"] == our.island.rules_of(12).to_json()
+    games[0]["steps"] = 17
+    (tmp_path / "rollout.json").write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="not the best"):
+        page_of(tmp_path, "nobody: a test")
