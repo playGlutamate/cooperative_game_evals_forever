@@ -62,7 +62,7 @@ class Workspace(ABC):
     isolated: bool
     notice: str
     folder: str
-    """Where the copy is, as the agent's commands see it. A path that you give may start here or be relative."""
+    """Where the copy is, as the agent's commands see it. Relative paths start here."""
 
     def __enter__(self) -> Workspace:
         return self
@@ -171,6 +171,10 @@ class ContainerWorkspace(Workspace):
 
     def copy_out(self, source: str, target: Path, most_bytes: int = files.MOST_BYTES) -> bool:
         whole = os.path.join(FOLDER, source).replace("\0", "")
+        # Podman would follow a link here, though never out of the container.
+        with contextlib.suppress(TimeoutError):
+            if run_bounded(self._exec(["test", "-L", whole], 20), 30).returncode == 0:
+                return False
         command = [self._engine.name, "cp", f"{self._name}:{whole}", "-"]
         return files.copy_out(command, target, most_bytes=most_bytes, seconds=COPY_SECONDS)
 

@@ -74,6 +74,9 @@ def _build(
             f"the image {tags[0]} could not be built:\n{done.stdout.decode(errors='replace')[-3000:]}",
             "read the last lines above; building needs the internet, and playing does not",
         )
+    if engine.name == "podman":
+        # It keeps the stage with the compiler, which nobody needs again.
+        engine.run("image", "prune", "-f", "--filter", "label=playtester=image", timeout=300)
     say(f"Built {tags[0]} in {time.monotonic() - started:.0f} seconds.")
 
 
@@ -94,7 +97,7 @@ def _ours(engine: Engine, stage: str, platform: str, say: Callable[[str], None])
                 # Git on Windows may have changed the line ends, and no shell in Linux takes those.
                 (context / file).write_bytes(data.replace(b"\r\n", b"\n"))
                 (context / file).chmod(0o755)
-            more = ["--target", stage, "--label", "playtester=image"]
+            more = ["--target", stage]
             if platform:
                 more += ["--platform", platform]
             tags = [name, f"playtester/{stage}:latest"]
