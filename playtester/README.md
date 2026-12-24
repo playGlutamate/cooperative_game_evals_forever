@@ -1,9 +1,27 @@
 # playtester
 
-**Point an AI agent at your game, and it tells you what was fun and what was confusing.**
+**Schedule AI agents to playtest your game: alone, against each other, or together. They tell you what was fun and what was
+confusing, and how much, from 0 to 1, all the way through.**
 
-For games made with Godot, Unity, MonoGame, Unreal or anything else. You stay in your game's own repository. The agent plays
-like a new player: it sees the screen or the text that you show, picks actions, and then writes you a note, with pictures.
+For three.js and any other web page, MonoGame, Godot, Unity and any Python code. You stay in your game's own repository. The agent plays
+like a new player: it sees the screen, presses keys, and your game waits while it thinks.
+
+```python
+from playtester import Playtest, schedule
+
+results = schedule(
+    [
+        Playtest("games/lamps", agents="claude-haiku-5-5"),  # a folder that `playtester init` has set up
+        Playtest("games/duel", mode="multi", agents=["claude-haiku-5-5", "random"]),
+        Playtest(Raft, mode="co-op", agents="claude-haiku-5-5"),  # a Python class of your own
+    ],
+    parallel=4,
+    max_cost=2.0,
+)  # dollars, for all of them together
+
+for result in results:
+    print(result.name, result.status, result.enjoyment, result.confusion, result.path)
+```
 
 ## Your first playtest
 
@@ -13,78 +31,135 @@ In the folder of your game:
 uv tool install "playtester[claude]"    # or: pip install "playtester[claude]"
 playtester init
 playtester doctor
-playtester run
+playtester run --agent random
+playtester run --agent claude-haiku-5-5
 ```
 
-- **`init`** finds out which engine your game uses, writes `playtester.toml`, copies a small adapter into your game, and prints
-  the one thing that is left for you to do. It never changes a file that you already have without asking.
+- **`init`** finds out how your game is made, writes `playtester.toml`, copies a small adapter if your engine needs one, and says what
+  is left for you to do. It shows every change to your files and asks first.
 - **`doctor`** starts your game, tries one action and says `ready`, or what is missing and how to fix it.
-- **`run`** lets an agent play. It uses your Claude login or `ANTHROPIC_API_KEY`. Before it starts, it says which model plays and
-  what that costs at most, and asks. Then it prints each move. At the end it prints where the report is.
+- **`run --agent random`** presses buttons at random. It needs no account and costs nothing. It has no opinion, but it finds crashes.
+- **`run`** with a model uses your Claude login or `ANTHROPIC_API_KEY`. It first says what the playtest costs at most, and asks.
 
-Then open `.playtester/runs/<run>/report.html`, or type `playtester report`:
+The last line names the report. Open it, or type `playtester report`.
 
-- what was fun, what was confusing, and where the agent got stuck, each with the picture of that moment,
-- whether it won, lost or gave up, and after how many actions,
-- every action and every picture, to step through.
+## What you get back
 
-**No account?** `playtester run --agent random` presses buttons at random. It writes no opinion, but it finds crashes and dead
-ends, and costs nothing.
+- **How it felt.** While it plays, each agent says how much it enjoys the game and how confused it is, from 0 to 1, with a sentence
+  that says why. The report draws both as a curve over the session. A click on a point shows the picture of that moment.
+- **What was fun, and what was confusing**, each with its picture, and the answer to a question of yours: `--ask "Was the door clear?"`
+- **Crashes and errors**, with the actions that led there. In a game for one player they are played again, to see if it happens again.
+- **Every action and every picture**, to step through.
 
-## Which way fits your game
+The curve is a model's word about itself. It is no measurement, and no person felt it. Use it to find the moments worth a look, and to
+compare one version of your game with the next: `playtester report OLD NEW`.
 
-| | What you do | What the agent gets |
-|---|---|---|
-| **Adapter**: Godot, Unity, MonoGame, Unreal | Nothing at first. Later, name your game's actions in 10 to 30 lines | Pictures, keys and mouse, then your own actions and text. Your game waits while the agent thinks |
-| **Screen**: any Linux build or web page | Nothing. Give the command or the address | Pictures, a keyboard and a mouse, like a person |
-| **Python** | Give an object with `reset`, `act` and `observe` | Whatever that object says |
+In Python, `result.feelings` is a list with one entry for each time that an agent said how it felt:
 
-Start with the screen if you only want to look. Take the adapter if you want good reports.
-
-```bash
-playtester init --screen ./build/MoonGarden.x86_64    # a program
-playtester init --screen http://localhost:8000        # a web page
+```python
+{
+    "player": "red",
+    "action": 12,
+    "time": 31.5,
+    "enjoyment": 0.7,
+    "confusion": 0.2,
+    "note": "The jump finally clicked.",
+}
 ```
 
-Each engine has its own page: [Godot](adapters/godot/README.md), [Unity](adapters/unity/README.md),
-[MonoGame](adapters/monogame/README.md), [Unreal](adapters/unreal/README.md). An engine that is not in the list needs a socket and
-JSON: [the protocol](PROTOCOL.md) is one page, and `playtester conformance` checks your work.
+You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"]` under `[agent]` in `playtester.toml`.
 
-## Settings
+## Which games
 
-`playtester.toml` is short, and `init` writes it:
+| Your game | What you do for one player | For several players |
+|---|---|---|
+| **three.js, or any web page** | Nothing. It needs Chrome, Edge or Chromium on your machine | Say how your server starts, see below. Each player gets a browser of its own |
+| **Python** | Nothing for a class with ordinary methods, a [Pygame](adapters/pygame/README.md) file, a Gymnasium environment, or a game with `print` and `input` | Give the class `players`, and its methods an argument `player` |
+| **[MonoGame](adapters/monogame/README.md)** | Nothing: `init` copies an adapter and changes one line | Name the players and their keys, in about ten lines |
+| **[Godot 4](adapters/godot/README.md)** | Nothing: `init` copies an add-on | Not tried yet |
+| **[Unity](adapters/unity/README.md)** | `init` copies a package. **Not yet tried in Unity itself** | The same |
+| **Any other Linux program** | Nothing: `playtester init --screen ./build/MyGame` | Not tried yet |
+
+In every engine, a few lines that name your game's own actions make better reports. The page of each engine shows how. An engine that is
+not in the list needs a socket and JSON: [the protocol](PROTOCOL.md) is one page, and `playtester conformance` checks your work.
+
+**A web game with a server** is one server and a browser for each player:
 
 ```toml
 [game]
-engine = "godot"
-command = ["godot", "--path", "."]
-
-[agent]
-model = "claude-haiku-5-5"
-max_actions = 60
-ask = "Was it clear how to water a seed?"    # optional: what you want to know
+server = "node server.js"
+url = "http://127.0.0.1:8080/"
+players = ["red", "blue"]
+way = "screen"
 ```
 
-## Play it yourself, or let your coding agent play
+**A Python class for two**, with turns:
+
+```python
+class Nim:
+    """Two players take 1 to 3 stones in turn. Whoever takes the last stone wins."""
+
+    players = ("red", "blue")
+
+    def __init__(self):
+        self.stones, self.turn, self.winner = 15, "red", None
+
+    def take(self, player: str, stones: int):
+        if not 1 <= stones <= min(3, self.stones):
+            raise ValueError("Take 1 to 3 stones.")
+        self.stones -= stones
+        if self.stones == 0:
+            self.winner = player
+        self.turn = "blue" if player == "red" else "red"
+
+    def __str__(self):
+        return f"{self.stones} stones are left."
+```
+
+In a game without turns, all players choose first, and then everything happens at the same moment. So a quick model has no advantage. In
+co-op, agents can also talk to each other.
+
+## Many playtests, and regular ones
+
+Write them into a file, `plan.toml`, and start them with `playtester schedule plan.toml`:
+
+```toml
+parallel = 4
+max_cost = 2.0
+
+[[playtest]]
+game = "games/lamps"
+agents = ["claude-haiku-5-5"]
+runs = 3
+
+[[playtest]]
+game = "games/duel"
+mode = "multi"
+agents = ["claude-haiku-5-5", "random"]
+max_actions = 80
+```
+
+One playtest that fails never stops the others. For every night at three, a line for `cron`:
+
+```
+0 3 * * * cd /path/to/games && playtester schedule plan.toml --yes
+```
+
+**On GitHub**, `playtester init --github` writes a workflow that runs only when somebody asks. Add the label `playtest` to a pull
+request, and the random player leaves a comment with its report, without any model credits. The label `playtest-with-model` lets an AI
+agent play with the key that you saved as a secret. A pull request from a fork never gets a key.
+
+## Who plays
 
 ```bash
-playtester play                      # you, with the same view and actions as the agent
-playtester run --model openai:<name> # OpenAI, or any server that speaks its API
-playtester mcp                       # any agent that speaks MCP
+playtester run --agent claude-haiku-5-5 --player first-timer --player breaker    # two kinds of player
+playtester run --agent openai:gpt-5-mini     # OpenAI, or any server that speaks its API: set OPENAI_BASE_URL
+playtester mcp                               # any agent that speaks MCP
+playtester play                              # you, with the same view and actions as an agent
 ```
 
 For Claude Code: `claude mcp add playtester -- playtester mcp`. Then say: *"Playtest my game and tell me what confused you."*
 `init` also leaves a short text in `AGENTS.md`, so that a coding agent in your repository knows how to do all this.
-
-## In a container
-
-A container keeps the agent's game apart from your machine, and has a screen where your server has none:
-
-```bash
-playtester run --container
-```
-
-It needs Docker. The first time it builds an image, which takes some minutes.
 
 ## In your tests
 
@@ -105,15 +180,28 @@ def test_random_buttons_do_not_crash_it():
     assert not report.crashed
 ```
 
-## On GitHub
+## In a container
 
-`playtester init --github` writes a workflow that runs only when somebody asks. Add the label `playtest` to a pull request, and
-the random player leaves a comment with its report, without any model credits. The label `playtest-with-model` lets an AI agent
-play with the key that you saved as a secret. A pull request from a fork never gets a key.
+`playtester run --container` keeps the game apart from your machine: it has no network, and sees only your game's folder. It has a screen
+where a server has none. It needs Docker or Podman, and builds an image the first time, which takes some minutes.
+
+## Settings
+
+`playtester.toml` is short, and `init` writes it:
+
+```toml
+[game]
+engine = "godot"
+
+[agent]
+model = "claude-haiku-5-5"
+max_actions = 60
+ask = "Was it clear how to water a seed?"
+```
 
 ## What leaves your machine
 
 Only what the agent sees, and only to the model that you chose. `playtester` itself sends nothing anywhere. In a build that you
-ship, the adapter does nothing: it opens a connection only if the variable `PLAYTESTER_ADDRESS` is set.
+ship, an adapter does nothing: it opens a connection only if the variable `PLAYTESTER_ADDRESS` is set.
 
 Apache-2.0. It is part of [Cooperative Game Evals Forever](https://github.com/playGlutamate/cooperative_game_evals_forever).
