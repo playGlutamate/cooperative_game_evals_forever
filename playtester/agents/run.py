@@ -68,6 +68,7 @@ class Plan:
     taste: bool = False  # the player also reflects aloud on the criteria of taste/criteria.py
     reflect_every: int = REFLECT_EVERY
     goal: str = ""  # what the player goes for. Empty: what the game asks for
+    goal_name: str = ""  # in playtester.toml, if it has one there
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -327,6 +328,7 @@ def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
         feelings=list(plan.feelings), feelings_when=plan.feelings_when, taste=plan.taste, goal=plan.goal,
+        goal_name=plan.goal_name,
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -658,6 +660,16 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
     return Plan(**{**from_file, **{k: v for k, v in given.items() if v is not None}}, root=root)
 
 
+def _for_goal(settings: Settings, goal: str | None) -> tuple[Settings, str, str]:
+    """`Settings.for_goal`, also for a game in Python: only a program of its own has an environment."""
+    chosen, text, name = settings.for_goal(goal or "")
+    if chosen.game.env != settings.game.env and chosen.game.how == "python":
+        from playtester.scheduler import as_program
+
+        chosen = as_program(chosen)
+    return chosen, text, name
+
+
 def run(
     agent: str | Sequence[str] | None = None, *, game: Any = None, mode: str = "single",
     players: Sequence[str] | None = None,
@@ -674,7 +686,8 @@ def run(
     observe. With several players, give a function that makes such an object, so that each gets its own.
     With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
     With `taste`, the player also reflects aloud on what the game is like to play, about every
-    `reflect_every` actions. `goal` is what it goes for.
+    `reflect_every` actions. `goal` is what it goes for, or the name of a goal in
+    playtester.toml.
     With `replay`, all actions are played again afterwards and must give the same game: see report.replay.
     """
     from playtester.settings import AgentSettings, load_settings
@@ -692,6 +705,7 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
+        settings, given["goal"], given["goal_name"] = _for_goal(settings, goal)
         check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
@@ -719,7 +733,7 @@ def _agree(args: argparse.Namespace) -> Agree:
 def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
-    settings = load_settings(args.settings)
+    settings, goal, goal_name = _for_goal(load_settings(args.settings), args.goal)
     if args.container:
         settings = dataclasses.replace(
             settings, container=dataclasses.replace(settings.container, use="auto")
@@ -730,7 +744,7 @@ def command(args: argparse.Namespace) -> int:
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "feelings_when": args.feelings_when, "replay": args.replay,
-        "taste": args.taste, "reflect_every": args.reflect_every, "goal": args.goal,
+        "taste": args.taste, "reflect_every": args.reflect_every, "goal": goal, "goal_name": goal_name,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)

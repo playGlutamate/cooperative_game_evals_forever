@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import json
 import shlex
 import sys
@@ -27,6 +28,7 @@ from playtester.taste.lengths import ANY_GOAL, LENGTHS, Length, go_on
 PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
 STATE = "fun.json"  # in the folder of a run whose playing is done
+LIMITS = {"actions": "max_actions", "minutes": "max_minutes", "max_cost": "max_cost"}  # of a named goal
 NO_OPINION = ("random", "script:", "replay:")
 
 
@@ -44,6 +46,8 @@ class Start:
     played: bool  # an earlier start got that far
     max_cost: float | None  # dollars for all that is left to do
     price: str  # of a model that is not Claude, as in 2.50/10
+    goal_name: str = ""  # in playtester.toml, if it has one there
+    improve: bool = True  # whether to ask for improvements after the judgement
 
     @property
     def judged(self) -> bool:
@@ -59,8 +63,10 @@ def limits(start: Start) -> dict[str, float]:
     left = {} if start.played else {"run": start.length.max_cost}
     if not start.judged:
         left["judge"] = start.length.judge_cost
-    left["improve"] = start.length.improve_cost
-    share = min(1.0, start.max_cost / sum(left.values())) if start.max_cost is not None else 1.0
+    if start.improve:
+        left["improve"] = start.length.improve_cost
+    whole = sum(left.values())
+    share = min(1.0, start.max_cost / whole) if start.max_cost is not None and whole else 1.0
     return {step: most * share for step, most in left.items()}
 
 
@@ -72,7 +78,7 @@ def call(name: str, *words: str) -> int:
     return int(args.run(args) or 0)
 
 
-def unfinished(root: Path, length: str, agent: str) -> Path | None:
+def unfinished(root: Path, length: str, agent: str, last_file: str = IMPROVEMENTS_FILE) -> Path | None:
     """The last playtest, if it was one like this, has been played, and still lacks a later step."""
     runs = sorted(path.parent for path in (root / RUNS).glob(f"*/{TRANSCRIPT}"))
     if not runs:
@@ -83,7 +89,7 @@ def unfinished(root: Path, length: str, agent: str) -> Path | None:
     except (OSError, ValueError):
         return None
     same = (state.get("length"), state.get("agent")) == (length, agent)
-    return last if same and not (last / IMPROVEMENTS_FILE).is_file() else None
+    return last if same and not (last / last_file).is_file() else None
 
 
 def _new(runs: Path, name: str) -> Path:
@@ -113,12 +119,29 @@ def begin(settings: Settings, args: argparse.Namespace) -> Start:
             "playtester judge, playtester improve",
         )
     length = LENGTHS[args.length]
-    own = str(getattr(settings.goals, length.name)).strip()
-    earlier = None if args.new else unfinished(settings.root, length.name, agent)
+    goal_name = ""
+    if args.goal:
+        settings, own, goal_name = settings.for_goal(args.goal)
+        if not goal_name:
+            raise PlaytesterError(
+                f"There is no goal `{args.goal}` in playtester.toml.",
+                f'Write it there: [goals.first_steps], and under it text = "{args.goal}"',
+            )
+        # What the goal does not limit itself, the length does.
+        given = {ours: getattr(settings.agent, theirs) for ours, theirs in LIMITS.items()
+                 if getattr(settings.named_goals[goal_name], theirs) is not None}  # fmt: skip
+        length = dataclasses.replace(length, name=goal_name, **given)
+    else:
+        own = str(getattr(settings.goals, length.name)).strip()
+    earlier = (
+        None
+        if args.new
+        else unfinished(settings.root, length.name, agent, IMPROVEMENTS_FILE if args.improve else TASTE_FILE)
+    )
     folder = earlier or _new(settings.root / RUNS, f"fun-{length.name}")
     return Start(
         settings, length, agent, judge, own or ANY_GOAL[length.name], bool(own), folder,
-        earlier is not None, args.max_cost, args.price or "",
+        earlier is not None, args.max_cost, args.price or "", goal_name, args.improve,
     )  # fmt: skip
 
 
@@ -153,7 +176,8 @@ def offer(start: Start) -> str:
         parts.append(f"{start.agent} plays at most {length.minutes:g} minutes and {length.actions} actions")
     if not start.judged:
         parts.append(f"{start.judge} judges its thoughts")
-    parts.append(f"{start.judge} reads your code and suggests changes")
+    if start.improve:
+        parts.append(f"{start.judge} reads your code and suggests changes")
     known = [guess for guess in guesses if guess is not None]
     if len(known) == len(guesses):
         total = sum(known, Estimate(0, 0))
@@ -163,7 +187,8 @@ def offer(start: Start) -> str:
         cost = "We do not know the price of every model here, so there is no estimate."
     return (
         f"{', '.join(parts)}. {cost} With a Claude plan it counts toward the plan's limits, not in dollars. "
-        "Pictures and words of the game go to these models, and the feedback agent reads the game's files."
+        "Pictures and words of the game go to these models"
+        + (", and the feedback agent reads the game's files." if start.improve else ".")
     )
 
 
@@ -194,7 +219,7 @@ def priced(start: Start, model: str) -> list[str]:
 
 def play(start: Start, most: float) -> None:
     length = start.length
-    words = ["--taste", "--agent", start.agent, "--goal", start.goal + go_on(length),
+    words = ["--taste", "--agent", start.agent, "--goal", start.goal_name or start.goal + go_on(length),
              "--reflect-every", str(length.reflect_every),
              "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
              "--max-cost", f"{most:.4f}", "--out", str(start.folder), "--yes",
@@ -267,8 +292,9 @@ def _cycle(args: argparse.Namespace) -> int:
     if not start.judged:
         say(3, "A judge reads every thought of the player")
         then("judge", start, most["judge"], TASTE_FILE, again)
-    say(4, "A feedback agent looks for what to change in your code")
-    then("improve", start, most["improve"], IMPROVEMENTS_FILE, again)
+    if start.improve:
+        say(4, "A feedback agent looks for what to change in your code")
+        then("improve", start, most["improve"], IMPROVEMENTS_FILE, again)
     _finish(start)
     return 0
 
@@ -276,6 +302,8 @@ def _cycle(args: argparse.Namespace) -> int:
 def _same(args: argparse.Namespace) -> Sequence[str]:
     words = [] if args.folder == "." else [shlex.quote(args.folder)]
     words += [] if args.length == "short" else ["--length", args.length]
+    words += ["--goal", shlex.quote(args.goal)] if args.goal else []
+    words += [] if args.improve else ["--no-improve"]
     for flag in ("agent", "judge", "price", "max_cost"):
         value = getattr(args, flag)
         words += [f"--{flag.replace('_', '-')}", str(value)] if value is not None else []
@@ -286,14 +314,16 @@ def _finish(start: Start) -> None:
     from playtester.report.write import write_report
 
     report = write_report(start.folder)
-    listed = improvements(start.folder)
+    listed = improvements(start.folder) if start.improve else []
     done = max((player["actions"] for player in report.data["players"]), default=0)
     if done < start.length.actions / 4:
         print(f"\nThe player was done after {done} of {start.length.actions} actions. A larger goal for "
               f"`{start.length.name}` under [goals] in playtester.toml shows more of the game.")  # fmt: skip
-    print("\nWhat to improve, most useful first:" if listed else "\nNo improvement was suggested.")
-    print("\n".join(listed))
+    if start.improve:
+        print("\nWhat to improve, most useful first:" if listed else "\nNo improvement was suggested.")
+        print("\n".join(listed))
     print(f"\nReport:       {report.path / 'report.html'}")
-    print(f"Improvements: {start.folder / IMPROVEMENTS_FILE}")
+    if start.improve:
+        print(f"Improvements: {start.folder / IMPROVEMENTS_FILE}")
     print("What a model says about itself is not a measure of fun. Change the game, run this again with "
           "--new, and compare: playtester report OLD NEW")  # fmt: skip
