@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -398,7 +399,8 @@ def test_an_observation_prints_only_what_is_there() -> None:
         assert repr(game.act("move")) == (
             "Observation(status='playing', ok=False, error='\"direction\" is missing.')"
         )
-        assert "screenshot=<PNG, 1 KB>" in repr(game.reset(screenshot=True))
+        # not every system packs a picture equally small
+        assert re.search(r"screenshot=<PNG, \d KB>", repr(game.reset(screenshot=True)))
 
 
 def test_an_error_shows_the_lines_of_the_game_and_not_ours() -> None:

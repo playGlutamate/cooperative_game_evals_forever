@@ -93,6 +93,8 @@ class Seat(Game):
 
     def _about(self, about: str) -> str:
         others = [name for name in self._table.names if name != self._name]
+        if not others:
+            return about
         who = "The other player is" if len(others) == 1 else "The other players are"
         goal = (
             "You play together and share one goal."
@@ -473,6 +475,9 @@ def _open_clients(
     from playtester.games import open_game, open_server
 
     wanted = settings.game.players
+    if count == 1:
+        # Somebody alone in a game for several, as in `doctor` or in mode single.
+        wanted = (wanted or ("player 1",))[:1]
     names = wanted or tuple(f"player {number}" for number in range(1, (count or 2) + 1))
     if count not in (None, len(names)):
         raise PlaytesterError(
