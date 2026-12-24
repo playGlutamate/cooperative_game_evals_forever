@@ -322,7 +322,9 @@ function chart(p) {
     line.setAttribute("x1", x(f)); line.setAttribute("x2", x(f)); line.setAttribute("visibility", "visible");
     tip.replaceChildren(el("b", {}, "Action " + f.action), ...R.scales.map(s => el("div", {}, s + " " + f[s])), f.note ? el("div", { class: "quote" }, f.note) : "");
     tip.hidden = false;
-    tip.style.left = Math.max(0, Math.min(x(f) + 12, plot.clientWidth - tip.offsetWidth)) + "px";
+    // Beside the line, on the side that has room, so that it never covers the point.
+    const right = x(f) + 12;
+    tip.style.left = (right + tip.offsetWidth <= plot.clientWidth ? right : Math.max(0, x(f) - 12 - tip.offsetWidth)) + "px";
   });
   svg.addEventListener("pointerleave", () => { tip.hidden = true; line.setAttribute("visibility", "hidden"); });
   svg.addEventListener("click", e => jump({ player: p.id, step: near(e).action }));
