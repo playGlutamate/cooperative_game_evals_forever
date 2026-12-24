@@ -29,7 +29,7 @@ REPOSITORY = next(p for p in WEB.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(p) for p in (WEB, WEB.parent, REPOSITORY) if str(p) not in sys.path]
 
 from deeproot.blocks import BLOCKS, FOOD, ID, LAYER, PLACEABLE, RECIPES, ROW, SZ  # noqa: E402
-from deeproot.engine import MAX_STEPS, REACH, Game  # noqa: E402
+from deeproot.engine import MAX_STEPS, REACH, STRIKE, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from film_page import build_live_page, build_page  # noqa: E402
 
@@ -162,7 +162,7 @@ class Session:
         return {"doing": self.partner.sentence, "phase": phase}
 
     def everything(self) -> dict[str, Any]:
-        rules = {"reach": REACH, "placeable": list(PLACEABLE), "food": list(FOOD)}
+        rules = {"reach": REACH, "strike": STRIKE, "placeable": list(PLACEABLE), "food": list(FOOD)}
         return {"film": self.recorder.film(), "bot": self.bot_name, "rules": rules, "news": self.news()} | {
             "can_pair": self.can_pair
         }
