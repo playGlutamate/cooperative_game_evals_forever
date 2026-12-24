@@ -35,7 +35,7 @@ ends, and costs nothing.
 
 | | What you do | What the agent gets |
 |---|---|---|
-| **Adapter**: Godot, Unity, MonoGame, Unreal | Name the actions of your game, in 10 to 30 lines | Your actions, your text, pictures. Your game waits while it thinks |
+| **Adapter**: Godot, Unity, MonoGame, Unreal | Nothing at first. Later, name your game's actions in 10 to 30 lines | Pictures, keys and mouse, then your own actions and text. Your game waits while the agent thinks |
 | **Screen**: any Linux build or web page | Nothing. Give the command or the address | Pictures, a keyboard and a mouse, like a person |
 | **Python** | Give an object with `reset`, `act` and `observe` | Whatever that object says |
 
