@@ -18,7 +18,7 @@ Or for one run: `playtester run --container`. `playtester doctor` says whether i
 |---|---|
 | cannot reach the internet or your network | can use both |
 | sees its own folder and nothing else of yours, and cannot change it | can read and change every file that you can |
-| does not see your environment, so no keys | gets your environment without everything that looks like a key, token or password |
+| does not see your environment, so no keys | gets your environment, without what is called a key, token, secret or password |
 | ends when it takes more than 4 GB of memory, 2 processors, 512 processes or an hour; you can change each | has no limit but the hour |
 | is gone afterwards with everything that it started, also if `playtester` itself is killed | the same, except on Windows if `playtester` itself is killed |
 
@@ -69,7 +69,7 @@ seconds = 7200
 
 - **The program could not be started, permission denied**: `chmod +x` it. Downloads and build services often drop that mark.
 - **It is a program for Windows or macOS**: export the game for Linux, or use `use = "none"`.
-- **The game writes next to itself and fails**: `writable = true`.
+- **The game writes next to itself and fails**: `writable = true`. A web game's own server, such as Vite's, gets that by itself.
 - **Docker runs on another machine**, or inside another container, and sees none of your files: `writable = true` copies them.
 - **A web game made on a Mac or on Windows**: some packages in `node_modules` hold programs for that system. Play the built page,
   such as `url = "dist/index.html"`, or use `use = "none"`.
@@ -91,7 +91,7 @@ On Linux, amd64, 4 processors, December 2026. The middle one of five, a small Py
 Building took 22 s for `base` and about 75 s for `screen` with a fast connection. A MonoGame game with pictures was at its first
 action after 1.4 s, a small Godot project after 8 s, most of it the import of its assets.
 
-**Tried**: Docker 29 and Podman 4.9 as root on Linux, amd64; games made with Godot 4.5, MonoGame and plain web pages.
+**Tried**: Docker 29 and Podman 4.9 as root on Linux, amd64; games made with Godot 4.5, MonoGame, three.js with Vite, and plain web pages.
 **Not tried**: arm64, Podman without root, Docker Desktop on Windows and macOS, Unity and Unreal builds.
 
 ## In Python
