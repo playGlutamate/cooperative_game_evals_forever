@@ -82,7 +82,7 @@ class Lantern:
                 self.has_key = True
                 self.news.append("You picked up the key.")
             elif there == self.door and not self.has_key:
-                self.news.append("The door is locked.")
+                self.news.append("You stand at the door, but it is locked. You need the key.")
 
     def _status(self) -> str:
         if self.has_key and self.me == self.door:

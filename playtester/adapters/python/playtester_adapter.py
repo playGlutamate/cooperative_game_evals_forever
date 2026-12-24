@@ -48,6 +48,7 @@ class Host:
         self.game = game
         self.players = list(getattr(game, "players", ()))
         self.status = "playing"
+        self._later: dict[str, dict[str, Any]] = {}
 
     def hello(self, token: str = "") -> dict[str, Any]:
         game = self.game
@@ -102,6 +103,8 @@ class Host:
             result = self.game.observe(**player)
         answer = {"text": result} if isinstance(result, str) else dict(result)
         self.status = answer["status"] = str(answer.get("status", "playing"))
+        # an observation can bring new actions, for a menu or a shop
+        self._later |= {one["name"]: one for one in answer.get("actions") or () if isinstance(one, dict)}
         if problems:
             answer["problems"] = [*answer.get("problems", ()), *problems]
         if callable(getattr(self.game, "state", None)):
@@ -117,7 +120,7 @@ class Host:
         if self.status != "playing":
             raise Refused("The game has ended.")
         name = request.get("name")
-        actions = {action["name"]: action for action in self.game.actions}
+        actions = {action["name"]: action for action in self.game.actions} | self._later
         if name not in actions:
             raise Refused(f"There is no action {name}. The actions are: {', '.join(actions)}.")
         arguments = request.get("arguments") or {}
