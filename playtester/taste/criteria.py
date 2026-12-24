@@ -57,7 +57,7 @@ CRITERIA: tuple[Criterion, ...] = (
     Criterion(
         "pacing",
         "Variety and pace",
-        "Compare the last few minutes with the ones before: what changed, and what did you only repeat?",
+        "Compare this last stretch with the one before: what changed, and what did you only repeat?",
         "High: new situations, choices or places arrive while the old ones are still fresh. Low: long "
         "stretches of the same action, waiting, or so much at once that the player loses track.",
     ),

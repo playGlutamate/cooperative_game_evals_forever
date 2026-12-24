@@ -347,6 +347,8 @@ def make_folder(plan: Plan) -> Path:
             *folder.glob("report.*"),
             *folder.glob("frames/*"),
             *folder.glob("bugs/*"),
+            *folder.glob("taste.json"),
+            *folder.glob("improvements.*"),
             folder / TRANSCRIPT,
         ):
             old.unlink()
