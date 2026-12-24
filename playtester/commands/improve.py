@@ -47,8 +47,9 @@ def _run(args: argparse.Namespace) -> int:
         guess = expected_cost(runs, price)
         low, high = (money(min(one, args.max_cost)) for one in (guess.low, guess.high))
         cost = (
-            f"{args.model} reads {len(runs)} run{'s' * (len(runs) != 1)} and the game's code, about {low} to "
-            f"{high}. It ends at {money(args.max_cost)}. The files that it reads go to the model's server."
+            f"{args.model} reads {len(runs)} run{'s' * (len(runs) != 1)} and the game's code. "
+            f"An estimate: {low} to {high}. It ends at {money(args.max_cost)}. "
+            "The files that it reads go to the model's server."
         )
     if args.estimate:
         print(cost)

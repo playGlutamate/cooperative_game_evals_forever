@@ -316,5 +316,6 @@ def test_the_command_says_what_it_costs_and_asks(
 def test_a_guess_of_the_cost(tmp_path: Path) -> None:
     price = claude_price("claude-opus-5-6")
     assert price is not None
+    assert estimate(60, FREE).high == 0
     for guess in (estimate(60), expected_cost(a_run(tmp_path / "one"), price)):
         assert 0 < guess.low < guess.high < 3
