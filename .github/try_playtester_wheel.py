@@ -1,6 +1,6 @@
 """Installs the built wheel as a stranger would, outside this repository, and uses it.
 
-    uv build playtester --out-dir dist
+    uv build --out-dir dist
     python .github/try_playtester_wheel.py dist
 
 It needs uv and Python 3.11 or later, and nothing of this repository. Each way of installing gets a new
@@ -132,7 +132,7 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("dist", type=Path, help="the folder with one wheel")
-    parser.add_argument("--git", help="git+https://github.com/a/b@main#subdirectory=playtester")
+    parser.add_argument("--git", help="git+https://github.com/a/b@main")
     parser.add_argument("--extra", action="append", default=[], help="also install this extra, with pip")
     args = parser.parse_args()
     (wheel,) = args.dist.resolve().glob("*.whl")

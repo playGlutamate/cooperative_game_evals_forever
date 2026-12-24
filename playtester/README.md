@@ -29,7 +29,7 @@ for result in results:
 In the folder of your game:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 playtester init
 playtester doctor
 playtester run --agent random

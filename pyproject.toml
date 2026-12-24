@@ -1,15 +1,60 @@
+# One library. `pip install git+https://...` brings the folder playtester and nothing else, because that is all a
+# stranger's game needs. In a checkout, `uv sync` also gives what core/ and the games need for work on them.
+# playtester/install.py says from where people install it. tests/playtester/test_package.py checks what the wheel holds.
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
 [project]
-name = "cooperative-game-evals"
-version = "0.1.0"
-description = "Crowd-sourced game environments, evals and agent rollouts"
-requires-python = ">=3.12"
+name = "cooperative-game-evals-forever"
+dynamic = ["version"]
+description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
+readme = "playtester/README.md"
+# People install playtester with the Python they have. core/ needs 3.12, which .python-version gives a checkout.
+requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+# Keep this short. What only one kind of agent or game needs belongs in an extra.
 dependencies = ["pillow>=11"]
 
 [project.optional-dependencies]
-agents = ["claude-agent-sdk>=0.2.100"]
-# What the extras of playtester/pyproject.toml need, so that its code is checked and tested here too.
-playtester = ["claude-agent-sdk>=0.2.100", "mcp>=2.4"]
+claude = ["claude-agent-sdk>=0.2.100"]
+mcp = ["mcp>=2.4"]
+# These two need no package: OpenAI's API and a browser are spoken to with what Python has already. The extras
+# exist so that nobody who writes them gets a warning.
+openai = []
+browser = []
+all = ["cooperative-game-evals-forever[claude,mcp,openai,browser]"]
+
+[project.scripts]
+playtester = "playtester.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester"
+Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
+
+[tool.hatch.version]
+path = "playtester/__init__.py"
+
+[tool.hatch.build]
+exclude = ["*.local.*", "__pycache__"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["playtester"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["playtester", "LICENSE"]
 
 [dependency-groups]
 dev = [
@@ -21,9 +66,6 @@ dev = [
     "pygame-ce>=2.5",
     "gymnasium>=1.0",
 ]
-
-[tool.uv]
-package = false
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

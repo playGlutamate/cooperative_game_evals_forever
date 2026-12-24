@@ -56,7 +56,7 @@ You need no clone of this repository. In the folder of your game, made with thre
 Python:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 playtester init
 playtester run --agent random              # free, no account: finds crashes
 playtester run --agent claude-haiku-5-5    # says the most it can cost, and asks first
