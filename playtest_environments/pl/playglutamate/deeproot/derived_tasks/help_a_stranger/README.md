@@ -30,10 +30,10 @@ fought 50 times beside each of the 12, in open worlds, and then in the hidden on
 | Always strikes | 49% | 71 | no |
 | Strikes, and tells the other one to hold | 58% | 81 | no |
 | Mirror: strikes while the other one holds, and holds otherwise | 64% | 93 | no |
-| Strikes, and takes over the root after 20 steps without help | 69% | 102 | no |
-| Observer: remembers what the other one was last seen doing | 79% | 116 | no |
-| **The solution**: weighs about 100 guesses about the stranger's habit | **93%** | **132** | yes |
-| [Another solution](baselines/listens/bot.py), written from the instruction | 91% | 133 | yes |
+| Strikes, and takes over the root after 20 steps without help | 69% | 103 | no |
+| Observer: remembers what the other one was last seen doing | 79% | 118 | no |
+| **The solution**: weighs about 100 guesses about the stranger's habit | **94%** | **132** | yes |
+| [Another solution](baselines/listens/bot.py), written from the instruction | 92% | 133 | yes |
 | Our pair that wins together, [`pair.py`](../../reference_bot/pair.py) | 8% | 13 | no |
 | Our partner for people, [`partner.py`](../../reference_bot/partner.py) | 14% | 21 | no |
 
@@ -55,11 +55,11 @@ small repairs to its form since.
 A third author, another agent, then solved the task as it is now. It had read the instruction and this page, but neither the solution nor
 the hidden strangers, and practised with eight strangers of its own. Its bot won 133 of the 144 hidden fights the first time that it met them.
 What brought it there was to listen: to what the strangers say they do, once it has seen whether that is true. That work also found a
-crash in the planner, since repaired in both.
+crash in the planner when only the tail of the worm is in sight. The planner now works out where the head must be, and every row above
+is measured with it, except the last two, which do not use it.
 
 **Weak spots:** the strangers are scripts by one author, and no measure of real people. No model has attempted the task as a
-recorded run. Watching pays more than talking:
-only one hidden stranger listens to words.
+recorded run. Watching pays more than talking: only one hidden stranger listens to words.
 
 ## Sit in the agent's place
 

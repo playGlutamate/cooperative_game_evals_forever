@@ -49,7 +49,8 @@ class Planner(Fighter):
         self.number = seen["player"]
         them = tuple(self.partner["pos"])
         self.them = them
-        trail = tuple(tuple(m["pos"]) for m in self.worm)
+        # The first piece is the head. While it is out of sight, the watcher works out where it must be.
+        trail = tuple(tuple(m["pos"]) for m in self.worm) if self.head else ()
         self.state = self.watcher.look(self.step, self.phase, trail, self.pair(self.me, them))
         if not self.roots:
             self.roots = [spot for spot, letter in self.cells.items() if letter == "H"]
