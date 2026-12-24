@@ -164,6 +164,8 @@ class SegmentSettings:
     ask: str | None = None
     max_actions: int | None = None
     max_minutes: float | None = None
+    max_cost: float | None = None
+    taste: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

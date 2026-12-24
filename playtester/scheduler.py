@@ -660,7 +660,7 @@ def _fits(value: Any, default: Any, name: str) -> bool:
         return isinstance(value, int | float) and not isinstance(value, bool)
     if name in ("runs", "max_actions", "seed", "feelings_every", "parallel"):
         return isinstance(value, int) and not isinstance(value, bool)
-    return isinstance(value, bool if isinstance(default, bool) else str)
+    return isinstance(value, bool if isinstance(default, bool) or name in ("taste", "replay") else str)
 
 
 def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:

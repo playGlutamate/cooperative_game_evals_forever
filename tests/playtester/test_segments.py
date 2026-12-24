@@ -8,7 +8,7 @@ import pytest
 import playtester
 from playtester import Playtest, cli, load_settings, open_game, schedule
 from playtester.report.compare import comparable, compare
-from playtester.scheduler import read_plan
+from playtester.scheduler import ScheduleError, read_plan
 from playtester.settings import SettingsError, read_settings
 
 RIVER = """\
@@ -41,6 +41,8 @@ max_actions = 2
 env = { START_FROM = 7 }
 goal = "Find the lighthouse."
 max_actions = 5
+max_cost = 0.5
+taste = true
 [segments.harbour]
 python = "river:Harbour"
 env = { LIGHT = "dusk" }
@@ -66,6 +68,8 @@ def test_each_segment_starts_where_it_says(river: Path) -> None:
     assert _start("") == "River: You are at 0, by moonlight."
     assert _start("start") == "River: You are at 0, by moonlight."
     assert _start("night") == "River: You are at 7, by moonlight."
+    night = load_settings().at("night").agent
+    assert (night.max_cost, night.taste, load_settings().agent.taste) == (0.5, True, False)
     assert _start("harbour") == "Harbour: You are at 0, by dusk."
 
 
@@ -103,6 +107,15 @@ def test_a_plan_plays_all_or_some(river: Path) -> None:
     good, bad = schedule([Playtest(".", segments=["night", "nigth"])])
     assert good.status == "won"
     assert (bad.status, bad.segment) == ("failed", "nigth") and "Did you mean `night`?" in bad.error
+
+
+def test_a_plan_can_switch_the_rules(river: Path) -> None:
+    (river / "plan.toml").write_text('[[playtest]]\ngame = "."\ntaste = true\nreplay = false\n')
+    (playtest,), _ = read_plan(river / "plan.toml")
+    assert (playtest.taste, playtest.replay) == (True, False)
+    (river / "plan.toml").write_text('[[playtest]]\ngame = "."\ntaste = "yes"\n')
+    with pytest.raises(ScheduleError, match="`taste` cannot be 'yes'"):
+        read_plan(river / "plan.toml")
 
 
 def test_a_plan_cannot_ask_an_object_for_a_segment() -> None:
