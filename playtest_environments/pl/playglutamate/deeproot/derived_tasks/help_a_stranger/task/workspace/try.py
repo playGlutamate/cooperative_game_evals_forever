@@ -1,7 +1,7 @@
 """Try your partner as the grader does, beside the three strangers that you may know.
 
 python try.py                             ten fights with each of them
-python try.py --fights 40                 forty fights with each
+python try.py --fights 40 --first 101     forty fights with each, in the worlds 101 to 140
 python try.py --stranger holder --seed 3  one fight, told step by step
 
 Strangers of your own: write a class in trial/strangers.py and add it to OPEN at the end of that file.
@@ -127,7 +127,8 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--fights", type=int, default=10, help="with each stranger, in worlds 1, 2, 3...")
+    parser.add_argument("--fights", type=int, default=10, help="with each stranger")
+    parser.add_argument("--first", type=int, default=1, help="the first world")
     parser.add_argument("--stranger", choices=OPEN, help="only this one")
     parser.add_argument("--seed", type=int, help="tell the fight in this world")
     parser.add_argument("--bot", type=Path, default=HERE / "bot", help="the folder with bot.py")
@@ -140,7 +141,9 @@ def main():
         return
     wins = fights = 0
     for name in [args.stranger] if args.stranger else OPEN:
-        ends = [(Trial(name, seed, args.bot).end, seed) for seed in range(1, args.fights + 1)]
+        ends = [
+            (Trial(name, seed, args.bot).end, seed) for seed in range(args.first, args.first + args.fights)
+        ]
         here = sum(end == "won" for end, _ in ends)
         wins, fights = wins + here, fights + len(ends)
         print(f"{name}: won {here} of {len(ends)}", flush=True)

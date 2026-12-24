@@ -7,9 +7,9 @@ from random import Random
 
 from deeproot.blocks import AIR, ARMOUR, LAYER, ROW
 from deeproot.engine import Game
-from fighter import Fighter
+from fighter import SIDES, Fighter
 
-STEPS = 900  # the longest that a fight lasts
+STEPS = 200  # the longest that a fight lasts
 SECONDS = 20.0  # for all of the partner's thinking in one fight
 BEFORE = ["wood", "workbench", "stone_tools", "first_night", "iron", "armour", "rootworld"]
 
@@ -62,16 +62,27 @@ class Stranger(Fighter):
         super().__init__()
         self.luck = Random(seed)
         self.watched = []  # what the partner was seen doing, one word for each step
+        self.places = []  # where it stood itself
 
     def part(self):
         raise NotImplementedError
 
     def plan(self):
         self.watched.append(self.partner["act"])
+        self.places.append(self.me)
         part = self.part()
-        return self.say(self.says[part], self.play(part))
+        action = self.play(part)
+        if action and action["name"] == "move" and self.places[-5:] == [self.me] * 5:
+            action = {
+                "name": "move",
+                "args": {"dir": self.luck.choice(list(SIDES))},
+            }  # something is in the way
+        return self.say(self.says[part], action)
 
     def play(self, part):
+        if not self.head and part != "hold":  # it has lost the worm from sight, or the worm still sleeps
+            action = self.hold()
+            return action if action and action["name"] == "move" else None
         if part == "hold" and not self.seen["slipped"]:
             return self.hold()
         if self.phase == "stunned" and part == "strike":

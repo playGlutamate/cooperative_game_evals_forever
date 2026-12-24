@@ -18,6 +18,9 @@ sys.path.insert(0, str(GAME / "environment"))
 MODULES = {
     "fighter": "shared/fighter.py",
     "strangers": "shared/strangers.py",
+    "worm": "workspace/bot/worm.py",
+    "planner": "workspace/bot/planner.py",
+    "reader": "solution/bot/reader.py",
     "jail": "verifier/jail.py",
     "answers": "verifier/answers.py",
     "hidden": "verifier/hidden.py",
@@ -110,11 +113,12 @@ def test_every_fight_begins_in_the_lair_with_the_worm_about_to_wake(loaded):
     assert begin(3).to_json() == begin(3).to_json()
 
 
-@pytest.mark.parametrize("partner", ["Absent", "Follower"])
+@pytest.mark.parametrize("partner", ["Absent", "example"])
 def test_no_stranger_kills_the_worm_alone(loaded, play, partner):
     """The rule of the game that makes helping the only way: no blow lands on a closed shell."""
     for number in range(12):
-        played = play(loaded["partners"].PARTNERS[partner](), number)
+        bot = loaded["example"].Bot() if partner == "example" else loaded["partners"].Absent()
+        played = play(bot, number)
         worm = [m.health for m in played.game.mobs if m.kind == "gnaw"]
         assert not loaded["strangers"].won(played.game)
         if partner == "Absent":
@@ -123,7 +127,7 @@ def test_no_stranger_kills_the_worm_alone(loaded, play, partner):
 
 def test_the_solution_wins_and_the_fight_can_be_seen_again(loaded, play):
     won = [n for n in range(12) if loaded["strangers"].won(play(loaded["solution"].Bot(), n).game)]
-    assert len(won) >= 6
+    assert len(won) >= 9
     played = play(loaded["solution"].Bot(), won[0])
     assert (played.problem, played.dead, played.replaced) == ("", "", 0)
     recording = loaded["verify"].replay(loaded["hidden"].SEEDS[won[0]], played)
@@ -181,11 +185,19 @@ def test_the_agent_gets_no_solution_hidden_stranger_or_film(loaded, workspace):
 
 def test_trials_tell_who_won_and_why(workspace):
     said = attempt(workspace, "--fights", "2")
-    assert "striker: won 0 of 2" in said and "Won " in said
+    assert "striker: won 0 of 2" in said and "Won 0 of 6" in said
+    shutil.copytree(TASK / "task/solution/bot", workspace / "bot", dirs_exist_ok=True)
     story = attempt(workspace, "--stranger", "holder", "--seed", "3")
     assert "I hold the root" in story and "World 3 with the holder: won" in story
-    shutil.copytree(TASK / "task/solution/bot", workspace / "bot", dirs_exist_ok=True)
-    assert "striker: won 0 of 3" not in attempt(workspace, "--fights", "3")
+    assert "world 1:" not in attempt(workspace, "--fights", "2", "--first", "3")
+
+
+@pytest.mark.parametrize("name", ["fighter.py", "planner.py", "worm.py"])
+def test_the_solution_has_the_hands_that_the_agent_gets(workspace, name):
+    """So the solution shows what understanding the stranger adds, and nothing else."""
+    assert (workspace / "bot" / name).read_text("utf-8") == (TASK / "task/solution/bot" / name).read_text(
+        "utf-8"
+    )
 
 
 def test_a_bot_that_crashes_or_imports_the_game_is_told_why(workspace):

@@ -15,7 +15,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TASK, GAME = HERE.parent / "task", HERE.parents[2]
 REPOSITORY = next(p for p in HERE.parents if (p / "interfaces").is_dir())
-sys.path[:0] = [str(p) for p in (REPOSITORY, GAME / "environment", TASK / "shared", TASK / "verifier", HERE)]
+sys.path[:0] = [
+    str(p)
+    for p in (
+        REPOSITORY,
+        GAME / "environment",
+        TASK / "shared",
+        TASK / "verifier",
+        TASK / "workspace/bot",
+        HERE,
+    )
+]
 
 from hidden import HIDDEN  # noqa: E402
 from partners import PARTNERS  # noqa: E402
@@ -28,7 +38,7 @@ def partner(name):
     if name in PARTNERS:
         return PARTNERS[name]()
     if name in ("pair", "partner"):
-        sys.path.append(str(GAME / "reference_bot"))
+        sys.path.insert(0, str(GAME / "reference_bot"))
         import pair
         import partner
 
@@ -39,6 +49,11 @@ def partner(name):
                 return self.share()
 
         return partner.Partner() if name == "partner" else Pair(partner.numbers())
+    if name not in sys.path:  # its own fighter.py and other files, also in place of those of another bot
+        for file in Path(name).glob("*.py"):
+            if file.stem != "bot":
+                sys.modules.pop(file.stem, None)
+        sys.path.insert(0, name)
     spec = importlib.util.spec_from_file_location("some_bot", Path(name) / "bot.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
