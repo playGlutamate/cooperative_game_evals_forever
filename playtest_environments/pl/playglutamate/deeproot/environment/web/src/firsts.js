@@ -1,7 +1,7 @@
 "use strict";
 // The first time that any life of the training reached a milestone: a short scene from that very life, and a place on the shelf.
 
-const FIRST = { wood: "The first wood", workbench: "The first workbench", stone_tools: "The first stone tools", first_night: "The first night survived", iron: "The first iron", armour: "The first armour", rootworld: "The first step into the Rootworld", boss_down: "The first worm beaten", bloom: "The first bloom" };
+const FIRST = { wood: "The first wood", workbench: "The first workbench", stone_tools: "The first stone tools", first_night: "The first night survived", iron: "The first iron", armour: "The first armour", rootworld: "The first step into the Rootworld", boss_down: "The first whole life that beats the worm", bloom: "The first bloom" };
 const SIGNS = { wood: "log", workbench: "workbench", stone_tools: "stone_pick", first_night: "torch", iron: "ingot", armour: "iron_plate", rootworld: "glowcap", boss_down: "heartroot", bloom: "heartseed" };
 const SHORT = { stone_tools: "Stone", first_night: "Night", rootworld: "Rootworld", boss_down: "Worm", bloom: "Bloom" };
 // Seconds of the film before and after the moment. The early ones come fast after each other.
@@ -38,8 +38,8 @@ class Firsts {
     if (this.loading) return;
     this.close(false); this.loading = true;
     try {
-      const line = this.known.get(name), film = await this.get(name), canvas = make("canvas", { role: "img", ariaLabel: FIRST[name] }), big = name === "bloom" && !this.calm, icon = make("canvas");
-      const words = name === "bloom" ? `After ${line.lives.toLocaleString("en")} lives, a bot that began with dice has won the game` : `Round ${line.round}, after ${this.clock(line.seconds)} and ${line.lives.toLocaleString("en")} lives`;
+      const line = this.known.get(name), film = await this.get(name), canvas = make("canvas", { role: "img", ariaLabel: FIRST[name] }), big = name === "bloom" && !this.calm, where = line.member === null ? ", in a world that it never trained on" : "", icon = make("canvas");
+      const words = name === "bloom" ? `After ${this.clock(line.seconds)} and ${line.lives.toLocaleString("en")} lives of training, a bot that began with dice has won the game${where}` : `Round ${line.round}, after ${this.clock(line.seconds)} and ${line.lives.toLocaleString("en")} lives${where}`;
       const shut = make("button", { type: "button", textContent: "Back" }), box = make("div", { className: `scene${big ? " big" : ""}` }, canvas, make("div", { className: "banner" }, icon, make("p", {}, make("strong", { textContent: FIRST[name] }), words)), shut);
       drawIcon(icon, SIGNS[name], this.tiles); shut.addEventListener("click", () => this.close());
       (big ? document.body : $("now").querySelector(".picture") ?? $("now")).append(box);

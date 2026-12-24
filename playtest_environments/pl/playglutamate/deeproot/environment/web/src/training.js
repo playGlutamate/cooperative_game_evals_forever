@@ -12,7 +12,7 @@ class Story {
   constructor() { this.start = null; this.rounds = []; this.members = []; this.firsts = []; this.lives = 0; this.by = new Map(); this.test = null; this.stopped = false; }
   take(line) {
     if (line.kind === "start") Object.assign(this, new Story(), { start: line });
-    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } const known = this.members.find((m) => m.member === line.member); this.members = [...this.members.filter((m) => m !== known), known?.life ? { ...line, life: known.life } : line]; this.lives += line.games; this.by.set(`${line.round} ${line.member} ${line.life ? "first" : "more"}`, { lives: this.lives, had: line.life?.had }); }
+    if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } const known = this.members.find((m) => m.member === line.member); this.members = [...this.members.filter((m) => m !== known), known?.life ? { ...line, life: known.life } : line]; this.lives += line.stage === "fight" ? 0 : line.games; this.by.set(`${line.round} ${line.member} ${line.life ? "first" : "more"}`, { lives: this.lives, had: line.life?.had }); }
     if (line.kind === "first") this.firsts.push(line);
     if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;

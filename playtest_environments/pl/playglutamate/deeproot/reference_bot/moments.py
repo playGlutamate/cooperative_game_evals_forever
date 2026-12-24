@@ -80,9 +80,12 @@ class Firsts:
         self.filming: list[tuple[Line, Any]] = []
 
     def look(
-        self, live: Callable[..., Any], job: tuple[Any, ...], game: Line, number: int, member: int
+        self, live: Callable[..., Any], job: tuple[Any, ...], game: Line, number: int, member: int | None
     ) -> None:
-        """`live(job)` is what gave `game`. A helper lives it again if something in it was a first time."""
+        """`live(job)` is what gave `game`. A helper lives it again if something in it was a first time.
+
+        `member` is None for the bot of the round, when it plays the check worlds.
+        """
         for name in game["milestones"]:
             if name not in self.seen:
                 self.seen.add(name)
