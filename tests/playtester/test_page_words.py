@@ -29,6 +29,11 @@ const shopping = [{ name: "buy", arguments: { type: "object", required: ["count"
 const playing = [
   { name: "hop", description: "Jump once", press: ["Space"], seconds: 0.2 },
   { name: "enter_shop", do() { shop = true; window.playtester.connect({ actions: shopping }); } },
+  { name: "glide", async do() { await new Promise((go) => setTimeout(go, 1500)); jumps += 2; } },
+  { name: "late", async do() {
+    await new Promise((go) => setTimeout(go, 300));
+    throw new playtester.Refused("Too late.");
+  } },
   { name: "broken", do() { undefined.x; } },
 ];
 window.playtester?.connect({
@@ -37,6 +42,7 @@ window.playtester?.connect({
   state: () => ({ x, SECRET }), actions: playing, controls: CONTROLS,
 });
 </script>"""
+NAMES = ["hop", "enter_shop", "glide", "late", "broken"]
 
 
 @pytest.fixture
@@ -59,7 +65,7 @@ def open_page(tmp_path):
 def test_a_page_says_what_it_is_and_plays_its_own_actions(open_page) -> None:
     game = open_page()
     assert game.info.name == "Hopper" and game.info.about.startswith("Hop three times.")
-    assert [action.name for action in game.actions()] == ["hop", "enter_shop", "broken"]
+    assert [action.name for action in game.actions()] == NAMES
     seen = game.reset()
     assert seen.text.startswith("Hops 0, coins 3\n") and seen.state["secret"] == 7
     assert "TypeError" in game.act("broken").problems[0]
@@ -79,7 +85,7 @@ def test_other_actions_for_another_screen(open_page) -> None:
     assert "coins 1" in game.act("buy", {"count": 2}).text
     assert "not possible now" in game.act("hop").error
     game.reset()
-    assert [action.name for action in game.actions()] == ["hop", "enter_shop", "broken"]
+    assert [action.name for action in game.actions()] == NAMES
 
 
 def test_the_usual_controls_stay_unless_the_page_says_no(open_page) -> None:
@@ -95,3 +101,11 @@ def test_an_adapter_without_a_mistake(open_page, tmp_path) -> None:
     open_page().close()
     findings = [one for one in examine(load_settings(tmp_path)) if one.mark is Mark.WRONG]
     assert findings == []
+
+
+def test_an_action_that_waits_for_a_timer_gets_the_time_it_needs(open_page) -> None:
+    game = open_page()
+    game.reset()
+    seen = game.act("glide")
+    assert seen.text.startswith("Hops 2") and 1.5 <= seen.time <= 2
+    assert game.act("late").events == ("Too late.",)
