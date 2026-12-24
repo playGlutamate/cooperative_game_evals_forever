@@ -11,6 +11,7 @@ from playtester.agents.interface import JsonObject, Picture
 from playtester.agents.pictures import for_report
 from playtester.agents.record import RUNS
 from playtester.agents.scripted import lines_of
+from playtester.history import bring_up_to_date
 from playtester.report.build import Report, build
 from playtester.report.compare import changes, comparable, since
 from playtester.report.markdown import markdown, peaks, who_played
@@ -46,6 +47,7 @@ def write_report(folder: Path) -> Report:
     (folder / "report.json").write_text(text, encoding="utf-8", newline="\n")
     (folder / "report.md").write_text(markdown(data), encoding="utf-8", newline="\n")
     (folder / "report.html").write_text(page(folder, data), encoding="utf-8", newline="\n")
+    bring_up_to_date(folder, data)
     return Report(folder, data)
 
 

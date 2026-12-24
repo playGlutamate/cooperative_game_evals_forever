@@ -21,6 +21,7 @@ Plays every playtest of a plan, several at the same time. A plan looks like this
 
   parallel = 4
   max_cost = 2.0                 # dollars, for all of them together
+  history = "history"            # optional: keep a small file of each result here, to commit
 
   [[playtest]]
   game = "games/sheep"           # a folder with playtester.toml, or "module:Class" in Python
@@ -74,7 +75,8 @@ def _run(args: argparse.Namespace) -> int:
         print(line, file=sys.stderr if args.json else sys.stdout, flush=True)
 
     results = schedule(
-        playtests, parallel=parallel, max_cost=max_cost, folder=file.parent, on_done=lambda r: tell(str(r)),
+        playtests, parallel=parallel, max_cost=max_cost, folder=file.parent, history=words.get("history"),
+        on_done=lambda r: tell(str(r)),
         say=tell if args.verbose else None,
     )  # fmt: skip
     if args.json:

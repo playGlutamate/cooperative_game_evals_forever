@@ -31,8 +31,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
+from playtester.agents.record import label
 from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
+from playtester.gates import GatesError, read_gates
+from playtester.history import keep
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
 
 if TYPE_CHECKING:
@@ -87,6 +90,10 @@ class _Words:
     """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
     name: str = ""
+    labels: Mapping[str, str] = field(default_factory=dict)
+    """Words of your own, such as a build or a level. They stay with a result that is kept."""
+    gates: Mapping[str, Any] = field(default_factory=dict)
+    """What must be true of its results before it counts as ready: see playtester/gates.py."""
 
 
 @dataclass(frozen=True)
@@ -338,6 +345,12 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
         ]
 
 
+def seats_of(playtest: Playtest, folder: Path) -> tuple[str, set[tuple[str, ...]], str]:
+    """Its name, who sits together in each of its runs, and why it cannot be played, if it cannot."""
+    jobs = _jobs(playtest, folder)
+    return jobs[0].name, {job.agents for job in jobs}, jobs[0].error
+
+
 def _check(playtests: Sequence[Playtest], parallel: int, max_cost: float) -> None:
     """What is wrong in itself is an error at once, before anything is played."""
     if parallel < 1:
@@ -353,6 +366,18 @@ def _check(playtests: Sequence[Playtest], parallel: int, max_cost: float) -> Non
             )
         if one.runs < 1:
             raise ScheduleError(f"Number {number}: `runs` must be at least 1.")
+        read_gates(one.gates)
+
+
+def _check_names(jobs: Sequence[_Job]) -> None:
+    """Results are kept by name, so two playtests with one name would become one."""
+    owners: dict[str, Playtest] = {}
+    for job in jobs:
+        if owners.setdefault(label(job.name), job.playtest) is not job.playtest:
+            raise ScheduleError(
+                f"Two playtests are called {job.name!r}, and results are kept by name.",
+                "Give each a `name` of its own.",
+            )
 
 
 class _Pot:
@@ -388,6 +413,7 @@ class _Stage:
 
     pot: _Pot
     say: Callable[[str], None]
+    history: Path | None = None
     stopped: threading.Event = field(default_factory=threading.Event)
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _locks: dict[object, threading.Lock] = field(default_factory=dict)
@@ -495,6 +521,25 @@ def _run(job: _Job, stage: _Stage) -> Result:
             stage.pot.put_back(taken, spent)
 
 
+def _keep(job: _Job, result: Result, history: Path) -> None:
+    """A playtest that never was has no result."""
+    if result.report is None:
+        return
+    settings = job.settings
+    box = settings.container if settings is not None else None
+    boxed = box is not None and box.use != "none"
+    keep(
+        result.report,
+        history,
+        name=job.name,
+        agents=job.agents,
+        root=settings.root if settings is not None else Path(),
+        labels=job.playtest.labels,
+        container=(box.dockerfile or box.image or "the one that fits") if box and boxed else "",
+        seconds=result.seconds,
+    )
+
+
 class Schedule:
     """Playtests that are being played: what `schedule(..., wait=False)` returns.
 
@@ -537,6 +582,8 @@ class Schedule:
 
     def _work(self, job: _Job) -> Result:
         result = _run(job, self._stage)
+        if self._stage.history is not None:
+            _keep(job, result, self._stage.history)
         if self._on_done is not None:
             with self._telling:
                 self._on_done(result)
@@ -576,6 +623,7 @@ def schedule(
     on_done: Callable[[Result], object] | None = None,
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
+    history: str | Path | None = None,
     wait: Literal[True] = True,
 ) -> list[Result]: ...
 
@@ -589,6 +637,7 @@ def schedule(
     on_done: Callable[[Result], object] | None = None,
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
+    history: str | Path | None = None,
     wait: Literal[False],
 ) -> Schedule: ...
 
@@ -601,6 +650,7 @@ def schedule(
     on_done: Callable[[Result], object] | None = None,
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
+    history: str | Path | None = None,
     wait: bool = True,
 ) -> list[Result] | Schedule:
     """Plays all of them, at most `parallel` at the same time, and returns when the last one is done.
@@ -608,18 +658,22 @@ def schedule(
     The results come in the order given: one for each run, and in mode single one for each agent of a run.
     `max_cost` is the most that all of them together may spend, in dollars. `on_done` gets each result as
     soon as it is there, one at a time. `say` gets a line for every step. Paths start at `folder`, and so do
-    the reports of games without a folder. With `wait=False` it returns a `Schedule` at once.
+    the reports of games without a folder. In the folder `history`, a small file stays of each result: see
+    playtester/history.py. With `wait=False` it returns a `Schedule` at once.
     """
     playtests = list(playtests)
     _check(playtests, parallel, max_cost)
     jobs = [job for one in playtests for job in _jobs(one, Path(folder))]
-    running = Schedule(jobs, _Stage(_Pot(max_cost), say or (lambda line: None)), parallel, on_done)
+    kept = Path(folder) / history if history is not None else None
+    if kept is not None:
+        _check_names(jobs)
+    running = Schedule(jobs, _Stage(_Pot(max_cost), say or (lambda line: None), kept), parallel, on_done)
     return running.results() if wait else running
 
 
 # plan.toml
 
-TOP = ("parallel", "max_cost")
+TOP = ("parallel", "max_cost", "history", "gates")
 
 
 def _nearest(word: str, words: Iterable[str]) -> str:
@@ -631,6 +685,10 @@ def _nearest(word: str, words: Iterable[str]) -> str:
 def _fits(value: Any, default: Any, name: str) -> bool:
     if name in ("agents", "players", "feelings"):
         return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
+    if name == "gates":
+        return isinstance(value, dict)
+    if name == "labels":
+        return isinstance(value, dict) and all(isinstance(one, str) for one in value.values())
     if name in ("max_minutes", "max_cost"):
         return isinstance(value, int | float) and not isinstance(value, bool)
     if name in ("runs", "max_actions", "seed", "feelings_every", "parallel"):
@@ -651,7 +709,9 @@ def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:
         if key != "playtest" and key not in TOP:
             raise ScheduleError(f"{file.name} has no setting `{key}`.", _nearest(key, [*TOP, "playtest"]))
         if key in TOP and not _fits(value, None, key):
-            raise ScheduleError(f"{file.name}: `{key}` must be a number.")
+            kind = {"history": "the name of a folder", "gates": "a table"}.get(key, "a number")
+            raise ScheduleError(f"{file.name}: `{key}` must be {kind}.")
+    shared = values.get("gates", {})
     tables = values.get("playtest")
     if not isinstance(tables, list) or not tables:
         raise ScheduleError(f"{file.name} has no [[playtest]].", 'Add [[playtest]] and game = "<folder>".')
@@ -664,6 +724,10 @@ def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:
                 raise ScheduleError(f"{where}: `{key}` cannot be {value!r}.")
         if "game" not in table:
             raise ScheduleError(f"{where} names no game.", 'Add game = "<folder with playtester.toml>".')
+        try:
+            table["gates"] = dataclasses.asdict(read_gates(shared, table.get("gates", {})))
+        except GatesError as error:
+            raise ScheduleError(f"{where}: {error.message}", error.fix) from error
     return [Playtest(**table) for table in tables], {key: values[key] for key in TOP if key in values}
 
 
