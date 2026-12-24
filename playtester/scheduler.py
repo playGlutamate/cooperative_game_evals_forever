@@ -18,13 +18,14 @@ from __future__ import annotations
 import dataclasses
 import difflib
 import os
+import queue
 import re
 import sys
 import threading
 import time
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import Future, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -355,12 +356,13 @@ class _Stage:
             return self._locks.setdefault(key, threading.Lock())
 
     def watch(self, games: Sequence[Game]) -> None:
-        """Remembers them, so that `stop` can close them."""
+        """Remembers them, so that `stop` can close them. After that, nothing is started again."""
         with self._lock:
             self._games += games
         if self.stopped.is_set():
             for game in games:
                 game.close()
+            self.check()
 
     def check(self) -> None:
         if self.stopped.is_set():
@@ -455,6 +457,8 @@ class Schedule:
     running.done                    # the results that are there already
     results = running.results()     # waits for all of them
     running.stop()                  # closes all games. What was not played comes back with an error
+
+    A script that ends before `results()` has returned ends the playtests too.
     """
 
     def __init__(
@@ -467,10 +471,24 @@ class Schedule:
         self._stage = stage
         self._on_done = on_done
         self._telling = threading.Lock()
-        self._pool = ThreadPoolExecutor(parallel, thread_name_prefix="playtest")
-        self._futures = [self._pool.submit(self._work, job) for job in jobs]
-        # Takes no more work, and ends by itself when all of it is done.
-        self._pool.shutdown(wait=False)
+        self._futures: list[Future[Result]] = [Future() for _ in jobs]
+        waiting: queue.SimpleQueue[tuple[_Job, Future[Result]]] = queue.SimpleQueue()
+        for pair in zip(jobs, self._futures, strict=True):
+            waiting.put(pair)
+        # Not a ThreadPoolExecutor: Python waits for its threads at the end, and a model may take long.
+        for _ in range(min(parallel, len(jobs))):
+            threading.Thread(target=self._take_turns, args=(waiting,), daemon=True, name="playtest").start()
+
+    def _take_turns(self, waiting: queue.SimpleQueue[tuple[_Job, Future[Result]]]) -> None:
+        while True:
+            try:
+                job, future = waiting.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                future.set_result(self._work(job))
+            except BaseException as error:  # noqa: BLE001 - from `on_done`: `results` raises it
+                future.set_exception(error)
 
     def _work(self, job: _Job) -> Result:
         result = _run(job, self._stage)
