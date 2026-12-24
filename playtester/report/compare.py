@@ -66,6 +66,44 @@ def compare(before: JsonObject, after: JsonObject) -> JsonObject:
     }
 
 
+def _short(findings: list[JsonObject]) -> list[JsonObject]:
+    return [{k: f[k] for k in ("kind", "basis", "title")} for f in findings]
+
+
+def since(before: JsonObject, after: JsonObject) -> JsonObject:
+    """What has changed since an earlier run, in short, for the top of the report of the later one."""
+    whole = compare(before, after)
+    return {
+        "run": before["run"],
+        "numbers": {"before": whole["before"]["numbers"], "after": whole["after"]["numbers"]},
+        "gone": _short(whole["gone"]),
+        "still": _short([s["after"] for s in whole["still"]]),
+        "new": _short(whole["new"]),
+        "warnings": whole["alike"],
+    }
+
+
+def comparable(before: JsonObject, after: JsonObject) -> bool:
+    """The same game, played by the same players. Anything else would compare the players."""
+
+    def of(data: JsonObject) -> tuple[str, str, list[tuple[str, str]]]:
+        players = sorted((p["persona"], p["agent"]) for p in data["players"])
+        return data["game"]["name"], data.get("mode", "single"), players
+
+    return of(before) == of(after) and any(p["actions"] for p in before["players"])
+
+
+def changes(since_last: JsonObject) -> list[str]:
+    """`Enjoyment 0.41 -> 0.62`, for the numbers that both runs have and that differ."""
+    before, after = since_last["numbers"]["before"], since_last["numbers"]["after"]
+    out = []
+    for name, title in ROWS:
+        old, new = before.get(name), after.get(name)
+        if name != "players" and old is not None and new is not None and _cell(name, old) != _cell(name, new):
+            out.append(f"{title}: {_cell(name, old)} → {_cell(name, new)}")
+    return out
+
+
 def _alike(before: JsonObject, after: JsonObject) -> list[str]:
     """What else is different between the two runs, and could explain a difference as well."""
 

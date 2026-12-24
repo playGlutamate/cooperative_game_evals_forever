@@ -206,6 +206,7 @@ def test_seats_of_one_game_have_a_session_each(tmp_path: Path) -> None:
     report = play(plan, lantern, say=lambda _: None, open_seats=seats)
     assert [p["id"] for p in report.data["players"]] == ["red", "blue"]
     assert report.data["mode"] == "co-op" and report.feelings == []
+    assert "None of the 2 players won" in report.headline
     with pytest.raises(UsageError, match="3 seats and 2"):
         Plan("", agents=("random",) * 3, players=("breaker", "impatient")).lineup()
 

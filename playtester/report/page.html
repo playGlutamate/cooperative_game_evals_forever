@@ -87,6 +87,7 @@ table { border-collapse: collapse; font-size: .85rem; } td, th { text-align: lef
 <h1 id="game"></h1>
 <p class="headline" id="headline"></p>
 <p class="about" id="about"></p>
+<section id="since"></section>
 <section id="felt"></section>
 <div class="cols">
   <div id="findings"></div>
@@ -281,6 +282,14 @@ section("What was fun", "players' opinions", said("fun"));
 section("Ideas", "players' opinions", said("idea"));
 if (R.with_opinions > 1) list.append(el("p", { class: "about" }, "Notes count as the same if they share their words. Two players can mean the same and still stand apart here."));
 if (!R.findings.length) list.append(el("h2", {}, "Nothing stood out"), el("p", { class: "about" }, "No crash, no error, and nobody wrote a note. Step through the session to see what the player saw."));
+
+if (R.since_last) {
+  const last = R.since_last;
+  const row = (title, found) => found.length ? [el("p", {}, el("b", {}, title + ": "), found.map(f => f.title.replaceAll("`", "") + " (" + f.kind.replace("_", " ") + ")").join("; "))] : [];
+  const what = [...WHOLE.changes.map(c => el("p", {}, c)), ...row("New", last.new), ...row("Still there", last.still), ...row("Not seen again", last.gone)];
+  $("since").append(el("h2", {}, "Since the last run", el("small", {}, last.run)), el("div", { class: "card" }, what.length ? what : el("p", {}, "Nothing is different."),
+    el("p", { class: "quote" }, last.warnings.concat("With so few players, a difference can be chance.").join(" "))));
+}
 
 // How it felt: one small chart for each player, all on the same scale from 0 to 1.
 const DASH = ["", "6 4", "2 3", "8 3 2 3", "1 4"];
