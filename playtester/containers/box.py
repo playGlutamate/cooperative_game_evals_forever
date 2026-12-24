@@ -27,7 +27,7 @@ from playtester.containers.engine import LABEL, Engine, Output, find_engine, thi
 from playtester.containers.errors import ContainerError, ProgramNotStartedError
 from playtester.containers.files import copy_in, everybody_can_read, pack
 from playtester.containers.images import OURS, ensure_image, say_on_stderr
-from playtester.screen.words import startable
+from playtester.programs import startable
 
 Isolation = Literal["auto", "docker", "podman", "none"]
 

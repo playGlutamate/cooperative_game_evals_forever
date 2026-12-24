@@ -17,13 +17,13 @@ from pathlib import Path
 from typing import Any
 
 from ..controls import BUTTONS
+from ..programs import startable
 from .body import Body, CannotStart, Ended, Pad
 from .devtools import Browser, BrowserGone, DevtoolsError, browsers
 from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
 from .tree import end_tree
-from .words import startable
 
 Json = dict[str, Any]
 

@@ -45,13 +45,12 @@ def test_a_project_without_autoloads_gets_the_section():
     assert godot.with_autoload("config_version=5\n").endswith(f"\n[autoload]\n\n{godot.AUTOLOAD}\n")
 
 
+SCRIPT = ".bat" if sys.platform == "win32" else ""
+
+
 def _fake(folder: Path, name: str, version: str) -> Path:
-    if sys.platform == "win32":
-        file = folder / f"{name}.cmd"
-        file.write_text(f"@echo {version}\n")
-        return file
-    file = folder / name
-    file.write_text(f"#!/bin/sh\necho {version}\n")
+    file = folder / f"{name}{SCRIPT}"
+    file.write_text(f"@echo {version}\n" if SCRIPT else f"#!/bin/sh\necho {version}\n")
     file.chmod(0o755)
     return file
 
@@ -59,10 +58,10 @@ def _fake(folder: Path, name: str, version: str) -> Path:
 def test_it_takes_the_godot_that_fits_the_project(tmp_path, monkeypatch):
     monkeypatch.delenv("GODOT", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    if not SCRIPT:
+        monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     (tmp_path / "project.godot").write_text('config_version=5\nconfig/features=PackedStringArray("4.4")\n')
-    end = ".cmd" if sys.platform == "win32" else ""
-    monkeypatch.setattr(engine, "_places", lambda: [str(tmp_path / f"{n}{end}") for n in ("a", "b", "c")])
+    monkeypatch.setattr(engine, "_places", lambda: [str(tmp_path / f"{n}{SCRIPT}") for n in ("a", "b", "c")])
     with pytest.raises(engine.GodotError, match="not found"):
         engine.find(tmp_path)
     _fake(tmp_path, "a", "4.2.stable.official.x")

@@ -15,6 +15,8 @@ from typing import Any, Self
 
 from playtester.errors import PlaytesterError
 
+LAST_LINES = 10
+
 
 class Status(StrEnum):
     PLAYING = "playing"
@@ -115,6 +117,11 @@ class GameError(PlaytesterError):
         if log.strip():
             # Python shows this below the error, so nobody has to know about `log` to see the reason.
             self.add_note("Its last lines:\n" + "\n".join(log.strip().splitlines()[-20:]))
+
+    def __str__(self) -> str:
+        """In a traceback too, what the program said last is what a person needs."""
+        last = "\n".join(self.log.strip().splitlines()[-LAST_LINES:])
+        return f"{self.message}\n{last}" if last else self.message
 
 
 class GameNotStarted(GameError):

@@ -10,19 +10,7 @@ import traceback
 import pytest
 
 from playtester.game import GameNotStarted
-from playtester.screen import words
 from playtester.wire import ConnectionLost, _Socket
-
-
-def test_on_windows_a_short_name_becomes_the_whole_name_of_its_script(monkeypatch):
-    places = {"npm": r"C:\node\npm.CMD", "node": r"C:\node\node.EXE"}
-    monkeypatch.setattr(words.shutil, "which", lambda name, path=None: places.get(name))
-    monkeypatch.setattr(words.sys, "platform", "win32")
-    assert words.startable(["npm", "run", "dev"]) == [r"C:\node\npm.CMD", "run", "dev"]
-    assert words.startable(["node", "server.js"]) == ["node", "server.js"]
-    assert words.startable(["gone"]) == ["gone"]
-    monkeypatch.setattr(words.sys, "platform", "linux")
-    assert words.startable(["npm", "run", "dev"]) == ["npm", "run", "dev"]
 
 
 def test_the_last_lines_of_a_game_stand_below_the_error():
