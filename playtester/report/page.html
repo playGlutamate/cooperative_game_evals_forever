@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Playtest report</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f6f5f1; --card: #fff; --ink: #1d1c1a; --soft: #66625a; --line: #dcd8ce; --stage: #1b1b1d;
+  --accent: #2456a6; --bad: #b3261e; --warn: #8a5300; --good: #1c6b3a; --idea: #5b4b9a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #161614; --card: #211f1d; --ink: #edeae3; --soft: #a8a297; --line: #3a3733; --stage: #0c0c0d;
+    --accent: #8db4f2; --bad: #ff9a90; --warn: #f0b35a; --good: #7fd19c; --idea: #bfb0f5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.15rem; margin: 0; color: var(--soft); font-weight: 600; }
+.headline { font-size: clamp(1.35rem, 4vw, 1.9rem); line-height: 1.25; font-weight: 700; margin: 4px 0 10px; text-wrap: balance; }
+.about { color: var(--soft); max-width: 75ch; margin: 0 0 8px; }
+h2 { font-size: 1.2rem; margin: 32px 0 10px; }
+h2 small { font-weight: 400; color: var(--soft); font-size: .85rem; margin-left: 6px; }
+h3 { font-size: 1rem; margin: 0; }
+.cols { display: grid; gap: 28px; }
+.cols > * { min-width: 0; }
+@media (min-width: 960px) {
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .viewer { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0 0 10px; }
+.row { display: flex; gap: 12px; align-items: flex-start; }
+.row > div { min-width: 0; flex: 1; }
+.thumb { width: 104px; flex: none; border: 1px solid var(--line); border-radius: 6px; padding: 0; background: var(--stage); cursor: pointer; overflow: hidden; }
+.thumb img { width: 100%; display: block; }
+.tag { font-size: .78rem; font-weight: 600; }
+.bad { color: var(--bad); } .warn { color: var(--warn); } .good { color: var(--good); } .idea { color: var(--idea); }
+.card p { margin: 4px 0; white-space: pre-line; }
+.quote { color: var(--soft); }
+button { font: inherit; color: inherit; }
+.jump { background: none; border: 0; padding: 4px 0; margin-right: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+details { margin: 6px 0; }
+summary { cursor: pointer; color: var(--accent); padding: 4px 0; }
+pre { background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; font: 13px/1.45 ui-monospace, Consolas, monospace; margin: 6px 0; max-height: 320px; white-space: pre-wrap; }
+.viewer { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabs button { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 6px 12px; cursor: pointer; }
+.tabs button[aria-pressed=true] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.stage { background: var(--stage); color: #eee; border-radius: 8px; min-height: 180px; display: flex; align-items: center; justify-content: center; overflow: auto; touch-action: pan-y; }
+.stage img { max-width: 100%; max-height: 56vh; display: block; image-rendering: auto; }
+.stage pre { background: none; border: 0; color: inherit; max-height: 50vh; width: 100%; margin: 0; white-space: pre-wrap; }
+.now { font-weight: 600; margin: 10px 0 2px; min-height: 1.5em; }
+.track { position: relative; height: 18px; margin: 8px 8px 0; }
+.mark { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: -7px; border: 0; padding: 0; background: none; cursor: pointer; font-size: 12px; line-height: 14px; text-align: center; }
+input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); height: 28px; }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.controls button { border: 1px solid var(--line); background: var(--page); border-radius: 8px; min-height: 44px; min-width: 52px; padding: 0 14px; cursor: pointer; }
+.controls span { color: var(--soft); font-size: .9rem; }
+.says { border-left: 3px solid var(--line); padding: 2px 10px; margin: 8px 0; white-space: pre-line; }
+.says b { font-weight: 600; }
+.moment { font-size: .95rem; }
+.moment pre { max-height: 180px; }
+dl { margin: 8px 0 0; } dt { font-weight: 600; margin-top: 8px; } dd { margin: 0; white-space: pre-line; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="game"></h1>
+<p class="headline" id="headline"></p>
+<p class="about" id="about"></p>
+<div class="cols">
+  <div id="findings"></div>
+  <section class="viewer" id="viewer" aria-label="The session, step by step">
+    <div class="tabs" id="tabs"></div>
+    <div class="stage" id="stage"></div>
+    <p class="now" id="now" aria-live="polite"></p>
+    <div class="track" id="track"></div>
+    <input type="range" id="slider" min="0" value="0" aria-label="Moment of the session">
+    <div class="controls">
+      <button id="back" aria-label="One step back">&#9664;&#xFE0E;</button>
+      <button id="play">Play</button>
+      <button id="on" aria-label="One step on">&#9654;&#xFE0E;</button>
+      <span id="count"></span>
+    </div>
+    <div class="moment" id="moment"></div>
+  </section>
+</div>
+<div id="players"></div>
+</main>
+<script>
+"use strict";
+const WHOLE = /*DATA*/null, PICTURES = /*PICTURES*/null;
+const R = WHOLE.report, $ = id => document.getElementById(id);
+const KIND = {
+  crash: ["Crash", "bad", "✖"], hang: ["Hang", "bad", "✖"], no_start: ["Did not start", "bad", "✖"],
+  problem: ["Error in the log", "bad", "!"], stuck: ["Nothing new", "warn", "●"], no_effect: ["No effect", "warn", "●"],
+  bug: ["Perhaps a bug", "bad", "!"], confusing: ["Confusing", "warn", "?"], fun: ["Fun", "good", "★"], idea: ["Idea", "idea", "◆"],
+};
+
+// Text from the game and from players only ever goes in as text, never as HTML.
+function el(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes || {})) {
+    if (key === "on") node.addEventListener("click", value);
+    else if (value !== null && value !== undefined) node.setAttribute(key, value);
+  }
+  for (const child of children.flat()) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+const given = a => Object.entries(a || {}).map(([k, v]) => k + "=" + (typeof v === "string" ? v : JSON.stringify(v))).join(" ");
+const player = id => R.players.find(p => p.id === id);
+const nameOf = id => { const p = player(id); return R.players.length > 1 ? id : p ? p.persona : id; };
+
+// The moments of one player: each step, with everything that was said and noted until the next one.
+const sessions = {};
+for (const p of R.players) {
+  const moments = [];
+  let words = [];
+  for (const line of WHOLE.lines) {
+    if (line.player !== p.id) continue;
+    if (line.type === "step") {
+      moments.push({ step: line, notes: [], before: words });
+      words = [];
+    } else if (line.type === "crash" || line.type === "hang") {
+      const last = moments[moments.length - 1];
+      const step = { step: line.step, action: line.action, arguments: line.arguments, ok: false, failed: line.type,
+        error: line.message, status: "", text: line.log || "", events: [], problems: [], frame: last ? last.step.frame : null };
+      moments.push({ step, notes: [], before: words });
+      words = [];
+    } else if (line.type === "said") words.push(line.text);
+    else if (line.type === "note" && moments.length) moments[moments.length - 1].notes.push({ ...line, words });
+    if (line.type === "note") words = [];
+  }
+  if (moments.length) moments[moments.length - 1].after = words;
+  // The picture that was last seen stays until there is a new one.
+  let frame = null;
+  for (const m of moments) { frame = m.step.frame || frame; m.frame = frame; }
+  sessions[p.id] = moments;
+}
+
+let current = R.players.length ? R.players[0].id : null, at = 0, timer = null;
+
+function show(id, index) {
+  current = id;
+  const moments = sessions[id] || [];
+  at = Math.max(0, Math.min(index, moments.length - 1));
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
+  const m = moments[at];
+  $("slider").max = Math.max(0, moments.length - 1);
+  $("slider").value = at;
+  $("count").textContent = moments.length ? (at + 1) + " of " + moments.length : "";
+  $("stage").replaceChildren();
+  $("moment").replaceChildren();
+  if (!m) { $("now").textContent = "This player saw nothing of the game."; marks(); return; }
+  const s = m.step, picture = m.frame && PICTURES[m.frame];
+  if (picture) $("stage").append(el("img", { src: picture, alt: "The game after action " + s.step }));
+  else $("stage").append(el("pre", {}, s.text || (m.frame ? "This picture is in the folder of the run: " + m.frame : "Nothing to see here.")));
+  const names = { start: "The game starts", see_game: "Looks at the game", start_again: "Starts again" };
+  $("now").textContent = s.step + ". " + (names[s.action] || (s.action + " " + given(s.arguments)));
+  const box = $("moment");
+  if (s.failed) box.append(el("p", { class: "bad" }, el("b", {}, s.failed === "crash" ? "The game crashed. " : "The game stopped answering. "), s.error || ""));
+  else if (!s.ok) box.append(el("p", { class: "warn" }, "Refused: " + (s.error || "")));
+  if (s.status && s.status !== "playing") box.append(el("p", {}, el("b", {}, { won: "Won.", lost: "Lost." }[s.status] || "The game has ended.")));
+  for (const e of s.events || []) box.append(el("p", {}, "• " + e));
+  for (const p of s.problems || []) box.append(el("p", { class: "bad" }, "Error: " + p));
+  for (const text of m.before) box.append(el("div", { class: "says" }, el("b", {}, "Before this: "), text));
+  for (const n of m.notes) {
+    const [label, tone] = KIND[n.kind === "stuck" ? "confusing" : n.kind] || KIND.idea;
+    box.append(el("div", { class: "says" }, el("b", { class: tone }, label + ": " + n.about + ". "), n.text));
+  }
+  for (const text of m.after || []) box.append(el("div", { class: "says" }, el("b", {}, "At the end: "), text));
+  if (picture && s.text) box.append(el("pre", {}, s.text));
+  if (s.state !== null && s.state !== undefined) box.append(el("details", {}, el("summary", {}, R.players_saw_state ? "State" : "Hidden state (the player did not see it)"), el("pre", {}, JSON.stringify(s.state, null, 1))));
+  marks();
+}
+
+function marks() {
+  const moments = sessions[current] || [], end = Math.max(1, moments.length - 1);
+  $("track").replaceChildren(...moments.flatMap((m, i) => {
+    const kinds = m.notes.map(n => n.kind === "stuck" ? "confusing" : n.kind);
+    if (m.step.failed) kinds.push(m.step.failed);
+    if ((m.step.problems || []).length) kinds.push("problem");
+    if (!kinds.length) return [];
+    const [label, tone, sign] = KIND[kinds[0]] || KIND.idea;
+    const b = el("button", { class: "mark " + tone, title: label, "aria-label": label + " at action " + m.step.step, on: () => go(current, i) }, sign);
+    b.style.left = (100 * i / end) + "%";
+    return [b];
+  }));
+}
+
+function go(id, index) { stop(); show(id, index); }
+function jump(moment, kind) {
+  const moments = sessions[moment.player] || [];
+  const failed = kind === "crash" || kind === "hang" ? moments.findIndex(m => m.step.failed && m.step.step === moment.step) : -1;
+  if (failed >= 0) { go(moment.player, failed); $("viewer").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+  let index = moments.findIndex(m => m.step.step >= moment.step);
+  // Looking around costs no action, so several moments can have the same number. The last one was noted.
+  while (index >= 0 && index + 1 < moments.length && moments[index + 1].step.step === moment.step) index++;
+  go(moment.player, index < 0 ? moments.length - 1 : index);
+  $("viewer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function togglePlay() {
+  if (timer) return stop();
+  if (at >= sessions[current].length - 1) show(current, 0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (at >= sessions[current].length - 1) stop(); else show(current, at + 1); }, 900);
+}
+
+function again(f) {
+  const a = f.again;
+  if (!a || !a.tries) return "It was not tried again.";
+  if (!a.happened) return "The same actions were repeated " + plural(a.tries, "time") + ", and it did not happen again.";
+  if (a.happened < a.tries) return "Repeated with the same actions, it happened " + a.happened + " of " + a.tries + " times.";
+  return "It happens every time with the same actions (" + a.tries + " of " + a.tries + " tries).";
+}
+function jumps(f) {
+  return el("div", {}, f.moments.slice(0, 6).map(m => el("button", { class: "jump", on: () => jump(m, f.kind) },
+    (R.players.length > 1 ? nameOf(m.player) + ", " : "") + "action " + m.step)));
+}
+function card(f) {
+  const [label, tone] = KIND[f.kind] || KIND.idea;
+  const total = f.basis === "said" ? R.with_opinions : R.players.length;
+  const agreed = total > 1 ? " · " + f.players.length + " of " + total + " players" : "";
+  const body = el("div", {}, el("div", { class: "tag " + tone }, label + agreed), el("h3", {}, f.title.replaceAll("`", "")));
+  if (f.quotes) for (const q of f.quotes) body.append(el("p", {}, f.quotes.length > 1 ? el("span", { class: "quote" }, nameOf(q.player) + ": ") : null, q.text));
+  else body.append(el("p", {}, f.detail.replaceAll("`", "")));
+  if (f.steps) {
+    body.append(el("p", {}, el("b", {}, again(f))));
+    const lines = f.steps.map((s, i) => (i + 1) + ". " + s.name + " " + given(s.arguments)).join("\n");
+    body.append(el("details", {}, el("summary", {}, (f.again && f.again.shortened ? "The shortest way there: " : "The way there: ") + plural(f.steps.length, "action")),
+      el("pre", {}, lines), f.again ? el("p", { class: "quote" }, "To repeat it, in your game's folder:") : null,
+      f.again ? el("pre", {}, "playtester run --agent script:.playtester/runs/" + R.run + "/" + f.again.file + (f.again.seed === null ? "" : " --seed " + f.again.seed)) : null));
+  }
+  if (f.log) body.append(el("details", {}, el("summary", {}, "The end of the game's log"), el("pre", {}, f.log)));
+  body.append(jumps(f));
+  const m = f.moments.find(m => m.frame && PICTURES[m.frame]);
+  const thumb = m ? el("button", { class: "thumb", "aria-label": "Show this moment", on: () => jump(m, f.kind) }, el("img", { src: PICTURES[m.frame], alt: "" })) : null;
+  return el("article", { class: "card" }, el("div", { class: "row" }, thumb, body));
+}
+
+document.title = "Playtest of " + (R.game.name || "the game");
+$("game").textContent = "Playtest of " + [R.game.name, R.game.version].filter(Boolean).join(" ") + (R.began ? ", " + R.began.slice(0, 10) : "");
+$("headline").textContent = R.headline;
+$("about").textContent = WHOLE.about + (R.complete ? "" : " This run was stopped before its end.") + (R.players_saw_state ? " The players could also read the game's hidden state, which a person cannot." : "");
+const list = $("findings");
+function section(title, hint, findings) {
+  if (findings.length) list.append(el("h2", {}, title, el("small", {}, hint)), ...findings.map(card));
+}
+if (R.question) {
+  list.append(el("h2", {}, "You asked: " + R.question));
+  for (const a of R.answers) list.append(el("div", { class: "card" }, R.players.length > 1 ? el("div", { class: "tag" }, nameOf(a.player)) : null, el("p", {}, a.text)));
+  if (!R.answers.length) list.append(el("p", { class: "about" }, "Nobody answered."));
+}
+const said = kind => R.findings.filter(f => f.basis === "said" && f.kind === kind);
+section("What happened", "measured, not an opinion", R.findings.filter(f => f.basis === "measured"));
+section("Perhaps a bug", "a player's opinion", said("bug"));
+section("What was confusing", "players' opinions", said("confusing"));
+section("What was fun", "players' opinions", said("fun"));
+section("Ideas", "players' opinions", said("idea"));
+if (R.with_opinions > 1) list.append(el("p", { class: "about" }, "Notes count as the same if they share their words. Two players can mean the same and still stand apart here."));
+if (!R.findings.length) list.append(el("h2", {}, "Nothing stood out"), el("p", { class: "about" }, "No crash, no error, and nobody wrote a note. Step through the session to see what the player saw."));
+
+for (const p of R.players) {
+  const b = el("button", { on: () => go(p.id, 0) }, nameOf(p.id));
+  b.dataset.id = p.id;
+  $("tabs").append(b);
+}
+if (R.players.length < 2) $("tabs").hidden = true;
+
+const REVIEW = [["summary", "In short"], ["fun", "Fun"], ["confusing", "Confusing"], ["goal", "What it took the goal to be"], ["rules", "What it took the rules to be"], ["change_first", "Would change first"]];
+$("players").append(el("h2", {}, R.players.length > 1 ? "The players" : "The player"));
+for (const p of R.players) {
+  const facts = [plural(p.actions, "action"), p.refused ? p.refused + " refused" : null, p.restarts ? plural(p.restarts, "restart") : null, Math.round(p.seconds / 6) / 10 + " minutes",
+    ...["won", "lost", "over"].flatMap(k => { const o = p.outcomes.filter(o => o.status === k); return o.length ? [(k === "over" ? "reached an end" : k) + (o.length > 1 ? " " + o.length + " times, first" : "") + " at action " + o[0].step] : []; }), p.review.play_again ? "would play again: " + p.review.play_again + " of 5" : null,
+    p.cost ? "about $" + p.cost.toFixed(2) : null].filter(Boolean).join(" · ");
+  const review = el("dl", {}, REVIEW.filter(([k]) => p.review[k]).flatMap(([k, label]) => [el("dt", {}, label), el("dd", {}, p.review[k])]));
+  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
+}
+
+$("slider").addEventListener("input", e => go(current, Number(e.target.value)));
+$("back").addEventListener("click", () => go(current, at - 1));
+$("on").addEventListener("click", () => go(current, at + 1));
+$("play").addEventListener("click", togglePlay);
+document.addEventListener("keydown", e => {
+  if (e.target === $("slider") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "ArrowLeft") go(current, at - 1);
+  if (e.key === "ArrowRight") go(current, at + 1);
+});
+let touched = null;
+$("stage").addEventListener("touchstart", e => { touched = e.changedTouches[0].clientX; }, { passive: true });
+$("stage").addEventListener("touchend", e => {
+  const moved = e.changedTouches[0].clientX - touched;
+  if (Math.abs(moved) > 40) go(current, at + (moved < 0 ? 1 : -1));
+}, { passive: true });
+if (current) show(current, 0);
+</script>
+</body>
+</html>
