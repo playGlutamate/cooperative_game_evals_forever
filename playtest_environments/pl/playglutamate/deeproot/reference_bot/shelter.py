@@ -30,7 +30,7 @@ TOO_LONG = 260  # steps after which it gives up digging
 RETURNS = 2  # how often it leads the way again for somebody who comes late
 CALLS = "Night comes. Follow me down!"
 SAFE = "Safe. We wait here for the morning."
-LESSON = "Morning! Tonight dig 5 deep yourself and close the top."
+LESSON = "Morning! Tonight dig three deep yourself and wait there."
 ROOM = b"~R?eHWF"  # water, the living root and what it must not dig: no room beside these
 
 

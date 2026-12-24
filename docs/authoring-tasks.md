@@ -128,6 +128,18 @@ the hash of the original file so that nobody is graded against another version.
 "No emulator" can only mean that none is provided. Agents may write their own, and Docker Desktop runs programs for
 other processors in every container through `qemu`, even when the image does not contain it.
 
+## Tasks about learning
+
+Numbers with names make a poor learning task, because their meaning can be reasoned about. Bodies and nets make a good one, as in
+[Teach a worm](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm). Two tasks were dropped before anybody built them, both tried by an author who knew the game:
+
+| Dropped task | By reasoning and a few looks | By training |
+|---|---|---|
+| The plan of a bot that plays all of Deeproot, won of 400 | 330 after 4 looks | 226 to 348 |
+| The 62 numbers of a Wickerwood walker, in a wood with changed cards, won of 1,000 | 702 after 3 looks, 768 after 11 | 814 to 855 in an hour |
+
+So try the lazy ways before you build: reason, copy what the repository has, and take the best of many random tries. Decide the limit first.
+
 ## Make it hard to fake
 
 An agent that is stuck will try whatever works. Before you publish, try to win your own task without playing it.
