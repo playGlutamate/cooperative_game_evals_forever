@@ -24,7 +24,6 @@ from playtester.containers import (
     ContainerError,
     Limits,
     ProgramNotStartedError,
-    ensure_image,
     find_engine,
     grade,
     open_box,
