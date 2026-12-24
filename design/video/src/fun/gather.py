@@ -33,7 +33,8 @@ def gather(name: str, run: Path) -> None:
         if (run / file).exists():
             shutil.copy(run / file, place / file)
     film = OUT / f"{name}.json"
-    subprocess.run([sys.executable, str(GAME / "web/playtest_film.py"), str(run), "--film", str(film)], check=True)
+    maker = GAME / "web/playtest_film.py"
+    subprocess.run([sys.executable, str(maker), str(run), "--film", str(film)], check=True)
     print(f"{name}: {run.name}")
 
 
