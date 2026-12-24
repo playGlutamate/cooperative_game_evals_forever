@@ -227,6 +227,8 @@ class _Bridge:
         self._real_update = pygame.display.update
         self._real_poll = pygame.event.poll
         self._real_set_mode = pygame.display.set_mode
+        self._real_quit = pygame.quit
+        self._last_picture: str | None = None
         self._opengl = False
         self.set_options(options)
         self._replace()
@@ -251,6 +253,7 @@ class _Bridge:
         pygame.time.get_ticks = lambda: round(self.now * 1000)
         pygame.time.wait = pygame.time.delay = self._wait
         pygame.time.set_timer = self._set_timer
+        pygame.quit = self._quit
         pygame.display.set_mode = self._set_mode
         pygame.display.flip = self._flip
         pygame.display.update = self._update
@@ -295,6 +298,11 @@ class _Bridge:
         if millis > 0:
             every = millis / 1000
             self._timers[event.type] = (event, every, self.now + every, loops or -1)
+
+    def _quit(self) -> None:
+        # the end of the game is worth a look
+        self._last_picture = self._picture() or self._last_picture
+        self._real_quit()
 
     def _set_mode(self, size: Any = (0, 0), flags: int = 0, *more: Any, **others: Any) -> Any:
         # the surface's own flags do not tell: SDL may use OpenGL for itself
@@ -669,11 +677,13 @@ class _Bridge:
         if self.crashed or getattr(sys, "last_value", None) is not None or self._drawn < FIRST_FRAMES:
             return
         self._over = True
-        over = {"ok": True, "status": "over", "text": "The game has closed itself."}
+        over: dict[str, Any] = {"ok": True, "status": "over", "text": "The game has closed itself."}
+        last_picture = self._picture() or self._last_picture
         pending = self._act.request if self._act is not None else None
         while True:
             if pending is not None:
-                self.tester.send({"id": pending.get("id"), **over})
+                shown = {"screenshot": last_picture} if pending.get("screenshot") and last_picture else {}
+                self.tester.send({"id": pending.get("id"), **over, **shown})
             pending = self.tester.receive()
             if pending is None or pending.get("op") == "quit":
                 if pending is not None:
