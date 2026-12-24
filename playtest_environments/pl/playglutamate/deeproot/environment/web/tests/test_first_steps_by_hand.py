@@ -269,3 +269,40 @@ def test_leaves_make_room_for_the_keeper(play, tmp_path):
     with Image.open(picture) as image:
         red, green, blue = image.convert("RGB").resize((390, 844)).getpixel((round(x), round(y)))
     assert blue > red + 20 and blue > green * 0.8, "the keeper's blue coat is seen, and not a leaf"
+
+
+POINTER = """
+  const pointer = () => page.evaluate(() => {
+    const { aim, seen } = deeproot, mark = document.getElementById("point");
+    return { aim, seen: seen.size, known: seen.has(String(aim)), out: mark.classList.contains("out"),
+      shown: !mark.hidden, block: aim && deeproot.world.names[deeproot.world.get(...aim)] }; });
+"""
+
+
+@pytest.mark.parametrize("options", [KEYS, TOUCH])
+def test_the_first_tree_is_in_the_picture_and_marked(play, options):
+    told, _ = play(
+        POINTER
+        + """
+        await page.click("#help >> text=Start"); await page.waitForTimeout(1500); told.push(await pointer());
+        await page.evaluate(() => { deeproot.manual.turn += 2; }); await page.waitForTimeout(1500);
+        told.push(await pointer());
+        """,
+        options=options,
+    )
+    assert told[0]["shown"] and not told[0]["out"] and told[0]["known"]
+    assert told[0]["block"] in ("log", "pale_log")
+    assert told[1]["shown"] and told[1]["known"]
+
+
+def test_nothing_is_told_that_nobody_has_seen(play):
+    """There is ore below the first step, and a page that pointed to it would give it away."""
+    told, _ = play(
+        POINTER
+        + """
+        await page.click("#help >> text=Start");
+        await page.evaluate(() => { deeproot.wanted = ["coal_ore", "iron_ore", "heartroot", "gall"]; });
+        await page.waitForTimeout(1500); told.push(await pointer());
+        """
+    )
+    assert told[0]["aim"] is None and not told[0]["shown"]

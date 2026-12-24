@@ -41,6 +41,7 @@ class LiveTimeline {
   behind(now) { return this.at.at(-1) + PACE_LIVE - now; }
 }
 
+const LOGS = ["log", "pale_log"], POINT = { far: 22, up: 9, every: 0.4 }; // blocks to look at around the keeper, and seconds between two looks
 const CLEAR = 2.2; // blocks around the keeper in which no leaf hides anything
 const SECTION = { kind: "section" }; // lit as the films light a cut
 
@@ -57,7 +58,7 @@ class Live extends Player {
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
     this.company?.start(); this.#offer();
-    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.busy = false; this.pause = 0; this.#toggle(false);
+    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.seen = new Map(); this.aim = null; this.looked = 0; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
     this.applyFrame(this.film.count - 1, true);
@@ -80,6 +81,7 @@ class Live extends Player {
 
 // Start behind the keeper, or as near to that as there is room for the camera.
   #behind() {
+    const trunks = this.#blocksNear(LOGS), ahead = (eye, target) => trunks.some((c) => { const to = add3(c, [0.5, 0.5, 0.5]); return dot3(unit3(sub3(to, eye)), unit3(sub3(target, eye))) > 0.94 && this.#inSight(eye, c); });
     const player = this.film.playerAt(this.film.count - 1), back = ((player.yaw + 180) * Math.PI) / 180;
     // From 0 to 1: how much of the scene around the keeper is seen past trunks and leaves, the keeper counting most.
     const open = (turn, tilt) => {
@@ -90,7 +92,8 @@ class Live extends Player {
         const to = add3(add3(target, right, w), [0, h, 0]), weight = w ? 1 : 4;
         seen += weight * (this.world.reach(eye, to) / len3(sub3(to, eye))); all += weight;
       }
-      return this.world.blocksView(eye) ? 0 : seen / all;
+      // The first thing to do is to cut a tree, so one of them had better be in the picture.
+      return this.world.blocksView(eye) ? 0 : seen / all + (this.film.milestones.length || !ahead(eye, target) ? 0 : 0.3);
     };
     const views = [];
     for (let off = -3; off <= 3.01; off += 0.3) for (const tilt of [0.42, 0.6, 0.8]) views.push({ turn: back + off, tilt, score: open(back + off, tilt) - Math.abs(off) * 0.03 - (tilt - 0.42) * 0.25 });
@@ -109,7 +112,8 @@ class Live extends Player {
       make("div", { className: "actions" }, this.turning = button("", () => this.#card(!$("keys").hidden)), button("Start", () => { this.help.hidden = true; }), this.pairing = button("", () => this.#restart(!this.film.partner))));
     this.pairing.id = "pairing";
     this.end = make("section", { id: "end", hidden: true }, make("h2"), make("p"), make("div", {}, button("Watch it as a film", () => this.#openFilm()), button("New world", () => this.#restart())));
-    document.body.append(this.goal, this.say, this.craft, this.help, this.end);
+    this.pointer = make("i", { id: "point", hidden: true, ariaHidden: "true" });
+    document.body.append(this.pointer, this.goal, this.say, this.craft, this.help, this.end);
     const tools = make("div", { id: "tools" });
     if (this.bot) {
       this.playButton = button("Pause", () => { this.watching = !this.watching; this.playButton.textContent = this.watching ? "Pause" : "Play"; });
@@ -366,20 +370,64 @@ class Live extends Player {
 
   #tell(text) { this.say.textContent = text; this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
 
+  // The blocks of these kinds around the keeper, the nearest first.
+  #blocksNear(names) {
+    const { world } = this, [px, py, pz] = this.film.frames.at(-1).player.pos, ids = new Set(names.map((n) => world.names.indexOf(n))), found = [];
+    for (let y = Math.max(0, Math.floor(py) - POINT.up); y <= Math.min(world.Y - 1, py + POINT.up); y++)
+      for (let z = Math.max(0, Math.floor(pz) - POINT.far); z <= Math.min(world.Z - 1, pz + POINT.far); z++)
+        for (let x = Math.max(0, Math.floor(px) - POINT.far); x <= Math.min(world.X - 1, px + POINT.far); x++) if (ids.has(world.get(x, y, z))) found.push([x, y, z]);
+    const far = ([x, y, z]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) + Math.abs(y - py) * 1.5;
+    return found.sort((a, b) => far(a) - far(b));
+  }
+  // Nothing lies between: neither rock nor leaves.
+  #inSight(eye, [x, y, z]) { const to = [x + 0.5, y + 0.5, z + 0.5], far = len3(sub3(to, eye)); return this.world.reach(eye, to) > far - 0.95; }
+
+  // Points to what the hint names, but only to what has been in the picture: the page tells nothing that nobody has seen.
+  #look(dt) {
+    this.looked -= dt;
+    const { lens } = this.renderer;
+    if (this.bot || !lens || this.looked > 0) return;
+    this.looked = POINT.every;
+    const near = this.wanted ? this.#blocksNear(this.wanted) : [];
+    this.aim = null;
+    for (const cell of near) {
+      const key = String(cell), [x, y, z] = M.point(lens.view, add3(cell, [0.5, 0.5, 0.5]));
+      if (!this.seen.has(key) && Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && z < 1 && this.#inSight(lens.eye, cell)) this.seen.set(key, true);
+      if (this.seen.has(key)) { this.aim = cell; break; }
+    }
+  }
+
+  // A mark over the thing, or an arrow at the edge of the picture on the side where it is.
+  #point() {
+    const { aim, pointer } = this, shown = Boolean(aim) && this.news.status === "playing" && this.help.hidden && this.craft.hidden;
+    pointer.hidden = !shown;
+    if (!shown) return;
+    const { x, y, box } = this.onScreen(add3(aim, [0.5, 1.35, 0.5])), out = x < box.left + 24 || x > box.right - 24 || y < box.top + 60 || y > box.bottom - 170;
+    const middle = [box.left + box.width / 2, box.top + box.height * 0.45], turn = Math.atan2(y - middle[1], x - middle[0]);
+    // On the edge of an oval, clear of the buttons.
+    const at = out ? [middle[0] + Math.cos(turn) * (box.width / 2 - 34), middle[1] + Math.sin(turn) * box.height * 0.27] : [x, y];
+    pointer.classList.toggle("out", out);
+    pointer.style.translate = `${at[0]}px ${at[1]}px`; pointer.style.rotate = out ? `${turn - Math.PI / 2}rad` : "0rad";
+  }
+
   // What to do for the first workbench, in the numbers of the server.
   #hint(next) {
+    this.wanted = next === "wood" ? LOGS : null;
     const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0];
     if (next === "stone_tools") return this.#stoneHint(recipe);
     if (next === "first_night") return this.#nightHint();
     if (next !== "workbench" || have >= needed) return (this.film.partner && TOGETHER[next]) || HINTS[next];
+    if (!recipe(name).ready) this.wanted = LOGS;
     return recipe(name).ready ? `Craft planks: ${have} of ${needed}.` : `Cut one more log: ${have} of ${needed} planks.`;
   }
 
   // One thing at a time on the way to the stone pick.
   #stoneHint(recipe) {
-    const bag = this.film.inventories.at(-1), { near } = recipe("wood_pick"), { plank = 0, stone = 0 } = bag, wood = (n, what) => (bag.log ? `Craft planks. ${what} takes ${n}.` : `Cut another log: ${what.toLowerCase()} takes ${n} planks, and you have ${plank}.`);
+    const bag = this.film.inventories.at(-1), { near } = recipe("wood_pick"), { plank = 0, stone = 0 } = bag, wood = (n, what) => (this.wanted = bag.log ? null : LOGS, bag.log ? `Craft planks. ${what} takes ${n}.` : `Cut another log: ${what.toLowerCase()} takes ${n} planks, and you have ${plank}.`);
+    this.wanted = near ? null : ["workbench"];
     if (!near && bag.workbench) return `Put the workbench down: ${FINGERS ? "tap" : "right-click"} the ground beside you.`;
     if (!bag.wood_pick) return plank < 4 ? wood(4, "A wood pick") : near ? "Craft a wood pick." : "Go back to the workbench and craft a wood pick.";
+    if (stone < 4) this.wanted = null;
     if (stone < 4) return `Now stone: ${stone} of 4. It lies under the soil. Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
     if (plank < 2) return wood(2, "A stone pick");
     return near ? "Craft a stone pick." : `Go back to the workbench and craft a stone pick. ${FINGERS ? "Up" : "B"} puts a block under your feet, and lifts you out of a hole.`;
@@ -418,7 +466,7 @@ class Live extends Player {
     if (focus) this.craft.querySelector(`[data-recipe="${focus}"]`)?.focus();
   }
 
-  draw(dt) { super.draw(dt); this.company?.draw(); this.#pace(); }
+  draw(dt) { super.draw(dt); this.company?.draw(); this.#look(dt); this.#point(); this.#pace(); }
 
   // The picture gets coarser by itself when a machine is slow. If that was not enough after some seconds, say why.
   #pace() {
