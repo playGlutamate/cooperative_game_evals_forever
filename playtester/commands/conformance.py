@@ -1,18 +1,16 @@
-"""Test whether a game speaks the protocol correctly"""
+"""`playtester conformance` is in playtester.conformance."""
 
 from __future__ import annotations
 
-import argparse
+from typing import TYPE_CHECKING
 
-from playtester.errors import PlaytesterError
+from playtester.commands import _later
 
-SUMMARY = "Test whether a game speaks the protocol correctly"
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+
 ORDER = 70
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Agent 2 fills this in."""
-
-
-def run(args: argparse.Namespace) -> int:
-    raise PlaytesterError("`playtester conformance` is not written yet")
+def add_command(commands: Commands) -> None:
+    _later.add(commands, "conformance", "playtester.conformance", "test whether a game speaks the protocol")

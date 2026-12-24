@@ -1,18 +1,16 @@
-"""Set up this game's repository"""
+"""`playtester init` is in playtester.setup."""
 
 from __future__ import annotations
 
-import argparse
+from typing import TYPE_CHECKING
 
-from playtester.errors import PlaytesterError
+from playtester.commands import _later
 
-SUMMARY = "Set up this game's repository"
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+
 ORDER = 10
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Agent 1 fills this in."""
-
-
-def run(args: argparse.Namespace) -> int:
-    raise PlaytesterError("`playtester init` is not written yet")
+def add_command(commands: Commands) -> None:
+    _later.add(commands, "init", "playtester.setup", "set up this game's repository")

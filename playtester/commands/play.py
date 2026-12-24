@@ -1,18 +1,16 @@
-"""Play your game yourself, from the terminal"""
+"""`playtester play` is in playtester.play."""
 
 from __future__ import annotations
 
-import argparse
+from typing import TYPE_CHECKING
 
-from playtester.errors import PlaytesterError
+from playtester.commands import _later
 
-SUMMARY = "Play your game yourself, from the terminal"
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+
 ORDER = 30
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Agent 2 fills this in."""
-
-
-def run(args: argparse.Namespace) -> int:
-    raise PlaytesterError("`playtester play` is not written yet")
+def add_command(commands: Commands) -> None:
+    _later.add(commands, "play", "playtester.play", "play your game yourself, from the terminal")

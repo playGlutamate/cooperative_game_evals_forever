@@ -1,18 +1,16 @@
-"""Say what is missing, and how to fix it"""
+"""`playtester doctor` is in playtester.doctor."""
 
 from __future__ import annotations
 
-import argparse
+from typing import TYPE_CHECKING
 
-from playtester.errors import PlaytesterError
+from playtester.commands import _later
 
-SUMMARY = "Say what is missing, and how to fix it"
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+
 ORDER = 20
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Agent 1 fills this in."""
-
-
-def run(args: argparse.Namespace) -> int:
-    raise PlaytesterError("`playtester doctor` is not written yet")
+def add_command(commands: Commands) -> None:
+    _later.add(commands, "doctor", "playtester.doctor", "say what is missing, and how to fix it")

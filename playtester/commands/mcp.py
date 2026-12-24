@@ -1,18 +1,16 @@
-"""Offer your game to any agent that speaks MCP"""
+"""`playtester mcp` is in playtester.agents.mcp."""
 
 from __future__ import annotations
 
-import argparse
+from typing import TYPE_CHECKING
 
-from playtester.errors import PlaytesterError
+from playtester.commands import _later
 
-SUMMARY = "Offer your game to any agent that speaks MCP"
+if TYPE_CHECKING:
+    from playtester.commands import Commands
+
 ORDER = 60
 
 
-def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Agent 4 fills this in."""
-
-
-def run(args: argparse.Namespace) -> int:
-    raise PlaytesterError("`playtester mcp` is not written yet")
+def add_command(commands: Commands) -> None:
+    _later.add(commands, "mcp", "playtester.agents.mcp", "offer your game to any agent that speaks MCP")

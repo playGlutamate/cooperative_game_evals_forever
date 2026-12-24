@@ -9,7 +9,7 @@ name = "playtester"
 dynamic = ["version"]
 description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
@@ -24,10 +24,10 @@ classifiers = [
   "Typing :: Typed",
 ]
 # Keep this short. What only one kind of agent or game needs belongs in an extra.
-dependencies = ["tomli>=2; python_version < '3.11'"]
+dependencies = []
 
 [project.optional-dependencies]
-claude = ["claude-agent-sdk>=0.2.100"]
+claude = ["claude-agent-sdk>=0.2.100", "anthropic>=0.50"]
 # Speaks the OpenAI API with what Python has already. The extra exists so that its name works.
 openai = []
 mcp = ["mcp>=1.10"]
