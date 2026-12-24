@@ -102,8 +102,8 @@ on a choice the other has made in secret, including a changed wait or error mess
 ## Workspace tasks
 
 The agent gets `bash`, plus `view_image` if enabled. Files in `artifacts` are copied to `/submission/<file name>`
-and may be missing. Links are left out, so they cannot lead to your reference. So is anything over 256 MB, with more
-than 20,000 files or with folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/solution`.
+and may be missing. Links are left out, so they cannot lead to your reference. So is anything over 256 MB or with
+folders more than 64 deep. `solution/solve.sh` runs inside the workspace from `/solution`.
 
 A workspace container that has stopped counts as the agent's doing, because the agent can stop it: its files are
 missing and the attempt is graded.

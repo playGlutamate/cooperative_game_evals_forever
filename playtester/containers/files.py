@@ -57,7 +57,7 @@ def _parts(name: str) -> tuple[str, ...] | None:
     return None if path.is_absolute() or not parts or ".." in parts else parts
 
 
-def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int = MOST_FILES) -> bool:
+def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int | None = MOST_FILES) -> bool:
     """Write the ordinary files and folders of a tar stream to `target`, but no links and no devices.
 
     The first name in the stream becomes `target` itself. False if there was no file or folder to take. Modes
@@ -70,9 +70,12 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
             parts = _parts(member.name)
             count += 1
             total += member.size
-            if count > most_files or total > most_bytes or len(parts or ()) > MOST_DEPTH:
-                most = f"{most_files} files, {most_bytes // 1024**2} MB or {MOST_DEPTH} folders in each other"
-                raise TooMuchError(f"more than {most}")
+            if most_files is not None and count > most_files:
+                raise TooMuchError(f"more than {most_files} files")
+            if total > most_bytes or len(parts or ()) > MOST_DEPTH:
+                raise TooMuchError(
+                    f"more than {most_bytes // 1024**2} MB or {MOST_DEPTH} folders in each other"
+                )
             if parts is None:
                 continue
             place = target.joinpath(*parts[1:])
@@ -104,7 +107,14 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
     return found
 
 
-def copy_out(command: Sequence[str], target: Path, *, most_bytes: int, seconds: float) -> bool:
+def copy_out(
+    command: Sequence[str],
+    target: Path,
+    *,
+    most_bytes: int,
+    seconds: float,
+    most_files: int | None = MOST_FILES,
+) -> bool:
     """Run a command that prints a tar stream, such as `docker cp name:path -`, and unpack it.
 
     All of it or nothing: False leaves no half of it behind, and neither does TooMuchError. Only a target that
@@ -118,7 +128,7 @@ def copy_out(command: Sequence[str], target: Path, *, most_bytes: int, seconds: 
     clock.start()
     whole, was_there = False, target.exists()
     try:
-        found = unpack(process.stdout, target, most_bytes=most_bytes)
+        found = unpack(process.stdout, target, most_bytes=most_bytes, most_files=most_files)
         while process.stdout.read(CHUNK):
             pass
         whole = process.wait() == 0 and found

@@ -100,6 +100,8 @@ class ContainerShell(Workspace):
     """A shell in a container that runs already. Whoever made it chose its image, its limits and its user."""
 
     isolated = True
+    most_files: int | None = files.MOST_FILES
+    """How many files may come out at once. None for any number."""
 
     def __init__(self, engine: Engine, name: str, folder: str, *, owner: int) -> None:
         self._engine = engine
@@ -146,7 +148,9 @@ class ContainerShell(Workspace):
         if link is None or link.returncode == 0:
             return False
         command = [self._engine.name, "cp", f"{self._name}:{whole}", "-"]
-        if files.copy_out(command, target, most_bytes=most_bytes, seconds=COPY_SECONDS):
+        if files.copy_out(
+            command, target, most_bytes=most_bytes, seconds=COPY_SECONDS, most_files=self.most_files
+        ):
             return True
         self._engine.require()
         return False

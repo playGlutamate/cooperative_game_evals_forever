@@ -68,6 +68,8 @@ class Session:
 class Workspace(ContainerShell):
     """A container with a shell for the agent, who is root in it, as in every posted attempt."""
 
+    most_files = None  # Tasks never had a limit on the number of files, only on their size.
+
     def __init__(self, image: str, workdir: str) -> None:
         super().__init__(DOCKER, f"cge-workspace-{uuid.uuid4().hex[:10]}", workdir, owner=0)
         self._image = image
