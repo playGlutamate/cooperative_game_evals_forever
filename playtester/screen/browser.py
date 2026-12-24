@@ -400,6 +400,10 @@ class Page(Body):
 
     # ---- eyes ----
 
+    @property
+    def size(self) -> tuple[int, int]:
+        return self._size
+
     def shot(self) -> PngPicture:
         png = self._capture({"format": "png"})
         return PngPicture(png, self._capture({"format": "jpeg", "quality": JPEG_QUALITY}))

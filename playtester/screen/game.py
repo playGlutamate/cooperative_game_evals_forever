@@ -67,7 +67,7 @@ class ScreenGame:
                 raise Refused("The program has ended. Start it again.")
             if not isinstance(arguments, dict):
                 raise Refused("The arguments must be an object.")
-            steps = steps_for(name, arguments, self._size, gamepad=self._body.has_gamepad)
+            steps = steps_for(name, arguments, self._body.size, gamepad=self._body.has_gamepad)
         except Refused as error:
             return {"ok": False, "status": self._status, "error": str(error)}
 
