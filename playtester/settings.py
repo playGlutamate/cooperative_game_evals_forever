@@ -46,6 +46,10 @@ class GameSettings:
     env: Mapping[str, str] = field(default_factory=dict)
     prepare: str | tuple[str, ...] = ()
     """A command that runs to its end before the game starts, such as a build."""
+    server: str | tuple[str, ...] = ()
+    """For several players with a program each: what they all connect to. It starts once, before them."""
+    players: tuple[str, ...] = ()
+    """The names of the seats, with `server`. Each program finds its own in PLAYTESTER_PLAYER."""
     seed: int | None = None
     start_seconds: float = 120
     answer_seconds: float = 60
