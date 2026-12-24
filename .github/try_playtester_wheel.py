@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import NoReturn
 
 COMMANDS = ("init", "doctor", "play", "run", "schedule", "report", "mcp", "conformance")
+NAME = "cooperative-game-evals-forever"
 LONGEST_SEC = 600
 AT_ONCE = 3
 
@@ -135,9 +136,9 @@ def main() -> None:
     parser.add_argument("--extra", action="append", default=[], help="also install this extra, with pip")
     args = parser.parse_args()
     (wheel,) = args.dist.resolve().glob("*.whl")
-    sources = [str(wheel), *([f"playtester @ {args.git}"] if args.git else [])]
+    sources = [str(wheel), *([f"{NAME} @ {args.git}"] if args.git else [])]
     jobs = [(name, source) for source in sources for name in WAYS]
-    jobs += [("pip", f"playtester[{extra}] @ {wheel.as_uri()}") for extra in args.extra]
+    jobs += [("pip", f"{NAME}[{extra}] @ {wheel.as_uri()}") for extra in args.extra]
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         results = list(pool.map(lambda job: attempt(*job), jobs))
     sys.exit(0 if all(results) else 1)
