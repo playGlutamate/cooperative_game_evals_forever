@@ -19,6 +19,7 @@ Each page works on its own, and its code is tested.
 | Let Codex, Gemini CLI or another agent of your own play | [Bring your own agent](your-agent.md) |
 | See how the agents did | [Results](results.md) |
 | Find out whether your own game is fun, and what to improve, with one prompt | [Is it fun?](is-it-fun.md) |
+| See that done for one of our games: six players, one change, six players again | [Is Deeproot fun?](fun-runs-deeproot.md) |
 | Hear what the agents thought of the games | [What agents said](playtest-notes.md) |
 | Use the tasks or the attempts in your own research | [For researchers](research.md) |
 | Watch, check or search recorded attempts | [Rollouts](rollouts.md) |

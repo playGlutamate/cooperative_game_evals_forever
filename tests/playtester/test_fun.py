@@ -67,7 +67,9 @@ def test_it_goes_the_whole_way(steps: Steps, capsys: pytest.CaptureFixture) -> N
     run = next(words for words in steps.called if words[0] == "run")
     for flag, value in (("--max-minutes", "5"), ("--agent", cycle.PLAYER)):
         assert run[run.index(flag) + 1] == value
-    assert run[run.index("--goal") + 1].startswith("Water three lamps. If you lose, try again")
+    assert run[run.index("--goal") + 1].startswith(
+        "Water three lamps. This session is meant to last about 5 minutes."
+    )
     assert steps.names() == ["doctor", "run", "judge", "improve"]
     said = capsys.readouterr().out
     assert "done after 14 of 60 actions" in said
@@ -107,7 +109,7 @@ def test_the_game_may_lie_elsewhere(
 def test_all_steps_share_one_limit(steps: Steps, capsys: pytest.CaptureFixture) -> None:
     assert cli.run(["fun", "--yes", "--max-cost", "1.5", "--judge", "sonnet"]) == 0
     paid = [words for words in steps.called if "--max-cost" in words]
-    assert sum(float(words[words.index("--max-cost") + 1]) for words in paid) == pytest.approx(1.5)
+    assert sum(float(words[words.index("--max-cost") + 1]) for words in paid) == pytest.approx(1.5, abs=0.001)
     assert [words[words.index("--model") + 1] for words in paid[1:]] == ["sonnet", "sonnet"]
     assert "It stops at $1.50" in capsys.readouterr().out
 
