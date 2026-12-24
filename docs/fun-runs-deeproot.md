@@ -144,15 +144,16 @@ The judge's marks for the eight criteria, from 0 to 1, as the mean of six runs:
 
 ## What we take from it
 
-The false trail is gone, and the question behind it is still there: where is the stone? It lies under the top three blocks of that very ground,
-so digging the blight was not even wrong, only too shallow. A player who no longer digs there has to find the way down by itself. That
+The false trail is gone, and the question behind it is still there: where is the stone? It lies under the top three blocks of
+that very ground, so digging the blight was not even wrong, only too shallow. A player who no longer digs there has to find the way down by itself. That
 is what proposal 2 is about, and we have not tried it.
 
 ## All that was run, and what it cost
 
 - **Two more runs were stopped early**, haiku-s1 after 13 actions and opus-s5 after 11. We had begun with a different world for each
   player and then decided on one world for all. That was the only reason, and nobody had judged them. They are not in the tables.
-- No other run was made with these settings, repeated or left out. While the game was being connected, there were trials of the tools, some of them on Deeproot. They are not counted here either.
+- No other run was made with these settings, repeated or left out. While the game was being connected, there were trials of the tools, some of them on
+  Deeproot. They are not counted here either.
 - Play cost 0.41 dollars before and 0.39 after, the judge 1.39 and 1.45, and the feedback 1.40: about 5.05 dollars for all, at the
   API's prices. For the stopped opus-s5 the cost is not known.
 - The machine drew the 3D picture without a graphics card, and other work ran beside it. The minutes say more about that than about
