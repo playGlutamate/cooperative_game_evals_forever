@@ -1,0 +1,8 @@
+title = "a text game in Python"
+# Tools for a game in another engine ask questions too.
+fallback = true
+order = 85
+
+[[detect]]
+file = "*.py"
+contains = '(?m)^[^#\n]*\binput\s*\('

@@ -17,8 +17,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from playtester import engines
+from playtester.adapters.python.plain import as_game
 from playtester.adapters.python.playtester_adapter import Host, where
 from playtester.containers import Box, Limits, ProgramNotStartedError, open_box
+from playtester.errors import PlaytesterError
 from playtester.game import Game, GameNotStarted
 from playtester.session import ProtocolGame, Running, Start
 from playtester.settings import Settings, load_settings
@@ -68,16 +70,16 @@ def start_of(
     if listen:
         return _start_by_hand(settings, notice)
     if settings.game.how == "python":
-        return _start_object(_find_object(settings))
+        return _start_object(find_object(settings))
     if settings.game.prepare:
-        _prepare(settings, notice)
+        prepare(settings, notice)
     return _start_program(settings, notice, beside)
 
 
 def open_server(settings: Settings, notice: Notice) -> Box:
     """Start `server`, which the programs of all players connect to. Runs `prepare` for all of them."""
     if settings.game.prepare:
-        _prepare(settings, notice)
+        prepare(settings, notice)
     notice("Starting the server of the game.")
     box = _open_game_box(command_words(settings.game.server), settings, settings.game.env, None, notice)
     port = urlsplit(settings.game.url).port if "://" in settings.game.url else None
@@ -131,7 +133,9 @@ def _as_json(message: Any) -> Any:
 def _start_object(source: object) -> Start:
     def start() -> Running:
         try:
-            game = source() if callable(source) else source
+            game = as_game(source)
+        except PlaytesterError:
+            raise
         except Exception as error:
             raise _code_failed(error) from error
         return Running(ObjectLink(game))
@@ -144,14 +148,15 @@ def _code_failed(error: Exception) -> GameNotStarted:
     return GameNotStarted(f"The game's code failed:\n{where(error)}", "Mend that line, then try again.")
 
 
-def _find_object(settings: Settings) -> object:
+def find_object(settings: Settings) -> object:
     module, _, name = settings.game.python.partition(":")
     folder = str(settings.folder)
     if folder not in sys.path:
         sys.path.insert(0, folder)
     try:
         found: object = importlib.import_module(module)
-        for part in name.split("."):
+        # without a name, the module itself is the game
+        for part in name.split(".") if name else ():
             found = getattr(found, part)
     except ModuleNotFoundError as error:
         raise GameNotStarted(
@@ -167,7 +172,7 @@ def _find_object(settings: Settings) -> object:
     return found
 
 
-def _prepare(settings: Settings, notice: Notice) -> None:
+def prepare(settings: Settings, notice: Notice) -> None:
     """On this machine, also for a game that then runs in a container: that is where the tools are."""
     notice("Preparing the game. The first time this can take minutes.")
     words, limits = command_words(settings.game.prepare), Limits(seconds=PREPARE_SECONDS + 60)
@@ -215,8 +220,9 @@ def _open_game_box(
     beside: Box | None = None,
 ) -> Box:
     game, container = settings.game, settings.container
-    # the screen driver makes a screen of its own
-    screen = "" if game.how == "screen" else settings.screen.size
+    # the screen driver makes a screen of its own, and so do some engines
+    own_screen = game.how == "screen" or _of_engine(settings, "OWN_SCREEN")
+    screen = "" if own_screen else settings.screen.size
     if screen and container.use == "none" and sys.platform == "linux" and shutil.which("Xvfb") is None:
         screen = ""
     limits = Limits(
@@ -270,6 +276,21 @@ def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
     )
 
 
+def _of_engine(settings: Settings, name: str) -> Any:
+    """What the engine's adapter says about its own start, or None."""
+    game = settings.game
+    known = {engine.name for engine in engines.engines()}
+    if game.how != "adapter" or game.command or game.engine not in known:
+        return None
+    return engines.engine(game.engine).function(name)
+
+
+def _contained(settings: Settings) -> Settings:
+    """An engine may need more in a container, such as the engine itself."""
+    contain = _of_engine(settings, "contain") if settings.container.use != "none" else None
+    return settings if contain is None else contain(settings)
+
+
 def _screen_command(settings: Settings) -> list[str]:
     game, screen = settings.game, settings.screen
     flags = {
@@ -288,6 +309,7 @@ def _screen_command(settings: Settings) -> list[str]:
 
 
 def _start_program(settings: Settings, notice: Notice, beside: Box | None = None) -> Start:
+    settings = _contained(settings)
     game = settings.game
     command, env = program(settings)
 

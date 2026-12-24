@@ -19,6 +19,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "pygame-ce>=2.5",
+    "gymnasium>=1.0",
 ]
 
 [tool.uv]
@@ -59,7 +60,7 @@ strict = true
 files = ["interfaces", "core", "playtester"]
 exclude = ["^core/templates/", "^playtester/adapters/[^/]+/starter/"]
 
-# These two are found only while playtester plays a game.
+# These are found only while playtester plays a game.
 [[tool.mypy.overrides]]
-module = ["playtester_adapter", "playtester_pygame"]
+module = ["playtester_adapter", "playtester_console", "playtester_pygame"]
 ignore_missing_imports = true

@@ -278,7 +278,7 @@ class _Reader:
         if game.python and len(ways) > 1:
             other = next(way for way in ways if way != "python")
             raise self.error("game", other, f"[game] has both `python` and `{other}`", "Keep one of them.")
-        if game.python and not re.fullmatch(r"[\w.]+:[\w.]+", game.python):
+        if game.python and not re.fullmatch(r"(?!.*\.py$)[\w.]+(:[\w.]+)?", game.python):
             raise self.error(
                 "game",
                 "python",
