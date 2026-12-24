@@ -442,6 +442,10 @@ class Page(Body):
     def act(self, name: str, arguments: Json) -> dict[str, str]:
         return self._words(f"act({json.dumps(name)}, {json.dumps(arguments)})")
 
+    def acted(self) -> dict[str, str] | None:
+        found = self._words("acted()")
+        return None if found.get("pending") else found
+
     def title(self) -> str:
         found = self._guarded("Runtime.evaluate", {"expression": "document.title", "returnByValue": True})
         return str(found.get("result", {}).get("value") or "").strip()

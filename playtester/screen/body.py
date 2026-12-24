@@ -112,8 +112,13 @@ class Body(ABC):
         return {}
 
     def act(self, name: str, arguments: dict[str, Any]) -> dict[str, str]:
-        """One of the game's own actions. The answer has `refused` or `problem` if it was not done."""
+        """One of the game's own actions. The answer has `refused` or `problem` if it was not done, and
+        `pending` if it needs time to pass."""
         raise NotImplementedError
+
+    def acted(self) -> dict[str, str] | None:
+        """How a pending action has ended, or None while it still goes on."""
+        return {}
 
     # ---- hands ----
 
