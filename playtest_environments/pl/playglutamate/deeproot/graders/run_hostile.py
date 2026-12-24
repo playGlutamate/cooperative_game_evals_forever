@@ -27,6 +27,7 @@ GRADERS = {
     "build_the_bot": ("bot", "verify"),
     "fix_the_bot": ("bot", "verify"),
     "night_bot": ("bot", "verify"),
+    "help_a_stranger": ("bot", "verify"),
     "two_bots_one_world": ("bot", "verify"),
     "strange_worms": ("learner", "worm_verify"),
 }

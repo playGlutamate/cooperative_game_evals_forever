@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/help_a_stranger"
+version = "1.0.0"
+title = "Write a partner that wins beside players it has never met"
+kind = "workspace"
+capabilities = ["teamwork_with_strangers"]
+
+[agent]
+players = 1
+max_turns = 150
+timeout_sec = 5400
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 3600
