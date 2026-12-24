@@ -1,5 +1,6 @@
 """The trainer in tiny rounds, and the pages that show an attempt and a training."""
 
+import importlib
 import json
 import subprocess
 import sys
@@ -12,11 +13,24 @@ import numpy as np
 import pytest
 
 TASK = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(TASK / "training"), str(TASK / "watch")]
+FOLDERS = [str(TASK / "training"), str(TASK / "watch"), str(TASK / "task" / "shared")]
 
-import learning_page  # noqa: E402
-import train  # noqa: E402
-from build import page  # noqa: E402
+
+def ours(name):
+    """This task's module, although other tasks have a `train`, a `page` and a `trial` too."""
+    others = {n: sys.modules.pop(n) for n in ("train", "build", "page", "trial") if n in sys.modules}
+    sys.path[:0] = FOLDERS
+    try:
+        return importlib.import_module(name)
+    finally:
+        for folder in FOLDERS:
+            sys.path.remove(folder)
+        for n in ("train", "build", "page", "trial"):
+            sys.modules.pop(n, None)
+        sys.modules.update(others)
+
+
+train, learning_page, page = ours("train"), ours("learning_page"), ours("build").page
 
 
 def quick(folder, *more):
@@ -127,7 +141,7 @@ def test_a_page_needs_nothing_from_outside_and_no_text_breaks_it():
 
 
 def test_an_attempt_without_a_net_still_has_a_page(tmp_path):
-    from page import page_of
+    page_of = ours("page").page_of
 
     verdict = {"passed": False, "summary": "net.json is missing"}
     (tmp_path / "rollout.json").write_text(json.dumps({"verdict": verdict}), "utf-8")
