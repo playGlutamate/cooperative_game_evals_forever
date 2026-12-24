@@ -1,5 +1,19 @@
 {
- "what": "train_whole.py with --rounds 25, then taken on to --rounds 30, on four cores",
+ "what": "train_whole.py with 30 rounds, on four cores. One test each, on seeds 3000 to 3199",
+ "earlier_trainer": {
+  "what": "Wins of the trainer before this one on the same test, by training seed. It looked at every stock again after each wish given up",
+  "wins": {
+   "0": 157,
+   "1": 157,
+   "2": 137,
+   "7": 122,
+   "11": 149,
+   "12": 71,
+   "13": 163,
+   "14": 68,
+   "21": 61
+  }
+ },
  "runs": [
   {
    "seed": 0,
@@ -7,1133 +21,1549 @@
     {
      "round": 0,
      "stage": "untrained",
-     "seconds": 0.8,
-     "wins": 0,
-     "mean_milestones": 0.0
-    },
-    {
-     "round": 1,
-     "stage": "whole game",
-     "seconds": 11.2,
-     "wins": 0,
-     "mean_milestones": 3.833
-    },
-    {
-     "round": 2,
-     "stage": "whole game",
-     "seconds": 31.3,
-     "wins": 0,
-     "mean_milestones": 3.708
-    },
-    {
-     "round": 3,
-     "stage": "whole game",
-     "seconds": 59.5,
-     "wins": 0,
-     "mean_milestones": 3.917
-    },
-    {
-     "round": 4,
-     "stage": "whole game",
-     "seconds": 96.9,
-     "wins": 0,
-     "mean_milestones": 3.958
-    },
-    {
-     "round": 5,
-     "stage": "whole game",
-     "seconds": 120.1,
-     "wins": 0,
-     "mean_milestones": 4.542
-    },
-    {
-     "round": 6,
-     "stage": "whole game",
-     "seconds": 150.8,
-     "wins": 0,
-     "mean_milestones": 4.708
-    },
-    {
-     "round": 7,
-     "stage": "whole game",
-     "seconds": 186.9,
-     "wins": 0,
-     "mean_milestones": 6.042
-    },
-    {
-     "round": 8,
-     "stage": "whole game",
-     "seconds": 226.2,
-     "wins": 0,
-     "mean_milestones": 4.708
-    },
-    {
-     "round": 9,
-     "stage": "whole game",
-     "seconds": 265.5,
-     "wins": 0,
-     "mean_milestones": 6.667
-    },
-    {
-     "round": 10,
-     "stage": "whole game",
-     "seconds": 309.4,
-     "wins": 0,
-     "mean_milestones": 4.917
-    },
-    {
-     "round": 11,
-     "stage": "whole game",
-     "seconds": 363.9,
-     "wins": 0,
-     "mean_milestones": 6.333
-    },
-    {
-     "round": 12,
-     "stage": "whole game",
-     "seconds": 434.9,
-     "wins": 0,
-     "mean_milestones": 6.5
-    },
-    {
-     "round": 13,
-     "stage": "whole game",
-     "seconds": 519.9,
-     "wins": 0,
-     "mean_milestones": 6.5
-    },
-    {
-     "round": 14,
-     "stage": "whole game",
-     "seconds": 596.6,
-     "wins": 0,
-     "mean_milestones": 6.083
-    },
-    {
-     "round": 15,
-     "stage": "whole game",
-     "seconds": 678.2,
-     "wins": 2,
-     "mean_milestones": 6.75
-    },
-    {
-     "round": 16,
-     "stage": "whole game",
-     "seconds": 740.7,
-     "wins": 0,
-     "mean_milestones": 6.5
-    },
-    {
-     "round": 17,
-     "stage": "fight",
-     "seconds": 757.6,
-     "wins": 4,
-     "mean_milestones": 6.833
-    },
-    {
-     "round": 18,
-     "stage": "whole game",
-     "seconds": 816.1,
-     "wins": 2,
-     "mean_milestones": 6.792
-    },
-    {
-     "round": 19,
-     "stage": "whole game",
-     "seconds": 877.1,
-     "wins": 2,
-     "mean_milestones": 6.583
-    },
-    {
-     "round": 20,
-     "stage": "fight",
-     "seconds": 893.4,
-     "wins": 2,
-     "mean_milestones": 6.583
-    },
-    {
-     "round": 21,
-     "stage": "whole game",
-     "seconds": 949.5,
-     "wins": 3,
-     "mean_milestones": 6.708
-    },
-    {
-     "round": 22,
-     "stage": "whole game",
-     "seconds": 1003.3,
-     "wins": 6,
-     "mean_milestones": 6.917
-    },
-    {
-     "round": 23,
-     "stage": "fight",
-     "seconds": 1019.3,
-     "wins": 4,
-     "mean_milestones": 6.75
-    },
-    {
-     "round": 24,
-     "stage": "whole game",
-     "seconds": 1062.8,
-     "wins": 4,
-     "mean_milestones": 6.0
-    },
-    {
-     "round": 25,
-     "stage": "whole game",
-     "seconds": 1107.0,
-     "wins": 3,
-     "mean_milestones": 7.0
-    },
-    {
-     "round": 26,
-     "stage": "fight",
-     "seconds": 1162.7,
-     "wins": 1,
-     "mean_milestones": 6.833
-    },
-    {
-     "round": 27,
-     "stage": "whole game",
-     "seconds": 1224.6,
-     "wins": 7,
-     "mean_milestones": 7.542
-    },
-    {
-     "round": 28,
-     "stage": "whole game",
-     "seconds": 1284.0,
-     "wins": 15,
-     "mean_milestones": 8.25
-    },
-    {
-     "round": 29,
-     "stage": "fight",
-     "seconds": 1303.3,
-     "wins": 21,
-     "mean_milestones": 8.75
-    },
-    {
-     "round": 30,
-     "stage": "whole game",
-     "seconds": 1369.7,
-     "wins": 20,
-     "mean_milestones": 8.5
-    }
-   ],
-   "tests": [
-    {
-     "round": 25,
-     "games": 200,
-     "wins": 35,
-     "low": 0.13,
-     "high": 0.23,
-     "mean_milestones": 6.9,
-     "seconds": 1141.3,
-     "numbers": {
-      "much.log": 14.56,
-      "much.plank": 24.0,
-      "much.stone": 28.57,
-      "much.coal": 22.13,
-      "much.iron_ore": 15.16,
-      "much.ingot": 24.93,
-      "much.torch": 9.45,
-      "much.food": 11.87,
-      "eat_at": 15.51,
-      "hide_at": 1.08,
-      "leave_at": 19.08,
-      "rest_at": 6.98,
-      "fight_range": 7.54,
-      "mine_depth": 15.38,
-      "take_along": 2.43,
-      "circle.head": 0.1057,
-      "circle.body": 0.6308,
-      "circle.contact": -1.0596,
-      "circle.marked": 1.0623,
-      "circle.aside": 0.17,
-      "circle.still": -0.4728,
-      "circle.ember": 0.1709,
-      "circle.room": 0.115,
-      "charge.head": -0.0557,
-      "charge.body": 0.2954,
-      "charge.contact": -0.2903,
-      "charge.marked": 0.1826,
-      "charge.aside": -0.7244,
-      "charge.still": 0.3546,
-      "charge.ember": 0.2515,
-      "charge.room": -0.5732,
-      "stunned.head": -0.1543,
-      "stunned.body": -0.0438,
-      "stunned.contact": 0.4253,
-      "stunned.marked": -0.609,
-      "stunned.aside": 0.0256,
-      "stunned.still": -0.0402,
-      "stunned.ember": -1.0087,
-      "stunned.room": 0.3973,
-      "wish.log": 27.0,
-      "wish.plank": 26.0,
-      "wish.stone": 22.0,
-      "wish.coal": 19.0,
-      "wish.iron_ore": 16.0,
-      "wish.ingot": 15.0,
-      "wish.torch": 18.0,
-      "wish.food": 23.0,
-      "wish.wood_pick": 24.0,
-      "wish.wood_axe": 11.0,
-      "wish.stone_pick": 21.0,
-      "wish.stone_axe": 20.0,
-      "wish.stone_sword": 7.0,
-      "wish.iron_pick": 10.0,
-      "wish.iron_sword": 5.0,
-      "wish.iron_helm": 3.0,
-      "wish.iron_plate": 14.0,
-      "wish.iron_boots": 6.0,
-      "wish.workbench": 25.0,
-      "wish.furnace": 17.0,
-      "wish.shut_in_at_night": 12.0,
-      "wish.rest": 8.0,
-      "wish.cook": 13.0,
-      "wish.go_below": 9.0,
-      "wish.cut_the_galls": 2.0,
-      "wish.fight_the_worm": 1.0,
-      "wish.bring_it_home": 4.0
-     }
-    },
-    {
-     "round": 30,
-     "games": 200,
-     "wins": 157,
-     "low": 0.72,
-     "high": 0.84,
-     "mean_milestones": 8.34,
-     "seconds": 1418.8,
-     "numbers": {
-      "much.log": 6.27,
-      "much.plank": 24.0,
-      "much.stone": 27.64,
-      "much.coal": 22.13,
-      "much.iron_ore": 15.16,
-      "much.ingot": 31.7,
-      "much.torch": 9.45,
-      "much.food": 8.56,
-      "eat_at": 18,
-      "hide_at": 3.65,
-      "leave_at": 19.08,
-      "rest_at": 1.95,
-      "fight_range": 7.54,
-      "mine_depth": 21.67,
-      "take_along": 1.61,
-      "circle.head": 0.4787,
-      "circle.body": 0.4489,
-      "circle.contact": -1.3231,
-      "circle.marked": 1.3563,
-      "circle.aside": 0.5218,
-      "circle.still": -0.659,
-      "circle.ember": 0.2086,
-      "circle.room": 0.3795,
-      "charge.head": 0.0115,
-      "charge.body": 0.3444,
-      "charge.contact": -0.8314,
-      "charge.marked": 0.266,
-      "charge.aside": -1.096,
-      "charge.still": 0.098,
-      "charge.ember": 0.1084,
-      "charge.room": -0.7612,
-      "stunned.head": -0.4602,
-      "stunned.body": 0.2207,
-      "stunned.contact": 0.8283,
-      "stunned.marked": -1.389,
-      "stunned.aside": 0.2143,
-      "stunned.still": -0.2758,
-      "stunned.ember": -0.6899,
-      "stunned.room": 0.2561,
-      "wish.log": 27.0,
-      "wish.plank": 26.0,
-      "wish.stone": 22.0,
-      "wish.coal": 16.0,
-      "wish.iron_ore": 17.0,
-      "wish.ingot": 15.0,
-      "wish.torch": 5.0,
-      "wish.food": 23.0,
-      "wish.wood_pick": 24.0,
-      "wish.wood_axe": 13.0,
-      "wish.stone_pick": 21.0,
-      "wish.stone_axe": 18.0,
-      "wish.stone_sword": 11.0,
-      "wish.iron_pick": 12.0,
-      "wish.iron_sword": 7.0,
-      "wish.iron_helm": 9.0,
-      "wish.iron_plate": 14.0,
-      "wish.iron_boots": 8.0,
-      "wish.workbench": 25.0,
-      "wish.furnace": 20.0,
-      "wish.shut_in_at_night": 1.0,
-      "wish.rest": 4.0,
-      "wish.cook": 19.0,
-      "wish.go_below": 10.0,
-      "wish.cut_the_galls": 3.0,
-      "wish.fight_the_worm": 2.0,
-      "wish.bring_it_home": 6.0
-     }
-    }
-   ]
-  },
-  {
-   "seed": 1,
-   "rounds": [
-    {
-     "round": 0,
-     "stage": "untrained",
-     "seconds": 1.2,
-     "wins": 0,
-     "mean_milestones": 1.0
-    },
-    {
-     "round": 1,
-     "stage": "whole game",
-     "seconds": 10.0,
-     "wins": 0,
-     "mean_milestones": 4.833
-    },
-    {
-     "round": 2,
-     "stage": "whole game",
-     "seconds": 36.3,
-     "wins": 0,
-     "mean_milestones": 4.833
-    },
-    {
-     "round": 3,
-     "stage": "whole game",
-     "seconds": 60.8,
-     "wins": 0,
-     "mean_milestones": 4.833
-    },
-    {
-     "round": 4,
-     "stage": "whole game",
-     "seconds": 95.2,
-     "wins": 0,
-     "mean_milestones": 4.833
-    },
-    {
-     "round": 5,
-     "stage": "whole game",
-     "seconds": 133.1,
-     "wins": 0,
-     "mean_milestones": 5.75
-    },
-    {
-     "round": 6,
-     "stage": "whole game",
-     "seconds": 180.7,
-     "wins": 0,
-     "mean_milestones": 6.75
-    },
-    {
-     "round": 7,
-     "stage": "whole game",
-     "seconds": 244.8,
-     "wins": 0,
-     "mean_milestones": 6.417
-    },
-    {
-     "round": 8,
-     "stage": "whole game",
-     "seconds": 312.4,
-     "wins": 0,
-     "mean_milestones": 6.417
-    },
-    {
-     "round": 9,
-     "stage": "whole game",
-     "seconds": 396.3,
-     "wins": 0,
-     "mean_milestones": 6.417
-    },
-    {
-     "round": 10,
-     "stage": "whole game",
-     "seconds": 467.6,
-     "wins": 0,
-     "mean_milestones": 6.417
-    },
-    {
-     "round": 11,
-     "stage": "whole game",
-     "seconds": 541.3,
-     "wins": 0,
-     "mean_milestones": 6.417
-    },
-    {
-     "round": 12,
-     "stage": "whole game",
-     "seconds": 617.9,
-     "wins": 0,
-     "mean_milestones": 6.833
-    },
-    {
-     "round": 13,
-     "stage": "whole game",
-     "seconds": 693.7,
-     "wins": 0,
-     "mean_milestones": 6.917
-    },
-    {
-     "round": 14,
-     "stage": "whole game",
-     "seconds": 750.4,
-     "wins": 1,
-     "mean_milestones": 7.0
-    },
-    {
-     "round": 15,
-     "stage": "fight",
-     "seconds": 765.1,
-     "wins": 12,
-     "mean_milestones": 7.917
-    },
-    {
-     "round": 16,
-     "stage": "whole game",
-     "seconds": 839.8,
-     "wins": 15,
-     "mean_milestones": 8.083
-    },
-    {
-     "round": 17,
-     "stage": "whole game",
-     "seconds": 899.9,
-     "wins": 13,
-     "mean_milestones": 7.125
-    },
-    {
-     "round": 18,
-     "stage": "fight",
-     "seconds": 916.2,
-     "wins": 9,
-     "mean_milestones": 6.792
-    },
-    {
-     "round": 19,
-     "stage": "whole game",
-     "seconds": 970.0,
-     "wins": 11,
-     "mean_milestones": 7.875
-    },
-    {
-     "round": 20,
-     "stage": "whole game",
-     "seconds": 1022.7,
-     "wins": 13,
-     "mean_milestones": 8.083
-    },
-    {
-     "round": 21,
-     "stage": "fight",
-     "seconds": 1038.9,
-     "wins": 16,
-     "mean_milestones": 8.333
-    },
-    {
-     "round": 22,
-     "stage": "whole game",
-     "seconds": 1077.8,
-     "wins": 16,
-     "mean_milestones": 8.333
-    },
-    {
-     "round": 23,
-     "stage": "whole game",
-     "seconds": 1120.3,
-     "wins": 16,
-     "mean_milestones": 7.917
-    },
-    {
-     "round": 24,
-     "stage": "fight",
-     "seconds": 1136.9,
-     "wins": 18,
-     "mean_milestones": 8.083
-    },
-    {
-     "round": 25,
-     "stage": "whole game",
-     "seconds": 1179.1,
-     "wins": 17,
-     "mean_milestones": 7.417
-    },
-    {
-     "round": 26,
-     "stage": "whole game",
-     "seconds": 1273.8,
-     "wins": 21,
-     "mean_milestones": 8.417
-    },
-    {
-     "round": 27,
-     "stage": "fight",
-     "seconds": 1298.7,
-     "wins": 17,
-     "mean_milestones": 8.083
-    },
-    {
-     "round": 28,
-     "stage": "whole game",
-     "seconds": 1358.2,
-     "wins": 21,
-     "mean_milestones": 8.75
-    },
-    {
-     "round": 29,
-     "stage": "whole game",
-     "seconds": 1419.8,
-     "wins": 22,
-     "mean_milestones": 8.667
-    },
-    {
-     "round": 30,
-     "stage": "fight",
-     "seconds": 1445.8,
-     "wins": 18,
-     "mean_milestones": 8.333
-    }
-   ],
-   "tests": [
-    {
-     "round": 25,
-     "games": 200,
-     "wins": 157,
-     "low": 0.72,
-     "high": 0.84,
-     "mean_milestones": 7.925,
-     "seconds": 1210.9,
-     "numbers": {
-      "much.log": 7.82,
-      "much.plank": 13.01,
-      "much.stone": 13.45,
-      "much.coal": 6.9,
-      "much.iron_ore": 7.7,
-      "much.ingot": 32.0,
-      "much.torch": 4.85,
-      "much.food": 10.92,
-      "eat_at": 12.97,
-      "hide_at": 6.92,
-      "leave_at": 10.72,
-      "rest_at": 4.78,
-      "fight_range": 4.46,
-      "mine_depth": 24.15,
-      "take_along": 0.91,
-      "circle.head": 0.608,
-      "circle.body": 0.5108,
-      "circle.contact": -0.27,
-      "circle.marked": 1.0151,
-      "circle.aside": 0.5708,
-      "circle.still": -0.8076,
-      "circle.ember": 0.3235,
-      "circle.room": 0.2806,
-      "charge.head": -0.235,
-      "charge.body": 0.5146,
-      "charge.contact": -1.1415,
-      "charge.marked": 0.5671,
-      "charge.aside": -0.2582,
-      "charge.still": -0.8935,
-      "charge.ember": -0.3557,
-      "charge.room": -1.225,
-      "stunned.head": -0.5716,
-      "stunned.body": -0.3529,
-      "stunned.contact": -0.2767,
-      "stunned.marked": -0.1056,
-      "stunned.aside": 0.0863,
-      "stunned.still": 0.1078,
-      "stunned.ember": 0.7196,
-      "stunned.room": 0.2397,
-      "wish.log": 27.0,
-      "wish.plank": 26.0,
-      "wish.stone": 22.0,
-      "wish.coal": 19.0,
-      "wish.iron_ore": 20.0,
-      "wish.ingot": 15.0,
-      "wish.torch": 3.0,
-      "wish.food": 25.0,
-      "wish.wood_pick": 23.0,
-      "wish.wood_axe": 17.0,
-      "wish.stone_pick": 21.0,
-      "wish.stone_axe": 16.0,
-      "wish.stone_sword": 5.0,
-      "wish.iron_pick": 10.0,
-      "wish.iron_sword": 13.0,
-      "wish.iron_helm": 14.0,
-      "wish.iron_plate": 12.0,
-      "wish.iron_boots": 9.0,
-      "wish.workbench": 24.0,
-      "wish.furnace": 18.0,
-      "wish.shut_in_at_night": 1.0,
-      "wish.rest": 2.0,
-      "wish.cook": 11.0,
-      "wish.go_below": 7.0,
-      "wish.cut_the_galls": 6.0,
-      "wish.fight_the_worm": 4.0,
-      "wish.bring_it_home": 8.0
-     }
-    },
-    {
-     "round": 30,
-     "games": 200,
-     "wins": 157,
-     "low": 0.72,
-     "high": 0.84,
-     "mean_milestones": 8.405,
-     "seconds": 1496.4,
-     "numbers": {
-      "much.log": 5.74,
-      "much.plank": 13.01,
-      "much.stone": 15.75,
-      "much.coal": 5.97,
-      "much.iron_ore": 7.7,
-      "much.ingot": 32.0,
-      "much.torch": 4.56,
-      "much.food": 11.13,
-      "eat_at": 12.97,
-      "hide_at": 6.92,
-      "leave_at": 10.05,
-      "rest_at": 4.78,
-      "fight_range": 4.46,
-      "mine_depth": 15.68,
-      "take_along": 1.43,
-      "circle.head": 0.7732,
-      "circle.body": 0.613,
-      "circle.contact": -0.0604,
-      "circle.marked": 0.874,
-      "circle.aside": 0.8758,
-      "circle.still": -0.9826,
-      "circle.ember": 0.3873,
-      "circle.room": 0.5747,
-      "charge.head": -0.286,
-      "charge.body": 0.1692,
-      "charge.contact": -1.5835,
-      "charge.marked": 0.3994,
-      "charge.aside": -0.2116,
-      "charge.still": -0.7347,
-      "charge.ember": -0.6633,
-      "charge.room": -1.3185,
-      "stunned.head": -0.6713,
-      "stunned.body": -0.3945,
-      "stunned.contact": -0.3639,
-      "stunned.marked": -0.4289,
-      "stunned.aside": -0.0408,
-      "stunned.still": -0.1948,
-      "stunned.ember": 0.8999,
-      "stunned.room": -0.3206,
-      "wish.log": 27.0,
-      "wish.plank": 26.0,
-      "wish.stone": 23.0,
-      "wish.coal": 17.0,
-      "wish.iron_ore": 20.0,
-      "wish.ingot": 16.0,
-      "wish.torch": 2.0,
-      "wish.food": 9.0,
-      "wish.wood_pick": 24.0,
-      "wish.wood_axe": 18.0,
-      "wish.stone_pick": 22.0,
-      "wish.stone_axe": 12.0,
-      "wish.stone_sword": 4.0,
-      "wish.iron_pick": 8.0,
-      "wish.iron_sword": 14.0,
-      "wish.iron_helm": 15.0,
-      "wish.iron_plate": 11.0,
-      "wish.iron_boots": 7.0,
-      "wish.workbench": 25.0,
-      "wish.furnace": 19.0,
-      "wish.shut_in_at_night": 1.0,
-      "wish.rest": 21.0,
-      "wish.cook": 13.0,
-      "wish.go_below": 6.0,
-      "wish.cut_the_galls": 5.0,
-      "wish.fight_the_worm": 3.0,
-      "wish.bring_it_home": 10.0
-     }
-    }
-   ]
-  },
-  {
-   "seed": 2,
-   "rounds": [
-    {
-     "round": 0,
-     "stage": "untrained",
-     "seconds": 2.9,
+     "seconds": 1.1,
      "wins": 0,
      "mean_milestones": 0.083
     },
     {
      "round": 1,
      "stage": "whole game",
-     "seconds": 10.8,
+     "seconds": 8.2,
      "wins": 0,
-     "mean_milestones": 3.583
+     "mean_milestones": 4.708
     },
     {
      "round": 2,
      "stage": "whole game",
-     "seconds": 28.1,
+     "seconds": 24.7,
      "wins": 0,
-     "mean_milestones": 3.917
+     "mean_milestones": 4.542
     },
     {
      "round": 3,
      "stage": "whole game",
-     "seconds": 48.5,
+     "seconds": 48.3,
      "wins": 0,
-     "mean_milestones": 3.917
+     "mean_milestones": 5.208
     },
     {
      "round": 4,
      "stage": "whole game",
-     "seconds": 72.4,
+     "seconds": 80.4,
      "wins": 0,
-     "mean_milestones": 4.667
+     "mean_milestones": 5.292
     },
     {
      "round": 5,
      "stage": "whole game",
-     "seconds": 97.6,
+     "seconds": 120.2,
      "wins": 0,
-     "mean_milestones": 4.083
+     "mean_milestones": 5.792
     },
     {
      "round": 6,
-     "stage": "whole game",
-     "seconds": 128.4,
+     "stage": "fight",
+     "seconds": 130.7,
      "wins": 0,
-     "mean_milestones": 4.667
+     "mean_milestones": 5.792
     },
     {
      "round": 7,
      "stage": "whole game",
-     "seconds": 160.7,
+     "seconds": 172.7,
      "wins": 0,
-     "mean_milestones": 4.667
+     "mean_milestones": 5.75
     },
     {
      "round": 8,
      "stage": "whole game",
-     "seconds": 193.2,
-     "wins": 0,
-     "mean_milestones": 4.917
+     "seconds": 224.6,
+     "wins": 4,
+     "mean_milestones": 7.125
     },
     {
      "round": 9,
-     "stage": "whole game",
-     "seconds": 222.4,
-     "wins": 0,
-     "mean_milestones": 4.708
+     "stage": "fight",
+     "seconds": 240.6,
+     "wins": 5,
+     "mean_milestones": 7.083
     },
     {
      "round": 10,
      "stage": "whole game",
-     "seconds": 251.8,
-     "wins": 0,
-     "mean_milestones": 4.708
+     "seconds": 297.6,
+     "wins": 5,
+     "mean_milestones": 7.083
     },
     {
      "round": 11,
      "stage": "whole game",
-     "seconds": 290.0,
-     "wins": 0,
-     "mean_milestones": 5.333
+     "seconds": 344.2,
+     "wins": 4,
+     "mean_milestones": 5.917
     },
     {
      "round": 12,
-     "stage": "whole game",
-     "seconds": 330.7,
-     "wins": 0,
-     "mean_milestones": 5.333
+     "stage": "fight",
+     "seconds": 362.4,
+     "wins": 6,
+     "mean_milestones": 6.042
     },
     {
      "round": 13,
      "stage": "whole game",
-     "seconds": 386.5,
-     "wins": 0,
-     "mean_milestones": 5.167
+     "seconds": 412.6,
+     "wins": 13,
+     "mean_milestones": 7.708
     },
     {
      "round": 14,
      "stage": "whole game",
-     "seconds": 435.9,
-     "wins": 0,
-     "mean_milestones": 5.625
+     "seconds": 468.8,
+     "wins": 2,
+     "mean_milestones": 6.083
     },
     {
      "round": 15,
-     "stage": "whole game",
-     "seconds": 486.5,
-     "wins": 0,
-     "mean_milestones": 5.75
+     "stage": "fight",
+     "seconds": 484.7,
+     "wins": 2,
+     "mean_milestones": 6.125
     },
     {
      "round": 16,
      "stage": "whole game",
-     "seconds": 539.1,
-     "wins": 0,
-     "mean_milestones": 5.75
+     "seconds": 535.0,
+     "wins": 5,
+     "mean_milestones": 5.792
     },
     {
      "round": 17,
      "stage": "whole game",
-     "seconds": 606.7,
-     "wins": 0,
-     "mean_milestones": 6.417
+     "seconds": 581.8,
+     "wins": 17,
+     "mean_milestones": 8.042
     },
     {
      "round": 18,
-     "stage": "whole game",
-     "seconds": 685.6,
-     "wins": 0,
-     "mean_milestones": 6.417
+     "stage": "fight",
+     "seconds": 597.5,
+     "wins": 20,
+     "mean_milestones": 8.25
     },
     {
      "round": 19,
      "stage": "whole game",
-     "seconds": 758.4,
-     "wins": 0,
-     "mean_milestones": 6.417
+     "seconds": 638.9,
+     "wins": 9,
+     "mean_milestones": 5.833
     },
     {
      "round": 20,
      "stage": "whole game",
-     "seconds": 853.1,
-     "wins": 7,
-     "mean_milestones": 7.25
+     "seconds": 692.1,
+     "wins": 15,
+     "mean_milestones": 7.458
     },
     {
      "round": 21,
-     "stage": "whole game",
-     "seconds": 918.0,
-     "wins": 9,
-     "mean_milestones": 7.417
+     "stage": "fight",
+     "seconds": 710.7,
+     "wins": 13,
+     "mean_milestones": 7.333
     },
     {
      "round": 22,
-     "stage": "fight",
-     "seconds": 935.1,
-     "wins": 17,
-     "mean_milestones": 8.083
+     "stage": "whole game",
+     "seconds": 753.7,
+     "wins": 15,
+     "mean_milestones": 7.625
     },
     {
      "round": 23,
      "stage": "whole game",
-     "seconds": 991.1,
-     "wins": 13,
-     "mean_milestones": 7.833
+     "seconds": 792.3,
+     "wins": 12,
+     "mean_milestones": 7.292
     },
     {
      "round": 24,
-     "stage": "whole game",
-     "seconds": 1056.5,
-     "wins": 19,
-     "mean_milestones": 8.5
+     "stage": "fight",
+     "seconds": 805.0,
+     "wins": 13,
+     "mean_milestones": 7.333
     },
     {
      "round": 25,
-     "stage": "fight",
-     "seconds": 1075.5,
-     "wins": 23,
-     "mean_milestones": 8.833
+     "stage": "whole game",
+     "seconds": 841.4,
+     "wins": 13,
+     "mean_milestones": 8.0
     },
     {
      "round": 26,
      "stage": "whole game",
-     "seconds": 1193.3,
-     "wins": 23,
-     "mean_milestones": 8.833
+     "seconds": 889.1,
+     "wins": 18,
+     "mean_milestones": 7.958
     },
     {
      "round": 27,
-     "stage": "whole game",
-     "seconds": 1264.3,
-     "wins": 21,
-     "mean_milestones": 8.25
+     "stage": "fight",
+     "seconds": 904.2,
+     "wins": 18,
+     "mean_milestones": 7.958
     },
     {
      "round": 28,
-     "stage": "fight",
-     "seconds": 1289.9,
-     "wins": 19,
-     "mean_milestones": 8.083
+     "stage": "whole game",
+     "seconds": 941.8,
+     "wins": 14,
+     "mean_milestones": 7.042
     },
     {
      "round": 29,
      "stage": "whole game",
-     "seconds": 1353.9,
-     "wins": 14,
+     "seconds": 981.6,
+     "wins": 18,
+     "mean_milestones": 8.042
+    },
+    {
+     "round": 30,
+     "stage": "fight",
+     "seconds": 996.7,
+     "wins": 18,
+     "mean_milestones": 8.042
+    }
+   ],
+   "test": {
+    "round": 30,
+    "games": 200,
+    "wins": 148,
+    "low": 0.68,
+    "high": 0.8,
+    "mean_milestones": 7.875,
+    "reached": [
+     200,
+     200,
+     200,
+     174,
+     172,
+     164,
+     164,
+     153,
+     148
+    ],
+    "seconds": 1027.0,
+    "numbers": {
+     "much.log": 11.69,
+     "much.plank": 21.59,
+     "much.stone": 34.86,
+     "much.coal": 30.21,
+     "much.iron_ore": 12.74,
+     "much.ingot": 24.41,
+     "much.torch": 10.45,
+     "much.food": 10.95,
+     "eat_at": 17.99,
+     "hide_at": 5.14,
+     "leave_at": 15.13,
+     "rest_at": 12.01,
+     "fight_range": 10,
+     "mine_depth": 26.38,
+     "take_along": 0.57,
+     "circle.head": 0.6313,
+     "circle.body": 0.982,
+     "circle.contact": -1.4089,
+     "circle.marked": 0.9004,
+     "circle.aside": -0.0288,
+     "circle.still": -0.6363,
+     "circle.ember": 0.2586,
+     "circle.room": 0.2489,
+     "charge.head": 1.1921,
+     "charge.body": 0.8052,
+     "charge.contact": -2.1738,
+     "charge.marked": 0.4679,
+     "charge.aside": 0.3066,
+     "charge.still": -0.072,
+     "charge.ember": -0.1288,
+     "charge.room": 1.0277,
+     "stunned.head": -1.0998,
+     "stunned.body": -0.0916,
+     "stunned.contact": -0.3033,
+     "stunned.marked": -0.4308,
+     "stunned.aside": 0.8511,
+     "stunned.still": -0.3564,
+     "stunned.ember": -0.3298,
+     "stunned.room": 0.453,
+     "wish.log": 27.0,
+     "wish.plank": 26.0,
+     "wish.stone": 22.0,
+     "wish.coal": 15.0,
+     "wish.iron_ore": 17.0,
+     "wish.ingot": 14.0,
+     "wish.torch": 9.0,
+     "wish.food": 24.0,
+     "wish.wood_pick": 23.0,
+     "wish.wood_axe": 18.0,
+     "wish.stone_pick": 21.0,
+     "wish.stone_axe": 19.0,
+     "wish.stone_sword": 3.0,
+     "wish.iron_pick": 1.0,
+     "wish.iron_sword": 6.0,
+     "wish.iron_helm": 8.0,
+     "wish.iron_plate": 2.0,
+     "wish.iron_boots": 12.0,
+     "wish.workbench": 25.0,
+     "wish.furnace": 16.0,
+     "wish.shut_in_at_night": 5.0,
+     "wish.rest": 7.0,
+     "wish.cook": 11.0,
+     "wish.go_below": 13.0,
+     "wish.cut_the_galls": 20.0,
+     "wish.fight_the_worm": 10.0,
+     "wish.bring_it_home": 4.0
+    }
+   }
+  },
+  {
+   "seed": 11,
+   "rounds": [
+    {
+     "round": 0,
+     "stage": "untrained",
+     "seconds": 2.0,
+     "wins": 0,
+     "mean_milestones": 1.0
+    },
+    {
+     "round": 1,
+     "stage": "whole game",
+     "seconds": 11.8,
+     "wins": 0,
+     "mean_milestones": 2.0
+    },
+    {
+     "round": 2,
+     "stage": "whole game",
+     "seconds": 27.8,
+     "wins": 0,
+     "mean_milestones": 3.417
+    },
+    {
+     "round": 3,
+     "stage": "whole game",
+     "seconds": 49.8,
+     "wins": 0,
+     "mean_milestones": 4.5
+    },
+    {
+     "round": 4,
+     "stage": "whole game",
+     "seconds": 84.5,
+     "wins": 0,
+     "mean_milestones": 5.292
+    },
+    {
+     "round": 5,
+     "stage": "whole game",
+     "seconds": 137.8,
+     "wins": 0,
+     "mean_milestones": 6.542
+    },
+    {
+     "round": 6,
+     "stage": "fight",
+     "seconds": 159.9,
+     "wins": 0,
      "mean_milestones": 6.792
+    },
+    {
+     "round": 7,
+     "stage": "whole game",
+     "seconds": 222.3,
+     "wins": 0,
+     "mean_milestones": 6.875
+    },
+    {
+     "round": 8,
+     "stage": "whole game",
+     "seconds": 278.6,
+     "wins": 15,
+     "mean_milestones": 7.417
+    },
+    {
+     "round": 9,
+     "stage": "fight",
+     "seconds": 290.4,
+     "wins": 13,
+     "mean_milestones": 7.25
+    },
+    {
+     "round": 10,
+     "stage": "whole game",
+     "seconds": 354.8,
+     "wins": 15,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 11,
+     "stage": "whole game",
+     "seconds": 404.4,
+     "wins": 14,
+     "mean_milestones": 7.25
+    },
+    {
+     "round": 12,
+     "stage": "fight",
+     "seconds": 415.3,
+     "wins": 16,
+     "mean_milestones": 7.417
+    },
+    {
+     "round": 13,
+     "stage": "whole game",
+     "seconds": 454.2,
+     "wins": 15,
+     "mean_milestones": 7.958
+    },
+    {
+     "round": 14,
+     "stage": "whole game",
+     "seconds": 500.1,
+     "wins": 15,
+     "mean_milestones": 7.958
+    },
+    {
+     "round": 15,
+     "stage": "fight",
+     "seconds": 515.8,
+     "wins": 14,
+     "mean_milestones": 7.875
+    },
+    {
+     "round": 16,
+     "stage": "whole game",
+     "seconds": 562.3,
+     "wins": 15,
+     "mean_milestones": 7.667
+    },
+    {
+     "round": 17,
+     "stage": "whole game",
+     "seconds": 604.3,
+     "wins": 20,
+     "mean_milestones": 8.333
+    },
+    {
+     "round": 18,
+     "stage": "fight",
+     "seconds": 619.6,
+     "wins": 20,
+     "mean_milestones": 8.333
+    },
+    {
+     "round": 19,
+     "stage": "whole game",
+     "seconds": 664.1,
+     "wins": 13,
+     "mean_milestones": 7.25
+    },
+    {
+     "round": 20,
+     "stage": "whole game",
+     "seconds": 701.6,
+     "wins": 23,
+     "mean_milestones": 8.75
+    },
+    {
+     "round": 21,
+     "stage": "fight",
+     "seconds": 714.7,
+     "wins": 23,
+     "mean_milestones": 8.75
+    },
+    {
+     "round": 22,
+     "stage": "whole game",
+     "seconds": 749.8,
+     "wins": 19,
+     "mean_milestones": 8.375
+    },
+    {
+     "round": 23,
+     "stage": "whole game",
+     "seconds": 786.3,
+     "wins": 14,
+     "mean_milestones": 7.5
+    },
+    {
+     "round": 24,
+     "stage": "fight",
+     "seconds": 801.8,
+     "wins": 15,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 25,
+     "stage": "whole game",
+     "seconds": 839.7,
+     "wins": 15,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 26,
+     "stage": "whole game",
+     "seconds": 878.8,
+     "wins": 17,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 27,
+     "stage": "fight",
+     "seconds": 891.5,
+     "wins": 17,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 28,
+     "stage": "whole game",
+     "seconds": 931.9,
+     "wins": 17,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 29,
+     "stage": "whole game",
+     "seconds": 973.5,
+     "wins": 17,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 30,
+     "stage": "fight",
+     "seconds": 987.8,
+     "wins": 17,
+     "mean_milestones": 7.583
+    }
+   ],
+   "test": {
+    "round": 30,
+    "games": 200,
+    "wins": 165,
+    "low": 0.77,
+    "high": 0.87,
+    "mean_milestones": 8.27,
+    "reached": [
+     200,
+     200,
+     194,
+     187,
+     187,
+     177,
+     177,
+     167,
+     165
+    ],
+    "seconds": 1018.4,
+    "numbers": {
+     "much.log": 12.12,
+     "much.plank": 11.93,
+     "much.stone": 34.32,
+     "much.coal": 15.64,
+     "much.iron_ore": 6.0,
+     "much.ingot": 28.59,
+     "much.torch": 11.3,
+     "much.food": 11.83,
+     "eat_at": 13.4,
+     "hide_at": 4.22,
+     "leave_at": 17.41,
+     "rest_at": 8.38,
+     "fight_range": 8.04,
+     "mine_depth": 22.57,
+     "take_along": 1.45,
+     "circle.head": 0.8957,
+     "circle.body": 0.6217,
+     "circle.contact": -0.8736,
+     "circle.marked": 0.9839,
+     "circle.aside": 0.5584,
+     "circle.still": -0.206,
+     "circle.ember": -0.9663,
+     "circle.room": 0.3057,
+     "charge.head": 0.1565,
+     "charge.body": 0.9781,
+     "charge.contact": -0.0815,
+     "charge.marked": -0.1054,
+     "charge.aside": 0.1574,
+     "charge.still": -1.1189,
+     "charge.ember": -0.3174,
+     "charge.room": -0.2808,
+     "stunned.head": -0.5471,
+     "stunned.body": -1.1997,
+     "stunned.contact": -0.1784,
+     "stunned.marked": -0.9207,
+     "stunned.aside": 0.1823,
+     "stunned.still": -0.4984,
+     "stunned.ember": -1.0184,
+     "stunned.room": -0.3598,
+     "wish.log": 27.0,
+     "wish.plank": 26.0,
+     "wish.stone": 21.0,
+     "wish.coal": 22.0,
+     "wish.iron_ore": 18.0,
+     "wish.ingot": 16.0,
+     "wish.torch": 14.0,
+     "wish.food": 24.0,
+     "wish.wood_pick": 23.0,
+     "wish.wood_axe": 7.0,
+     "wish.stone_pick": 19.0,
+     "wish.stone_axe": 20.0,
+     "wish.stone_sword": 11.0,
+     "wish.iron_pick": 12.0,
+     "wish.iron_sword": 3.0,
+     "wish.iron_helm": 15.0,
+     "wish.iron_plate": 13.0,
+     "wish.iron_boots": 9.0,
+     "wish.workbench": 25.0,
+     "wish.furnace": 17.0,
+     "wish.shut_in_at_night": 1.0,
+     "wish.rest": 6.0,
+     "wish.cook": 2.0,
+     "wish.go_below": 5.0,
+     "wish.cut_the_galls": 10.0,
+     "wish.fight_the_worm": 8.0,
+     "wish.bring_it_home": 4.0
+    }
+   }
+  },
+  {
+   "seed": 12,
+   "rounds": [
+    {
+     "round": 0,
+     "stage": "untrained",
+     "seconds": 1.4,
+     "wins": 0,
+     "mean_milestones": 1.0
+    },
+    {
+     "round": 1,
+     "stage": "whole game",
+     "seconds": 9.8,
+     "wins": 0,
+     "mean_milestones": 3.542
+    },
+    {
+     "round": 2,
+     "stage": "whole game",
+     "seconds": 22.3,
+     "wins": 0,
+     "mean_milestones": 4.583
+    },
+    {
+     "round": 3,
+     "stage": "whole game",
+     "seconds": 39.8,
+     "wins": 0,
+     "mean_milestones": 4.917
+    },
+    {
+     "round": 4,
+     "stage": "whole game",
+     "seconds": 63.4,
+     "wins": 0,
+     "mean_milestones": 4.333
+    },
+    {
+     "round": 5,
+     "stage": "whole game",
+     "seconds": 86.3,
+     "wins": 0,
+     "mean_milestones": 5.25
+    },
+    {
+     "round": 6,
+     "stage": "whole game",
+     "seconds": 115.7,
+     "wins": 0,
+     "mean_milestones": 4.958
+    },
+    {
+     "round": 7,
+     "stage": "whole game",
+     "seconds": 146.1,
+     "wins": 0,
+     "mean_milestones": 4.75
+    },
+    {
+     "round": 8,
+     "stage": "whole game",
+     "seconds": 173.7,
+     "wins": 0,
+     "mean_milestones": 4.875
+    },
+    {
+     "round": 9,
+     "stage": "whole game",
+     "seconds": 204.5,
+     "wins": 0,
+     "mean_milestones": 5.542
+    },
+    {
+     "round": 10,
+     "stage": "whole game",
+     "seconds": 243.5,
+     "wins": 0,
+     "mean_milestones": 5.917
+    },
+    {
+     "round": 11,
+     "stage": "whole game",
+     "seconds": 280.7,
+     "wins": 0,
+     "mean_milestones": 6.833
+    },
+    {
+     "round": 12,
+     "stage": "fight",
+     "seconds": 290.8,
+     "wins": 0,
+     "mean_milestones": 6.833
+    },
+    {
+     "round": 13,
+     "stage": "whole game",
+     "seconds": 322.2,
+     "wins": 0,
+     "mean_milestones": 5.792
+    },
+    {
+     "round": 14,
+     "stage": "whole game",
+     "seconds": 357.1,
+     "wins": 0,
+     "mean_milestones": 5.792
+    },
+    {
+     "round": 15,
+     "stage": "fight",
+     "seconds": 366.1,
+     "wins": 0,
+     "mean_milestones": 5.792
+    },
+    {
+     "round": 16,
+     "stage": "whole game",
+     "seconds": 401.3,
+     "wins": 1,
+     "mean_milestones": 6.25
+    },
+    {
+     "round": 17,
+     "stage": "whole game",
+     "seconds": 438.2,
+     "wins": 0,
+     "mean_milestones": 6.917
+    },
+    {
+     "round": 18,
+     "stage": "fight",
+     "seconds": 451.1,
+     "wins": 1,
+     "mean_milestones": 7.0
+    },
+    {
+     "round": 19,
+     "stage": "whole game",
+     "seconds": 491.7,
+     "wins": 1,
+     "mean_milestones": 7.0
+    },
+    {
+     "round": 20,
+     "stage": "whole game",
+     "seconds": 534.4,
+     "wins": 4,
+     "mean_milestones": 7.0
+    },
+    {
+     "round": 21,
+     "stage": "fight",
+     "seconds": 546.2,
+     "wins": 4,
+     "mean_milestones": 6.958
+    },
+    {
+     "round": 22,
+     "stage": "whole game",
+     "seconds": 589.7,
+     "wins": 1,
+     "mean_milestones": 6.708
+    },
+    {
+     "round": 23,
+     "stage": "whole game",
+     "seconds": 630.5,
+     "wins": 4,
+     "mean_milestones": 6.875
+    },
+    {
+     "round": 24,
+     "stage": "fight",
+     "seconds": 640.8,
+     "wins": 11,
+     "mean_milestones": 7.458
+    },
+    {
+     "round": 25,
+     "stage": "whole game",
+     "seconds": 677.8,
+     "wins": 11,
+     "mean_milestones": 7.542
+    },
+    {
+     "round": 26,
+     "stage": "whole game",
+     "seconds": 723.4,
+     "wins": 11,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 27,
+     "stage": "fight",
+     "seconds": 734.6,
+     "wins": 15,
+     "mean_milestones": 8.167
+    },
+    {
+     "round": 28,
+     "stage": "whole game",
+     "seconds": 766.5,
+     "wins": 16,
+     "mean_milestones": 7.958
+    },
+    {
+     "round": 29,
+     "stage": "whole game",
+     "seconds": 803.6,
+     "wins": 16,
+     "mean_milestones": 7.958
+    },
+    {
+     "round": 30,
+     "stage": "fight",
+     "seconds": 815.7,
+     "wins": 15,
+     "mean_milestones": 7.875
+    }
+   ],
+   "test": {
+    "round": 30,
+    "games": 200,
+    "wins": 144,
+    "low": 0.65,
+    "high": 0.78,
+    "mean_milestones": 8.075,
+    "reached": [
+     200,
+     200,
+     193,
+     193,
+     190,
+     175,
+     174,
+     146,
+     144
+    ],
+    "seconds": 846.1,
+    "numbers": {
+     "much.log": 5.97,
+     "much.plank": 19.37,
+     "much.stone": 23.4,
+     "much.coal": 20.67,
+     "much.iron_ore": 13.43,
+     "much.ingot": 32.0,
+     "much.torch": 15.91,
+     "much.food": 9.81,
+     "eat_at": 16.37,
+     "hide_at": 4.68,
+     "leave_at": 8.0,
+     "rest_at": 10.37,
+     "fight_range": 7.56,
+     "mine_depth": 22.09,
+     "take_along": 1.69,
+     "circle.head": 0.0228,
+     "circle.body": 1.3266,
+     "circle.contact": -0.1409,
+     "circle.marked": -0.0652,
+     "circle.aside": 0.4589,
+     "circle.still": -0.4287,
+     "circle.ember": -0.9726,
+     "circle.room": -0.5146,
+     "charge.head": 0.3838,
+     "charge.body": -0.1758,
+     "charge.contact": -0.5018,
+     "charge.marked": -0.5265,
+     "charge.aside": 0.7568,
+     "charge.still": -0.3917,
+     "charge.ember": 0.0329,
+     "charge.room": 0.3153,
+     "stunned.head": -0.2961,
+     "stunned.body": 0.3655,
+     "stunned.contact": 0.5966,
+     "stunned.marked": -0.7735,
+     "stunned.aside": 0.1623,
+     "stunned.still": 0.234,
+     "stunned.ember": 0.3825,
+     "stunned.room": 1.0676,
+     "wish.log": 27.0,
+     "wish.plank": 26.0,
+     "wish.stone": 19.0,
+     "wish.coal": 21.0,
+     "wish.iron_ore": 23.0,
+     "wish.ingot": 17.0,
+     "wish.torch": 5.0,
+     "wish.food": 7.0,
+     "wish.wood_pick": 20.0,
+     "wish.wood_axe": 24.0,
+     "wish.stone_pick": 8.0,
+     "wish.stone_axe": 11.0,
+     "wish.stone_sword": 13.0,
+     "wish.iron_pick": 3.0,
+     "wish.iron_sword": 12.0,
+     "wish.iron_helm": 4.0,
+     "wish.iron_plate": 6.0,
+     "wish.iron_boots": 14.0,
+     "wish.workbench": 25.0,
+     "wish.furnace": 18.0,
+     "wish.shut_in_at_night": 15.0,
+     "wish.rest": 9.0,
+     "wish.cook": 10.0,
+     "wish.go_below": 2.0,
+     "wish.cut_the_galls": 22.0,
+     "wish.fight_the_worm": 16.0,
+     "wish.bring_it_home": 1.0
+    }
+   }
+  },
+  {
+   "seed": 13,
+   "rounds": [
+    {
+     "round": 0,
+     "stage": "untrained",
+     "seconds": 1.1,
+     "wins": 0,
+     "mean_milestones": 1.0
+    },
+    {
+     "round": 1,
+     "stage": "whole game",
+     "seconds": 9.4,
+     "wins": 0,
+     "mean_milestones": 3.667
+    },
+    {
+     "round": 2,
+     "stage": "whole game",
+     "seconds": 22.6,
+     "wins": 0,
+     "mean_milestones": 4.875
+    },
+    {
+     "round": 3,
+     "stage": "whole game",
+     "seconds": 44.4,
+     "wins": 0,
+     "mean_milestones": 5.0
+    },
+    {
+     "round": 4,
+     "stage": "whole game",
+     "seconds": 68.4,
+     "wins": 0,
+     "mean_milestones": 5.0
+    },
+    {
+     "round": 5,
+     "stage": "whole game",
+     "seconds": 97.0,
+     "wins": 0,
+     "mean_milestones": 4.667
+    },
+    {
+     "round": 6,
+     "stage": "whole game",
+     "seconds": 128.0,
+     "wins": 0,
+     "mean_milestones": 6.542
+    },
+    {
+     "round": 7,
+     "stage": "whole game",
+     "seconds": 166.0,
+     "wins": 0,
+     "mean_milestones": 6.625
+    },
+    {
+     "round": 8,
+     "stage": "whole game",
+     "seconds": 211.6,
+     "wins": 1,
+     "mean_milestones": 6.417
+    },
+    {
+     "round": 9,
+     "stage": "fight",
+     "seconds": 224.4,
+     "wins": 2,
+     "mean_milestones": 6.5
+    },
+    {
+     "round": 10,
+     "stage": "whole game",
+     "seconds": 274.8,
+     "wins": 0,
+     "mean_milestones": 6.542
+    },
+    {
+     "round": 11,
+     "stage": "whole game",
+     "seconds": 322.9,
+     "wins": 7,
+     "mean_milestones": 7.167
+    },
+    {
+     "round": 12,
+     "stage": "fight",
+     "seconds": 343.9,
+     "wins": 4,
+     "mean_milestones": 6.917
+    },
+    {
+     "round": 13,
+     "stage": "whole game",
+     "seconds": 395.7,
+     "wins": 4,
+     "mean_milestones": 6.917
+    },
+    {
+     "round": 14,
+     "stage": "whole game",
+     "seconds": 450.6,
+     "wins": 9,
+     "mean_milestones": 7.0
+    },
+    {
+     "round": 15,
+     "stage": "fight",
+     "seconds": 468.4,
+     "wins": 9,
+     "mean_milestones": 6.917
+    },
+    {
+     "round": 16,
+     "stage": "whole game",
+     "seconds": 526.1,
+     "wins": 10,
+     "mean_milestones": 7.292
+    },
+    {
+     "round": 17,
+     "stage": "whole game",
+     "seconds": 582.8,
+     "wins": 9,
+     "mean_milestones": 7.625
+    },
+    {
+     "round": 18,
+     "stage": "fight",
+     "seconds": 600.7,
+     "wins": 12,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 19,
+     "stage": "whole game",
+     "seconds": 660.1,
+     "wins": 12,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 20,
+     "stage": "whole game",
+     "seconds": 721.8,
+     "wins": 15,
+     "mean_milestones": 7.792
+    },
+    {
+     "round": 21,
+     "stage": "fight",
+     "seconds": 745.0,
+     "wins": 14,
+     "mean_milestones": 7.708
+    },
+    {
+     "round": 22,
+     "stage": "whole game",
+     "seconds": 794.7,
+     "wins": 14,
+     "mean_milestones": 7.708
+    },
+    {
+     "round": 23,
+     "stage": "whole game",
+     "seconds": 870.4,
+     "wins": 17,
+     "mean_milestones": 8.125
+    },
+    {
+     "round": 24,
+     "stage": "fight",
+     "seconds": 889.3,
+     "wins": 20,
+     "mean_milestones": 8.375
+    },
+    {
+     "round": 25,
+     "stage": "whole game",
+     "seconds": 940.4,
+     "wins": 15,
+     "mean_milestones": 7.292
+    },
+    {
+     "round": 26,
+     "stage": "whole game",
+     "seconds": 986.2,
+     "wins": 7,
+     "mean_milestones": 7.25
+    },
+    {
+     "round": 27,
+     "stage": "fight",
+     "seconds": 1005.1,
+     "wins": 7,
+     "mean_milestones": 7.25
+    },
+    {
+     "round": 28,
+     "stage": "whole game",
+     "seconds": 1054.6,
+     "wins": 21,
+     "mean_milestones": 8.333
+    },
+    {
+     "round": 29,
+     "stage": "whole game",
+     "seconds": 1097.3,
+     "wins": 15,
+     "mean_milestones": 7.875
+    },
+    {
+     "round": 30,
+     "stage": "fight",
+     "seconds": 1112.5,
+     "wins": 18,
+     "mean_milestones": 8.083
+    }
+   ],
+   "test": {
+    "round": 30,
+    "games": 200,
+    "wins": 154,
+    "low": 0.71,
+    "high": 0.82,
+    "mean_milestones": 8.3,
+    "reached": [
+     200,
+     200,
+     200,
+     192,
+     192,
+     184,
+     182,
+     156,
+     154
+    ],
+    "seconds": 1151.3,
+    "numbers": {
+     "much.log": 7.6,
+     "much.plank": 22.52,
+     "much.stone": 43.66,
+     "much.coal": 5.59,
+     "much.iron_ore": 6.62,
+     "much.ingot": 21.19,
+     "much.torch": 1.57,
+     "much.food": 11.83,
+     "eat_at": 15.95,
+     "hide_at": 4.18,
+     "leave_at": 13.37,
+     "rest_at": 3.53,
+     "fight_range": 2.59,
+     "mine_depth": 24.32,
+     "take_along": 1.12,
+     "circle.head": 0.3821,
+     "circle.body": -0.4743,
+     "circle.contact": -0.5925,
+     "circle.marked": 0.4036,
+     "circle.aside": 0.9192,
+     "circle.still": -1.7069,
+     "circle.ember": -0.1774,
+     "circle.room": 0.5097,
+     "charge.head": 0.9489,
+     "charge.body": 0.6912,
+     "charge.contact": -0.0875,
+     "charge.marked": -0.0882,
+     "charge.aside": 0.7461,
+     "charge.still": -0.2324,
+     "charge.ember": 0.4671,
+     "charge.room": -1.2877,
+     "stunned.head": 0.0532,
+     "stunned.body": -0.5024,
+     "stunned.contact": 0.4173,
+     "stunned.marked": -0.3103,
+     "stunned.aside": -0.0585,
+     "stunned.still": -1.8253,
+     "stunned.ember": -0.2954,
+     "stunned.room": -0.0655,
+     "wish.log": 27.0,
+     "wish.plank": 25.0,
+     "wish.stone": 24.0,
+     "wish.coal": 19.0,
+     "wish.iron_ore": 16.0,
+     "wish.ingot": 14.0,
+     "wish.torch": 18.0,
+     "wish.food": 4.0,
+     "wish.wood_pick": 20.0,
+     "wish.wood_axe": 11.0,
+     "wish.stone_pick": 23.0,
+     "wish.stone_axe": 22.0,
+     "wish.stone_sword": 17.0,
+     "wish.iron_pick": 2.0,
+     "wish.iron_sword": 13.0,
+     "wish.iron_helm": 8.0,
+     "wish.iron_plate": 5.0,
+     "wish.iron_boots": 3.0,
+     "wish.workbench": 21.0,
+     "wish.furnace": 15.0,
+     "wish.shut_in_at_night": 7.0,
+     "wish.rest": 6.0,
+     "wish.cook": 1.0,
+     "wish.go_below": 10.0,
+     "wish.cut_the_galls": 12.0,
+     "wish.fight_the_worm": 9.0,
+     "wish.bring_it_home": 26.0
+    }
+   }
+  },
+  {
+   "seed": 14,
+   "rounds": [
+    {
+     "round": 0,
+     "stage": "untrained",
+     "seconds": 0.9,
+     "wins": 0,
+     "mean_milestones": 1.0
+    },
+    {
+     "round": 1,
+     "stage": "whole game",
+     "seconds": 11.2,
+     "wins": 0,
+     "mean_milestones": 3.917
+    },
+    {
+     "round": 2,
+     "stage": "whole game",
+     "seconds": 29.8,
+     "wins": 0,
+     "mean_milestones": 4.75
+    },
+    {
+     "round": 3,
+     "stage": "whole game",
+     "seconds": 56.2,
+     "wins": 0,
+     "mean_milestones": 4.833
+    },
+    {
+     "round": 4,
+     "stage": "whole game",
+     "seconds": 87.9,
+     "wins": 0,
+     "mean_milestones": 4.917
+    },
+    {
+     "round": 5,
+     "stage": "whole game",
+     "seconds": 124.3,
+     "wins": 0,
+     "mean_milestones": 4.917
+    },
+    {
+     "round": 6,
+     "stage": "whole game",
+     "seconds": 160.8,
+     "wins": 0,
+     "mean_milestones": 5.5
+    },
+    {
+     "round": 7,
+     "stage": "whole game",
+     "seconds": 200.0,
+     "wins": 0,
+     "mean_milestones": 6.208
+    },
+    {
+     "round": 8,
+     "stage": "fight",
+     "seconds": 215.3,
+     "wins": 1,
+     "mean_milestones": 6.292
+    },
+    {
+     "round": 9,
+     "stage": "whole game",
+     "seconds": 258.3,
+     "wins": 4,
+     "mean_milestones": 6.583
+    },
+    {
+     "round": 10,
+     "stage": "whole game",
+     "seconds": 300.6,
+     "wins": 4,
+     "mean_milestones": 6.583
+    },
+    {
+     "round": 11,
+     "stage": "fight",
+     "seconds": 313.3,
+     "wins": 5,
+     "mean_milestones": 6.625
+    },
+    {
+     "round": 12,
+     "stage": "whole game",
+     "seconds": 362.6,
+     "wins": 19,
+     "mean_milestones": 8.375
+    },
+    {
+     "round": 13,
+     "stage": "whole game",
+     "seconds": 401.0,
+     "wins": 13,
+     "mean_milestones": 7.958
+    },
+    {
+     "round": 14,
+     "stage": "fight",
+     "seconds": 414.0,
+     "wins": 12,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 15,
+     "stage": "whole game",
+     "seconds": 454.9,
+     "wins": 11,
+     "mean_milestones": 7.625
+    },
+    {
+     "round": 16,
+     "stage": "whole game",
+     "seconds": 497.4,
+     "wins": 13,
+     "mean_milestones": 7.875
+    },
+    {
+     "round": 17,
+     "stage": "fight",
+     "seconds": 509.6,
+     "wins": 13,
+     "mean_milestones": 7.833
+    },
+    {
+     "round": 18,
+     "stage": "whole game",
+     "seconds": 553.8,
+     "wins": 14,
+     "mean_milestones": 7.333
+    },
+    {
+     "round": 19,
+     "stage": "whole game",
+     "seconds": 593.2,
+     "wins": 15,
+     "mean_milestones": 8.042
+    },
+    {
+     "round": 20,
+     "stage": "fight",
+     "seconds": 605.7,
+     "wins": 20,
+     "mean_milestones": 8.375
+    },
+    {
+     "round": 21,
+     "stage": "whole game",
+     "seconds": 649.5,
+     "wins": 16,
+     "mean_milestones": 7.5
+    },
+    {
+     "round": 22,
+     "stage": "whole game",
+     "seconds": 691.2,
+     "wins": 18,
+     "mean_milestones": 8.458
+    },
+    {
+     "round": 23,
+     "stage": "fight",
+     "seconds": 704.0,
+     "wins": 15,
+     "mean_milestones": 8.167
+    },
+    {
+     "round": 24,
+     "stage": "whole game",
+     "seconds": 746.7,
+     "wins": 20,
+     "mean_milestones": 8.708
+    },
+    {
+     "round": 25,
+     "stage": "whole game",
+     "seconds": 787.0,
+     "wins": 21,
+     "mean_milestones": 8.583
+    },
+    {
+     "round": 26,
+     "stage": "fight",
+     "seconds": 799.7,
+     "wins": 21,
+     "mean_milestones": 8.625
+    },
+    {
+     "round": 27,
+     "stage": "whole game",
+     "seconds": 846.2,
+     "wins": 22,
+     "mean_milestones": 8.833
+    },
+    {
+     "round": 28,
+     "stage": "whole game",
+     "seconds": 886.7,
+     "wins": 17,
+     "mean_milestones": 7.583
+    },
+    {
+     "round": 29,
+     "stage": "fight",
+     "seconds": 898.4,
+     "wins": 18,
+     "mean_milestones": 7.667
     },
     {
      "round": 30,
      "stage": "whole game",
-     "seconds": 1424.2,
-     "wins": 14,
-     "mean_milestones": 6.792
+     "seconds": 937.5,
+     "wins": 21,
+     "mean_milestones": 8.25
     }
    ],
-   "tests": [
-    {
-     "round": 25,
-     "games": 200,
-     "wins": 184,
-     "low": 0.87,
-     "high": 0.95,
-     "mean_milestones": 8.64,
-     "seconds": 1125.0,
-     "numbers": {
-      "much.log": 15.67,
-      "much.plank": 16.66,
-      "much.stone": 37.78,
-      "much.coal": 9.91,
-      "much.iron_ore": 6.12,
-      "much.ingot": 32.0,
-      "much.torch": 14.17,
-      "much.food": 8.91,
-      "eat_at": 18,
-      "hide_at": 5.2,
-      "leave_at": 15.15,
-      "rest_at": 0,
-      "fight_range": 4.02,
-      "mine_depth": 25.73,
-      "take_along": 3.0,
-      "circle.head": 0.7644,
-      "circle.body": 0.5168,
-      "circle.contact": -0.0109,
-      "circle.marked": 0.0679,
-      "circle.aside": -0.1867,
-      "circle.still": -0.3934,
-      "circle.ember": 0.1534,
-      "circle.room": 0.5789,
-      "charge.head": 0.532,
-      "charge.body": 0.2948,
-      "charge.contact": -0.267,
-      "charge.marked": -0.1726,
-      "charge.aside": 0.3231,
-      "charge.still": -0.5953,
-      "charge.ember": 0.6115,
-      "charge.room": -0.6592,
-      "stunned.head": -0.122,
-      "stunned.body": -0.2142,
-      "stunned.contact": 0.1591,
-      "stunned.marked": -0.2617,
-      "stunned.aside": -0.0653,
-      "stunned.still": -0.463,
-      "stunned.ember": -0.7234,
-      "stunned.room": -0.4762,
-      "wish.log": 26.0,
-      "wish.plank": 24.0,
-      "wish.stone": 25.0,
-      "wish.coal": 27.0,
-      "wish.iron_ore": 15.0,
-      "wish.ingot": 14.0,
-      "wish.torch": 22.0,
-      "wish.food": 9.0,
-      "wish.wood_pick": 21.0,
-      "wish.wood_axe": 19.0,
-      "wish.stone_pick": 18.0,
-      "wish.stone_axe": 17.0,
-      "wish.stone_sword": 20.0,
-      "wish.iron_pick": 10.0,
-      "wish.iron_sword": 7.0,
-      "wish.iron_helm": 6.0,
-      "wish.iron_plate": 12.0,
-      "wish.iron_boots": 13.0,
-      "wish.workbench": 23.0,
-      "wish.furnace": 16.0,
-      "wish.shut_in_at_night": 1.0,
-      "wish.rest": 8.0,
-      "wish.cook": 11.0,
-      "wish.go_below": 5.0,
-      "wish.cut_the_galls": 4.0,
-      "wish.fight_the_worm": 2.0,
-      "wish.bring_it_home": 3.0
-     }
-    },
-    {
-     "round": 30,
-     "games": 200,
-     "wins": 137,
-     "low": 0.62,
-     "high": 0.75,
-     "mean_milestones": 7.08,
-     "seconds": 1474.5,
-     "numbers": {
-      "much.log": 15.67,
-      "much.plank": 19.37,
-      "much.stone": 37.78,
-      "much.coal": 9.91,
-      "much.iron_ore": 8.48,
-      "much.ingot": 32.0,
-      "much.torch": 5.58,
-      "much.food": 6.15,
-      "eat_at": 16.92,
-      "hide_at": 3.65,
-      "leave_at": 15.15,
-      "rest_at": 0.32,
-      "fight_range": 4.02,
-      "mine_depth": 25.73,
-      "take_along": 3.0,
-      "circle.head": 1.3924,
-      "circle.body": 1.0989,
-      "circle.contact": -0.0566,
-      "circle.marked": 0.2472,
-      "circle.aside": -0.5017,
-      "circle.still": -0.6894,
-      "circle.ember": 0.4802,
-      "circle.room": 0.5849,
-      "charge.head": 0.9158,
-      "charge.body": 0.2018,
-      "charge.contact": -0.0627,
-      "charge.marked": -0.2917,
-      "charge.aside": 0.5998,
-      "charge.still": -0.5894,
-      "charge.ember": 0.7496,
-      "charge.room": -0.6291,
-      "stunned.head": -0.3297,
-      "stunned.body": -0.4376,
-      "stunned.contact": 0.3089,
-      "stunned.marked": -0.4895,
-      "stunned.aside": 0.0824,
-      "stunned.still": -0.6169,
-      "stunned.ember": -1.022,
-      "stunned.room": -0.6091,
-      "wish.log": 24.0,
-      "wish.plank": 21.0,
-      "wish.stone": 23.0,
-      "wish.coal": 25.0,
-      "wish.iron_ore": 22.0,
-      "wish.ingot": 13.0,
-      "wish.torch": 10.0,
-      "wish.food": 20.0,
-      "wish.wood_pick": 18.0,
-      "wish.wood_axe": 16.0,
-      "wish.stone_pick": 15.0,
-      "wish.stone_axe": 0.0,
-      "wish.stone_sword": 17.0,
-      "wish.iron_pick": 12.0,
-      "wish.iron_sword": 7.0,
-      "wish.iron_helm": 5.0,
-      "wish.iron_plate": 11.0,
-      "wish.iron_boots": 6.0,
-      "wish.workbench": 19.0,
-      "wish.furnace": 14.0,
-      "wish.shut_in_at_night": 0.0,
-      "wish.rest": 8.0,
-      "wish.cook": 9.0,
-      "wish.go_below": 4.0,
-      "wish.cut_the_galls": 3.0,
-      "wish.fight_the_worm": 1.0,
-      "wish.bring_it_home": 2.0
-     }
+   "test": {
+    "round": 30,
+    "games": 200,
+    "wins": 187,
+    "low": 0.89,
+    "high": 0.96,
+    "mean_milestones": 8.68,
+    "reached": [
+     200,
+     200,
+     200,
+     192,
+     192,
+     189,
+     189,
+     187,
+     187
+    ],
+    "seconds": 965.2,
+    "numbers": {
+     "much.log": 5.39,
+     "much.plank": 18.64,
+     "much.stone": 22.78,
+     "much.coal": 5.91,
+     "much.iron_ore": 5.85,
+     "much.ingot": 25.04,
+     "much.torch": 9.8,
+     "much.food": 10.12,
+     "eat_at": 17.95,
+     "hide_at": 7.26,
+     "leave_at": 2.34,
+     "rest_at": 17.66,
+     "fight_range": 2.96,
+     "mine_depth": 20.91,
+     "take_along": 0.15,
+     "circle.head": 0.776,
+     "circle.body": 0.8071,
+     "circle.contact": -0.062,
+     "circle.marked": 0.4906,
+     "circle.aside": 0.3502,
+     "circle.still": 0.029,
+     "circle.ember": -0.6988,
+     "circle.room": 0.0662,
+     "charge.head": 0.0281,
+     "charge.body": 0.7339,
+     "charge.contact": -0.5402,
+     "charge.marked": 0.0514,
+     "charge.aside": 0.4914,
+     "charge.still": -0.8917,
+     "charge.ember": -0.6005,
+     "charge.room": 0.9258,
+     "stunned.head": -1.0975,
+     "stunned.body": -0.9959,
+     "stunned.contact": -0.6721,
+     "stunned.marked": -0.3751,
+     "stunned.aside": -0.0811,
+     "stunned.still": -0.4675,
+     "stunned.ember": -0.1538,
+     "stunned.room": 0.6163,
+     "wish.log": 27.0,
+     "wish.plank": 23.0,
+     "wish.stone": 25.0,
+     "wish.coal": 18.0,
+     "wish.iron_ore": 15.0,
+     "wish.ingot": 14.0,
+     "wish.torch": 10.0,
+     "wish.food": 24.0,
+     "wish.wood_pick": 20.0,
+     "wish.wood_axe": 12.0,
+     "wish.stone_pick": 22.0,
+     "wish.stone_axe": 19.0,
+     "wish.stone_sword": 16.0,
+     "wish.iron_pick": 7.0,
+     "wish.iron_sword": 13.0,
+     "wish.iron_helm": 6.0,
+     "wish.iron_plate": 5.0,
+     "wish.iron_boots": 8.0,
+     "wish.workbench": 21.0,
+     "wish.furnace": 17.0,
+     "wish.shut_in_at_night": 3.0,
+     "wish.rest": 2.0,
+     "wish.cook": 1.0,
+     "wish.go_below": 11.0,
+     "wish.cut_the_galls": 9.0,
+     "wish.fight_the_worm": 4.0,
+     "wish.bring_it_home": 26.0
     }
-   ]
+   }
   }
  ]
 }

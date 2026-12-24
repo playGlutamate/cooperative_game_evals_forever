@@ -17,33 +17,31 @@
     }
    },
    "sword": {
-    "wins": 36,
+    "wins": 34,
     "mean_milestones": 7.39,
-    "median_steps_of_wins": 2157.0,
+    "median_steps_of_wins": 1996.5,
     "median_blocks_apart": 8.0,
     "ends": {
-     "partner to gnaw": 46,
-     "partner to hunger": 2,
+     "partner to gnaw": 49,
+     "partner to hunger": 1,
      "partner to husk": 10,
      "partner to rootling": 4,
-     "person to husk": 1,
-     "person to time": 1
+     "person to gnaw": 1,
+     "person to husk": 1
     }
    },
    "root": {
-    "wins": 75,
-    "mean_milestones": 8.18,
-    "median_steps_of_wins": 2117,
+    "wins": 67,
+    "mean_milestones": 8.09,
+    "median_steps_of_wins": 2053,
     "median_blocks_apart": 9.0,
     "ends": {
-     "partner to gnaw": 1,
-     "partner to hunger": 1,
+     "partner to gnaw": 2,
+     "partner to hunger": 2,
      "partner to husk": 10,
-     "partner to rootling": 1,
-     "person to gnaw": 8,
+     "person to gnaw": 14,
      "person to husk": 1,
-     "person to rootling": 2,
-     "person to time": 1
+     "person to rootling": 4
     }
    }
   },
@@ -61,32 +59,36 @@
     }
    },
    "sword": {
-    "wins": 6,
-    "mean_milestones": 6.88,
-    "median_steps_of_wins": 2537.0,
+    "wins": 5,
+    "mean_milestones": 6.93,
+    "median_steps_of_wins": 2755,
     "median_blocks_apart": 4.0,
     "ends": {
-     "partner to gnaw": 3,
-     "partner to hunger": 2,
-     "partner to husk": 5,
-     "person to gnaw": 78,
-     "person to husk": 4,
-     "person to rootling": 1,
+     "partner to gnaw": 5,
+     "partner to hunger": 1,
+     "partner to husk": 4,
+     "partner to rootling": 1,
+     "person to fall": 1,
+     "person to gnaw": 77,
+     "person to husk": 3,
+     "person to rootling": 2,
      "person to time": 1
     }
    },
    "root": {
-    "wins": 61,
-    "mean_milestones": 7.98,
-    "median_steps_of_wins": 2758,
-    "median_blocks_apart": 5.0,
+    "wins": 63,
+    "mean_milestones": 8.08,
+    "median_steps_of_wins": 2750,
+    "median_blocks_apart": 4.5,
     "ends": {
-     "partner to gnaw": 5,
+     "partner to gnaw": 3,
      "partner to hunger": 2,
-     "partner to husk": 5,
-     "person to gnaw": 19,
-     "person to husk": 3,
-     "person to rootling": 4,
+     "partner to husk": 4,
+     "partner to rootling": 1,
+     "person to fall": 1,
+     "person to gnaw": 23,
+     "person to husk": 1,
+     "person to rootling": 1,
      "person to time": 1
     }
    }
@@ -103,28 +105,31 @@
    },
    "sword": {
     "wins": 0,
-    "mean_milestones": 5.35,
+    "mean_milestones": 5.69,
     "median_steps_of_wins": 0,
     "median_blocks_apart": 2.0,
     "ends": {
-     "partner to gnaw": 3,
-     "partner to husk": 6,
-     "person to gnaw": 53,
-     "person to husk": 38
+     "partner to gnaw": 1,
+     "partner to hunger": 1,
+     "partner to husk": 10,
+     "person to gnaw": 57,
+     "person to husk": 26,
+     "person to rootling": 4,
+     "person to time": 1
     }
    },
    "root": {
-    "wins": 25,
-    "mean_milestones": 5.86,
-    "median_steps_of_wins": 6492,
+    "wins": 22,
+    "mean_milestones": 6.12,
+    "median_steps_of_wins": 5837.0,
     "median_blocks_apart": 3.0,
     "ends": {
-     "partner to gnaw": 13,
-     "partner to hunger": 1,
-     "partner to husk": 6,
-     "person to gnaw": 12,
-     "person to husk": 38,
-     "person to rootling": 5
+     "partner to gnaw": 20,
+     "partner to husk": 11,
+     "person to gnaw": 19,
+     "person to husk": 26,
+     "person to rootling": 1,
+     "person to time": 1
     }
    }
   }

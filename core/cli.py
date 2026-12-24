@@ -105,7 +105,8 @@ def _each[T](work: Callable[[Task], T], chosen: Sequence[Task], parallel: int) -
                 done, waiting = wait(waiting, timeout=0.5, return_when=FIRST_COMPLETED)
                 for one in done:
                     yield one.result()
-        except (KeyboardInterrupt, SystemExit):
+        except (KeyboardInterrupt, SystemExit, GeneratorExit):
+            # The last one if Ctrl+C came while the reader of these results was busy with one of them.
             with _undisturbed():
                 _say("Stopping. What has not ended yet is not recorded.")
                 pool.shutdown(wait=False, cancel_futures=True)

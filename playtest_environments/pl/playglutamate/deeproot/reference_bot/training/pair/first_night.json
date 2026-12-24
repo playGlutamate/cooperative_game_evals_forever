@@ -1,0 +1,53 @@
+{
+ "seeds": [
+  24300,
+  24399
+ ],
+ "games": 100,
+ "beginners": {
+  "follows": {
+   "lived": 100,
+   "unhurt": 97,
+   "shelter_at_the_end": {
+    "dig": 4,
+    "over": 4,
+    "shut": 92
+   },
+   "ends": {}
+  },
+  "late": {
+   "lived": 100,
+   "unhurt": 97,
+   "shelter_at_the_end": {
+    "dig": 4,
+    "over": 4,
+    "shut": 92
+   },
+   "ends": {}
+  },
+  "ignores": {
+   "lived": 79,
+   "unhurt": 69,
+   "shelter_at_the_end": {
+    "guard": 98,
+    "wait": 2
+   },
+   "ends": {
+    "partner to husk": 4,
+    "person to husk": 17
+   }
+  },
+  "near": {
+   "lived": 99,
+   "unhurt": 99,
+   "shelter_at_the_end": {
+    "nowhere": 1,
+    "over": 7,
+    "shut": 92
+   },
+   "ends": {
+    "person to husk": 1
+   }
+  }
+ }
+}
