@@ -290,7 +290,10 @@ class Session:
     def tools(self) -> list[Tool]:
         """The same list for the whole session, since most models cannot take a changing one."""
         actions = [_as_tool(name, a) for name, a in self._tools.items()]
-        look = "See the game as it is now, and change nothing. It costs no action."
+        look = (
+            "See the game as it is now, and change nothing. It costs no action. You rarely need it: "
+            "every action shows you the game after it already."
+        )
         again = "Start the game again from the beginning. It costs one action."
         return [*actions, Tool(LOOK, look), Tool(AGAIN, again), OTHER_TOOL, NOTE_TOOL, *self.own_tools]
 
@@ -326,6 +329,7 @@ class Session:
             f'You are playtesting the game "{info.name}" for the people who make it. Play it yourself, with '
             "the tools you have, and tell them what it was like. Nobody is watching, so ask no questions.\n\n"
             f"The player you are: {self.persona.title}\n{self.persona.text}\n\n{about}{question}"
+            f"{self._how_time_passes()}"
             f"- You have {self.limits.actions} actions and {self.limits.minutes:g} minutes. You need not use "
             "all of them.\n"
             f"- Write a note with `{NOTE}` at the moment when something is fun, confusing or broken, "
@@ -338,6 +342,26 @@ class Session:
             f"- At the end, call `{FINISH}` with your review.\n\n"
             f"This is what you see now:\n{self.last.text}"
         )
+
+    def _how_time_passes(self) -> str:
+        """What is owed to the playtest and not to the game. Players would blame the game for it."""
+        assert self.game is not None
+        shown = "what you can see, with a new picture" if self._can("screenshot") else "what you can see"
+        lines = [f"- After each action you get {shown}. There is no need to ask for it."]
+        if self.game.info.real_time:
+            lines.append("- The game goes on while you think.")
+        else:
+            lines.append(
+                "- The game waits for you: its time passes only during an action. That is how this playtest "
+                "works, so do not report that things stand still in between or move in jumps."
+            )
+        if self.shared:
+            lines.append(
+                "- Others play in the same game at the same time. What they did meanwhile, you see together "
+                "with your own action. When somebody has stopped playing, their playtest is over: that is no "
+                "fault of the game."
+            )
+        return "".join(f"{line}\n" for line in lines)
 
     # What a player can do
 

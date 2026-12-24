@@ -92,6 +92,12 @@ def test_a_player_never_sees_the_hidden_state_but_the_record_holds_it(tmp_path: 
     assert all("door" in step["state"] for step in steps if step["ok"])
 
 
+def test_a_player_knows_what_is_owed_to_the_playtest(tmp_path: Path) -> None:
+    alone = session(tmp_path)
+    assert "The game waits for you" in alone.prompt and "Others play" not in alone.prompt
+    assert "Others play in the same game" in session(tmp_path, shared=True).prompt
+
+
 def test_the_maker_can_choose_to_show_the_state(tmp_path: Path) -> None:
     assert '"door"' in session(tmp_path, show_state=True).last.text
 

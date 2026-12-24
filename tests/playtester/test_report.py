@@ -186,7 +186,7 @@ def test_words_of_games_and_models_stay_words(tmp_path: Path) -> None:
     assert page.count("</script>") == 1 and "<img src=x" not in page
     text = (report.path / "report.md").read_text(encoding="utf-8")
     assert "@everyone" not in text and "http://" not in text and not re.search(r"(?<!\\)<(img|/script)", text)
-    assert "\\<img" in safe(NASTY)
+    assert "\\<img" in safe(NASTY) and safe("You win!") == "You win!"
 
 
 def test_the_page_works_in_a_browser(tmp_path: Path) -> None:
