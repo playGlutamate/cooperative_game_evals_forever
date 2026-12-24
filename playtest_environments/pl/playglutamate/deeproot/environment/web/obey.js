@@ -35,7 +35,7 @@ window.obey = async (most) => {
   const look = async (times = 8) => { for (let k = 0; k < times && !live.aim; k++) { live.manual.turn += (Math.PI * 2) / times; for (let i = 0; i < 4; i++) await pump(); } return live.aim; };
 
   // Holding the mouse on a block until it breaks.
-  const mine = async (cell) => { for (let k = 0; k < 60 && !over() && !passes(cell); k++) if (!(await act("mine", { at: cell }))) return passes(cell); return true; };
+  const mine = async (cell) => { const was = name(...cell); if (/^(air|water|ember)$/.test(was)) return true; for (let k = 0; k < 60 && !over() && name(...cell) === was; k++) if (!(await act("mine", { at: cell }))) return name(...cell) !== was; return true; };
   const near = ([x, y, z]) => { const p = last().player.pos; return (x + 0.5 - p[0]) ** 2 + (y - p[1] - 1) ** 2 + (z + 0.5 - p[2]) ** 2 <= live.rules.reach; };
   const open = ([x, y, z]) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => passes([x + a, y + b, z + c]));
 
@@ -72,7 +72,11 @@ window.obey = async (most) => {
   const climb = async () => {
     if (await press("b")) return true;
     const [x, y, z] = pos();
-    if (/block above you/.test(said())) return mine([x, y + 2, z]);
+    if (/block above you/.test(said())) {
+      if (await mine([x, y + 2, z])) return true;
+      for (const side of SIDES) if (await tunnel(side)) return true;
+      return false;
+    }
     // Nothing to put under the feet, so the walls have to give it.
     for (const [a, b] of SIDES) for (const h of [0, 1]) if (!passes([x + a, y + h, z + b]) && (await mine([x + a, y + h, z + b]))) return true;
     return false;
@@ -122,7 +126,7 @@ window.obey = async (most) => {
     [/worm wakes/, () => act("wait")],
     [/Eat the/, () => press("e")],
     [/berries|puffling/, async () => {
-      if (/limb out/.test(goal()) && live.inHole) return climb();
+      if (/limb out/.test(goal())) return climb();
       const [cell] = [live.aim ?? (await look())];
       if (!cell) return wander();
       const prey = (last().mobs ?? []).find((m) => m.kind === "puffling" && Math.hypot(m.pos[0] - cell[0], m.pos[2] - cell[2]) < 3);
@@ -133,8 +137,9 @@ window.obey = async (most) => {
     [/: (Wait|let time pass)[,.]/, async () => { live.waitButton.click(); const words = counted(goal()); for (let k = 0; k < 4000 && live.passing && counted(goal()) === words; k++) await pump(0.3); if (live.passing) live.waitButton.click(); return true; }],
     [/Plant the heartseed/, () => press("p")],
     [/You have the heartseed. Climb/, climb],
-    [/Bring it to|Cut the galls|glowcap/, async () => { const cell = live.aim; if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
-    [/through the dark rock/, digDown],
+    [/Bring it to/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
+    [/Cut the galls|glowcap/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
+    [/through the dark rock|Dig on down/, digDown],
     [/tree trunk|log[:.]|another log/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) ? mine(cell) : true; }],
     [/limb out/, climb],
     [/ut the (workbench|furnace) down/, async () => {

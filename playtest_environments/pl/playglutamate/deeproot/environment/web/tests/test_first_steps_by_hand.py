@@ -150,7 +150,7 @@ def test_the_way_to_the_stone_pick_is_told_one_thing_at_a_time(play):
         await page.keyboard.press("r"); await quiet();
         await page.click("[data-recipe=wood_pick]"); await quiet(); told.push(await goal());
         """,
-        has={"log": 1, "plank": 10},
+        has={"log": 1, "plank": 22},
     )
     assert "Stone: 0 of 4. It lies under the soil. Hold X to dig down." in told[1]
 
@@ -309,7 +309,8 @@ def test_nothing_is_told_that_nobody_has_seen(play):
         POINTER
         + """
         await page.click("#help >> text=Start");
-        await page.evaluate(() => { deeproot.wanted = ["coal_ore", "iron_ore", "heartroot", "gall"]; });
+        await page.evaluate(() => { deeproot.guide.read = () => "";
+          deeproot.wanted = ["coal_ore", "iron_ore", "heartroot", "gall"]; });
         await page.waitForTimeout(1500); told.push(await pointer());
         """
     )

@@ -253,12 +253,14 @@ class Live extends Player {
 
   #blocksInBag() { return Object.keys(this.film.inventories.at(-1)).filter((name) => this.rules.placeable.includes(name)); }
   // What goes down next: the chosen block while there is one, or else earth and stone before what is needed for crafting.
-  #block() { const have = this.#blocksInBag(); return have.includes(this.choice) ? this.choice : have.find((name) => !DEAR.includes(name)) ?? have[0]; }
+  // Stone comes last, since tools and a furnace take it.
+  #plain() { const have = this.#blocksInBag().filter((name) => !DEAR.includes(name)); return have.find((name) => name !== "stone") ?? have[0]; }
+  #block() { const have = this.#blocksInBag(); return have.includes(this.choice) ? this.choice : this.#plain() ?? have[0]; }
   // A block under your own feet lifts you by one.
   #lift() {
     const [x, y, z] = this.film.frames.at(-1).player.pos.map(Math.floor);
     if (this.world.solid(x, y + 2, z)) { this.#tell("There is a block above you. Cut it first"); return; }
-    const plain = this.#blocksInBag().find((name) => !DEAR.includes(name)), block = PUT_DOWN.includes(this.choice) && plain ? plain : this.#block(); if (block) this.once = ["place", { block, at: this.film.frames.at(-1).player.pos.map(Math.floor) }]; else this.#tell("No blocks to place"); }
+    const plain = this.#plain(), block = PUT_DOWN.includes(this.choice) && plain ? plain : this.#block(); if (block) this.once = ["place", { block, at: this.film.frames.at(-1).player.pos.map(Math.floor) }]; else this.#tell("No blocks to place"); }
   // Time passes until something happens or you do something.
   #letPass(on) { if (this.film.partner) { this.company.passing(on); return; } this.passing = on; this.waitButton?.setAttribute("aria-pressed", String(on)); this.help.hidden ||= on; }
   #choose(name) { if (name && this.rules.placeable.includes(name)) { this.choice = name; this.#toggle(true); this.#tell(`Placing ${name.replaceAll("_", " ")}`); } }
