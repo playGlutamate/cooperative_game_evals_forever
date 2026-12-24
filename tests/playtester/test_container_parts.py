@@ -182,7 +182,7 @@ def test_a_failed_copy_never_removes_what_was_there(tmp_path):
 
 ECHO = """
 import json, sys, time
-for line in sys.stdin:
+for line in sys.stdin.buffer:  # as bytes, since Windows would not read them as UTF-8
     request = json.loads(line)
     if request.get("crash"):
         sys.exit("the game fell over")
