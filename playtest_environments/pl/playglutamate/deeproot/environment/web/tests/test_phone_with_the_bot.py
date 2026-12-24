@@ -69,7 +69,7 @@ def test_nothing_of_the_bot_is_in_the_way(tmp_path):
 
 
 LED = """
-const { chromium } = require("playwright");
+let chromium; try { ({ chromium } = require("playwright")); } catch { process.exit(77); }
 (async () => {
   const browser = await chromium.launch().catch(() => process.exit(77));
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
