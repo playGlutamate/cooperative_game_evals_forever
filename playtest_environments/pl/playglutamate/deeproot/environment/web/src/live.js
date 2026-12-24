@@ -122,7 +122,7 @@ class Live extends Player {
       tools.append(this.playButton, button("1×", (b) => { this.botSpeed = { 1: 2, 2: 5, 5: 1 }[this.botSpeed]; b.textContent = `${this.botSpeed}×`; }, "Speed"));
     } else {
       this.placeButton = button("Mine", () => this.#toggle(), "What a tap on a block does"); this.placeButton.className = "touch";
-      tools.append(button("Craft", () => this.#recipes()), button("Attack", () => { this.once = ["attack"]; }), button("Eat", () => { this.once = ["eat"]; }), this.placeButton, this.waitButton = button("Wait", () => this.#letPass(!this.passing), "Let time pass until something happens")); this.waitButton.className = "wait";
+      tools.append(button("Craft", () => this.#recipes()), button("Attack", () => { this.once = ["attack"]; }), button("Eat", () => { this.once = ["eat"]; }), this.plantButton = button("Plant", () => { this.once = ["plant"]; }, "Give the heartseed to the sapling"), this.placeButton, this.waitButton = button("Wait", () => this.#letPass(!this.passing), "Let time pass until something happens")); this.waitButton.className = "wait";
       const pad = make("div", { id: "pad" });
       for (const [label, key, name] of [["▲", "w", "Ahead"], ["◀", "a", "Left"], ["▼", "s", "Back"], ["▶", "d", "Right"], ["Dig", "x", "Dig down"]]) {
         const b = make("button", { type: "button", textContent: label, className: key }); b.setAttribute("aria-label", name);
@@ -456,6 +456,7 @@ class Live extends Player {
   }
 
   #showGoal() {
+    if (this.plantButton) this.plantButton.hidden = !this.film.inventories.at(-1).heartseed;
     const { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
     this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.guide.read(next))] : []));
   }

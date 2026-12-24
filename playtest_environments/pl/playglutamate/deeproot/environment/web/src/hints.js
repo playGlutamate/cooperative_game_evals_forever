@@ -197,11 +197,9 @@ class Guide {
     const before = this.#pack("furnace") || this.#larder(); if (before) return before;
     const [x, y, z] = this.here, noCoal = coal < short, noOre = ore < short;
     this.mark([...(noOre ? ["iron_ore"] : []), ...(noCoal ? ["coal_ore"] : [])]);
-    const what = noCoal && noOre ? "coal and iron: black and orange specks in the stone" : noOre ? "iron: orange specks in the stone" : "coal: black specks in the stone";
-    const count = item === "ingot" ? "" : ` For the ${words(item)} you have iron ${ore + ingots} of ${needed}, coal ${coal + ingots} of ${needed}.`;
-    if (this.live.aim) return `Find ${what}. The mark shows some: dig towards it.${count}`;
-    const way = y > WORK.level ? `Dig down with ${KEY.dig}` : `Dig sideways${this.name(x, y - 1, z) === "deeprock" ? ", only an iron pick gets deeper" : ""}. ${FINGERS ? "Pinch" : "Scroll"} to see more of the rock that is cut open, and drag to see the other side`;
-    return `Find ${what}. ${way}.${count}`;
+    const what = item === "ingot" ? `Find ${[...(noCoal ? ["coal, black specks"] : []), ...(noOre ? ["iron, orange specks"] : [])].join(", and ")} in the stone.` : `For the ${words(item)}: iron ${ore + ingots} of ${needed}, coal ${coal + ingots} of ${needed}.`;
+    if (this.live.aim) return `${what} Dig towards the mark.`;
+    return `${what} ${y > WORK.level ? `Dig down with ${KEY.dig}.` : `Dig sideways${this.name(x, y - 1, z) === "deeprock" ? ", only an iron pick gets deeper" : ""}. ${FINGERS ? "Pinch" : "Scroll"} and drag to see more of the rock.`}`;
   }
 
   // From the dark rock to the tree in bloom.

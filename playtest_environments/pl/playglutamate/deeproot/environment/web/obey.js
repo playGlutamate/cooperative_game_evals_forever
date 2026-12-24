@@ -3,7 +3,8 @@
 //
 // It reads the words at the top and those that the game says, and it looks where the page's mark points. It has what
 // everybody has: it walks around things, remembers where it put something down, turns to look for what it does not see,
-// and strikes back when it is told to. It knows no rule, no number and nothing about where things lie.
+// goes round what glows and burns, and strikes back when it is told to. It knows no recipe, no number and nothing about
+// where things lie.
 
 window.obey = async (most) => {
   const live = window.deeproot, { world } = live, log = [], home = {};
@@ -158,8 +159,8 @@ window.obey = async (most) => {
       return cell[1] > pos()[1] ? climb() : toward(cell);
     }],
     [/stone walls/, async () => { const [x, y, z] = pos(); for (const h of [0, 1, 2]) for (const [a, b] of SIDES) { const c = [x + a, y + h, z + b]; if (name(...c) === "stone" && open(c)) return mine(c); } return false; }],
-    [/ind (coal|iron)/, async () => {
-      if (/Scroll to see more/.test(goal())) live.manual.far = 20;
+    [/ind (coal|iron)|: iron \d+ of/, async () => {
+      if (/Scroll and drag/.test(goal())) live.manual.far = 20;
       const cell = live.aim ?? (/drag to see/.test(goal()) ? await look(4) : null);
       if (cell) return (await toward(cell)) ? mine(cell) : true;
       if (/Dig down/.test(goal()) && (run < 1 || pos()[1] > 22)) { if (pos()[1] > 18) return digDown(); run = 1; }
