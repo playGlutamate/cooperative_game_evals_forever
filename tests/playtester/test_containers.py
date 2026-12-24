@@ -499,3 +499,23 @@ def test_two_programs_build_an_image_only_once(isolation) -> None:
     name = said[0].split()[-1]
     assert name == said[1].split()[-1]
     subprocess.run([isolation, "image", "rm", "-f", name], capture_output=True)
+
+
+@in_containers
+@pytest.mark.parametrize("how", ["server", "connection"])
+def test_a_port_that_is_taken_in_the_container_stops_nobody(game, isolation, how) -> None:
+    """Players share the loopback of their server, where a program may use the number that was free here."""
+    server, address = listener()
+    port = address.rsplit(":", 1)[1]
+    page = f"http://localhost/?playtester=ws://{address}/token"
+    with server, start(game, isolation, "hold", port, how) as other:
+        printed(other, "held")
+        with start(game, isolation, "told", page, address=address, beside=other) as box:
+            connection, _ = server.accept()
+            with connection, connection.makefile("rwb") as stream:
+                stream.write(b"hello\n")
+                stream.flush()
+                assert stream.readline() == b"hello\n"
+            _, told_page, told_address = printed(box, "told").split()[:3]
+        assert told_address != address
+        assert told_page == page.replace(address, told_address)
