@@ -263,7 +263,7 @@ def test_run_plays_a_shared_game_too(here: Path, capsys: pytest.CaptureFixture) 
     assert cli.run(["run", "--agent", "random", *few, "--out", "b"]) == 2
     assert "red, blue" in (said := capsys.readouterr().err) and "--mode co-op" in said
     assert not (here / "b").exists()
-    assert playtester.run("random", game=Raft, mode="co-op", max_actions=9).status == "won"
+    assert playtester.run("random", game=Raft, mode="co-op", max_actions=9, seed=1).status == "won"
 
 
 def test_a_player_who_cannot_go_on_is_not_a_success(monkeypatch: pytest.MonkeyPatch) -> None:

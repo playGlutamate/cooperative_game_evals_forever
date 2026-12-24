@@ -74,6 +74,8 @@ class _Words:
     """More scales than enjoyment and confusion, which are always there, such as tension."""
     feelings_every: int | None = None
     """How many actions lie between two questions about enjoyment and confusion."""
+    feelings_when: Literal["during", "after"] | None = None
+    """during: asked part-way. after: only once the play is over, so that nothing interrupts it."""
     container: bool = False
     name: str = ""
 
@@ -249,6 +251,7 @@ def _plan(
         "seed": None if seed is None else seed + run - 1,
         "feelings": _tuple(playtest.feelings) or None,
         "feelings_every": playtest.feelings_every,
+        "feelings_when": playtest.feelings_when,
     }
     root = settings.root if settings is not None else folder.resolve()
     return plan_from(settings.agent if settings is not None else AgentSettings(), root, given)

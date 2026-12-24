@@ -40,6 +40,10 @@ func _ready() -> void:
 	Playtester.state(func() -> Dictionary: return seen)
 	if mode == "actions":
 		offer()
+	elif mode == "turns":
+		take_turns()
+	elif mode == "at once":
+		act_at_once()
 
 
 func offer() -> void:
@@ -66,6 +70,40 @@ func offer() -> void:
 		return "one\vtwo \u0001 \\v \"ä\" 🌱\tend")
 	Playtester.action("win", "Win", func() -> void: Playtester.won("You did it."))
 	Playtester.action("leave", "Leave the game", func() -> void: get_tree().quit())
+
+
+## A duel in turns: whoever says ten wins. Only ann can peek.
+func take_turns() -> void:
+	seen.number = 0
+	seen.now = "ann"
+	Playtester.pictures = false
+	Playtester.players(["ann", "bob"])
+	Playtester.turn(func() -> String: return seen.now)
+	Playtester.describe(func(who: String) -> String: return "%s sees %d" % [who, seen.number])
+	Playtester.action("say", "Go on by so many", func(who: String, by: int) -> String:
+		seen.number += by
+		seen.now = "bob" if who == "ann" else "ann"
+		Playtester.event("a whisper", seen.now)
+		if seen.number >= 10:
+			Playtester.won("", who)
+			Playtester.lost("Too slow.", seen.now)
+		return "%s said %d" % [who, seen.number], {"by": TYPE_INT})
+	Playtester.action("peek", "Look ahead", func(_who: String) -> void: pass, {}, ["ann"])
+	Playtester.on_reset(func() -> void:
+		seen.number = 0
+		seen.now = "ann")
+
+
+## Both move at the same moment, one of them for longer.
+func act_at_once() -> void:
+	Playtester.players(["ann", "bob"])
+	Playtester.action("run", "Run for some seconds", func(who: String, seconds: float) -> Variant:
+		if seconds > 5:
+			return Playtester.refuse("Too far.")
+		seen[who + "_began"] = seen.steps
+		await get_tree().create_timer(seconds).timeout
+		seen[who + "_ended"] = seen.steps
+		return "%s ran" % who, {"seconds": TYPE_FLOAT})
 
 
 func _process(delta: float) -> void:

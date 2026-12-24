@@ -18,8 +18,9 @@ from typing import Any, Protocol, Self
 
 from playtester.messages import MAX_MESSAGE
 
-HELLO_PATIENCE = 30.0
-"""Seconds between a connection and its hello, which the adapter sends at once."""
+SEND_SECONDS = 30.0
+HELLO_SECONDS = 120.0
+"""Between a connection and its hello. An adapter may connect first and start its game then."""
 
 
 class ConnectionLost(Exception):
@@ -47,10 +48,10 @@ class Link(Protocol):
 class _Socket:
     """Exact reads with a time limit."""
 
-    def __init__(self, raw: socket.socket) -> None:
+    def __init__(self, raw: socket.socket, seconds: float) -> None:
         self._raw = raw
         self._buffer = bytearray()
-        self.deadline = time.monotonic() + HELLO_PATIENCE
+        self.deadline = time.monotonic() + seconds
 
     def _more(self) -> None:
         left = self.deadline - time.monotonic()
@@ -94,7 +95,7 @@ class _Socket:
 
     def send(self, data: bytes) -> None:
         try:
-            self._raw.settimeout(HELLO_PATIENCE)
+            self._raw.settimeout(SEND_SECONDS)
             self._raw.sendall(data)
         except OSError:
             raise ConnectionLost from None
@@ -215,9 +216,9 @@ def _read(channel: _Lines | _WebSocket) -> dict[str, Any]:
 class Connection:
     """One game that has said hello."""
 
-    def __init__(self, raw: socket.socket, token: str) -> None:
+    def __init__(self, raw: socket.socket, token: str, hello_seconds: float = HELLO_SECONDS) -> None:
         raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        self._stream = _Socket(raw)
+        self._stream = _Socket(raw, hello_seconds)
         self.is_websocket = False
         self.hello: dict[str, Any] = {}
         try:
@@ -270,7 +271,10 @@ class Connection:
 class Listener:
     """A port on this machine where one game may connect. The token keeps every other program out."""
 
-    def __init__(self) -> None:
+    def __init__(self, hello_seconds: float = HELLO_SECONDS) -> None:
+        self._hello_seconds = hello_seconds
+        self._silent: set[socket.socket] = set()
+        self._gave_up = False  # on a program that connected and stayed silent
         self.token = secrets.token_urlsafe(24)
         self._server = socket.create_server(("127.0.0.1", 0))
         self.address = f"127.0.0.1:{self._server.getsockname()[1]}"
@@ -282,6 +286,11 @@ class Listener:
     def environment(self) -> dict[str, str]:
         return {"PLAYTESTER_ADDRESS": self.address, "PLAYTESTER_TOKEN": self.token}
 
+    @property
+    def has_silent(self) -> bool:
+        """Whether a program is connected that has not said hello yet."""
+        return self._gave_up or bool(self._silent)
+
     def _accept(self) -> None:
         while True:
             try:
@@ -292,14 +301,17 @@ class Listener:
             threading.Thread(target=self._greet, args=(raw,), daemon=True, name="playtester-hello").start()
 
     def _greet(self, raw: socket.socket) -> None:
+        self._silent.add(raw)
         try:
-            self._arrived.put(Connection(raw, self.token))
+            self._arrived.put(Connection(raw, self.token, self._hello_seconds))
         except BadMessage as error:
             self.turned_away.append(str(error))
         except NoAnswer:
-            self.turned_away.append("a program connected but never said hello")
+            self._gave_up = True
         except ConnectionLost:
             pass
+        finally:
+            self._silent.discard(raw)
 
     def wait(self, seconds: float, given_up: Callable[[], bool] = lambda: False) -> Connection | None:
         """The next game that says hello. None after so many seconds, or as soon as `given_up` says so."""
@@ -318,6 +330,9 @@ class Listener:
         with contextlib.suppress(OSError):
             self._server.shutdown(socket.SHUT_RDWR)
         self._server.close()
+        for raw in list(self._silent):
+            with contextlib.suppress(OSError):
+                raw.shutdown(socket.SHUT_RDWR)
         while not self._arrived.empty():
             self._arrived.get_nowait().close()
 

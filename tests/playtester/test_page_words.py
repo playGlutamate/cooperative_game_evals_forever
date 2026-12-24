@@ -6,6 +6,7 @@ import playtester
 from playtester.conformance import Mark, examine
 from playtester.screen.devtools import find_browser
 from playtester.settings import load_settings
+from playtester.wire import Listener
 
 pytestmark = pytest.mark.skipif(find_browser() is None, reason="no Chrome, Edge or Chromium was found")
 
@@ -123,5 +124,5 @@ def test_a_game_in_a_page_within_the_page_speaks_for_itself(open_page, tmp_path)
 
 def test_a_slow_start_is_not_turned_away(open_page, monkeypatch) -> None:
     """A browser on a busy machine needs longer than a connection may stay silent."""
-    monkeypatch.setattr("playtester.wire.HELLO_PATIENCE", 0.05)
+    monkeypatch.setattr("playtester.games.Listener", lambda seconds: Listener(0.05))
     assert open_page().observe().ok
