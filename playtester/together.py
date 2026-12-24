@@ -99,7 +99,7 @@ class Seat(Game):
             if self._table.mode == "co-op"
             else "You play against each other."
         )
-        who = f"{who} {_and(others)}, played by somebody else at the same time."
+        who = f"{who} {_and(others)}: not a part of the game, but played by somebody else right now."
         return f"{about}\n\nYou are {self._name}. {who} {goal}".strip()
 
     @property
@@ -207,7 +207,10 @@ class Seat(Game):
         if name == TALK.name and TALK in self.info.actions:
             with table.changed:
                 table.tell(me, f'{me} says: "{str(given.get("text", ""))[:500]}"')
-            return self.observe(screenshot=screenshot)
+                hears = _and(sorted(table.here - {me}))
+            seen = self.observe(screenshot=screenshot)
+            sent = f"{hears} will hear it with the next answer." if hears else "Nobody else is here any more."
+            return replace(seen, events=(sent, *seen.events))
         with table.changed:
             table.tell_failure(me)
         if name not in {action.name for action in (*self.info.actions, *self.actions())}:
@@ -351,13 +354,22 @@ class SharedSeat(Seat):
             raise
 
     def _act_all(self, moves: dict[str, Move], options: Mapping[str, Any]) -> dict[str, Observation]:
-        at_once = getattr(self._game, "act_together", None)
-        if at_once is not None and len(moves) > 1:
-            answers: dict[str, Observation] = at_once(moves, screenshot=options["screenshot"])
-            return answers
-        return {
-            who: self._game.act(name, given, player=who, **options) for who, (name, given) in moves.items()
-        }
+        if "together" in self._game.info.can and len(moves) > 1:
+            return self._game.act_together(moves, screenshot=options["screenshot"])
+        seen = {}
+        for who, (name, given) in moves.items():
+            seen[who] = self._game.act(name, given, player=who, **options)
+        if len(moves) == 1:
+            return seen
+        # One after the other is not at once: everybody shall see the end of the round, not its middle.
+        return {who: self._after_round(who, one, options) for who, one in seen.items()}
+
+    def _after_round(self, who: str, seen: Observation, options: Mapping[str, Any]) -> Observation:
+        end = self._game.observe(player=who, screenshot=options["screenshot"])
+        if not seen.ok:
+            return replace(end, ok=False, error=seen.error)
+        events, problems = (*seen.events, *end.events), (*seen.problems, *end.problems)
+        return replace(end, events=events, problems=problems, frames=seen.frames)
 
     def _end(self) -> None:
         if not self._table.here:

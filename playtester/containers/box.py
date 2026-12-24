@@ -211,6 +211,7 @@ class LocalBox(Box):
         except OSError as error:
             self.close()
             raise _not_started(command, error.errno, str(error)) from error
+        self._watcher = _watch_over([self._process, *self._helpers])
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
         threading.Thread(target=self._watch, daemon=True).start()
@@ -231,12 +232,28 @@ class LocalBox(Box):
         return number
 
     def _stop(self) -> None:
+        if (watcher := getattr(self, "_watcher", None)) is not None:
+            watcher.kill()
+            watcher.communicate()
         if (process := getattr(self, "_process", None)) is not None:
             _end_group(process)
         for helper in self._helpers:
             _end_group(helper)
         if self._temporary is not None:
             self._temporary.cleanup()
+
+
+def _watch_over(processes: Sequence[subprocess.Popen[bytes]]) -> subprocess.Popen[bytes] | None:
+    """Ends the programs if we are killed and cannot. A game's server would else run on, and keep its port."""
+    if os.name == "nt":
+        return None
+    groups = " ".join(f"-{process.pid}" for process in processes)
+    # Nobody writes into its input. It ends when we do, however that happens.
+    script = f"cat >/dev/null; kill -s TERM -- {groups}; sleep 1; kill -s KILL -- {groups}"
+    return subprocess.Popen(
+        ["/bin/sh", "-c", script], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True,
+    )  # fmt: skip
 
 
 def _end_group(process: subprocess.Popen[bytes]) -> None:
