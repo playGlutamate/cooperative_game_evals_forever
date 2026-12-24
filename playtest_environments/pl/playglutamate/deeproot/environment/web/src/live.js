@@ -20,6 +20,7 @@ const TOUCH = [
   ["Walk", "The arrows. Ahead is where you look"], ["Look", "Drag the picture, or pinch it"], ["Mine", "Press a block and hold. Dig goes down, Up lifts you by a block"], ["Place", "Tap a block in the bag, then tap where it goes"],
   ["Mine again", "Tap the button that says Place"], ["Attack", "Tap the creature, or Attack"], ["Craft, eat, wait", "The buttons below"],
 ];
+const HOLE = { shuts: 0.35, opens: 0.55, steady: 0.35, far: 6 }; // room for a camera: below and above these shares, for so many seconds
 const SLOW = { rate: 10, window: 3000, looks: 5 }; // pictures a second, milliseconds for one look, and how many looks
 const HELP = [
   ["Walk", "W A S D or arrows"], ["Look", "Drag, scroll"], ["Mine", "Hold on a block, or Space for the one ahead"], ["Dig down", "X"],
@@ -40,6 +41,8 @@ class LiveTimeline {
   behind(now) { return this.at.at(-1) + PACE_LIVE - now; }
 }
 
+const SECTION = { kind: "section" }; // lit as the films light a cut
+
 class Live extends Player {
   constructor(state) {
     super(new Film(state.film));
@@ -53,7 +56,7 @@ class Live extends Player {
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
     this.company?.start(); this.#offer();
-    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.busy = false; this.pause = 0; this.#toggle(false);
+    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
     this.applyFrame(this.film.count - 1, true);
@@ -124,7 +127,7 @@ class Live extends Player {
       const up = make("button", { type: "button", textContent: "Up", className: "b" }); up.setAttribute("aria-label", "Put a block under your feet"); up.addEventListener("click", () => this.#lift()); pad.append(up);
       document.body.append(pad);
     }
-    tools.append(button("Cut open", () => this.#cut(), "Open the island in front of the keeper"), button("Film", () => this.#openFilm(), "Watch this run so far as a film"),
+    tools.append(this.cutButton = button("Cut open", () => this.#cut(), "Open the island in front of the keeper. In a hole it opens by itself"), button("Film", () => this.#openFilm(), "Watch this run so far as a film"),
       button("New world", () => this.#restart()));
     if (!this.bot) tools.append(button("Help", () => { this.help.hidden = !this.help.hidden; }));
     $("controls").append(tools);
@@ -146,7 +149,24 @@ class Live extends Player {
 
   #toggle(on = !this.placing) { this.placing = on; if (this.placeButton) this.placeButton.textContent = on ? "Place" : "Mine"; }
   #recipes() { this.craft.hidden = !this.craft.hidden; this.help.hidden ||= !this.craft.hidden; }
-  #cut() { this.cutOpen = this.cutOpen === null ? true : null; }
+  // In a hole the island is cut open by itself. Whoever asks for the other thing gets it, until they ask again.
+  get isCut() { return this.cutOpen ?? this.inHole; }
+  #cut() { const wish = !this.isCut; this.cutOpen = wish === this.inHole ? null : wish; this.#markCut(); }
+  #markCut() { this.cutButton?.setAttribute("aria-pressed", String(this.isCut)); }
+
+  // How much room there is around the keeper, from 0 to 1. The same for every way to look, so turning changes nothing.
+  room(player) {
+    const chest = add3(player.pos, [0, 1.2, 0]); let sum = 0;
+    for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; sum += this.world.reach(chest, add3(chest, [Math.sin(a) * HOLE.far, HOLE.far * 0.4, Math.cos(a) * HOLE.far]), true); }
+    return sum / 8 / (HOLE.far * Math.hypot(1, 0.4));
+  }
+
+  // Only what lasts a moment counts, so a pit that is crossed or a step out and in again does not flicker.
+  #feelHole(dt, player) {
+    const room = this.room(player), now = room < (this.inHole ? HOLE.opens : HOLE.shuts);
+    this.turned = now === this.inHole ? 0 : this.turned + dt;
+    if (this.turned > HOLE.steady) { this.inHole = now; this.turned = 0; this.#markCut(); }
+  }
 
   // Everything the player does comes through here, one action at a time.
   input() {
@@ -412,6 +432,7 @@ class Live extends Player {
 
   advance(dt) {
     super.advance(dt);
+    this.#feelHole(dt, this.film.playerAt(this.timeline.frame(this.second)));
     this.pause = Math.max(0, this.pause - dt);
     if (this.busy || this.news.status !== "playing") return;
     const behind = this.timeline.behind(this.second);
@@ -430,10 +451,15 @@ class Live extends Player {
     const view = super.manualView(player);
     if (far) return { ...view, eye: add3(view.target, sub3(view.eye, view.target), 34 / len3(sub3(view.eye, view.target))), shot: "bloom", free: true };
     // Come closer rather than look through leaves, unless they are so near that the keeper would fill the picture.
-    if (!this.cutOpen) return { ...view, shot: this.manual, throughLeaves: this.world.reach(view.target, view.eye) < 3 };
-    // Cut on the side that the camera looks from, right in front of the keeper.
-    const { turn } = this.manual, across = Math.abs(Math.sin(turn)) > Math.abs(Math.cos(turn)), axis = across ? 0 : 2;
-    return { ...view, shot: this.manual, free: true, slice: { axis, side: Math.sign(across ? Math.sin(turn) : Math.cos(turn)), at: Math.floor(player.pos[axis]) } };
+    if (!this.isCut) return { ...view, shot: this.manual, throughLeaves: this.world.reach(view.target, view.eye) < 3 };
+    // Cut on the side that the camera looks from, right in front of the keeper. The other way only once the camera has
+    // clearly turned, and seen nearly from the front, or the walls of a shaft would hide who stands in it.
+    const { turn, tilt, far: back } = this.manual, sin = Math.sin(turn), cos = Math.cos(turn);
+    this.across = Math.abs(sin) > Math.abs(cos) * (this.across ? 0.8 : 1.25);
+    const { across } = this, axis = across ? 0 : 2, side = Math.sign(across ? sin : cos) || 1, front = across ? (side * Math.PI) / 2 : side > 0 ? 0 : Math.PI;
+    const aside = Math.atan2(Math.sin(turn - front), Math.cos(turn - front)) * 0.35, a = front + aside;
+    const eye = add3(view.target, [Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)], back);
+    return { ...view, eye, shot: SECTION, free: true, slice: { axis, side, at: Math.floor(player.pos[axis]) } };
   }
 
   hud(f, player, day) {

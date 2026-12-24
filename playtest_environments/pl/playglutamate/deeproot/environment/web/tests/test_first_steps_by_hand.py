@@ -214,3 +214,24 @@ def test_touch_builds_and_mines_again_without_a_hint_in_the_help(play):
     assert told[2] == {"log": 1} and told[3] == "Mine"
     assert told[4], "what the game says is clear of the arrows"
     assert told[5] == 1, "a phone can dig itself in, and climb out"
+
+
+def test_a_hole_opens_the_island_by_itself_and_a_pit_does_not(play):
+    told, _ = play(
+        """
+        await page.click("#help >> text=Start");
+        const open = () => page.evaluate(() => deeproot.isCut);
+        const high = async () => (await last()).player.pos[1];
+        const dig = async () => { const from = await high(); await page.keyboard.down("x");
+          while (await high() === from) await page.waitForTimeout(40);
+          await page.keyboard.up("x"); await page.waitForTimeout(1500); };
+        await dig(); told.push(await open()); await dig(); await dig(); told.push(await open());
+        const slice = await page.evaluate(() => deeproot.world.slice); told.push(Boolean(slice));
+        // Whoever does not want it turns it off, and it stays off. The same key gives it back.
+        await page.keyboard.press("v"); await page.waitForTimeout(1500); told.push(await open());
+        await page.keyboard.press("v"); told.push(await open());
+        for (let i = 0; i < 3; i++) { await page.keyboard.press("b"); await quiet(); }
+        await page.waitForTimeout(1500); told.push(await open());
+        """
+    )
+    assert told == [False, True, True, False, True, False]

@@ -137,7 +137,7 @@ class Player {
     renderer.actors.clear(); renderer.dust.clear();
     this.actors.keeper(film.partner ? beside(player, film.partner.playerAt(f), film.who) : player, this.time, this.time * 2.4 % 1, OUTFITS[film.who]);
     if (film.partner) this.actors.keeper(beside(film.partner.playerAt(f), player, film.partner.who), this.time + 1.3, (this.time * 2.4 + 0.4) % 1, OUTFITS[film.partner.who]);
-    const mobs = film.mobsAt(f), open = film.frames[whole].shell === "open";
+    const mobs = film.mobsAt(f).filter((m) => !this.manual || !this.world.isCutAway(m.pos) || len3(sub3(m.pos, player.pos)) < 3), open = film.frames[whole].shell === "open";
     for (const mob of mobs) this.actors.creature({ ...mob, open }, this.time);
     if (film.partner) this.grip(f, mobs);
     this.dust.draw(this.time);
