@@ -227,6 +227,18 @@ def test_a_program_that_ends_well_is_over(program):
 
 
 @needs_display
+def test_a_program_that_hangs_is_reported_once(program):
+    game, body = program()
+    if not body._display.counts_frames:
+        pytest.skip("libXdamage is not installed")
+    act(game, "press", keys=["h"])
+    answer = act(game, "press", keys=["j"], seconds=5)
+    assert "seems to hang" in answer["problems"][0]
+    assert any("It may hang" in event for event in answer["events"])
+    assert "problems" not in act(game, "press", keys=["j"], seconds=1)
+
+
+@needs_display
 def test_a_program_without_a_window_is_explained():
     body = Program(
         [sys.executable, "-c", "import time; time.sleep(60)"], folder=HERE, size=SIZE, start_seconds=1
