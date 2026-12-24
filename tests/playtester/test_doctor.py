@@ -1,5 +1,7 @@
 """`playtester doctor` on small games in Python."""
 
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -128,3 +130,37 @@ def test_a_game_for_several_players(
     monkeypatch.chdir(tmp_path)
     assert cli.run(["doctor"]) == 0
     assert "answers to `hit`" in capsys.readouterr().out
+
+
+def test_a_game_with_a_server_is_tried_with_its_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    program = """\
+        import os, socket, sys
+        if sys.argv[1:] == ["server"]:
+            listener = socket.create_server(("127.0.0.1", 0))
+            open("port", "w").write(str(listener.getsockname()[1]))
+            print("open", flush=True)
+            while True:
+                listener.accept()
+        from playtester.adapters.python.playtester_adapter import serve
+        socket.create_connection(("127.0.0.1", int(open("port").read())), timeout=5)
+        class Moon:
+            actions = [{"name": "wait"}]
+            def act(self, name, arguments): pass
+            def observe(self): return "I am " + os.environ["PLAYTESTER_PLAYER"]
+        serve(Moon())
+        """
+    (tmp_path / "moon.py").write_text(textwrap.dedent(program))
+    package = Path(checks.__file__).parents[2].as_posix()
+    (tmp_path / "playtester.toml").write_text(
+        f"[game]\nserver = ['{sys.executable}', 'moon.py', 'server']\n"
+        f"command = ['{sys.executable}', 'moon.py']\n"
+        f"players = ['ann', 'bob']\nenv = {{ PYTHONPATH = '{package}' }}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    assert cli.run(["doctor"]) == 0
+    assert "--mode co-op" in capsys.readouterr().out
+    assert cli.run(["run", "--agent", "random"]) == 2
+    said = capsys.readouterr().err
+    assert "ann, bob" in said and "--mode co-op" in said

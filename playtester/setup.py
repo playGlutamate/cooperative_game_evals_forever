@@ -209,7 +209,8 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
         steps.insert(0, Step(file, settings.encode(), None, "the settings"))
     elif args.screen and not _same(file.read_bytes(), settings.encode()):
         raise PlaytesterError(
-            f"{file} is there already, and stays as it is.", 'Write way = "screen" under [game] in it.'
+            f"{file} is there already, and stays as it is.",
+            f"Write this in it, or move it away and run this again:\n{settings}",
         )
     extra = [_agents_text(root), _ignore(root), _workflow(root) if args.github else None]
     return Plan(root, [*steps, *(step for step in extra if step is not None)], kept, following)
