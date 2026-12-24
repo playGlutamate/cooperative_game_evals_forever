@@ -10,6 +10,19 @@
   const place = (what) => ({ type: "integer", description: what });
   const page = () => window.deeproot;
   const frame = () => page().film.frames.at(-1);
+  // Without a graphics card each picture takes long, and a player sees them one by one. So the page draws only what is new, and
+  // leaves out what sways or drifts. `due` is the number of pictures still to draw; the first lets time pass for the camera and the mark.
+  const NEW = 3, SETTLED = 0.5;
+  const draw = Live.prototype.draw;
+  Live.prototype.draw = function (dt) {
+    if (this.due === undefined) {
+      this.due = NEW;
+      this.calm = true;
+      this.renderer.setQuality({ ...this.renderer.quality, scale: 0.8, shadow: 1024 });
+    }
+    if (this.due > 0) draw.call(this, this.due-- === NEW ? SETTLED : dt);
+  };
+  const redraw = () => { page().due = NEW; return new Promise((next) => { const wait = () => (page().due > 0 ? requestAnimationFrame(wait) : next()); wait(); }); };
   let done = { from: 0, actions: [] }, said = "", over = false;
 
   // The compass direction that the camera looks in, as the keys W, A, S and D use it.
@@ -22,22 +35,16 @@
   // Asks the server, and shows every step that it made.
   async function order(name, args = {}) {
     const live = page();
-    lighten(live);
     while (live.busy) await new Promise((next) => requestAnimationFrame(next));
     const answer = await fetchOrder(live, { name, args });
     while (live.timeline.behind(live.second) > 0) await new Promise((next) => requestAnimationFrame(next));
+    await redraw();
     const { status } = live.news;
     if (status !== "playing" && !over) {
       over = true;
       window.playtester[status === "won" ? "won" : "lost"](status === "won" ? "The tree blooms." : "The keeper falls. That was your one life.");
     }
     return answer;
-  }
-  // Nothing that only sways or drifts, and plainer shadows: without a graphics card each picture takes long, and a player sees them one by one.
-  function lighten(live) {
-    if (live.calm) return;
-    live.calm = true;
-    live.renderer.setQuality({ ...live.renderer.quality, shadow: 1024 });
   }
   async function fetchOrder(live, body) {
     await live.ask("/api/order", body);
@@ -98,7 +105,7 @@
       view.turn += by;
       view.tilt = clamp(view.tilt + ({ higher: 0.35, lower: -0.35 }[to] ?? 0), -0.5, 1.45);
       view.far = clamp(view.far * ({ closer: 0.6, further: 1.7 }[to] ?? 1), 2.5, 95);
-      return new Promise((next) => setTimeout(() => next("You look around."), 100));
+      return redraw().then(() => "You look around.");
     }],
     plant: ["Give the heartseed to the sapling, from close by", {}, () => order("plant")],
   };

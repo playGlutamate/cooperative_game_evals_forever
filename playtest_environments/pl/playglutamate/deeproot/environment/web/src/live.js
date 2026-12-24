@@ -4,7 +4,7 @@
 
 const PACE_LIVE = 0.15; // seconds that one step takes to show
 const PACE_WAITING = 0.03, WAITED = 10; // the same while time passes, and how many steps are asked for at once
-const ORDERED = 0.3; // seconds for all the steps of one order of a program, see `playtest.js`
+const ORDERED = 0.1; // seconds for all the steps of one order of a program, see `playtest.js`
 const EYES = 1; // the game measures reach from this height above the feet
 const FINGERS = matchMedia("(pointer: coarse)").matches;
 const DUSK = 360, DAWN = 760, DAY = 800; // steps from the start of a day; the game begins with one

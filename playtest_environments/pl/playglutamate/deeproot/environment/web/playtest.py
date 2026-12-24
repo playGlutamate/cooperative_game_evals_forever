@@ -46,6 +46,7 @@ class PlaytestSession(live.Session):
         self.begun = 0
         self._frames: list[dict[str, Any]] = []
         self._news: list[str] = []
+        self._halt = False
 
     def page(self) -> str:
         """Whoever opens the page is a new player, in the same world."""
@@ -75,7 +76,7 @@ class PlaytestSession(live.Session):
         }  # fmt: skip
         if name not in orders:
             raise ValueError(f"unknown order {name!r}")
-        self.begun, self._frames, self._news, self.message = len(self.taken), [], [], ""
+        self.begun, self._frames, self._news, self._halt, self.message = len(self.taken), [], [], False, ""
         words = orders[name](**args) if self.game.status == "playing" else "The game is over."
         self.told = " ".join([words, *self._news])
         return self._frames
@@ -95,22 +96,25 @@ class PlaytestSession(live.Session):
                 self._news.append(f"Milestone: {event['name'].replace('_', ' ')}!")
             elif event["kind"] in {"dusk", "dawn"}:
                 self._news.append("Night falls." if event["kind"] == "dusk" else "The sun rises.")
+                self._halt = True
         lost = before - self.game.players[0].health
         if lost > 0:
             by = next((e["by"] for e in frame.get("events", ()) if e["kind"] == "hurt"), "something")
+            self._halt = True
             self._news.append(f"You lost {lost} health: {by.replace('_', ' ')}.")
         return bool(frame["done"])
 
     @property
     def _stopped(self) -> bool:
-        return self.game.status != "playing" or bool(self._news)
+        return self.game.status != "playing" or self._halt
 
     def _block(self, cell: Cell) -> int:
         x, y, z = cell
         return self.game.blocks[x + ROW * z + LAYER * y] if self.game._inside(cell) else ID["bedstone"]
 
     def _why(self) -> str:
-        return f"{self.message[:1].upper()}{self.message[1:]}." if self.message else ""
+        words = self.message.replace("_", " ")
+        return f"{words[:1].upper()}{words[1:]}." if words else ""
 
     def _drop(self, x: int, y: int, z: int) -> int:
         """How far somebody falls whose feet get here."""
@@ -398,7 +402,7 @@ def main() -> int:
     with make_server(seed) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://{live.HOST}:{server.server_port}/?sharp"
-        return show(["--url", url, "--size", SIZE, "--name", "Deeproot"])
+        return show(["--url", url, "--size", SIZE, "--settle", "0.2", "--name", "Deeproot"])
 
 
 if __name__ == "__main__":
