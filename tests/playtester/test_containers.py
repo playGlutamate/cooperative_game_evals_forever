@@ -459,3 +459,18 @@ def test_the_browser_image_draws_a_page_of_the_game(game, isolation) -> None:
             with contextlib.suppress(OSError, IndexError, http.client.HTTPException):
                 title = json.load(urllib.request.urlopen(address, timeout=5))[0]["title"]
         assert "WebGL 1.0" in title
+
+
+@in_containers
+@pytest.mark.parametrize(
+    ("command", "advice"),
+    [
+        ("echo x > made.txt", "writable = true"),
+        ("echo 'Failed to resolve libhostfxr.so'; exit 1", "dotnet publish"),
+        ("echo 'x: error while loading shared libraries: libx.so.1'; exit 127", "packages"),
+    ],
+)
+def test_the_usual_failures_come_with_advice(game, isolation, command, advice) -> None:
+    with open_box(["sh", "-c", command], folder=game, isolation=isolation, image="base", screen="") as box:
+        assert box.wait(30) != 0
+        assert advice in box.hint
