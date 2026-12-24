@@ -195,3 +195,56 @@ def test_the_film_of_a_first_time_and_the_world_of_the_map(folder, ask):
     assert world["open"][:wide] == [0] * wide, "bedrock has no hole"
     assert world["open"][-wide:] == [deep] * wide, "nothing reaches the top of the sky"
     assert ask("/world/x")[0] == 400
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_the_map_of_a_finished_training_is_there_when_the_page_opens(folder, motion):
+    """Nothing moves on it any more, so nothing but the opening itself fills it."""
+    lives = [
+        {"seed": 7, "every": 25, "path": [[9, 30, 9], [20, 28, 9]], "end": [30, 20, 9], "steps": 40, "by": by}
+        for by in ("husk", None)
+    ]
+    members = [
+        {"kind": "member", "round": 1, "stage": "whole game", "member": n, "games": 1, "wins": 0}
+        | {"score": 1.0, "damage": 0.0, "reached": [1] + [0] * 8, "life": life | {"had": [0]}}
+        for n, life in enumerate(lives)
+    ]
+    check = {"seeds": [2000, 2023], "games": 24, "wins": 0, "mean_milestones": 1.0, "reached": [24] + [0] * 8}
+    film = json.loads((WEB.parent / "films" / "first_win.json").read_text(encoding="utf-8"))
+    shown = {"file": "films/001.json", "seed": film["seed"], "steps": 1, "milestones": 9, "status": "won"}
+    over = {"kind": "round", "round": 1, "stage": "whole game", "kept": [0], "numbers": {}, "seconds": 9.0}
+    test = {"kind": "test", "games": 2, "wins": 0, "low": 0, "high": 0.8, "mean_milestones": 1.0}
+    test |= {"others": {}, "further": "again", "seconds": 9.0, "round": 1}
+    start = START | {"rounds": 1, "learns": "All.", "check_seeds": [2000, 2023], "film_seed": 4242}
+    after = over | {"check": check, "film": shown}
+    before = after | {"round": 0, "stage": "untrained", "kept": []}
+    write(folder, start, before, *members, after, test)
+    server = training_page.TrainingServer(folder, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    script = """
+      let chromium; try { ({ chromium } = require("playwright")); } catch { process.exit(77); }
+      (async () => {
+        const browser = await chromium.launch().catch(() => process.exit(77));
+        const [url, reducedMotion] = process.argv.slice(1);
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion });
+        page.on("pageerror", (error) => { console.error(error.message); process.exit(1); });
+        await page.goto(url);
+        const title = () => document.getElementById("map-title").textContent;
+        await page.waitForFunction(title, null, { timeout: 20000 });
+        console.log(await page.evaluate(title));
+        const count = () => document.getElementById("tally").children[0].children[2].textContent;
+        console.log(await page.evaluate(count));
+        await browser.close();
+      })().catch((error) => { console.error(error.message); process.exit(1); });
+    """
+    try:
+        done = subprocess.run(
+            ["node", "-e", script, server.url, motion], capture_output=True, text=True, timeout=90
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    if done.returncode == 77:
+        pytest.skip("no Playwright or no browser here")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines() == ["Round 1: 2 lives in world 7", "2"]
