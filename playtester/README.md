@@ -9,11 +9,15 @@ like a new player: it sees the screen, presses keys, and your game waits while i
 ```python
 from playtester import Playtest, schedule
 
-results = schedule([
-    Playtest("games/lamps", agents="claude-haiku-5-5"),        # a folder that `playtester init` has set up
-    Playtest("games/duel", mode="multi", agents=["claude-haiku-5-5", "random"]),
-    Playtest(Raft, mode="co-op", agents="claude-haiku-5-5"),   # a Python class of your own
-], parallel=4, max_cost=2.0)                                   # dollars, for all of them together
+results = schedule(
+    [
+        Playtest("games/lamps", agents="claude-haiku-5-5"),  # a folder that `playtester init` has set up
+        Playtest("games/duel", mode="multi", agents=["claude-haiku-5-5", "random"]),
+        Playtest(Raft, mode="co-op", agents="claude-haiku-5-5"),  # a Python class of your own
+    ],
+    parallel=4,
+    max_cost=2.0,
+)  # dollars, for all of them together
 
 for result in results:
     print(result.name, result.status, result.enjoyment, result.confusion, result.path)
@@ -53,7 +57,14 @@ compare one version of your game with the next: `playtester report OLD NEW`.
 In Python, `result.feelings` is a list with one entry for each time that an agent said how it felt:
 
 ```python
-{"player": "red", "action": 12, "time": 31.5, "enjoyment": 0.7, "confusion": 0.2, "note": "The jump finally clicked."}
+{
+    "player": "red",
+    "action": 12,
+    "time": 31.5,
+    "enjoyment": 0.7,
+    "confusion": 0.2,
+    "note": "The jump finally clicked.",
+}
 ```
 
 You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"]` under `[agent]` in `playtester.toml`.
@@ -155,12 +166,14 @@ For Claude Code: `claude mcp add playtester -- playtester mcp`. Then say: *"Play
 ```python
 import playtester
 
+
 def test_the_first_level_can_be_won():
-    with playtester.open_game() as game:         # reads playtester.toml
+    with playtester.open_game() as game:  # reads playtester.toml
         seen = game.reset(seed=7)
         for direction in ["up", "up", "right"]:
             seen = game.act("move", {"direction": direction})
         assert seen.status == "won"
+
 
 def test_random_buttons_do_not_crash_it():
     report = playtester.run(agent="random", max_actions=200)
