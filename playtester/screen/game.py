@@ -207,9 +207,9 @@ class ScreenGame:
         answer: Json = {
             "ok": True,
             "status": self._status,
-            "text": f"{said.get('text') or ''}\n{text} {movement}".strip(),
+            "text": f"{said.get('text') or ''}\n[tester] {f'{text} {movement}'.strip()}".strip(),
             "events": events,
-            "state": {**self._body.measures(), **(said.get("state") or {})},
+            "state": {"playtester": self._body.measures(), **(said.get("state") or {})},
             "time": round(self._body.time() - self._zero, 2),
         }
         problems = self._body.problems()

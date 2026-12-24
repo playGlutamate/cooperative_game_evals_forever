@@ -98,7 +98,7 @@ Watch it in 3D, with no Docker, key or account. The browser needs WebGL 2:
 uv run python -m core.cli replay deeproot            # one whole game
 uv run python -m core.cli replay deeproot --learn    # three bots side by side, and how the trained one learned
 uv run python -m core.cli replay deeproot --pair     # two bots in one world: a pair that talks, and one that does not
-uv run python -m core.cli train deeproot             # train a bot yourself, from nothing, in about 25 minutes
+uv run python -m core.cli train deeproot             # train a bot yourself, from nothing, in about 20 minutes
 ```
 
 The picture above and the first command show an early version of our [reference bot](../playtest_environments/pl/playglutamate/deeproot/reference_bot), before any training and
@@ -129,8 +129,8 @@ uv run python -m core.cli train deeproot
 
 *Recorded lives from one real training on seed 0, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
 bright part of the bar is what you see of it. On 200 worlds that it never trained on, this bot won none after 8 rounds and four minutes, and 157
-after 30 rounds. Three others, with other seeds, ended at 157, 137 and 122. They all went up and down on the way
-([every round](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
+after 30 rounds. That is one of the better ones: with other seeds it ended at 157, 137, 122 and only 61. Two more won 226 and 348 of 400 other
+worlds. They go up and down on the way ([what to expect](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
 
@@ -170,6 +170,20 @@ little: on 200 others, training took the bot from 55 wins to 170.*
 ```bash
 uv run python -m core.cli replay wickerwood --learn    # both woods, floor by floor, and how the bot learned
 ```
+
+Or train a walker yourself, and watch it learn while it does. It starts with the rules and nothing else, not even that dying is
+bad. This takes two to three minutes on four cores, without a key or Docker:
+
+```bash
+uv run python -m core.cli train wickerwood
+```
+
+![Nine rounds of one training. Threads climb a dark wood and end higher every time, until most pass the Feller at the top. Beside it, twenty cards change places on their shelf](media/wickerwood_training.webp)
+
+*Nine of the 24 rounds of one real training, on seed 0. Each thread is one of the round's 600 walks, and the light is where it
+ended. The number on a card says how often it was taken when it was offered. In 1,000 woods that no training here used, this walker beat
+the Feller 811 times, and those of seeds 1 and 2 did 783 and 770 times. The bot above, trained for 27 minutes from numbers that a person
+gave it, does 820 times. [What is learned and what is written by hand](../playtest_environments/pl/playglutamate/wickerwood/reference_bot/README.md).*
 
 <!-- tasks: playglutamate/wickerwood -->
 

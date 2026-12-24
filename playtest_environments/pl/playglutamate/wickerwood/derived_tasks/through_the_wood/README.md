@@ -28,4 +28,8 @@ cards or the seed, and a pick that is not on the list says only that. Nobody has
 ```bash
 uv run python -m core.cli check through_the_wood
 uv run python -m core.cli run through_the_wood --model <model>
+uv run python -m core.cli replay through_the_wood
 ```
+
+The last command opens an attempt, once one has been posted: its walk beside a hundred of `greedy` in the same wood, and each of
+them plays when you pick it.

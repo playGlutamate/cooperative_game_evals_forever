@@ -67,6 +67,27 @@ def examined(folder: Path, change: str = ""):
     return list(examine(read_settings(text, folder / "playtester.toml")))
 
 
+OWN_LINES = """
+import itertools
+count = itertools.count()
+def see(**more):
+    text = f"{steps} steps\\n[tester] The picture moves by itself. {next(count)}"
+    state = {"playtester": {"frames_per_second": next(count)}, "steps": steps}
+    return {"ok": True, "status": status, "text": text, "state": state, "time": clock + next(count) % 5 / 100}
+"""
+
+
+def test_a_game_is_not_blamed_for_what_we_wrote_ourselves(tmp_path) -> None:
+    same = next(one for one in examined(tmp_path, OWN_LINES) if one.rule.startswith("The same game"))
+    assert same.mark is Mark.OK, same.found
+
+
+def test_a_game_is_still_told_what_it_says_differently_itself(tmp_path) -> None:
+    changed = OWN_LINES.replace("{steps} steps", "{next(count)} steps")
+    same = next(one for one in examined(tmp_path, changed) if one.rule.startswith("The same game"))
+    assert same.mark is Mark.WRONG and "`text` changed" in same.found
+
+
 def test_a_correct_game_has_nothing_to_mend(tmp_path) -> None:
     findings = examined(tmp_path)
     assert [finding for finding in findings if finding.mark is Mark.WRONG] == []

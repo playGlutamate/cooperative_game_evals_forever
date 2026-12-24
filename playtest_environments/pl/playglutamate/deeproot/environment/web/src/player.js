@@ -25,6 +25,7 @@ class Player {
     this.clock = clock; this.place = place;
     this.film = film;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches && !options.has("motion");
+    this.narrow = matchMedia("(max-width: 760px)"); // no room beside the buttons
     this.world = new World(film);
     this.world.load(film.start);
     this.renderer = new Renderer(canvas, this.world);
@@ -120,6 +121,7 @@ class Player {
     }
     const p = player.pos.map(Math.floor), i = this.world.at(clamp(p[0], 0, this.world.X - 1), Math.min(p[1] + 1, this.world.Y - 1), clamp(p[2], 0, this.world.Z - 1));
     if (this.world.stale === false) this.sky = mix(this.sky, this.world.sky[i] / 15, 1 - Math.exp(-dt * 2.5));
+    this.enclosed = mix(this.enclosed ?? this.rockAround(p), this.rockAround(p), 1 - Math.exp(-dt * 2.5));
     const day = this.film.dayAt(f), since = this.second - this.timeline.second(Math.min(this.film.bloomFrame, this.film.count));
     this.wave = this.film.bloomFrame < Infinity && since > 0 ? (this.calm ? 200 : since * 9) : -1;
     this.dust.ambience(dt, { focus: player.pos, night: smooth(0.05, -0.2, Math.sin((day - 0.25) * Math.PI * 2)), sky: this.sky, wave: this.wave, heart: this.film.heart, blossoms: since > 5 });
@@ -148,13 +150,23 @@ class Player {
     view = this.rig.settle(view, dt);
     // The island and the tree are framed as a whole; every other shot is about the keeper.
     if (!this.manual && !["opening", "wide", "bloom"].includes(view.shot.kind)) view = keepInFrame(view, add3(player.pos, [0, 0.9, 0]), box.width / box.height);
+    if (view.shot.kind === "duel" && !view.shot.pair && !this.manual) view = this.withWorm(view, player, mobs, box.width / box.height, dt);
     if (view.shot.pair && !this.manual) view = bothInFrame(view, [player.pos, film.partner.playerAt(f).pos].map((p) => add3(p, [0, 0.9, 0])), box.width / box.height);
+    const lantern = view.shot?.kind === "section" ? mix(0.3, 1, smooth(0.3, 0.7, this.enclosed)) : 0;
     renderer.draw(view, {
-      shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: smooth(0.45, 0.05, this.sky),
+      shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: Math.max(smooth(0.45, 0.05, this.sky), lantern * 0.8), lantern,
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
       fade: this.calm || this.clock ? 1 : mix(0.6, 1, smooth(0, 1.2, this.second)),
     });
     this.hud(whole, player, film.dayAt(f));
+  }
+
+  // A fight shows the keeper and the whole worm, as soon as it is near. The camera takes a moment to turn to it.
+  withWorm(view, player, mobs, aspect, dt) {
+    const near = mobs.filter((m) => m.kind.startsWith("gnaw") && len3(sub3(m.pos, player.pos)) < 13), parts = [player, ...near].map((b) => add3(b.pos, [0, 0.9, 0]));
+    const want = near.length ? bothInFrame(view, parts, aspect) : { ...view, target: mix3(view.target, parts[0], 0.75) }, last = this.fit?.shot === view.shot ? this.fit : null, soft = last ? 1 - Math.exp(-dt * 4) : 1;
+    this.fit = { shot: view.shot, target: last ? mix3(last.target, want.target, soft) : want.target, fov: last ? mix(last.fov, want.fov, soft) : want.fov };
+    return keepInFrame({ ...view, target: this.fit.target, fov: this.fit.fov }, parts[0], aspect);
   }
 
   // Whoever holds the heartroot joins it to the worm.
@@ -210,7 +222,10 @@ class Player {
     const { film, second, timeline } = this;
     $("clock").style.setProperty("--turn", `${(day - 0.25) * 360 - 90}deg`);
     this.vitals(f, player);
-    $("where").textContent = `Step ${film.frames[f].step}`;
+    // A live game has no known end, and of two keepers nobody could tell which one is meant.
+    const words = timeline instanceof Timeline && !film.partner ? this.doing(second) : "";
+    $("where").textContent = `Step ${film.frames[f].step}${words && !this.narrow.matches ? `. ${words}` : ""}`;
+    if ($("deed").textContent !== words) $("deed").textContent = words;
     const done = (second / timeline.length) * 100;
     if (document.activeElement !== $("scrub") || this.playing) $("scrub").value = done * 10;
     $("scrub").style.setProperty("--done", `${done}%`);
@@ -232,6 +247,17 @@ class Player {
       this.card = card;
     }
     if (!card) this.card = null;
+  }
+
+  // How much of the ground two blocks away is rock, from 0 to 1. A shaft that is open to the sky counts as deep, too.
+  rockAround([x, y, z]) {
+    const { world } = this, ring = [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2]];
+    return ring.filter(([a, b]) => world.opaque[world.get(clamp(x + a, 0, world.X - 1), Math.min(y + 1, world.Y - 1), clamp(z + b, 0, world.Z - 1))]).length / ring.length;
+  }
+
+  doing(second = this.second) {
+    if (this.saidFor !== this.timeline) { this.saidFor = this.timeline; this.said = wordsOf(this.film, this.timeline); }
+    return wordsAt(this.said, second);
   }
 
   showBag(bag, held) {
@@ -259,7 +285,7 @@ class Player {
     this.second = goal; this.renderer.refresh();
     const p = this.film.playerAt(this.timeline.frame(goal)).pos.map(Math.floor);
     this.sky = this.world.sky[this.world.at(clamp(p[0], 0, this.world.X - 1), Math.min(p[1] + 1, this.world.Y - 1), clamp(p[2], 0, this.world.Z - 1))] / 15;
-    this.rig.shot = null;
+    this.rig.shot = null; this.enclosed = this.rockAround(p);
   }
 
   play(on = !this.playing) {

@@ -57,6 +57,7 @@ class WoodServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server: WoodServer
     timeout = 10
+    policy: str | None = POLICY
 
     def do_GET(self) -> None:
         if not self._is_local():
@@ -129,7 +130,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", POLICY)
+        if self.policy:
+            self.send_header("Content-Security-Policy", self.policy)
         self.end_headers()
         self.wfile.write(body)
 

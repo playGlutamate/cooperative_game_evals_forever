@@ -2,6 +2,7 @@ import gzip
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -52,7 +53,8 @@ def test_the_same_seed_gives_the_same_film(film):
 def test_the_page_needs_no_other_file(film, pack):
     page = load("film_page").build_page(pack(json.dumps(film).encode()))
     assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
-    others = {"several.js", "learn.js", "crowd.js", "training.js"}  # of the pages that show several runs
+    # Those of the pages that show several runs.
+    others = {"several.js", "learn.js", "crowd.js", "swarm.js", "ending.js", "firsts.js", "training.js"}
     assert page.count("<script>") == len({p.name for p in (WEB / "src").glob("*.js")} - others)
     assert "Content-Security-Policy" in page
 
@@ -199,3 +201,50 @@ def test_the_pair_page_refuses_what_it_cannot_show_honestly(film):
     rows["silent"] = {"games": 40, "wins": 1}
     with pytest.raises(ValueError, match="same number"):
         pair_page.build_pair_page(films, {"seeds": [13000, 13199], "pairs": rows})
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_words_say_what_the_keeper_does_and_no_more():
+    """Each frame is an act, and an event if it has one."""
+    script = (WEB / "src" / "deeds.js").read_text("utf-8")
+    script += """
+      const steps = (n, act) => Array.from({ length: n }, () => [act]);
+      const told = [...steps(40, "mine"), ["mine", { kind: "break", block: "iron_ore" }],
+        ...steps(40, "idle"), ...steps(200, "mine"), ["craft", { kind: "craft", item: "iron_pick" }],
+        ...steps(20, "move"),
+        ["attack", { kind: "kill", mob: "husk", by: "sun" }], ...steps(40, "move"), ...steps(3, "attack"),
+        ["attack", { kind: "kill", mob: "husk" }]];
+      const frames = told.map(([act, ...events]) => ({ player: { act }, events }));
+      const never = { fight: [Infinity, Infinity], bloomFrame: Infinity };
+      const deeds = deedsOf({ frames, count: frames.length, who: 0, ...never });
+      console.log(JSON.stringify([10, 60, 150, 281, 292, 302, 346].map((f) => deeds[f])));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    # Digging that leads to nothing is only digging, and a husk that the sun burns was not fought.
+    assert json.loads(done.stdout) == [
+        *("Digs for iron ore", "Waits", "Digs", "Makes an iron pick", "Walks", "Walks"),
+        "Fights a husk",
+    ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_bot_that_only_waits_is_told_in_a_moment():
+    script = "".join((WEB / "src" / f"{name}.js").read_text("utf-8") for name in ("math", "director"))
+    script = script.replace('"use strict";', "")
+    script += """
+      const at = (act, x, events = []) => ({ player: { act, pos: [x, 9, 9] }, events });
+      const starving = { kind: "hurt", by: "hunger" }, struck = { kind: "hurt", by: "husk" };
+      const wait = (by) => Array.from({ length: 900 }, (_, f) => at("idle", 40, f % 80 === 79 ? [by] : []));
+      const walk = Array.from({ length: 40 }, (_, f) => at("move", f));
+      const seconds = [starving, struck].map((by) => {
+        const frames = [...walk, ...wait(by), ...walk], events = [], fight = [Infinity, Infinity];
+        const film = { count: frames.length, frames, events, bloomFrame: Infinity, fight };
+        const time = new Timeline(film, true);
+        return time.second(940) - time.second(41);
+      });
+      console.log(JSON.stringify(seconds));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    starving, struck = json.loads(done.stdout)
+    assert starving <= 3.01
+    assert struck > 10, "whoever is attacked does not only wait"

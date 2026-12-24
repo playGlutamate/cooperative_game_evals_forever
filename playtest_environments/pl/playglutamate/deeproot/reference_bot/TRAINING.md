@@ -40,17 +40,29 @@ which is the default now. The test worlds are the same 200 every time, and no tr
 | 1 | 157 | 157 |
 | 2 | 184 | 137 |
 
-Later another agent, on another machine, trained once with a seed that nobody had used, 7. It won **122** after 30 rounds. Only that one
-test was made, and its rounds are not in the file below.
+Later, other agents trained with four seeds that nobody had used, on other machines. Each was tested once, after 30 rounds. These are all
+the seeds that we know of, and their rounds are not in the file below:
+
+| `--seed` | Won after 30 rounds |
+|---|---|
+| 3 | 226 of 400, on other new worlds (41000 to 41399) |
+| 4 | 348 of 400, on the same worlds as seed 3 |
+| 7 | 122 of 200, on the worlds of the first table |
+| 21 | **61 of 200**, on the worlds of the first table |
+
+**So expect anything from a bot that mostly loses to one that wins almost nine games in ten.** Chance in the training decides, and we have not
+found a way to make it steadier yet.
 
 On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
-training of the fight. So a plan learned from nothing can come close to ours, but does not do so every time.
+training of the fight. So a plan learned from nothing can come close to ours, but often does not.
 
-- **It takes about 20 minutes** for 25 rounds on four cores, and 25 for 30, with the test. Most milestones come early: after five
-  minutes the three reached 6.7, 6.4 and 5.3 of the 9 on average. Their first wins came after 11, 13 and 14 minutes.
+- **It takes 14 to 21 minutes on four cores**, with the test: 19, 21 and 20 minutes for seeds 0, 1 and 2 on one machine, 14 for seed 0
+  and 16 for seed 21 on others. On one core, seeds 3 and 4 took 56 and 74 minutes,
+  while the machine was busy with other things. Most milestones come early: after five
+  minutes seeds 0, 1 and 2 reached 4.9, 6.4 and 5.3 of the 9 on average. Their first wins came after 9, 12 and 14 minutes.
 - **It goes up and down.** Seed 2 fell from 184 to 137 wins in its last five rounds. A round compares plans in 5 worlds, and that is not
   many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
-- `--rounds 8` is over in about five minutes, and shows most of the way but no win.
+- `--rounds 8` is over in about five minutes, and shows most of the way. Seeds 0, 1 and 2 had won no check world by then.
 
 [`training/whole_game.json`](training/whole_game.json) has every round of the three, and the numbers of the six bots tested. To see one
 play: `run.py --checkpoint` with its `numbers` in a file.
@@ -79,6 +91,27 @@ end is the number to quote.
 The same `--seed` gives the same training on any number of cores. `--rounds 12` goes on after round 8: with seed 0
 that brought 178 wins instead of 169 and took ten minutes in all. It is one run, and chance alone can do as much. `--new`
 starts again and keeps the old folder beside the new one.
+
+## What the page shows
+
+![Round 12: over a hundred lights move through an island seen from the side, and most go out before the Rootworld](../../../../../docs/media/deeproot_live_map.jpg)
+
+Every new plan of a round is a light in the same world. It moves as that life went, and goes out where it ended. The best then go their ways once
+more in gold, while they play in other worlds. When a life reaches a milestone for the first time, a scene from that very life plays:
+
+![The keeper stands among the sparks of the worm, under the words: the first whole life that beats the worm](../../../../../docs/media/deeproot_live_worm.jpg)
+
+![The tree in full bloom, under the words: the first bloom](../../../../../docs/media/deeproot_live_bloom.jpg)
+
+When the last test is over, the page ends with the best life that was filmed, in 40 seconds: only the moments that counted, with cuts between
+them. Beside it are the bot before any training and, if another round had the best life, the one of the last round, all at the same step
+of their lives. If no filmed life got to the bloom, it is the one that got furthest, and the page says so. `Save as a clip` records it as a
+video, in the page itself. To see the film of any round, click on its point of the curve.
+
+![The end of a training: large, the best life fights the worm. Beside it, the bot before training has long fallen](../../../../../docs/media/deeproot_live_ending.jpg)
+
+*The pictures are from one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
+15, after 7 minutes, in one of the worlds that the bot is checked on.*
 
 ## The folder
 
@@ -121,6 +154,15 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `score` | What training goes by. Do not compare scores between the two stages, which count differently |
 | `damage` | The share of the worm's health that it took away, on average |
 | `reached` | Only for whole games: in how many of them it reached each of the nine milestones |
+| `life` | Only for the first life of a new plan, which all new plans of a round live in one world. `seed`: the world. `path`: where it was after every `every` steps, as whole blocks [east, up, south]. `end`, `steps`, `by`: where and when it ended, and what killed it, or null. `had`: the milestones it reached, 0 for the first |
+
+**`first`**, once for each milestone, when a whole life reaches it for the first time. The fight rounds do not count, because they begin in the
+middle of a life:
+
+| Field | |
+|---|---|
+| `name`, `round`, `member`, `seconds` | Which milestone, in whose life, and when. `member` is null if it was the bot of the round, in a check world or in its film |
+| `seed`, `step`, `film` | The world, the step in which it happened, and the film of that very life: played once more with the same plan and the same chance, up to 60 steps later |
 
 **`round`**, one for each round. Round 0 is the bot before training:
 
