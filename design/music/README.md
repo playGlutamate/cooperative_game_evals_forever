@@ -14,6 +14,9 @@ Add `--film dendrology` to both for the other trailer: `out/dendrology.wav` and 
 is in D minor and 25.5 bars long, for the same band. It stops once, so that the game's own first second can be heard,
 which is the one sound here that is not synthesised: it comes from the ROM and is CC BY-NC 4.0.
 
+`--film fun` makes `out/fun.wav` and `out/fun_theme.wav` for "Is it fun?", in G minor and 32 bars long. Its tune is a question of
+three notes that stops half a step short of home, and gets there when the improvement is merged.
+
 It needs Node to read the timeline. Both files are 48 kHz, 24-bit stereo at -15 LUFS with true peak under -1.5 dBTP.
 
 | File | What it holds |
@@ -21,6 +24,7 @@ It needs Node to read the timeline. Both files are 48 kHz, 24-bit stereo at -15 
 | `song.py` | The tune, the chords, one function per scene, and the mix levels |
 | `cues.json` | When each sound effect plays |
 | `dendrology.py`, `dendrology_cues.json` | The same two for the Dendrology Battle trailer |
+| `fun.py`, `fun_cues.json` | The same two for the "Is it fun?" trailer |
 | `films.py` | Which timeline, song and cues make a film, and where `check.py` expects its hits |
 | `sfx.py` | The sound effects |
 | `voices.py`, `drums.py` | The instruments: keys, mallet, bass, pad, chimes, vinyl; the kit |

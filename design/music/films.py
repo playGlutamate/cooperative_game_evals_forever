@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import dendrology
+import fun
 import song
 
 HERE = Path(__file__).resolve().parent
@@ -91,5 +92,31 @@ FILMS = {
         steady=(23,),
         breaths=(),
         flows=((0, 11.375), (12, 24.5)),
+    ),
+    "fun": Film(
+        timeline=VIDEO / "fun" / "timeline.js",
+        score=fun.SCORE,
+        cues=HERE / "fun_cues.json",
+        theme="fun_theme.wav",
+        parts={
+            "all": (0, 32),
+            "hook": (0, 4),
+            "prompt": (4, 7.5),
+            "play": (7.5, 11.5),
+            "aloud": (11.5, 15.5),
+            "judge": (15.5, 20),
+            "improve": (20, 23.5),
+            "land": (23.5, 26.5),
+            "again": (26.5, 29.5),
+            "end": (29.5, 32),
+        },
+        downbeats=(
+            *(2, 4, 6, 7.5, 9.5, 11.5, 13.5, 15.5),
+            *(16.5, 17, 17.5, 18, 18.5, 19),
+            *(20, 23.5, 25.5, 26.5, 29.5),
+        ),
+        steady=(26.5,),
+        breaths=(2, 7.5, 25.5),
+        flows=((7.5, 11.5), (15.5, 20), (25.5, 29.5)),
     ),
 }
