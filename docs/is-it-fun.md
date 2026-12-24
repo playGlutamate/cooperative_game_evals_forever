@@ -84,6 +84,23 @@ To choose who plays and who judges for good, or to let only some models do it: [
 done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it
 always ended early all the same, see below. So `long` means a larger goal and more room, not half an hour of play.
 
+## Let the judge see the game
+
+By itself, the judge reads words only. If your game has pictures, it can look at some of them too:
+
+```toml
+[judge]
+pictures = 8    # at most so many. 0, as long as you say nothing
+```
+
+Or for one reading: `playtester judge --pictures 8`. It gets the last picture, those of the strongest moments, and others spread evenly over
+the session. Beside each one it reads what the player had just done. Each verdict then also names the pictures behind it. What
+the judge sees itself, such as a text that runs out of its box and that the player never spoke of, stands under `observations` in
+`taste.json` with its picture, the place in it and the criterion, and the report shows it. Code checks that the picture exists, but not
+what is said about it. The model must be able to see pictures. One costs about as much as 4,000 to 7,000 characters of text, and the estimate counts it.
+
+A judge that sees judges differently from one that does not. Compare only runs that were judged in the same way.
+
 ## What it took us
 
 Comet Garden is a small three.js game that had never seen `playtester`. Each row is one fresh Claude Code session with the prompt above
@@ -122,7 +139,7 @@ A whole circle on a larger game, with twelve playtests and their numbers: [Is De
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one
 playtest is one opinion. Use it to find the moments worth a look, and to compare two versions of your game. Then ask people.
 
-**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, and your game's code goes
+**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, with pictures if you want that, and your game's code goes
 to the feedback agent. All three run on your own account.
 
 **Not tried yet:** Codex as the agent that sets everything up. It reads the same instructions, from `.agents/skills/`. Its sandbox has

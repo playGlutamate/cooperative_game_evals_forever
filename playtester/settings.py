@@ -122,12 +122,14 @@ class AgentSettings:
 
 @dataclass(frozen=True, slots=True)
 class JudgeSettings:
-    """`[judge]`: who reads a playtest, to judge it and to suggest improvements."""
+    """`[judge]`: who reads a playtest, to judge it and to suggest improvements, and what the judge gets."""
 
     model: str = ""
     """claude-... or openai:<name>. Empty: our own choice."""
     allowed: tuple[str, ...] = ()
     """The only models that may do it. Empty: everybody."""
+    pictures: int = 0
+    """At most so many pictures of the run. 0: it judges by the words alone."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -399,6 +401,8 @@ class _Reader:
             for key in ("max_actions", "max_minutes", "max_cost"):
                 if (value := getattr(goal, key)) is not None and value <= 0:
                     raise self.error(there, key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+        if settings.judge.pictures < 0:
+            raise self.error("judge", "pictures", "`pictures` must be 0 or more", "Write pictures = 8.")
         if len(agent.price) not in (0, 2):
             raise self.error(
                 "agent", "price", "`price` must be two numbers", "Write price = [1, 5]: in, out."

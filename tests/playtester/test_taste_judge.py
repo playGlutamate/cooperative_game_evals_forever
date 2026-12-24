@@ -1,5 +1,6 @@
 """The judge of a play session: what it reads, which quotes count, and what it leaves behind."""
 
+import base64
 import json
 from collections import Counter
 from pathlib import Path
@@ -10,11 +11,14 @@ from playtester.agents.interface import PlayerError, UsageError
 from playtester.agents.record import Recorder
 from playtester.cli import run as cli
 from playtester.errors import PlaytesterError
+from playtester.examples.lantern import Lantern
+from playtester.report.schema import REPORT
 from playtester.taste import judge as judging
+from playtester.taste.contract import Moment, Observed, Shot
 from playtester.taste.criteria import CRITERIA
 from playtester.taste.emotions import NAMES, TONES
-from playtester.taste.judge import find_quote, judge, load_taste
-from playtester.taste.trajectory import GAME, parts, read
+from playtester.taste.judge import Judgement, choose, find_quote, judge, load_taste
+from playtester.taste.trajectory import GAME, parts, picture, read
 from tests.playtester.fake_model import FakeModel, call, one_after_the_other, says
 
 LIBRARY = Path(__file__).parents[2] / "playtest_environments" / "pl" / "playglutamate"
@@ -111,6 +115,95 @@ def test_only_the_players_own_words_make_a_moment(tmp_path: Path, server) -> Non
     assert load_taste(run) == taste
     assert sorted(p.name for p in run.iterdir()) == [
         "report.html", "report.json", "report.md", "taste.json", "transcript.jsonl"]  # fmt: skip
+
+
+def look_around(folder: Path) -> list[bytes]:
+    """The pictures of a real game, one for each action of the record."""
+    game = Lantern()
+    game.reset(1)
+    seen = [game.screenshot()]
+    game.act("listen", {})
+    seen.append(game.screenshot())
+    (folder / "frames").mkdir()
+    for name, data in zip(("a", "b"), seen, strict=True):
+        (folder / "frames" / f"{name}.png").write_bytes(data)
+    return seen
+
+
+def test_the_judge_sees_the_pictures_and_says_which_ones_count(tmp_path: Path, server) -> None:  # type: ignore[no-untyped-def]
+    run = record(tmp_path / "one")
+    seen = look_around(run)
+    saw = {"picture": 1, "criterion": "clarity", "what": "The door is not to be seen.", "where": "left"}
+    marks = brain(moment(1, "I wonder what is"))
+    hands_in = says(
+        "", call("hand_in", summary="Dark.", verdicts=verdicts(pictures=[1, 1, 7]), observations=[saw])
+    )
+    with server(lambda body: marks(body) if "mark_moments" in str(body["tools"]) else hands_in) as model:
+        taste = judge(run, "openai:small-one", pictures=8)
+    first, last = (body["messages"][1]["content"] for body in model.requests)
+    assert isinstance(first, str)  # the feelings are found in words alone
+    sent = [part["image_url"]["url"].split(",")[1] for part in last if part["type"] == "image_url"]
+    assert [base64.b64decode(one) for one in sent] == seen
+    assert '{"picture": 1, "player": "1-a", "action": 2, "after": "go {' in last[0]["text"]
+    assert taste.pictures == (Shot("1-a", 0, "frames/a.png"), Shot("1-a", 2, "frames/b.png"))
+    assert taste.verdicts[0].pictures == (1,)  # once, and none that does not exist
+    assert taste.observations == (Observed(**saw),) and taste.pictures_taken == 2
+    assert load_taste(run) == taste
+    report = json.loads((run / "report.json").read_text(encoding="utf-8"))
+    pytest.importorskip("jsonschema").validate(report, REPORT)
+    assert report["taste"]["verdicts"][0]["pictures"] == [1] and len(report["taste"]["pictures"]) == 2
+    assert "which also saw 2 of 2 pictures" in (words := (run / "report.md").read_text(encoding="utf-8"))
+    assert "- **Clear goal** (action 2, left): The door is not to be seen." in words
+
+
+def test_an_observation_needs_a_picture_that_was_shown() -> None:
+    saw = {"picture": 2, "criterion": "clarity", "what": "A hole.", "where": "left"}
+    given = {"summary": "Dark.", "verdicts": verdicts(), "observations": [saw]}
+    assert "there is no picture 2" in (Judgement(0, pictures=2).take(given) or "")
+    assert Judgement(0, pictures=3).take(given) is None
+
+
+def test_a_judge_without_pictures_is_asked_for_none(tmp_path: Path, server) -> None:  # type: ignore[no-untyped-def]
+    run = record(tmp_path / "one")
+    said: list[str] = []
+    with server(brain()) as model:
+        judge(run, "openai:small-one", pictures=8, say=said.append)  # the files are not there
+        judge(run, "openai:small-one")
+    assert "picture" not in str(model.requests)
+    assert any("no pictures" in line for line in said)
+
+
+def test_a_picture_from_outside_the_run_is_never_sent(tmp_path: Path) -> None:
+    run = record(tmp_path / "one")
+    look_around(run)
+    (tmp_path / "secret.png").write_bytes(b"secret")
+    assert picture(run, "frames/a.png") is not None
+    assert picture(run, "../secret.png") is None and picture(run, "transcript.jsonl") is None
+
+
+def test_which_pictures_are_chosen() -> None:
+    shots = [Shot("1", n, f"frames/{n}.png") for n in range(20)]
+    strong = Moment("1", 13, "joy", 0.9, "", "", "frames/13.png")
+    weak = [Moment("1", n, "joy", 0.1, "", "", f"frames/{n}.png") for n in range(1, 9)]
+    assert choose(shots, [], 0) == [] and choose(shots, [], 99) == shots
+    assert [s.action for s in choose(shots, [], 1)] == [19]
+    assert [s.action for s in choose(shots, [], 3)] == [0, 9, 19]
+    chosen = [s.action for s in choose(shots, [*weak, strong], 4)]
+    assert chosen == [0, 6, 13, 19]
+
+
+def test_the_number_of_pictures_can_stand_in_the_settings(tmp_path: Path, server, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run = record(tmp_path / "one")
+    look_around(run)
+    (tmp_path / "playtester.toml").write_text(
+        '[game]\npython = "cave:Cave"\n[judge]\npictures = 1\n', encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    with server(brain()):
+        assert cli(["judge", str(run), "--model", "openai:small-one"]) == 0
+        assert len(load_taste(run).pictures) == 1
+        assert cli(["judge", str(run), "--model", "openai:small-one", "--pictures", "0"]) == 0
+        assert load_taste(run).pictures == ()
 
 
 def test_a_text_of_the_game_stays_inside_its_line(tmp_path: Path, server) -> None:  # type: ignore[no-untyped-def]

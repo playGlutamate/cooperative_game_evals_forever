@@ -6,6 +6,7 @@ What the player said is kept apart from what the game showed: only the player's 
 
 from __future__ import annotations
 
+import base64
 import json
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -13,7 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from playtester.agents.interface import JsonObject, UsageError
-from playtester.agents.record import TRANSCRIPT
+from playtester.agents.loop import Image
+from playtester.agents.record import FRAMES, TRANSCRIPT
+from playtester.taste.contract import Shot
 
 ROLLOUT = "rollout.json"
 PLAYER, GAME = "player", "game"
@@ -51,6 +54,7 @@ class Trajectory:
     model: str  # who played
     entries: tuple[Entry, ...]
     playtest: bool = True  # False for a rollout, whose folder nobody may write into
+    shots: tuple[Shot, ...] = ()  # every picture that a player saw, once for as long as it did not change
 
     @property
     def spoken(self) -> list[Entry]:
@@ -64,6 +68,15 @@ def read(folder: Path) -> Trajectory:
     if (folder / ROLLOUT).is_file():
         return _rollout(folder, lines)
     return _playtest(folder, lines)
+
+
+def picture(folder: Path, frame: str) -> Image | None:
+    """A picture of the run in `folder`, and of no other place, or None."""
+    path = (folder / frame).resolve()
+    if not frame or path.parent != folder.resolve() / FRAMES or not path.is_file():
+        return None
+    media_type = "image/jpeg" if path.suffix in (".jpg", ".jpeg") else "image/png"
+    return Image(base64.b64encode(path.read_bytes()).decode(), media_type)
 
 
 def parts(entries: Sequence[Entry], most: int = PART) -> list[list[Entry]]:
@@ -95,6 +108,13 @@ class _Writer:
     def __init__(self) -> None:
         self.entries: list[Entry] = []
         self.frames: dict[str, list[tuple[int, str]]] = {}
+        self.shots: list[Shot] = []
+
+    def see(self, player: str, action: int, frame: str) -> None:
+        seen = self.frames.setdefault(player, [])
+        if not seen or seen[-1][1] != frame:
+            self.shots.append(Shot(player, action, frame))
+        seen.append((action, frame))
 
     def add(self, player: str, action: int, who: str, kind: str, text: Any) -> None:
         text = text if isinstance(text, str) else ""
@@ -122,7 +142,7 @@ def _playtest(folder: Path, lines: list[JsonObject]) -> Trajectory:
             case "step":
                 done[player] = action
                 if isinstance(line.get("frame"), str):
-                    written.frames.setdefault(player, []).append((action, line["frame"]))
+                    written.see(player, action, line["frame"])
                 written.add(player, action, GAME, kind, _step(line))
             case "crash" | "hang":
                 done[player] = action
@@ -147,6 +167,7 @@ def _playtest(folder: Path, lines: list[JsonObject]) -> Trajectory:
     return Trajectory(
         str(run.get("run") or folder.name), str(game.get("name") or ""), str(game.get("about") or ""),
         ", ".join(dict.fromkeys(m for m in models if m)), tuple(written.entries),
+        shots=tuple(written.shots),
     )  # fmt: skip
 
 

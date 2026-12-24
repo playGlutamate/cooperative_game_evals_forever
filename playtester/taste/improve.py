@@ -8,7 +8,6 @@ change names something that stands in the code. The ranking is code too, so no m
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -17,7 +16,7 @@ from typing import Any
 
 from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
-from playtester.agents.loop import Answer, Image, Partner, Request, Used
+from playtester.agents.loop import Answer, Partner, Request, Used
 from playtester.agents.prices import CHARACTERS_PER_TOKEN, Estimate, Price, claude_price
 from playtester.agents.record import TRANSCRIPT, now
 from playtester.agents.session import wrong_arguments
@@ -32,6 +31,7 @@ from playtester.taste.contract import (
 )
 from playtester.taste.judge import load_taste, reader_of
 from playtester.taste.source import GameFiles, NotReadable
+from playtester.taste.trajectory import picture
 
 MODEL = "claude-opus-5-6"
 MARKDOWN_FILE = "improvements.md"
@@ -323,8 +323,8 @@ class Desk:
         folder = next(f for f in self.folders if f.name == one.run)
         lines = "\n".join(_around(folder, one.moment))
         text = f"Around moment {number}, action {one.moment.action} of {one.moment.player}:\n{lines}"
-        picture = _picture(folder, one.moment.frame)
-        return Answer((text, picture) if picture else (text,))
+        seen = picture(folder, one.moment.frame)
+        return Answer((text, seen) if seen else (text,))
 
     def _hand_in(self, arguments: JsonObject) -> Answer:
         given, aside = arguments.get("improvements"), arguments.get("set_aside", [])
@@ -620,14 +620,6 @@ def _told(line: JsonObject) -> str:
         case kind:
             facts = {k: v for k, v in line.items() if k not in ("type", "player", "at", "step", "steps")}
             return f"{kind}: {_cut(json.dumps(facts, ensure_ascii=False))}"
-
-
-def _picture(folder: Path, frame: str) -> Image | None:
-    path = (folder / frame).resolve()
-    if not frame or path.parent != folder / "frames" or not path.is_file():
-        return None
-    media_type = "image/jpeg" if path.suffix in (".jpg", ".jpeg") else "image/png"
-    return Image(base64.b64encode(path.read_bytes()).decode(), media_type)
 
 
 def _cut(text: str) -> str:
