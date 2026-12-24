@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16122b">
+<title>Strange worms</title>
+<link rel="stylesheet" href="../../derived_tasks/strange_worms/watch/worms.css">
+</head>
+<body>
+<header><div><h1 id="result"></h1><p id="who"></p></div><strong id="passed"></strong></header>
+<main>
+  <section id="ladder" aria-labelledby="ladder-title">
+    <h2 id="ladder-title">Fights won, of every 100</h2>
+    <ol id="learners"></ol>
+    <p class="soft">The purple ones are ours. They met 400 other worms, and the standard error of each is about 2.</p>
+    <dl id="facts"></dl>
+  </section>
+  <section id="lesson" aria-labelledby="lesson-title">
+    <h2 id="lesson-title">What a lesson looks like</h2>
+    <p class="soft" id="about"></p>
+    <div id="fights" role="group" aria-label="The fights of the lesson"></div>
+    <div id="picture">
+      <canvas id="view" role="img" aria-label="A fight with the worm in 3D"></canvas>
+      <p class="bar" id="keeper"><b>Fighter</b><i></i></p><p class="bar" id="worm"><b>Worm</b><i></i></p>
+      <p id="end" hidden></p>
+    </div>
+    <div id="strip"><canvas id="phases"></canvas><i id="head"></i></div>
+    <p id="key"><i class="open"></i>shell open <i class="half"></i>half open <i class="shut"></i>shut <i class="blow"></i>a blow that hurt the worm <i class="bite"></i>health the fighter lost</p>
+    <div id="clock"><button id="play" type="button">Play</button><p id="now" aria-live="off"></p></div>
+  </section>
+</main>
+<script src="src/math.js"></script>
+<script src="src/film.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/shaders.js"></script>
+<script src="src/actors.js"></script>
+<script src="src/particles.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/director.js"></script>
+<script src="src/player.js"></script>
+<script src="src/several.js"></script>
+<script src="../../derived_tasks/strange_worms/watch/worms.js"></script>
+</body>
+</html>
