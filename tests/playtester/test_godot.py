@@ -55,7 +55,6 @@ def _fake(folder: Path, name: str, version: str) -> Path:
     return file
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="its stand-ins are shell scripts")
 def test_it_takes_the_godot_that_fits_the_project(tmp_path, monkeypatch):
     monkeypatch.delenv("GODOT", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))

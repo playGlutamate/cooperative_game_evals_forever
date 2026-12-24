@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -45,6 +45,11 @@ _MOST_PROBLEMS = 50
 @cache
 def _clock_script() -> str:
     return Path(__file__).with_name("clock.js").read_text(encoding="utf-8")
+
+
+@cache
+def _voice_script() -> str:
+    return Path(__file__).with_name("page.js").read_text(encoding="utf-8")
 
 
 class Page(Body):

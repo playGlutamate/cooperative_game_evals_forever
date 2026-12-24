@@ -14,6 +14,7 @@ Json = dict[str, Any]
 _SLICE = 0.1  # seconds of game time between two looks at the picture
 _MOST_FRAMES = 60
 _QUIET_ACTIONS = 4
+_LONGEST_OWN = 15.0  # seconds of game time for an action of the game's own
 
 
 class ScreenGame:
@@ -69,6 +70,7 @@ class ScreenGame:
         self._body.start()
         self._moves = self._look_for_movement(self._body.quick_shot())
         self._body.freeze()
+        self._events += self._look().get("events") or []
         self._fresh = True
         self._zero = self._body.time()
 
@@ -79,6 +81,7 @@ class ScreenGame:
             if not self._fresh:  # The first reset comes right after the start: once is enough.
                 self.start()
             self._fresh = False
+            self._sent = self._first  # The tester goes back to the list of the hello.
             return self._observation(request, "A new game has started.")
         if op == "observe":
             return self._observation(request, "")
@@ -127,6 +130,7 @@ class ScreenGame:
                     left -= part
                 if left > 0:
                     self._body.run(left)
+            self._finish(name)
             after = self._wait_until_still(before, waited=name == "wait")
         except Ended as end:
             if end.crashed:
@@ -189,7 +193,8 @@ class ScreenGame:
 
     def _observation(self, request: Json, text: str) -> Json:
         shot = self._body.shot()
-        events, self._events = [*self._events, *self._body.news()], []
+        said = self._look()
+        events, self._events = [*self._events, *(said.get("events") or []), *self._body.news()], []
         if shot.is_blank():
             events.append(
                 "The picture has only one colour. The game may still be loading, or it draws nothing."
@@ -210,6 +215,8 @@ class ScreenGame:
         problems = self._body.problems()
         if problems:
             answer["problems"] = problems
+        if self._listed != self._sent:
+            self._sent = answer["actions"] = self._listed
         if request.get("screenshot"):
             answer["screenshot"] = _text(shot.packed(self._picture))
         return answer

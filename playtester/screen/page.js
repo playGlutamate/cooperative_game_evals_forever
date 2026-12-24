@@ -1,5 +1,4 @@
-// What a page shows without having been asked: its text and buttons in words, so that the agent need not guess them
-// from the picture, and what three.js draws, for the maker's report. words.js comes first: there a game speaks for itself.
+// The voice of a web page. What it shows in words is read out, and its maker can say more with a few lines:
 //
 //   window.playtester?.connect({
 //     name: "Starfall",                                      // the page's title if left out
@@ -14,9 +13,7 @@
 //   });
 //   window.playtester?.won("You did it.");                   // or lost(), over(), event("The bell rings.")
 //
-//   window.playtester?.won("You gathered every comet.");    // or lost(), over()
-//   window.playtester?.event("The bell rings.");
-//   window.playtester?.playing();                           // a new round has begun in the same page
+// `window.playtester` exists only while somebody playtests, so `?.` makes all of it do nothing for your players.
 (() => {
   "use strict";
   const MOST_LINES = 60;
@@ -25,6 +22,8 @@
   const events = [];
   let status = "playing";
   let ending = "";
+  let running = null; // the action that is being done
+
   const finish = (how) => (text = "") => {
     if (status === "playing") [status, ending] = [how, String(text)];
   };
