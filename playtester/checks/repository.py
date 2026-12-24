@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from playtester import setup
+from playtester import initialise
 from playtester.checks import Need, Place
 from playtester.engines import Engine, choose, engines
 from playtester.errors import PlaytesterError
@@ -22,7 +22,7 @@ def _some(paths: list[Path], root: Path) -> str:
 
 
 def _adapter(engine: Engine, root: Path) -> list[Need]:
-    steps, kept = setup.adapter(engine, root, replace=False)
+    steps, kept = initialise.adapter(engine, root, replace=False)
     name = f"Adapter for {engine.title}"
     if steps:
         detail = f"not in place: {_some([step.path for step in steps], root)}"
@@ -38,7 +38,7 @@ def needs(place: Place) -> list[Need]:
     if place.settings is None:
         return [Need("playtester.toml", ok=False, detail=place.problem, fix=place.fix)]
     root = place.settings.root
-    found = [Need("playtester.toml", ok=True, detail=str(root / setup.SETTINGS))]
+    found = [Need("playtester.toml", ok=True, detail=str(root / initialise.SETTINGS))]
     name = place.settings.game.engine
     if not name or place.settings.game.how == "screen":
         return found

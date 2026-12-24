@@ -59,6 +59,8 @@ def test_there_is_one_package() -> None:
     listed = subprocess.run(["git", "ls-files", "*pyproject.toml"], cwd=REPO, capture_output=True, text=True)
     ours = [name for name in listed.stdout.split() if name.startswith(("playtester/", "core/", "pyproject"))]
     assert ours == ["pyproject.toml"]
+    # Installers would run a file of that name as a build script, and then advise a package that is not ours.
+    assert not (PACKAGE / "setup.py").exists() and not (PACKAGE / "setup.cfg").exists()
 
 
 def test_type_checkers_know_every_name_that_the_package_offers() -> None:
