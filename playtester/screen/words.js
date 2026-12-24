@@ -17,6 +17,14 @@
   "use strict";
   const said = {};
   let connected = false;
+  let acting = false;
+  let acted = null; // how the last action ended, or null while it goes on
+  const newTask = () =>
+    new Promise((go) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => (channel.port1.close(), go());
+      channel.port2.postMessage(0);
+    });
   class Refused extends Error {}
   const problem = (error) => String(error?.stack ?? error);
   const own = () => said.actions ?? [];
@@ -64,15 +72,25 @@
         return seen;
       },
       act: async (name, given) => {
+        if (!connected) return null; // a page within the page, or around it
         const action = own().find((one) => one.name === name);
         if (typeof action?.do !== "function") return { problem: `the action ${name} has neither \`press\` nor \`do\`` };
-        try {
-          await action.do(given);
-          return {};
-        } catch (error) {
-          return error instanceof Refused ? { refused: error.message } : { problem: problem(error) };
-        }
+        const doing = (async () => {
+          try {
+            await action.do(given);
+            return {};
+          } catch (error) {
+            return error instanceof Refused ? { refused: error.message } : { problem: problem(error) };
+          }
+        })();
+        acting = true;
+        acted = null;
+        doing.then((answer) => (acted = answer));
+        // The clock stands still now. An action that waits for it, such as one with a timer, goes on when time does.
+        for (let turn = 0; turn < 5 && !acted; turn++) await newTask();
+        return acted ?? { pending: "yes" };
       },
+      acted: () => (acting ? (acted ?? { pending: "yes" }) : null),
     },
   });
 })();
