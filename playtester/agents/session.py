@@ -34,6 +34,7 @@ DURING, AFTER = FEELINGS_WHEN = ("during", "after")
 LOOK_BACK = "answer_tester"
 LONGEST_FEELING = 300
 KINDS = ("fun", "confusing", "stuck", "bug", "idea")
+STOPPED = "stopped by the person who started it"
 ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
 MOST_STARTS_AFTER_FAILURE = 3
 GRACE_SEC = 120.0  # to write the review after a limit is reached
@@ -291,6 +292,8 @@ class Session:
     _picture_number: int = 0
     _text_before: str = ""
     _number_before: int = -1
+    stopping: threading.Event = field(default_factory=threading.Event)
+    """Set when a person stops the run, before the games are closed. What fails then is not their fault."""
     _lock: threading.RLock = field(default_factory=threading.RLock)
 
     # What a player gets to know
@@ -668,6 +671,9 @@ class Session:
 
     def _failed(self, kind: str, error: GameError, name: str, arguments: JsonObject) -> Reply:
         """A crash or a hang is something that the maker wants to know, and the playtest goes on."""
+        if self.stopping.is_set():
+            self.end(STOPPED)
+            return Reply("The playtest was stopped. There is nothing more to do.", is_error=True)
         self.recorder.write(
             kind, self.player, step=self.actions, action=name, arguments=arguments, message=error.message,
             log=error.log, exit_code=error.exit_code,

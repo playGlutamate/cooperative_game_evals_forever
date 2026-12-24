@@ -78,7 +78,8 @@ def _play_a_little(game: Game) -> Need:
         return Need(GAME, ok=False, detail=f"{game.info.name} starts, but shows a player nothing", fix=fix)
     trial = _simplest(actions)
     if trial is None:
-        return Need(GAME, ok=True, detail=f"{game.info.name} starts, and offers {len(actions)} actions")
+        offers = f"{len(actions)} action{'s' * (len(actions) != 1)}"
+        return Need(GAME, ok=True, detail=f"{game.info.name} starts, and offers {offers}")
     game.act(*trial, player=player)  # A refusal is an answer too.
     return Need(GAME, ok=True, detail=f"{game.info.name} starts, and answers to `{trial[0]}`")
 

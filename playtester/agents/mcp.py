@@ -315,8 +315,8 @@ class Table:
         folder = session.recorder.folder
         seed = session.seed if can_seed else None
         if self._replays is not None:
-            play_again(self._replays, session.recorder, lambda _: None)
-        confirm([session], self.open_game, seed, session.recorder, folder, lambda _: None)
+            play_again(self._replays, session.recorder, lambda _: None, session.stopping)
+        confirm([session], self.open_game, seed, session.recorder, folder, lambda _: None, session.stopping)
         session.recorder.write("done", interrupted=False)
         report = write_report(folder)
         text = (folder / "report.md").read_text(encoding="utf-8")

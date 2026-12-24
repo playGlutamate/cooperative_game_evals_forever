@@ -333,11 +333,12 @@ def test_errors_and_boxes_of_a_page_are_told(page):
 
 @needs_browser
 def test_a_page_that_hangs_is_reported(monkeypatch):
-    monkeypatch.setattr("playtester.screen.browser._ANSWER", 2.0)
     body = Page("screen_page.html", folder=HERE, size=SIZE)
     game = ScreenGame(body, size=SIZE)
     try:
         game.start()
+        # Only now: on a busy machine the first picture of a page that works may take longer.
+        monkeypatch.setattr("playtester.screen.browser._ANSWER", 2.0)
         with pytest.raises(Ended, match="hangs"):
             act(game, "press", keys=["h"])
     finally:

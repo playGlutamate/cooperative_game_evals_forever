@@ -71,7 +71,8 @@ playtester run --agent script:.playtester/runs/<run>/bugs/1.txt
 If the same players have played the game before, the report begins with what has changed since then. `playtester report OLD NEW` compares
 any two runs. With one or two players a difference can be chance.
 
-`run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest.
+`run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest,
+as when the model used no tool at all. After Ctrl+C it ends with 130, and the report covers what was played until then.
 
 With `--replay`, or `replay = true` under `[agent]`, the report also says whether the same actions give the same game again. It is off by
 default, and only for games that [promise it](../adapters/plain/README.md#the-rule-replay).
@@ -102,7 +103,9 @@ Set these in your shell, never in a file of the game:
 | Ollama | `http://localhost:11434/v1` | leave it out |
 | vLLM | the address you serve at, ending in `/v1` | only if you set one |
 
-The model must support tool calls. If it cannot see pictures, it plays on with the game's text alone. Ollama's memory is short by default:
+The model must support tool calls. If it only ever writes text, `run` says that it used no tool at all, and ends with 2. vLLM needs
+`--enable-auto-tool-choice` and the `--tool-call-parser` for your model. A model that cannot see pictures plays on with the game's text
+alone. Ollama's memory is short by default:
 start it with `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`.
 
 ## What was tried
