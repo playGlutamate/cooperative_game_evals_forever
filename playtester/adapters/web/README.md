@@ -61,7 +61,7 @@ window.playtester?.won("You gathered every comet.");
 | `playing()` | A new round has begun in the same page |
 | `event(text)` | Something that just happened |
 | `action(name, description, run, arguments)` | Offers an action of your own. `run` gets an object with the arguments, may be `async`, and may return a sentence that says what happened |
-| `refuse(why)` | Return it from an action that cannot be done now |
+| `refuse(why)` | Return it from an action that cannot be done now, or `throw new playtester.Refused(why)` |
 | `connect({ controls: ["press"] })` | Keeps some general controls beside your own actions, or all with `true`. Otherwise yours replace them |
 
 Each argument of an action is a list of choices, a type such as `"number"`, or a JSON Schema:
