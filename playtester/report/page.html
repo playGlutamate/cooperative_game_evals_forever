@@ -430,6 +430,18 @@ function links(numbers) {
     return el("button", { class: "jump", on: () => choose(n) }, word(m.emotion) + ", action " + m.action);
   })) : null;
 }
+const ticks = text => text.split("`").map((part, n) => n % 2 ? el("code", {}, part) : part);
+// The quotes that an improvement rests on. Those of this run lead to their moment.
+function proof(i) {
+  if (!(i.evidence || []).length) return [links(i.moments)];
+  const said = i.evidence.map(e => {
+    const here = e.run === R.run ? i.moments.find(n => R.taste.moments[n].action === e.action && R.taste.moments[n].quote === e.quote) : undefined;
+    const where = word(e.emotion) + ", action " + e.action + (e.run === R.run ? "" : " of " + e.run);
+    return el("div", { class: "says" }, "“" + e.quote + "” ", here === undefined ? el("span", { class: "quote" }, where) : el("button", { class: "jump", on: () => choose(here) }, where));
+  });
+  const more = said.splice(3);
+  return [...said, more.length ? el("details", {}, el("summary", {}, plural(more.length, "more quote")), more) : null];
+}
 if (R.taste) {
   const T = R.taste, moments = T.moments.map((m, index) => ({ ...m, index })), out = $("taste");
   const many = new Set(moments.map(m => m.player)).size > 1;
@@ -457,9 +469,9 @@ if (R.taste) {
       el("div", {}, v.score === null ? el("span", { class: "quote" }, "not shown") : [el("span", { class: "meter" }, bar), v.score.toFixed(1)]), el("div", {}, el("p", {}, v.why), links(v.moments)));
   })));
   if ((R.improvements || []).length) out.append(el("h2", {}, "What to change", el("small", {}, "most useful first, proposed by a model")), el("ol", { class: "improve" }, R.improvements.map((i, n) => el("li", { class: "card" },
-    el("h3", {}, (n + 1) + ". " + i.title), el("div", { class: "tag idea" }, i.effort + " · helps " + i.helps.join(" and ")), el("p", {}, i.problem), el("p", {}, el("b", {}, "Change: "), i.change),
-    i.files.length ? el("p", {}, el("b", {}, "In: "), i.files.flatMap((f, k) => [k ? ", " : "", el("code", {}, f)])) : null, el("p", {}, el("b", {}, "Next time, check: "), i.check),
-    i.evidence ? i.evidence.map(e => el("div", { class: "says" }, el("b", {}, word(e.emotion) + ", action " + e.action + (e.run === R.run ? "" : " of " + e.run) + ": "), "“" + e.quote + "”")) : null, links(i.moments)))));
+    el("h3", {}, (n + 1) + ". " + i.title), el("div", { class: "tag idea" }, i.effort + " · helps " + i.helps.join(" and ")), el("p", {}, ticks(i.problem)), el("p", {}, el("b", {}, "Change: "), ticks(i.change)),
+    i.files.length ? el("p", {}, el("b", {}, "In: "), i.files.flatMap((f, k) => [k ? ", " : "", el("code", {}, f)])) : null, el("p", {}, el("b", {}, "Next time, check: "), ticks(i.check)),
+    ...proof(i)))));
 }
 
 for (const p of R.players) {
