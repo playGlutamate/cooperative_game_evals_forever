@@ -57,6 +57,7 @@ OVER = ("game_over", "is_over", "is_game_over", "over", "finished", "is_finished
 TURNS = ("turn", "current_player", "active_player")
 OTHERS = (
     "players",
+    "act_together",
     "winner",
     "screenshot",
     "state",
@@ -251,6 +252,8 @@ class PlainGame:
                 ) from error
         if self._picture() is not None:
             self.screenshot = self._picture
+        if self.players and callable(getattr(thing, "act_together", None)):
+            self.act_together = self._act_together
 
     def _find_methods(self) -> dict[str, _Method]:
         found = {}
@@ -340,6 +343,15 @@ class PlainGame:
             raise
         if result is not None and result is not True and result is not self._thing:
             self._news.append(str(result) if isinstance(result, str) else f"{name}: {result}")
+
+    def _act_together(self, moves: Mapping[str, tuple[str, Mapping[str, Any]]]) -> None:
+        ready = {
+            self._players[who]: (name, self._methods[name].values(given))
+            for who, (name, given) in moves.items()
+        }
+        self._news = []
+        with self._listening():
+            self._thing.act_together(ready)
 
     def _is_a_rule(self, error: Exception) -> bool:
         """Whether the game said no, and has not simply failed: it raised this itself, on purpose."""
