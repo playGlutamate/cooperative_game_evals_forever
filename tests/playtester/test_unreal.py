@@ -1,5 +1,5 @@
-"""The Unreal plugin, as far as it can be tried without Unreal: its engine-free part over the real protocol, and
-the rest only through a compiler, against headers of our own that prove nothing about Unreal."""
+"""The Unreal plugin, as far as it can be tried without Unreal: its engine-free part over the real protocol,
+and the rest only through a compiler, against headers of our own that prove nothing about Unreal."""
 
 import json
 import os
