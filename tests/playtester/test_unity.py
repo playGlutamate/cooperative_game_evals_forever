@@ -36,7 +36,7 @@ ENGINE = {
 FRIENDS = ["UnityEditor", "UnityEngine.UI", "Unity.TextMeshPro", "Unity.InputSystem"]
 MODULES = {"com.unity.modules.physics": 1, "com.unity.modules.physics2d": 1}
 UI = {"com.unity.ugui": 2}
-INPUT_SYSTEM = {"com.unity.inputsystem": 1}
+INPUT_SYSTEM = {"com.unity.inputsystem": 1.7}
 
 
 def csproj(
@@ -75,7 +75,7 @@ def unity_project(out, packages, symbols, *, editor=False):
         one = json.loads(file.read_text(encoding="utf-8"))
         defines = set(symbols)
         for rule in one["versionDefines"]:
-            if packages.get(rule["name"], 0) >= int(rule["expression"].split(".")[0]):
+            if packages.get(rule["name"], 0) >= float(rule["expression"].rsplit(".", 1)[0]):
                 defines.add(rule["define"])
         if any((rule.lstrip("!") in defines) == rule.startswith("!") for rule in one["defineConstraints"]):
             continue
@@ -313,6 +313,40 @@ def test_the_example_can_be_won(start):
     assert game.ask("reset", seed=3)["status"] == "playing"
 
 
+@dotnet
+def test_two_players_at_the_same_moment(start, monkeypatch):
+    monkeypatch.setenv("STAND_IN_PLAYERS", "together")
+    monkeypatch.setenv("STAND_IN_RESET", "1")
+    game = start()
+    assert game.hello["players"] == ["red", "blue"]
+    assert "together" in game.hello["can"] and "reset" in game.hello["can"]
+    before = state(game.ask("observe", player="red"))["updates"]
+    both = game.ask("act", together={"red": {"name": "run"}, "blue": {"name": "run"}}, screenshot=True)
+    red, blue = both["players"]["red"], both["players"]["blue"]
+    assert (red["text"], blue["text"]) == ("red is at 1.0", "blue is at 1.0")
+    assert state(red)["updates"] - before in (60, 61, 62), "a second passed once, not twice"
+    assert picture(red["screenshot"]).size == picture(blue["screenshot"]).size == (1280, 720)
+    assert "events" not in game.ask("act", player="red", name="whisper")
+    assert game.ask("observe", player="blue")["events"] == ["red whispers"]
+    ended = game.ask("act", together={"red": {"name": "rest"}, "blue": {"name": "run"}})["players"]
+    assert ended["blue"]["text"] == "blue is at 2.0"
+    assert (ended["red"]["status"], ended["blue"]["status"]) == ("lost", "won")
+    assert game.ask("act", player="red", name="run")["ok"] is False
+    assert game.ask("reset")["ok"]
+
+
+@dotnet
+def test_two_players_in_turns(start, monkeypatch):
+    monkeypatch.setenv("STAND_IN_PLAYERS", "turns")
+    game = start()
+    assert "together" not in game.hello["can"]
+    assert game.ask("act", player="blue", name="step")["error"] == "It is not your turn."
+    for who, other in [("red", "blue"), ("blue", "red"), ("red", "blue")]:
+        moved = game.ask("act", player=who, name="step")
+        assert moved["ok"] and moved["turn"] == [other]
+    assert (moved["status"], game.ask("observe", player="blue")["status"]) == ("won", "lost")
+
+
 ASMDEF = '{\n    "name": "Game",\n    "references": [\n        "Unity.InputSystem"\n    ]\n}\n'
 
 
@@ -345,6 +379,17 @@ def test_init_adds_one_reference_where_input_is_read(project):
         change.path.write_text(change.text)
     assert unity.changes(project) == []
     assert unity.name(project) == "Moon Garden"
+
+
+@pytest.mark.parametrize(
+    ("used", "fits"), [("1.0.2", False), ("1.2.0", False), ("1.3.0", True), ("1.14.0", True), (None, True)]
+)
+def test_an_old_input_system_is_named(project, used, fits):
+    packages = {} if used is None else {"com.unity.inputsystem": used}
+    (project / "Packages").mkdir()
+    (project / "Packages/manifest.json").write_text(json.dumps({"dependencies": packages}))
+    old = [need for need in unity.needs(project) if "Input System" in need.name and not need.ok]
+    assert bool(old) is not fits
 
 
 @pytest.fixture
