@@ -75,6 +75,11 @@ class Report:
         return replay_in_words(self.data.get("replay"))
 
     @property
+    def differs(self) -> bool:
+        """The game promised to be the same again, and was not. Only the rule `replay` finds that out."""
+        return bool(self.data.get("replay")) and self.data["replay"]["result"] == "differs"
+
+    @property
     def actions(self) -> int:
         return sum(p["actions"] for p in self.data["players"])
 

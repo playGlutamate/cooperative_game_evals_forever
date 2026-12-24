@@ -43,7 +43,7 @@ With `playtester run --replay`, `replay = true` under `[agent]`, or `Playtest(..
 game when the play is over, without a model. The report then says one of these:
 
 - `confirmed`: text, events, status, state and time were the same at every step. A crash that came again at the same step counts too.
-- `differs at action 7: state`: the first step that led to something else, and what was different.
+- `differs at action 7: state`: the first step that led to something else, and what was different. The command then ends with exit code 1.
 - `not checked: ...`: why it could not be tried, such as a game that did not start again.
 
 Pictures are not compared. A game that does not promise `replay` stops before the start, and an adapter in another language makes the

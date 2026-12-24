@@ -31,7 +31,8 @@ def add_command(commands: Commands) -> None:
         "run", help="have an agent play your game, and write a report",
         description="Has an agent play your game, and writes a report. Who can play:\n  " + WAYS,
         epilog="Without flags, everything comes from playtester.toml. "
-        "Ends with 0 if the playtest was made, 1 if the game crashed or hung, 2 if it could not be made.",
+        "Ends with 0 if the playtest was made, 1 if the game crashed or hung, or if "
+        "a replay differs, 2 if it could not be made.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     add = parser.add_argument

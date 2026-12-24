@@ -671,4 +671,4 @@ def command(args: argparse.Namespace) -> int:
     report = play_source(plan, settings, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
-    return 1 if report.crashed else 0
+    return 1 if report.crashed or report.differs else 0

@@ -167,3 +167,18 @@ def test_an_agent_over_mcp_is_held_to_the_rule_too(tmp_path) -> None:
     table.call(FINISH_TOOL.name, needed)
     table.close()
     assert json.loads((tmp_path / "out/report.json").read_text())["replay"]["result"] == "confirmed"
+
+
+def test_a_broken_promise_is_seen_by_the_exit_code(tmp_path) -> None:
+    (tmp_path / "clock_game.py").write_text(
+        "import time\nclass Clock:\n    replay = True\n    def wait(self): pass\n"
+        "    def __str__(self): return str(time.time_ns())\n"
+    )
+    (tmp_path / "playtester.toml").write_text('[game]\npython = "clock_game:Clock"\n[agent]\nreplay = true\n')
+    (tmp_path / "plan.toml").write_text('[[playtest]]\ngame = "."\nagents = "random"\nmax_actions = 2\n')
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    for words in (["run", "--agent", "random", "--max-actions", "2"], ["schedule", "plan.toml"]):
+        command = [sys.executable, "-m", "playtester", *words]
+        done = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, env=env)
+        assert done.returncode == 1, done.stdout + done.stderr
+        assert "differs at the start: text" in done.stdout
