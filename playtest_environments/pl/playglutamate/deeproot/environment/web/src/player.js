@@ -137,7 +137,7 @@ class Player {
     renderer.actors.clear(); renderer.dust.clear();
     this.actors.keeper(film.partner ? beside(player, film.partner.playerAt(f), film.who) : player, this.time, this.time * 2.4 % 1, OUTFITS[film.who]);
     if (film.partner) this.actors.keeper(beside(film.partner.playerAt(f), player, film.partner.who), this.time + 1.3, (this.time * 2.4 + 0.4) % 1, OUTFITS[film.partner.who]);
-    const mobs = film.mobsAt(f), open = film.frames[whole].shell === "open";
+    const mobs = film.mobsAt(f).filter((m) => !this.manual || !this.world.isCutAway(m.pos) || len3(sub3(m.pos, player.pos)) < 3), open = film.frames[whole].shell === "open";
     for (const mob of mobs) this.actors.creature({ ...mob, open }, this.time);
     if (film.partner) this.grip(f, mobs);
     this.dust.draw(this.time);
@@ -154,7 +154,7 @@ class Player {
     if (view.shot.pair && !this.manual) view = bothInFrame(view, [player.pos, film.partner.playerAt(f).pos].map((p) => add3(p, [0, 0.9, 0])), box.width / box.height);
     const lantern = view.shot?.kind === "section" ? mix(0.3, 1, smooth(0.3, 0.7, this.enclosed)) : 0;
     renderer.draw(view, {
-      shot: view.shot, keeper: player.pos, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: Math.max(smooth(0.45, 0.05, this.sky), lantern * 0.8), lantern,
+      shot: view.shot, keeper: player.pos, clear: view.clear ?? 0, day: film.dayAt(f), time: this.time, wave: this.wave ?? -1, heart: film.heart, wind: this.calm ? 0 : 1, underground: Math.max(smooth(0.45, 0.05, this.sky), lantern * 0.8), lantern,
       crack: mining ? [...mining.cell, clamp((f - mining.start) / Math.max(1, mining.end - mining.start))] : [0, 0, 0, 0],
       fade: this.calm || this.clock ? 1 : mix(0.6, 1, smooth(0, 1.2, this.second)),
     });

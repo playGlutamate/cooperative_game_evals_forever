@@ -140,3 +140,17 @@ def test_a_bot_that_is_watched_plays_alone(start, tmp_path):
     (tmp_path / "bot_alone.py").write_text(BOT)
     ask = start(seed=3, bot=tmp_path / "bot_alone.py")
     assert ask("/api/state")[1]["can_pair"] is False
+
+
+def test_waiting_stops_when_something_happens(start):
+    ask = start(seed=7)
+    steps = []
+    while not steps or steps[-1] < 360:
+        _, answer = ask("/api/wait", {"steps": 40})
+        steps.append(answer["frames"][-1]["step"])
+    assert steps[-1] == 360 and steps[0] == 40, "the night falls at step 360"
+    before = answer["frames"][-1]["player"]["health"]
+    while answer["frames"][-1]["player"]["health"] == before:
+        _, answer = ask("/api/wait", {"steps": 40})
+    assert [f["player"]["health"] for f in answer["frames"]].count(before) == len(answer["frames"]) - 1
+    assert ask("/api/wait", {"steps": 41})[0] == 400
