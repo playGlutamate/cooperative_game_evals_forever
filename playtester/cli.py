@@ -25,14 +25,7 @@ def build_parser(only: str | None = None) -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", metavar="<command>")
     modules = [plugins.load(COMMANDS, only)] if only else plugins.load_all(COMMANDS)
     for module in modules:
-        command = commands.add_parser(
-            module.__name__.rsplit(".", 1)[-1],
-            help=module.SUMMARY,
-            description=module.__doc__,
-            formatter_class=argparse.RawDescriptionHelpFormatter,
-        )
-        module.add_arguments(command)
-        command.set_defaults(run=module.run)
+        module.add_command(commands)
     return parser
 
 
