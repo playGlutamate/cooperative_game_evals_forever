@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+import playtester
+
 REPO = Path(__file__).parents[2]
 PACKAGE = REPO / "playtester"
 FOREIGN = re.compile(r"^\s*(?:from|import)\s+(core|interfaces|playtest_environments)\b", re.MULTILINE)
@@ -50,6 +52,14 @@ def test_the_repository_installs_what_the_extras_need() -> None:
     needed = {need for name, needs in extras.items() if name != "all" for need in needs}
     assert set(_project(REPO)["optional-dependencies"]["playtester"]) == needed
     assert extras["all"] == [f"playtester[{','.join(name for name in extras if name != 'all')}]"]
+
+
+def test_type_checkers_know_every_name_that_the_package_offers() -> None:
+    text = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
+    typed = {name: module for module, name in re.findall(r"^    from (\S+) import (\w+) as \2$", text, re.M)}
+    assert typed == playtester._OFFERED
+    for name in typed:
+        assert getattr(playtester, name) is not None
 
 
 def test_the_licence_is_the_same() -> None:

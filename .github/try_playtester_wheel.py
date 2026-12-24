@@ -10,15 +10,26 @@ folder and environment, and must not find this repository's files. With --git it
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NoReturn
 
 COMMANDS = ("init", "doctor", "play", "run", "report", "mcp", "conformance")
 LONGEST_SEC = 600
+AT_ONCE = 3
+
+
+class Failed(Exception):
+    pass
+
+
+def fail(why: str) -> NoReturn:
+    raise Failed(why)
 
 
 def call(*command: str | Path, folder: Path, code: int = 0) -> str:
@@ -31,7 +42,7 @@ def call(*command: str | Path, folder: Path, code: int = 0) -> str:
     )
     said = (done.stdout + done.stderr).decode(errors="replace")
     if done.returncode != code:
-        sys.exit(f"{' '.join(words)}\ngave {done.returncode} instead of {code}:\n{said}")
+        fail(f"{' '.join(words)}\ngave {done.returncode} instead of {code}:\n{said}")
     return said
 
 
@@ -43,20 +54,30 @@ def use(playtester: list[str | Path], folder: Path) -> None:
     """The first steps in a game that has no engine, with a name that old programs trip over."""
     game = folder / "Mond Gärten"
     game.mkdir()
-    print("   ", call(*playtester, "--version", folder=game).strip())
+    call(*playtester, "--version", folder=game)
     listing = call(*playtester, folder=game)
     for command in COMMANDS:
-        if f"\n    {command} " not in listing:
-            sys.exit(f"`{command}` is not in the list of commands:\n{listing}")
+        if f"\n    {command}" not in listing:
+            fail(f"`{command}` is not in the list of commands:\n{listing}")
         call(*playtester, command, "--help", folder=game)
     (game / "index.html").write_text("<title>Moon</title>", encoding="utf-8")
     screen = ("init", "--screen", "index.html")
     call(*playtester, *screen, folder=game, code=1)  # Nobody said yes.
     if (game / "playtester.toml").exists():
-        sys.exit("`init` wrote without a yes")
+        fail("`init` wrote without a yes")
     call(*playtester, *screen, "--yes", folder=game)
     call(*playtester, *screen, "--yes", folder=game)
-    call(*playtester, "doctor", "--no-start", folder=folder, code=1)  # Nothing is set up there.
+    plain = folder / "plain"
+    plain.mkdir()
+    call(*playtester, "doctor", folder=plain, code=1)  # Nothing is set up there.
+    (plain / "cave.py").write_text("from playtester.examples.lantern import Lantern\n", encoding="utf-8")
+    call(*playtester, "init", "--yes", folder=plain)
+    settings = plain / "playtester.toml"
+    text = settings.read_text(encoding="utf-8").replace("playtester_game:PlaytesterGame", "cave:Lantern")
+    settings.write_text(text, encoding="utf-8")
+    said = call(*playtester, "doctor", folder=plain)
+    if not said.startswith("ready"):
+        fail(f"`doctor` does not say ready:\n{said}")
 
 
 def with_pip(source: str, folder: Path) -> None:
@@ -66,7 +87,7 @@ def with_pip(source: str, folder: Path) -> None:
     use([program(folder / "venv", "playtester")], folder)
     where = call(python, "-c", "import playtester; print(playtester.__file__)", folder=folder)
     if "site-packages" not in where:
-        sys.exit(f"this is not the installed one: {where}")
+        fail(f"this is not the installed one: {where}")
 
 
 def with_uv(source: str, folder: Path) -> None:
@@ -82,6 +103,19 @@ def with_uvx(source: str, folder: Path) -> None:
 WAYS = {"pip": with_pip, "uv": with_uv, "uvx": with_uvx}
 
 
+def attempt(name: str, source: str) -> bool:
+    folder = Path(tempfile.mkdtemp(prefix="playtester-"))
+    try:
+        WAYS[name](source, folder)
+    except (Failed, subprocess.TimeoutExpired) as error:
+        print(f"FAILED {name}: {source}\n{error}", flush=True)
+        return False
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    print(f"ok     {name}: {source}", flush=True)
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -92,18 +126,11 @@ def main() -> None:
     args = parser.parse_args()
     (wheel,) = args.dist.resolve().glob("*.whl")
     sources = [str(wheel), *([f"playtester @ {args.git}"] if args.git else [])]
-    for source in sources:
-        for name, way in WAYS.items():
-            print(f"{name}: {source}")
-            folder = Path(tempfile.mkdtemp(prefix="playtester-"))
-            way(source, folder)
-            shutil.rmtree(folder, ignore_errors=True)
-    for extra in args.extra:
-        print(f"pip with [{extra}]")
-        folder = Path(tempfile.mkdtemp(prefix="playtester-"))
-        with_pip(f"playtester[{extra}] @ {wheel.as_uri()}", folder)
-        shutil.rmtree(folder, ignore_errors=True)
-    print("ok")
+    jobs = [(name, source) for source in sources for name in WAYS]
+    jobs += [("pip", f"playtester[{extra}] @ {wheel.as_uri()}") for extra in args.extra]
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        results = list(pool.map(lambda job: attempt(*job), jobs))
+    sys.exit(0 if all(results) else 1)
 
 
 if __name__ == "__main__":

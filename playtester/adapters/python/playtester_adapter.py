@@ -34,6 +34,13 @@ class Refused(Exception):
     """The player tried something that cannot be done. The message is for the player."""
 
 
+def where(error: BaseException) -> str:
+    """The error, and the lines of the game that led to it, without the ones in this file."""
+    frames = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename != __file__]
+    lines = traceback.format_list(frames[-4:]) + traceback.format_exception_only(error)
+    return "".join(lines).strip()
+
+
 class Host:
     """Answers the requests of the protocol for one game object."""
 
@@ -89,8 +96,8 @@ class Host:
                 result = self._act(request, player)
         except Refused:
             raise
-        except Exception:  # noqa: BLE001 - whatever the game's own code raises is a finding, not our end
-            problems.append(traceback.format_exc(limit=-4).strip())
+        except Exception as error:  # noqa: BLE001 - whatever the game's own code raises is a finding, not our end
+            problems.append(where(error))
         if result is None:
             result = self.game.observe(**player)
         answer = {"text": result} if isinstance(result, str) else dict(result)

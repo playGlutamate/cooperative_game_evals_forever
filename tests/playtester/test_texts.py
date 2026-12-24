@@ -6,10 +6,10 @@ import shlex
 from pathlib import Path
 
 import pytest
-from playtester.settings import load_settings
 
 import playtester
 from playtester.cli import build_parser
+from playtester.settings import load_settings
 
 PACKAGE = Path(playtester.__file__).parent
 README = PACKAGE / "README.md"

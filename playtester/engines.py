@@ -12,6 +12,7 @@ Each engine is a folder in `adapters/`, described by its adapter.toml:
     [[copy]]
     from = "addons/playtester"      # a file or a folder beside adapter.toml
     to = "addons/playtester"        # in the game's folder
+    once = false                    # optional: true for a file to be filled in, which is then never touched
     next = ["What only a person can do"]    # {name} and {root} are filled in; before the first table
 
 Beside it is playtester.toml, the settings that `init` writes. What a table cannot say goes into
@@ -21,6 +22,7 @@ They use the standard library only:
     def changes(root: Path) -> list[Change]                         # files of the game as they should be
     def copies(root: Path) -> list[tuple[str, str]]                 # more [[copy]], where the place differs
     def find(folder: Path) -> Path | None                           # the game in just this folder
+    def name(root: Path) -> str | None                              # what the project calls itself
     def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
@@ -67,12 +69,19 @@ class Detect:
 
 
 @dataclass(frozen=True, slots=True)
+class Copy:
+    source: str
+    target: str
+    once: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Engine:
     name: str
     title: str
     folder: Path
     detect: tuple[Detect, ...]
-    copy: tuple[tuple[str, str], ...]
+    copy: tuple[Copy, ...]
     next: tuple[str, ...]
     order: int = 50
     fallback: bool = False
@@ -84,22 +93,28 @@ class Engine:
             text = (self.folder / "playtester.toml").read_text(encoding="utf-8")
         else:
             text = write(root)
-        return fill(text, root, toml=True)
+        return fill(text, root, self.game_name(root), toml=True)
 
     def steps(self, root: Path) -> tuple[str, ...]:
-        return tuple(fill(step, root) for step in self.next)
+        name = self.game_name(root)
+        return tuple(fill(step, root, name) for step in self.next)
+
+    def game_name(self, root: Path) -> str:
+        """What the project calls itself, or else the name of its folder."""
+        ask = self.function("name")
+        return (ask(root) if ask is not None else None) or root.name
 
     def copies(self, root: Path) -> Iterator[tuple[Path, Path]]:
-        """Each file of the adapter, and where it goes."""
-        places = self.function("copies")
-        for source, target in (*self.copy, *(places(root) if places else ())):
-            start = self.folder / source
+        """Each file of the adapter, and where it goes. Leaves out a file that is the person's own by now."""
+        more = self.function("copies")
+        for one in (*self.copy, *(Copy(*pair) for pair in (more(root) if more is not None else ()))):
+            start, target = self.folder / one.source, root / one.target
             if start.is_file():
-                yield start, root / target
-                continue
-            for file in sorted(start.rglob("*")):
-                if file.is_file() and "__pycache__" not in file.parts:
-                    yield file, root / target / file.relative_to(start)
+                files = [(start, target)]
+            else:
+                inside = [file for file in sorted(start.rglob("*")) if "__pycache__" not in file.parts]
+                files = [(file, target / file.relative_to(start)) for file in inside if file.is_file()]
+            yield from ((file, goal) for file, goal in files if not (one.once and goal.exists()))
 
     def changes(self, root: Path) -> list[Change]:
         work = self.function("changes")
@@ -127,13 +142,13 @@ class Found:
     root: Path
 
 
-def fill(text: str, root: Path, *, toml: bool = False) -> str:
+def fill(text: str, root: Path, name: str, *, toml: bool = False) -> str:
     """Only these two words are replaced, so a template may hold other braces."""
 
     def value(words: str) -> str:
         return json.dumps(words, ensure_ascii=False)[1:-1] if toml else words
 
-    return text.replace("{name}", value(root.name)).replace("{root}", value(str(root)))
+    return text.replace("{name}", value(name)).replace("{root}", value(str(root)))
 
 
 def _engine(file: Path) -> Engine:
@@ -143,7 +158,7 @@ def _engine(file: Path) -> Engine:
         title=values["title"],
         folder=file.parent,
         detect=tuple(Detect(**one) for one in values.get("detect", [])),
-        copy=tuple((one["from"], one["to"]) for one in values.get("copy", [])),
+        copy=tuple(Copy(one["from"], one["to"], one.get("once", False)) for one in values.get("copy", [])),
         next=tuple(values.get("next", [])),
         order=values.get("order", 50),
         fallback=values.get("fallback", False),
@@ -235,5 +250,5 @@ def choose(name: str | None, known: list[Engine]) -> list[Engine]:
     chosen = [engine for engine in known if engine.name == name.lower()]
     if not chosen:
         names = ", ".join(engine.name for engine in known)
-        raise PlaytesterError(f"there is no adapter for `{name}`", f"use one of: {names}")
+        raise PlaytesterError(f"There is no adapter for `{name}`.", f"Use one of: {names}")
     return chosen

@@ -54,9 +54,12 @@ def run(arguments: Sequence[str]) -> int:
         if os.environ.get("PLAYTESTER_DEBUG"):
             raise
         sys.stdout.flush()
-        print(f"playtester: {error.message}", file=sys.stderr)
+        # What the game printed last comes first, so that the answer stands at the end.
+        log = str(getattr(error, "log", "")).strip()
+        print(f"{log}\n" if log else "", end="", file=sys.stderr)
+        print(error.message, file=sys.stderr)
         if error.fix:
-            print(f"  fix: {error.fix}", file=sys.stderr)
+            print(f"Fix: {error.fix}", file=sys.stderr)
         return 2
 
 
