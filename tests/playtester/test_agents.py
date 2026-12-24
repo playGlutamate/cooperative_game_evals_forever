@@ -92,6 +92,12 @@ def test_a_player_never_sees_the_hidden_state_but_the_record_holds_it(tmp_path: 
     assert all("door" in step["state"] for step in steps if step["ok"])
 
 
+def test_a_player_knows_what_is_owed_to_the_playtest(tmp_path: Path) -> None:
+    alone = session(tmp_path)
+    assert "The game waits for you" in alone.prompt and "Others play" not in alone.prompt
+    assert "Others play in the same game" in session(tmp_path, shared=True).prompt
+
+
 def test_the_maker_can_choose_to_show_the_state(tmp_path: Path) -> None:
     assert '"door"' in session(tmp_path, show_state=True).last.text
 
@@ -338,7 +344,18 @@ def test_colour_blind_players_cannot_tell_red_from_green() -> None:
 
 def test_what_is_no_picture_is_left_out() -> None:
     assert prepare(b"not a picture") is None
-    assert alike(b"\x05" * 1024, b"\x06" * 1024) and not alike(b"\x05" * 1024, b"\x50" * 1024)
+
+
+def test_a_small_hero_that_moved_is_a_new_picture() -> None:
+    def thumb(x: int) -> bytes:
+        image = Image.new("RGB", (800, 450), "skyblue")
+        image.paste("red", (x, 300, x + 24, 324))
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=70)
+        return prepare(out.getvalue()).thumb
+
+    assert alike(thumb(100), thumb(100)) and not alike(thumb(100), thumb(130))
+    assert alike(b"\x05" * 1024, b"\x08" * 1024)
 
 
 # Kinds of player

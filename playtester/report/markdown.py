@@ -8,7 +8,7 @@ from playtester.agents.interface import JsonObject
 from playtester.agents.prices import money
 from playtester.report.build import HAVE_OPINIONS, count
 
-SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~!])")
+SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~])")
 ENDINGS = {"gave_up": "gave up", "saw_enough": "saw enough", "out_of_actions": "ran out of actions"}
 BARS = "▁▂▃▄▅▆▇█"
 MOST_STEPS = 30
@@ -177,7 +177,8 @@ def _feelings(data: JsonObject) -> list[str]:
     if not data["feelings"]:
         return []
     out = ["### How it felt", "", "From 0 (none at all) to 1 (as much as can be), as the players said it "
-           "about themselves. This is no measurement.", ""]  # fmt: skip
+           "about themselves. Good for comparing moments and versions of the game. Nobody has shown that it "
+           "predicts what people will enjoy.", ""]  # fmt: skip
     out += ["| Player | Feeling | From start to end | Mean |", "|---|---|---|---|"]
     for p in data["players"]:
         said = [f for f in data["feelings"] if f["player"] == p["id"]]
