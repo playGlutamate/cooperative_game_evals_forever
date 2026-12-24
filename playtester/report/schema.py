@@ -138,6 +138,56 @@ SINCE = _object(
         "warnings": _list(TEXT, "What else was different, and could be the reason"),
     }
 )
+PLACES = _list(COUNT, "Places in the list of moments, from 0")
+SHARE: JsonObject = {"type": "number", "minimum": 0, "maximum": 1}
+TASTE = _object(
+    {
+        "judge": {**TEXT, "description": "The model that read the session"},
+        "summary": TEXT,
+        "moments": _list(
+            _object(
+                {
+                    "player": TEXT,
+                    "action": COUNT,
+                    "emotion": TEXT,
+                    "tone": {"enum": ["good", "bad", "mixed"]},
+                    "strength": SHARE,
+                    "quote": {**TEXT, "description": "The player's own words, from the transcript"},
+                    "cause": {**TEXT, "description": "What in the game set it off, as the judge reads it"},
+                    "frame": MAYBE_TEXT,
+                }
+            )
+        ),
+        "verdicts": _list(
+            _object(
+                {
+                    "criterion": TEXT,
+                    "score": {**MAYBE_NUMBER, "description": "0 to 1. null: this session does not show it"},
+                    "why": TEXT,
+                    "moments": PLACES,
+                }
+            )
+        ),
+        "dropped": {**COUNT, "description": "Moments left out, as their quote is not in the transcript"},
+    },
+    about="What the judge read in the session. Only there once the run was judged. Not a measure of fun",
+)
+IMPROVEMENT = _object(
+    {
+        "title": TEXT,
+        "problem": TEXT,
+        "change": TEXT,
+        "files": _list(TEXT),
+        "moments": PLACES,
+        "helps": _list(TEXT),
+        "effort": TEXT,
+        "check": {**TEXT, "description": "How the next playtest shows whether it worked"},
+        "evidence": _list(
+            _object({"run": TEXT, "player": TEXT, "action": COUNT, "emotion": TEXT, "quote": TEXT}),
+            "The moments it rests on, also those of other runs that were read together",
+        ),
+    }
+)
 REPORT: JsonObject = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Report of a playtest",
@@ -188,6 +238,10 @@ REPORT: JsonObject = {
                 "description": "Compared with the last run of the same game by the same players. null: none",
                 "anyOf": [{"type": "null"}, SINCE],
             },
-        }
+        },
+        {
+            "taste": TASTE,
+            "improvements": _list(IMPROVEMENT, "Only there once `improve` ran. Most useful first"),
+        },
     ),
 }

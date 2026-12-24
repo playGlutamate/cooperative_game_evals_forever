@@ -14,10 +14,12 @@ from playtester.agents.scripted import lines_of
 from playtester.report.build import Report, build
 from playtester.report.compare import changes, comparable, since
 from playtester.report.markdown import markdown, peaks, who_played
+from playtester.report.taste import NOT_A_MEASURE, add_taste, titles
+from playtester.taste.contract import REFLECTION
 
 MOST_BYTES = 18_000_000  # of pictures in one page, so that it can still be mailed
 SIZES = (960, 640, 400)
-SHOWN = ("step", "note", "said", "crash", "hang", "limit", "review", "malformed")
+SHOWN = ("step", "note", "said", "crash", "hang", "limit", "review", "malformed", REFLECTION)
 
 
 def _earlier(folder: Path, data: JsonObject) -> JsonObject | None:
@@ -37,6 +39,7 @@ def _earlier(folder: Path, data: JsonObject) -> JsonObject | None:
 
 def write_report(folder: Path) -> Report:
     data = build(folder)
+    add_taste(folder, data, list(lines_of(folder)))
     before = _earlier(folder, data)
     data["since_last"] = since(before, data) if before else None
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
@@ -83,9 +86,12 @@ def page(folder: Path, data: JsonObject) -> str:
     lines = [line for line in lines_of(folder) if line["type"] in SHOWN and line.get("player")]
     frames = [line["frame"] for line in lines if line.get("frame")]
     important = {m["frame"] for f in data["findings"] for m in f["moments"] if m["frame"]}
+    important |= {m["frame"] for m in data.get("taste", {}).get("moments", ()) if m["frame"]}
     template = files("playtester.report").joinpath("page.html").read_text(encoding="utf-8")
     best = {p["id"]: [[title, scale, f] for title, scale, f in peaks(data, p["id"])] for p in data["players"]}
     whole = {"report": data, "lines": lines, "about": who_played(data), "peaks": best}
+    if "taste" in data:
+        whole |= {"not_a_measure": NOT_A_MEASURE, "titles": titles()}
     whole["changes"] = changes(data["since_last"]) if data["since_last"] else []
     return template.replace("/*DATA*/null", _inside(whole)).replace(
         "/*PICTURES*/null", _inside(pictures(folder, frames, important))

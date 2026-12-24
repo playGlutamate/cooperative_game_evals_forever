@@ -20,6 +20,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
 main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
 h1 { font-size: 1.15rem; margin: 0; color: var(--soft); font-weight: 600; }
@@ -79,6 +80,24 @@ dl { margin: 8px 0 0; } dt { font-weight: 600; margin-top: 8px; } dd { margin: 0
 .peaks { list-style: none; padding: 0; margin: 6px 0 0; font-size: .92rem; }
 table { border-collapse: collapse; font-size: .85rem; } td, th { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .scroll { overflow: auto; max-height: 300px; }
+.taste .thumb { width: 100%; margin-bottom: 8px; } .taste .thumb img { aspect-ratio: 16 / 10; object-fit: contain; }
+.moments { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); margin: 12px 0; }
+.moments .card { margin: 0; } .moments .card.chosen { outline: 3px solid var(--accent); outline-offset: 1px; }
+.words { font-size: 1.02rem; font-weight: 500; } .cause { color: var(--soft); font-size: .92rem; }
+.lanes { display: block; width: 100%; } .lanes text { fill: var(--ink); font-size: 13px; } .lanes .axis { fill: var(--soft); font-size: 12px; }
+.lanes [role=button] { cursor: pointer; } .lanes [role=button]:focus-visible { outline: none; stroke: var(--accent); stroke-width: 4; }
+.mixed { color: var(--idea); }
+.verdict { display: grid; grid-template-columns: minmax(0, 11rem) 7.5rem minmax(0, 1fr); gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.verdict:first-child { border-top: 0; } .verdict p { margin: 0; }
+.meter { display: inline-block; width: 78px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-right: 8px; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.key { white-space: nowrap; font-weight: 600; margin-left: 10px; } .sum { font-size: 1.08rem; max-width: 75ch; margin: 0 0 8px; }
+@media (max-width: 640px) {
+  .moments { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin: 12px -16px; padding: 4px 16px; }
+  .moments .card { flex: 0 0 78vw; scroll-snap-align: center; }
+}
+@media (max-width: 640px) { .verdict { grid-template-columns: 1fr auto; } .verdict > :last-child { grid-column: 1 / -1; } }
+.improve { padding: 0; margin: 0; list-style: none; } .improve h3 { font-size: 1.08rem; } .improve code { font: 13px ui-monospace, Consolas, monospace; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -88,6 +107,7 @@ table { border-collapse: collapse; font-size: .85rem; } td, th { text-align: lef
 <p class="headline" id="headline"></p>
 <p class="about" id="about"></p>
 <section id="since"></section>
+<section id="taste" class="taste"></section>
 <section id="felt"></section>
 <div class="cols">
   <div id="findings"></div>
@@ -151,6 +171,7 @@ for (const p of R.players) {
       words = [];
     } else if (line.type === "said") words.push(line.text);
     else if (line.type === "note" && moments.length) moments[moments.length - 1].notes.push({ ...line, words });
+    else if (line.type === "reflection" && moments.length) (moments[moments.length - 1].reflections ||= []).push(line.text);
     if (line.type === "note") words = [];
   }
   if (moments.length) moments[moments.length - 1].after = words;
@@ -190,6 +211,7 @@ function show(id, index) {
     const [label, tone] = KIND[n.kind === "stuck" ? "confusing" : n.kind] || KIND.idea;
     box.append(el("div", { class: "says" }, el("b", { class: tone }, label + ": " + n.about + ". "), n.text));
   }
+  for (const text of m.reflections || []) box.append(el("div", { class: "says" }, el("b", {}, "Asked about the game: "), text));
   for (const text of m.after || []) box.append(el("div", { class: "says" }, el("b", {}, "At the end: "), text));
   if (picture && s.text) box.append(el("pre", {}, s.text));
   if (s.state !== null && s.state !== undefined) box.append(el("details", {}, el("summary", {}, R.players_saw_state ? "State" : "Hidden state (the player did not see it)"), el("pre", {}, JSON.stringify(s.state, null, 1))));
@@ -286,7 +308,7 @@ section("What was confusing", "players' opinions", said("confusing"));
 section("What was fun", "players' opinions", said("fun"));
 section("Ideas", "players' opinions", said("idea"));
 if (R.with_opinions > 1) list.append(el("p", { class: "about" }, "Notes count as the same if they share their words. Two players can mean the same and still stand apart here."));
-if (!R.findings.length) list.append(el("h2", {}, "Nothing stood out"), el("p", { class: "about" }, "No crash, no error, and nobody wrote a note. Step through the session to see what the player saw."));
+if (!R.findings.length) list.append(el("h2", {}, R.taste ? "No notes and no errors" : "Nothing stood out"), el("p", { class: "about" }, "No crash, no error, and nobody wrote a note. Step through the session to see what the player saw."));
 
 if (R.since_last) {
   const last = R.since_last;
@@ -365,6 +387,79 @@ if (R.feelings.length) {
       + (R.feelings_when === "after" ? " They were asked only after they had played, so these are memories. Nothing interrupted them on the way to the goal." : "") + all),
     el("div", { class: "felt" }));
   felt.forEach(chart);
+}
+
+// What the judge read in the session: a lane for each feeling, the moments, the criteria and what to change.
+const word = name => name.replaceAll("_", " ");
+const TONE = { good: ["good", "var(--good)"], bad: ["bad", "var(--bad)"], mixed: ["mixed", "var(--idea)"] };
+const cards = [];
+function choose(index) {
+  const card = cards[index], more = card.closest("details");
+  if (more) more.open = true;
+  for (const c of cards) c.classList.toggle("chosen", c === card);
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function lanes(id, moments) {
+  const emotions = [...new Set(moments.map(m => m.emotion))], svg = shape("svg", { class: "lanes", role: "group", "aria-label": "When " + id + " felt what" });
+  const box = el("div", {}, svg), p = player(id), last = Math.max(1, p ? p.actions : 0, ...moments.map(m => m.action));
+  function draw() {
+    const wide = Math.max(240, box.clientWidth), left = 118, lane = 32, low = emotions.length * lane;
+    const x = action => left + 14 + (wide - left - 28) * action / last;
+    svg.setAttribute("viewBox", "0 0 " + wide + " " + (low + 24));
+    svg.replaceChildren();
+    emotions.forEach((e, i) => {
+      const y = i * lane + lane / 2;
+      svg.append(shape("text", { x: 0, y: y + 4 }, word(e)), shape("line", { x1: left, x2: wide, y1: y, y2: y, stroke: "var(--line)", "stroke-width": 1 }));
+      for (const m of moments) if (m.emotion === e) {
+        const said = word(e) + " at action " + m.action + ": " + m.quote;
+        const dot = shape("circle", { cx: x(m.action), cy: y, r: 5 + 8 * m.strength, fill: TONE[m.tone][1], "fill-opacity": .85, stroke: "var(--card)", "stroke-width": 1.5, role: "button", tabindex: 0, "aria-label": said });
+        dot.append(shape("title", {}, said));
+        dot.addEventListener("click", () => choose(m.index));
+        dot.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(m.index); } });
+        svg.append(dot);
+      }
+    });
+    svg.append(shape("text", { x: left, y: low + 17, class: "axis" }, "Start"), shape("text", { x: wide, y: low + 17, class: "axis", "text-anchor": "end" }, "Action " + last));
+  }
+  new ResizeObserver(draw).observe(box);
+  return box;
+}
+function links(numbers) {
+  return numbers.length ? el("div", {}, numbers.map(n => {
+    const m = R.taste.moments[n];
+    return el("button", { class: "jump", on: () => choose(n) }, word(m.emotion) + ", action " + m.action);
+  })) : null;
+}
+if (R.taste) {
+  const T = R.taste, moments = T.moments.map((m, index) => ({ ...m, index })), out = $("taste");
+  const many = new Set(moments.map(m => m.player)).size > 1;
+  out.append(el("h2", {}, "Was it fun?", el("small", {}, "read from the session by " + T.judge)), el("p", { class: "sum" }, T.summary),
+    el("p", { class: "about" }, "The quotes are the player's own words. The feelings and their strength are the judge's reading. " + WHOLE.not_a_measure
+      + (T.dropped ? " " + plural(T.dropped, "moment") + " left out: the quote was not in the record." : "")));
+  if (moments.length) {
+    for (const id of new Set(moments.map(m => m.player))) out.append(el("div", { class: "card" }, many ? el("h3", {}, id) : null, lanes(id, moments.filter(m => m.player === id))));
+    out.append(el("p", { class: "about" }, "A larger dot is a stronger feeling.", ...["good", "mixed", "bad"].filter(t => moments.some(m => m.tone === t)).map(t => el("span", { class: "key " + TONE[t][0] }, "● " + { good: "pleasant", mixed: "either way", bad: "unpleasant" }[t]))));
+    for (const m of moments) {
+      const seen = m.frame && PICTURES[m.frame];
+      cards.push(el("article", { class: "card" },
+        seen ? el("button", { class: "thumb", "aria-label": "Show this moment in the session", on: () => jump({ player: m.player, step: m.action }) }, el("img", { src: seen, alt: "The game after action " + m.action })) : null,
+        el("div", { class: "tag " + TONE[m.tone][0] }, word(m.emotion) + " · strength " + m.strength.toFixed(1)), el("p", { class: "words" }, "“" + m.quote + "”"), el("p", { class: "cause" }, m.cause),
+        el("button", { class: "jump", on: () => jump({ player: m.player, step: m.action }) }, (many ? nameOf(m.player) + ", " : "") + "action " + m.action)));
+    }
+    const best = new Set([...moments].sort((a, b) => b.strength - a.strength).slice(0, 8).map(m => m.index)), rest = moments.filter(m => !best.has(m.index));
+    out.append(el("div", { class: "moments" }, moments.filter(m => best.has(m.index)).map(m => cards[m.index])));
+    if (rest.length) out.append(el("details", {}, el("summary", {}, plural(rest.length, "weaker moment")), el("div", { class: "moments" }, rest.map(m => cards[m.index]))));
+  }
+  if (T.verdicts.length) out.append(el("h2", {}, "What we look at", el("small", {}, "from 0 to 1, over the whole session")), el("div", { class: "card" }, T.verdicts.map(v => {
+    const bar = el("i");
+    bar.style.width = 100 * (v.score || 0) + "%";
+    return el("div", { class: "verdict" }, el("b", {}, WHOLE.titles[v.criterion] || word(v.criterion)),
+      el("div", {}, v.score === null ? el("span", { class: "quote" }, "not shown") : [el("span", { class: "meter" }, bar), v.score.toFixed(1)]), el("div", {}, el("p", {}, v.why), links(v.moments)));
+  })));
+  if ((R.improvements || []).length) out.append(el("h2", {}, "What to change", el("small", {}, "most useful first, proposed by a model")), el("ol", { class: "improve" }, R.improvements.map((i, n) => el("li", { class: "card" },
+    el("h3", {}, (n + 1) + ". " + i.title), el("div", { class: "tag idea" }, i.effort + " · helps " + i.helps.join(" and ")), el("p", {}, i.problem), el("p", {}, el("b", {}, "Change: "), i.change),
+    i.files.length ? el("p", {}, el("b", {}, "In: "), i.files.flatMap((f, k) => [k ? ", " : "", el("code", {}, f)])) : null, el("p", {}, el("b", {}, "Next time, check: "), i.check),
+    i.evidence ? i.evidence.map(e => el("div", { class: "says" }, el("b", {}, word(e.emotion) + ", action " + e.action + (e.run === R.run ? "" : " of " + e.run) + ": "), "“" + e.quote + "”")) : null, links(i.moments)))));
 }
 
 for (const p of R.players) {
