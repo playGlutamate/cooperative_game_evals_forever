@@ -12,6 +12,7 @@ Each engine is a folder in `adapters/`, described by its adapter.toml:
     [[copy]]
     from = "addons/playtester"      # a file or a folder beside adapter.toml
     to = "addons/playtester"        # in the game's folder
+    once = false                    # optional: true for a file to be filled in, which is then never touched
     next = ["What only a person can do"]    # {name} and {root} are filled in; before the first table
 
 Beside it is playtester.toml, the settings that `init` writes. What a table cannot say goes into
@@ -66,12 +67,19 @@ class Detect:
 
 
 @dataclass(frozen=True, slots=True)
+class Copy:
+    source: str
+    target: str
+    once: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Engine:
     name: str
     title: str
     folder: Path
     detect: tuple[Detect, ...]
-    copy: tuple[tuple[str, str], ...]
+    copy: tuple[Copy, ...]
     next: tuple[str, ...]
     order: int = 50
     fallback: bool = False
@@ -89,15 +97,15 @@ class Engine:
         return tuple(fill(step, root) for step in self.next)
 
     def copies(self, root: Path) -> Iterator[tuple[Path, Path]]:
-        """Each file of the adapter, and where it goes."""
-        for source, target in self.copy:
-            start = self.folder / source
+        """Each file of the adapter, and where it goes. Leaves out a file that is the person's own by now."""
+        for one in self.copy:
+            start, target = self.folder / one.source, root / one.target
             if start.is_file():
-                yield start, root / target
-                continue
-            for file in sorted(start.rglob("*")):
-                if file.is_file() and "__pycache__" not in file.parts:
-                    yield file, root / target / file.relative_to(start)
+                files = [(start, target)]
+            else:
+                inside = [file for file in sorted(start.rglob("*")) if "__pycache__" not in file.parts]
+                files = [(file, target / file.relative_to(start)) for file in inside if file.is_file()]
+            yield from ((file, goal) for file, goal in files if not (one.once and goal.exists()))
 
     def changes(self, root: Path) -> list[Change]:
         work = self.function("changes")
@@ -141,7 +149,7 @@ def _engine(file: Path) -> Engine:
         title=values["title"],
         folder=file.parent,
         detect=tuple(Detect(**one) for one in values.get("detect", [])),
-        copy=tuple((one["from"], one["to"]) for one in values.get("copy", [])),
+        copy=tuple(Copy(one["from"], one["to"], one.get("once", False)) for one in values.get("copy", [])),
         next=tuple(values.get("next", [])),
         order=values.get("order", 50),
         fallback=values.get("fallback", False),
@@ -233,5 +241,5 @@ def choose(name: str | None, known: list[Engine]) -> list[Engine]:
     chosen = [engine for engine in known if engine.name == name.lower()]
     if not chosen:
         names = ", ".join(engine.name for engine in known)
-        raise PlaytesterError(f"there is no adapter for `{name}`", f"use one of: {names}")
+        raise PlaytesterError(f"There is no adapter for `{name}`.", f"Use one of: {names}")
     return chosen

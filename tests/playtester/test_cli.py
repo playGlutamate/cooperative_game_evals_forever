@@ -17,7 +17,7 @@ HEAVY = ("PIL", "mcp", "claude_agent_sdk", "asyncio")
 @pytest.fixture
 def broken(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(args: object) -> int:
-        raise PlaytesterError("the moon is gone", "wait for the night")
+        raise PlaytesterError("The moon is gone.", "Wait for the night.")
 
     module = plugins.load(cli.COMMANDS, "report")
     monkeypatch.setattr(
@@ -27,7 +27,7 @@ def broken(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_an_error_says_what_to_do_without_a_traceback(broken: None, capsys: pytest.CaptureFixture) -> None:
     assert cli.run(["report"]) == 2
-    assert capsys.readouterr().err == "playtester: the moon is gone\n  fix: wait for the night\n"
+    assert capsys.readouterr().err == "The moon is gone.\nFix: Wait for the night.\n"
 
 
 def test_the_traceback_is_there_when_asked_for(broken: None, monkeypatch: pytest.MonkeyPatch) -> None:

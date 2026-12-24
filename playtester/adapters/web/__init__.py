@@ -18,6 +18,7 @@ name = "{name}"
 # The command that starts the page's server, and the address that it prints. Correct them if they differ.
 command = "COMMAND"
 url = "http://localhost:PORT"
+way = "screen"
 """
 FILE = """\
 [game]
