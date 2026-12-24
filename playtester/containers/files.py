@@ -84,6 +84,8 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
                 with place.open("wb") as file:
                     shutil.copyfileobj(source, file, CHUNK)
                 place.chmod(member.mode & 0o777 | 0o600)
+                # A grader may build the work, and `make` goes by the times.
+                os.utime(place, (member.mtime, member.mtime))
             elif member.islnk() and (first := _parts(member.linkname)) is not None:
                 # A second name of a file that came before. It counts in full, because it takes the room here.
                 whole = target.joinpath(*first[1:])
@@ -93,7 +95,7 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
                 if total > most_bytes:
                     raise TooMuchError(f"more than {most_bytes // 1024**2} MB")
                 place.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(whole, place)
+                shutil.copy2(whole, place)
             else:
                 continue
             found = True
