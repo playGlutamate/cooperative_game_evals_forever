@@ -141,7 +141,7 @@ middle of a life:
 
 | Field | |
 |---|---|
-| `name`, `round`, `member`, `seconds` | Which milestone, in whose life, and when. `member` is null if it was the bot of the round, in a check world |
+| `name`, `round`, `member`, `seconds` | Which milestone, in whose life, and when. `member` is null if it was the bot of the round, in a check world or in its film |
 | `seed`, `step`, `film` | The world, the step in which it happened, and the film of that very life: played once more with the same plan and the same chance, up to 60 steps later |
 
 **`round`**, one for each round. Round 0 is the bot before training:

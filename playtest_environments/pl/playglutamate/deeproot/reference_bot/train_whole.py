@@ -260,6 +260,12 @@ class WholeTrainer(Trainer):
         }
         super().first_look()
 
+    def first_times(self, lives: Sequence[tuple[tuple[Numbers, int], Line]]) -> None:
+        firsts = Firsts(self)
+        for job, game in lives:
+            firsts.look(train_live.checked, job, game, self.t.round, None)
+        firsts.tell()
+
     def untrained(self) -> Line:
         return super().untrained() | {"plan": in_order(self.t.numbers)}
 

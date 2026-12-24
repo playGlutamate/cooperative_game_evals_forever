@@ -182,6 +182,26 @@ def test_the_table_is_what_was_measured():
         assert f"| {run['seed']} | {first['wins']} | {second['wins']} |" in told
 
 
+def test_the_bot_of_a_round_can_be_the_first_as_well(tmp_path):
+    """In a check world or in its film. The film of the first time shows the same life."""
+    training = train_live.Training(tmp_path, SMALL, "whole")
+    training.round, training.numbers = 7, RUNS[2]["tests"][0]["numbers"]
+    with train_live.helpers() as pool:
+        trainer = train_whole.WholeTrainer(training, pool, 9)
+        seen = trainer.look()
+        told = list(training.lines)
+        trainer.look()
+        assert training.lines == told, "a first time comes once"
+    names = [row["name"] for row in told]
+    assert names[: seen["check"]["reached"].count(1)] == list(MILESTONES[: seen["check"]["reached"].count(1)])
+    assert len(names) == len(set(names)) == max(seen["film"]["milestones"], sum(seen["check"]["reached"]))
+    for row in told:
+        assert (row["kind"], row["round"], row["member"]) == ("first", 7, None)
+        film = json.loads((tmp_path / row["film"]["file"]).read_text())
+        assert row["seed"] == film["seed"] in (seen["check"]["seeds"][0], train_live.FILM_SEED)
+        assert any(event.get("name") == row["name"] for event in film["frames"][row["step"]]["events"])
+
+
 def test_a_learned_plan_wins_from_the_first_step():
     """The bot of seed 2 after 25 rounds, in a world that is neither for training nor for the test."""
     numbers = RUNS[2]["tests"][0]["numbers"]
