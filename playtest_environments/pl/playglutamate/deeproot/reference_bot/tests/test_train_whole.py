@@ -171,21 +171,35 @@ def test_a_wish_in_vain_is_set_aside():
     assert {"iron_ore", "log"} <= doing
 
 
-RUNS = json.loads((HERE / "training" / "whole_game.json").read_text())["runs"]
+def test_a_wish_given_up_opens_only_the_stocks_that_were_missing():
+    """What the game did not name stays as it is. Otherwise wishes in vain come back every few steps."""
+    bot = Wisher(train_whole.with_wishes(dict.fromkeys(LIMITS, 1.0) | dict.fromkeys(FIGHT, 0.0), ["furnace"]))
+    game = train_live.Game(3)
+    bot.act(game.observe())
+    bot.full = dict.fromkeys(bot.full, True)
+    bot.refusals = {"furnace": {"stone": 8, "workbench": 1}}
+    bot.give_up("furnace")
+    assert [stock for stock, full in bot.full.items() if not full] == ["stone"]
+    bot.give_up("rest")
+    assert [stock for stock, full in bot.full.items() if not full] == ["stone"]
+
+
+MEASURED = json.loads((HERE / "training" / "whole_game.json").read_text())
+RUNS = {run["seed"]: run for run in MEASURED["runs"]}
 
 
 def test_the_table_is_what_was_measured():
     told = (HERE / "TRAINING.md").read_text()
-    for run in RUNS:
-        first, second = run["tests"]
-        assert (first["round"], second["round"], first["games"], second["games"]) == (25, 30, 200, 200)
-        assert f"| {run['seed']} | {first['wins']} | {second['wins']} |" in told
+    earlier = MEASURED["earlier_trainer"]["wins"]
+    for seed, run in RUNS.items():
+        assert (run["test"]["round"], run["test"]["games"]) == (train_whole.ROUNDS, 200)
+        assert f"| {seed} | {run['test']['wins']} | {earlier[str(seed)]} |" in told
 
 
 def test_the_bot_of_a_round_can_be_the_first_as_well(tmp_path):
     """In a check world or in its film. The film of the first time shows the same life."""
     training = train_live.Training(tmp_path, SMALL, "whole")
-    training.round, training.numbers = 7, RUNS[2]["tests"][0]["numbers"]
+    training.round, training.numbers = 7, RUNS[0]["test"]["numbers"]
     with train_live.helpers() as pool:
         trainer = train_whole.WholeTrainer(training, pool, 9)
         seen = trainer.look()
@@ -203,7 +217,7 @@ def test_the_bot_of_a_round_can_be_the_first_as_well(tmp_path):
 
 
 def test_a_learned_plan_wins_from_the_first_step():
-    """The bot of seed 2 after 25 rounds, in a world that is neither for training nor for the test."""
-    numbers = RUNS[2]["tests"][0]["numbers"]
+    """The bot of seed 0 after 30 rounds, in a world that is neither for training nor for the test."""
+    numbers = RUNS[0]["test"]["numbers"]
     assert train_live.played((numbers, 2)) == (True, 9)
     assert train_whole.life((train_whole.dice(random.Random(2)), 2, 12000, 1500))["reached"] <= 2

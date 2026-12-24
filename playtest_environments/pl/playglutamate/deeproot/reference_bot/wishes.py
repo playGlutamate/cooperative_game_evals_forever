@@ -192,8 +192,9 @@ class Wisher(Bot):
     def give_up(self, wish: str) -> None:
         self.aside[wish], self.tries[wish] = self.step + SET_ASIDE, 0
         self.path = []
-        if wish not in STOCKS:  # something was missing, so look at the stocks again
-            self.full = dict.fromkeys(STOCKS, False)
+        for missing in self.refusals.get(wish, {}):  # so there was too little of it after all
+            if missing in self.full:
+                self.full[missing] = False
 
     def hopeless(self, wish: str, act: Act) -> bool:
         """The engine has just refused this very action."""

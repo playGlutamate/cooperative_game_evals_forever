@@ -55,9 +55,9 @@ To train something and watch it learn: `uv run python -m core.cli train teach_a_
 four cores. It opens a page and also **keeps running until it is stopped**. With `--no-page` it only prints, and ends by itself.
 Success: a line with `The best worm on 1,000 new lives`.
 
-`uv run python -m core.cli train deeproot` does the same with a bot for a whole game. It takes 14 to 21 minutes on four
+`uv run python -m core.cli train deeproot` does the same with a bot for a whole game. It takes 14 to 19 minutes on four
 cores, or about four with `--only fight`. Success: a line that starts with a time and `Test: won`. How many it wins depends on `--seed`: so
-far between 61 and 157 of 200, and a low number is a valid result.
+far between 144 and 187 of 200, and a lower number is a valid result too.
 
 ## 4. Play a game (no Docker, key or account)
 
