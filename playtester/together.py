@@ -424,7 +424,7 @@ def share(
     if len(names) < 2:
         raise PlaytesterError(
             f"{game.info.name} is a game for one player: it names no `players`",
-            "name them, as PROTOCOL.md says, or set `server` and `players` under [game]",
+            "name them, as PROTOCOL.md says under `Several players`, or set `server` and `players` in [game]",
         )
     if count not in (None, len(names)):
         raise PlaytesterError(
