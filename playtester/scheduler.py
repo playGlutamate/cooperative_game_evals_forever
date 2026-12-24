@@ -387,8 +387,10 @@ class _Stage:
 
     def prepare(self, settings: Settings) -> Settings:
         """Builds a game once, however often it is played."""
+        from playtester.agents.run import check_ready
         from playtester.games import prepare
 
+        check_ready(settings)
         if not settings.game.prepare:
             return settings
         key = (settings.folder, settings.game.prepare)

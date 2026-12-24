@@ -22,6 +22,7 @@ from playtester.agents.interface import JsonObject, Reply, Tool, UsageError
 from playtester.agents.record import Recorder
 from playtester.agents.run import (
     Plan,
+    check_ready,
     confirm,
     make_folder,
     open_with,
@@ -48,6 +49,8 @@ from playtester.game import Game
 
 if TYPE_CHECKING:
     from mcp.server.lowlevel import Server
+
+    from playtester.settings import Settings
 
 START, ACT = "start_playtest", "act"
 MOST_AT_ONCE = 10
@@ -142,6 +145,7 @@ class Table:
     open_game: Callable[[], Game]
     agent: str = "mcp"
     wait: float = WAIT_SEC
+    settings: Settings | None = None
     session: Session | None = None
     _starting: threading.Thread | None = None
     _problem: PlaytesterError | None = None
@@ -213,6 +217,8 @@ class Table:
         seed = int(seed) if seed is not None else int.from_bytes(os.urandom(3), "big")
         game = None
         try:
+            if self.settings is not None:
+                check_ready(self.settings)
             game = self.open_game()
             recorder = Recorder(make_folder(plan))
             write_run(recorder, plan, game.info, seed, paid=False)
@@ -390,5 +396,5 @@ def command(args: argparse.Namespace) -> int:
     given = {"max_actions": args.max_actions, "max_minutes": args.max_minutes}
     plan = plan_from(settings.agent, settings.root, given)
     plan.seed = settings.game.seed
-    asyncio.run(_serve(Table(plan, open_with(settings))))
+    asyncio.run(_serve(Table(plan, open_with(settings), settings=settings)))
     return 0
