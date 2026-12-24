@@ -92,7 +92,7 @@ Building took 22 s for `base` and about 75 s for `screen` with a fast connection
 action after 1.4 s, a small Godot project after 8 s, most of it the import of its assets.
 
 **Tried**: Docker 29 and Podman 4.9 as root on Linux, amd64, and both as an ordinary user on GitHub's Ubuntu machines; games made with Godot 4.5, MonoGame, three.js with Vite, and plain web pages.
-**Not tried**: arm64, Docker Desktop on Windows and macOS, Unity and Unreal builds.
+**Not tried**: arm64 (every package and image that ours are made of exists for it, but none has run), Docker Desktop on Windows and macOS, Unity and Unreal builds.
 
 ## In Python
 
