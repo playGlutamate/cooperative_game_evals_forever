@@ -34,6 +34,8 @@ JSON_TYPES: dict[str, type | tuple[type, ...]] = {
     "object": dict,
 }
 
+LONG = 2000  # tokens. Below this, a count that does not grow means nothing
+SHRANK = "The server counted no more tokens in this prompt than before, although it had grown."
 DEEPEST = 50  # levels of lists and objects in one call
 
 type Handler = Callable[[str, JsonObject], Awaitable[ToolResult]]
@@ -49,6 +51,7 @@ class AgentRun:
     turns: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    shrank: bool = False
 
     def usage(self) -> AgentUsage:
         return AgentUsage(self.turns, self.tool_calls, self.input_tokens, self.output_tokens)
@@ -105,6 +108,7 @@ class Eval(Partner):
 
     def __init__(self, run: AgentRun, tools: list[ToolSpec], handler: Handler, *, checks: bool) -> None:
         self.run, self.tools, self.handler, self.checks = run, tools, handler, checks
+        self.longest = 0  # tokens that the server has counted in one prompt
 
     async def call(self, tool: str, arguments: JsonObject) -> Answer:
         if self.checks and (problem := refusal(self.tools, tool, arguments)):
@@ -128,6 +132,11 @@ class Eval(Partner):
         self.run.transcript.append({"role": "assistant", "tool": tool, "arguments": arguments})
 
     def used(self, used: Used) -> None:
+        # The conversation only grows. Some servers silently drop its beginning when it gets too long.
+        if 0 < used.input <= self.longest and self.longest >= LONG and not self.run.shrank:
+            self.run.shrank = True
+            self.run.transcript.append({"role": "harness", "text": SHRANK})
+        self.longest = max(self.longest, used.input)
         self.run.turns += 1
         self.run.input_tokens += used.input
         self.run.output_tokens += used.output

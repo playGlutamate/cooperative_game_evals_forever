@@ -12,6 +12,16 @@ derived_tasks/<task>/rollouts/<model>/<run_id>/
   submission_too_large.txt     instead of it, if that was larger
 ```
 
+## Read an attempt
+
+```bash
+uv run python -m core.cli read                      # your newest attempt, step by step, and why it ended
+uv run python -m core.cli read play_visual          # your newest at this task, or the newest posted one
+uv run python -m core.cli read <rollout folder> --all
+```
+
+Long texts are cut. `--all` shows them whole.
+
 ## Watch a replay
 
 ```bash
