@@ -6,10 +6,13 @@ description: Find out whether this game is fun. An agent plays it and thinks alo
 # Is it fun?
 
 Run every command in the folder that holds `playtester.toml`. Do the steps in order. Go on only when you see the success line.
+Steps 2 to 4 and 7 start the game, and 4 and 7 reach a model's server. If your sandbox forbids that, ask the person to allow it.
 
 1. **Goals.** Read the game's own code and texts. In `playtester.toml`, under `[goals]`, write one sentence for `short` and one for
    `long`. Each says what the player goes for and when it is reached, in the words of the game: `short = "Water three lamps."`
    A player who has never seen the game must reach `short` in about 5 minutes (60 actions), and `long` in about 30 (300 actions).
+   One that is reached in a few actions shows too little. If a round of the game lasts a minute, let `short` be a won round, and `long`
+   something that takes several rounds, such as winning three times.
    Do not say how, and name no keys: whether the game explains itself is what we want to learn.
    Success: both lines hold a sentence. Leave them alone if they do already.
 2. **Ready.** `playtester doctor`. Success: the first line starts with `ready`. If not, do what each `fix:` says and run it again.

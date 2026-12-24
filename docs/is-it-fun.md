@@ -71,4 +71,6 @@ playtest is one opinion. Use it to find the moments worth a look, and to compare
 **What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, and your game's code goes
 to the feedback agent. All three run on your own account.
 
-**Not tried yet:** Codex as the agent that sets everything up. It reads the same instructions, from `.agents/skills/`.
+**Not tried yet:** Codex as the agent that sets everything up. It reads the same instructions, from `.agents/skills/`. Its sandbox has
+no network at first, so it has to ask you before it can playtest. A ChatGPT login is not enough for the player: that needs a Claude
+login or an `OPENAI_API_KEY`.
