@@ -197,7 +197,7 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
     else:
         found = _one_game(folder, args.engine)
         engine, root = found.engine, found.root
-        print(f"Found a game made with {engine.title} in {root}")
+        print(f"Found {engine.title}: {root}")
         steps, kept = adapter(engine, root, replace=args.replace)
         settings = engine.settings(root)
         following = engine.steps(root)

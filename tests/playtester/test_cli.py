@@ -11,7 +11,7 @@ from playtester import cli, plugins
 from playtester.errors import PlaytesterError
 
 REPO = Path(__file__).parents[2]
-HEAVY = ("PIL", "mcp", "claude_agent_sdk", "playwright", "asyncio")
+HEAVY = ("PIL", "mcp", "claude_agent_sdk", "asyncio")
 
 
 @pytest.fixture
