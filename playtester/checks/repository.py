@@ -48,7 +48,7 @@ def needs(place: Place) -> list[Need]:
         return found  # Any engine may be named that speaks the protocol by itself.
     found += _adapter(engine, root)
     more = engine.function("needs")
-    # With a command of its own, such as a finished build, the game does not need what builds it.
-    own = bool(place.settings.game.command)
+    # A finished build does not need what builds it, and a container brings what the game needs.
+    own = bool(place.settings.game.command) or place.settings.container.use != "none"
     asked = more(root) if more is not None else ()
     return [*found, *(replace(need, optional=need.optional or own) for need in asked)]

@@ -256,15 +256,6 @@ def _open(command: Sequence[str], settings: Settings, env: Mapping[str, str], **
         raise GameNotStarted(error.message, error.fix) from error
 
 
-def _check_needs(engine: engines.Engine, settings: Settings) -> None:
-    """Says at once what `doctor` would say, instead of waiting for a game that cannot connect."""
-    needs = engine.function("needs")
-    for need in needs(settings.root) if needs is not None else ():
-        if not need.ok and not need.optional:
-            detail = f": {need.detail}" if need.detail else ""
-            raise GameNotStarted(f"Missing: {need.name}{detail}.", need.fix)
-
-
 def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
     """The command that speaks the protocol, and its own environment variables."""
     game = settings.game
@@ -277,8 +268,6 @@ def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
     if engine is not None:
         start = engine.function("start")
         if start is not None:
-            if settings.container.use == "none":
-                _check_needs(engine, settings)
             command, env = start(settings)
             return command, {**env, **game.env}
     raise GameNotStarted(

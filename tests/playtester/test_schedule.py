@@ -389,5 +389,5 @@ def test_what_doctor_misses_stops_a_schedule_at_once(here: Path, monkeypatch: py
     (here / "playtester.toml").write_text('[game]\nengine = "monogame"\n')
     began = time.monotonic()
     (result,) = schedule([Playtest(".", agents="random")])
-    assert "Missing: the adapter." in result.error and "playtester init" in result.error
+    assert "Missing: the adapter" in result.error and "playtester init" in result.error
     assert time.monotonic() - began < 5
