@@ -35,6 +35,7 @@ from playtester.agents.session import (
     FEELINGS_EVERY,
     FEELINGS_WHEN,
     FINISH_TOOL,
+    STOPPED,
     Limits,
     Session,
 )
@@ -283,8 +284,13 @@ def play(
     report = write_report(folder)
     problems = [s.problem for s in seats if s.problem]
     if len(problems) == len(seats) and not any(s.session.actions for s in seats):
+        say(f"\n{report.headline}\n\nReport: {report.path / 'report.html'}\n")
         raise problems[0]
     return report
+
+
+def _actions(number: int) -> str:
+    return f"{number} action{'s' * (number != 1)}"
 
 
 def _always(game: Game) -> Callable[[], Game]:
@@ -372,7 +378,7 @@ def _offer(plan: Plan, players: Sequence[Player], first: Session) -> tuple[str, 
     names = ", ".join(dict.fromkeys(p.name for p in paid))
     who = f"{names} plays" if len(paid) == 1 else f"{len(paid)} players ({names}) play"
     each = "" if len(paid) == 1 else " each"
-    lines = [f"{who} at most {plan.max_actions} actions and {plan.max_minutes:g} minutes{each}."]
+    lines = [f"{who} at most {_actions(plan.max_actions)} and {plan.max_minutes:g} minutes{each}."]
     if expected is not None:
         low, high = money(min(expected.low, plan.max_cost)), money(min(expected.high, plan.max_cost))
         lines.append(f"Estimated cost: {low} to {high}." if low != high else f"Estimated cost: about {high}.")
@@ -396,7 +402,7 @@ def _all_play(seats: list[Seated], parallel: int, say: Say) -> bool:
     except KeyboardInterrupt:
         say("Stopping. The report covers what was played so far.")
         for s in seats:
-            s.session.end("stopped by the person who started it")
+            s.session.end(STOPPED)
         for s in seats:
             s.session.close()
         for thread in threads:
@@ -429,7 +435,7 @@ def _one_plays(seated: Seated, room: threading.Semaphore, say: Say) -> None:
             session.end("finished")
             session.close()
             write_end(session, seated.problem)
-            say(f"{name}  {session.over}, after {session.actions} actions")
+            say(f"{name}  {session.over}, after {_actions(session.actions)}")
 
 
 def play_again(replays: Replays, recorder: Recorder, say: Say) -> None:

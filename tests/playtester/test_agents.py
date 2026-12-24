@@ -22,6 +22,7 @@ from playtester.agents.record import Recorder
 from playtester.agents.run import Plan, play
 from playtester.agents.scripted import invent, lines_of, parse_moves
 from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, Limits, Session
+from playtester.cli import run as command_line
 from playtester.commands.run import KINDS
 from playtester.errors import PlaytesterError
 from playtester.examples.lantern import Lantern
@@ -524,11 +525,89 @@ def test_several_players_agree(monkeypatch, models_plan) -> None:
 
 
 def test_a_model_that_stops_talking_is_reminded_then_let_go(monkeypatch, models_plan) -> None:
-    with FakeModel(lambda body: says("I am done.")) as model:
+    with FakeModel(one_after_the_other(says("", call("listen")), says("I am done."))) as model:
         serve(monkeypatch, model)
         report = play(models_plan(), lantern, say=lambda _: None)
-    assert len(model.requests) == 3
+    assert len(model.requests) == 4
     assert report.data["players"][0]["ended"] == "stopped without a review"
+    assert report.data["players"][0]["problem"] is None
+
+
+def test_a_model_that_only_writes_has_made_no_playtest(monkeypatch, tmp_path, capsys) -> None:
+    """As small models do on a server without tool calls. In CI this must not look like a good playtest."""
+    settings = tmp_path / "playtester.toml"
+    settings.write_text('[game]\npython = "playtester.examples.lantern:Lantern"\n')
+    with FakeModel(lambda body: says('{"name": "move", "arguments": {"direction": "up"}}')) as model:
+        serve(monkeypatch, model)
+        code = command_line(
+            [
+                "run",
+                "--agent",
+                "openai:small",
+                "--yes",
+                "--out",
+                str(tmp_path / "r"),
+                "--settings",
+                str(settings),
+            ]
+        )
+    assert code == 2
+    assert len(model.requests) == 3  # reminded twice, like any other
+    printed = capsys.readouterr()
+    for text in (printed.out, printed.err, (tmp_path / "r" / "report.md").read_text()):
+        assert "used no tool at all" in text
+        assert "may not support tool calls" in text
+        assert "No crash" not in text
+    data = json.loads((tmp_path / "r" / "report.json").read_text())
+    assert data["headline"].startswith("There was no playtest: the model used no tool at all")
+    assert data["players"][0]["ended"] == "the model used no tool at all"
+    assert "report.html" in printed.out
+
+
+def test_one_silent_model_does_not_hide_what_another_played(monkeypatch, models_plan) -> None:
+    impatient = json.dumps(personas.find("impatient").text)[1:-1]
+
+    def brain(body):
+        silent = impatient in json.dumps(body["messages"])
+        return says("Up!") if silent else GOOD[min(turn(body), 2)]
+
+    with FakeModel(brain) as model:
+        serve(monkeypatch, model)
+        report = play(models_plan(players=("first-timer", "impatient")), lantern, say=lambda _: None)
+    problems = [p["problem"] for p in report.data["players"]]
+    assert problems[0] is None
+    assert "used no tool at all" in problems[1]
+    assert "There was no playtest" not in report.headline
+
+
+def test_ctrl_c_during_a_models_turn_ends_soon_and_keeps_what_was_used(monkeypatch, models_plan) -> None:
+    asked, answer = threading.Event(), threading.Event()
+
+    def brain(body):
+        if not turn(body):
+            return says("", call("listen"))
+        asked.set()
+        answer.wait(30)
+        return says("too late")
+
+    wait = time.sleep
+
+    def interrupted(seconds: float) -> None:
+        if threading.current_thread() is threading.main_thread() and asked.is_set():
+            raise KeyboardInterrupt
+        wait(seconds)
+
+    monkeypatch.setattr("playtester.agents.run.time.sleep", interrupted)
+    with FakeModel(brain) as model:
+        serve(monkeypatch, model)
+        report = play(models_plan(), lantern, say=lambda _: None)
+        assert not answer.is_set()
+        answer.set()
+    player = report.data["players"][0]
+    assert not report.data["complete"]
+    assert player["ended"] == "stopped by the person who started it"
+    assert (player["input_tokens"], player["output_tokens"]) == (100, 20)
+    assert player["actions"] == 1
 
 
 def test_malformed_calls_go_back_to_the_model(monkeypatch, models_plan) -> None:

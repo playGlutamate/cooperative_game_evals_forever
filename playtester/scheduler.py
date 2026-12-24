@@ -168,7 +168,8 @@ class Result:
             return f"{start}  FAILED: {self.error}"
         means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
         felt = [f"{name} {value:.2f}" for name, value in means.items() if value is not None]
-        words = ["CRASHED" if self.crashed else self.status, f"{self.report.actions} actions", *felt]
+        number = self.report.actions
+        words = ["CRASHED" if self.crashed else self.status, f"{number} action{'s' * (number != 1)}", *felt]
         if self.replay:
             words.append(f"replay {self.replay}")
         if count := len(self.errors):

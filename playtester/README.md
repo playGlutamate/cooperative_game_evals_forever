@@ -37,6 +37,7 @@ playtester run --agent claude-haiku-5-5
 ```
 
 The package is called `cooperative-game-evals-forever`, and its command `playtester`. It is not on PyPI yet, so this gives its address. `pip install` takes the same words.
+`[claude]` is only for Claude models: `random`, OpenAI and your own server work without it.
 
 If the installation says `does not appear to be a Python project`, the address is an old one: delete `#subdirectory=playtester` from it, also
 in the `AGENTS.md` and the workflow that `playtester init` wrote into your game. Or install from the new address, delete the workflow

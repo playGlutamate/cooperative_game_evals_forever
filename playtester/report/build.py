@@ -465,6 +465,8 @@ def _headline(data: JsonObject) -> str:
     if kinds["problem"]:
         worst += f"{count(kinds['problem'], 'error')} in the engine's log. "
     actions = sum(p["actions"] for p in players)
+    if players and not actions and not parts and all(p["problem"] for p in players):
+        return f"There was no playtest: {players[0]['problem'].rstrip('.')}."
     winners = sum(any(o["status"] == "won" for o in p["outcomes"]) for p in players)
     if not _told_result(data):
         result = f"The game reported neither a win nor a loss in {count(actions, 'action')}."
