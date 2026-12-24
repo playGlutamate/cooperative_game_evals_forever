@@ -91,7 +91,7 @@ starts again and keeps the old folder beside the new one.
 
 ## What the page shows
 
-![Round 12: over a hundred lights move through an island seen from the side, and most go out before the Rootworld](../../../../../docs/media/deeproot_live_map.jpg)
+![Round 13: dozens of lights move through an island seen from the side, and about half of them get down to the Rootworld](../../../../../docs/media/deeproot_live_map.jpg)
 
 Every new plan of a round is a light in the same world. It moves as that life went, and goes out where it ended. The best then go their ways once
 more in gold, while they play in other worlds. When a life reaches a milestone for the first time, a scene from that very life plays:
@@ -107,8 +107,9 @@ video, in the page itself. To see the film of any round, click on its point of t
 
 ![The end of a training: large, the best life fights the worm. Beside it, the bot before training has long fallen](../../../../../docs/media/deeproot_live_ending.jpg)
 
-*The pictures are from one real training on seed 0 with the trainer before, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
-15, after 7 minutes, in one of the worlds that the bot is checked on.*
+*The pictures are from one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. It took 17 minutes and 40
+seconds with the test, on four cores. The first life that won came in round 7, after 2 minutes and 54 seconds. The bot of that round still won none of the 24 worlds that
+it is checked on, and the one of the next round won four.*
 
 ## The folder
 
