@@ -6,11 +6,15 @@ from pathlib import Path
 import pytest
 
 from playtester import cli
+from playtester.agents.record import Recorder
 from playtester.agents.run import run
+from playtester.games import open_game
 from playtester.report.compare import comparable
 from playtester.scheduler import Playtest, ScheduleError, read_plan, schedule
 from playtester.settings import SettingsError, load_settings
 from playtester.taste import cycle
+from playtester.taste.trajectory import read
+from tests.playtester.test_agents import session
 from tests.playtester.test_fun import Steps, steps  # noqa: F401 - a fixture
 
 GAME = """
@@ -53,6 +57,22 @@ taste = true
 """
 
 
+class Door:
+    """Won with the first action."""
+
+    name = "Door"
+    actions = ({"name": "open", "description": "Open it"},)
+
+    def reset(self, seed=0):
+        self.open = False
+
+    def act(self, name, arguments):
+        self.open = True
+
+    def observe(self):
+        return {"text": f"Open: {self.open}", "status": "won" if self.open else "playing"}
+
+
 @pytest.fixture
 def tower(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "tower.py").write_text(GAME, encoding="utf-8")
@@ -74,6 +94,23 @@ def test_a_goal_brings_its_start_and_its_limits(tower: Path) -> None:
     assert run(goal="top", max_actions=1).data["limits"]["actions"] == 1  # who starts it has the last word
     assert comparable(top.data, again.data) and not comparable(top.data, cellar.data)
     assert cli.run(["run", "--goal", "top"]) == 0
+
+
+@pytest.mark.parametrize("part", [True, False])
+def test_the_end_of_a_part_is_not_the_end_of_the_game(tmp_path: Path, part: bool) -> None:
+    Recorder(tmp_path).write("run", goal_name="door" if part else "")
+    s = session(tmp_path, lambda: open_game(Door), part=part)
+    shown, again = s.call("open", {}).text, s.call("open", {}).text
+    judged = next(e.text for e in read(tmp_path).entries if e.kind == "step" and "won" in e.text)
+    assert ("YOU WON." in shown) != part and ("not the game's own ending" in shown) == part
+    assert ("this part of the game has ended" in again) == part
+    assert ("the part of the game that this session plays is won" in judged) == part
+
+
+def test_a_plan_can_say_how_often_to_reflect(tmp_path: Path) -> None:
+    text = '[[playtest]]\ngame = "."\ntaste = true\nreflect_every = 4\nreplay = true\n'
+    (tmp_path / "plan.toml").write_text(text, encoding="utf-8")
+    assert read_plan(tmp_path / "plan.toml")[0][0].reflect_every == 4
 
 
 def test_a_schedule_plays_every_goal_from_one_folder(tower: Path) -> None:

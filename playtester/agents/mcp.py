@@ -250,6 +250,7 @@ class Table:
                 taste=plan.taste,
                 reflect_every=plan.reflect_every,
                 guarded=True,
+                part=bool(plan.goal_name),
                 goal=plan.goal,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))
