@@ -1,0 +1,167 @@
+"""Builds the images that games run in, on the person's own machine, the first time that one is needed.
+
+An image is named after what is in it, so a change here never meets an old image, and nothing is built twice.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playtester.containers.engine import Engine
+from playtester.containers.errors import ContainerError
+
+FOLDER = Path(__file__).parent / "images"
+CLOCK = Path(__file__).parents[1] / "screen" / "clock.c"
+# What each image takes on the disk and to build, so that nobody wonders whether it hangs.
+OURS = {"base": "about 150 MB, half a minute", "screen": "about 700 MB, one to three minutes",
+        "browser": "about 600 MB, one to three minutes"}  # fmt: skip
+OUR_NAME = re.compile(r"^playtester/(\w+)(?::[\w.-]+)?$")
+PACKAGE = re.compile(r"^[a-z0-9][a-z0-9.+:=~-]*$")
+_building = threading.Lock()
+
+
+def say_on_stderr(line: str) -> None:
+    print(line, file=sys.stderr, flush=True)
+
+
+def _build_environment(engine: Engine) -> tuple[list[str], dict[str, str]]:
+    """What a build needs to reach the internet behind a proxy. Nothing of it stays in the image."""
+    env = {**os.environ, "BUILDX_NO_DEFAULT_ATTESTATIONS": "1", "DOCKER_BUILDKIT": "1"}
+    proxy = env.get("https_proxy") or env.get("HTTPS_PROXY")
+    if not proxy:
+        return [], env
+    env["https_proxy"] = proxy
+    arguments = ["--build-arg", "https_proxy"]
+    if none := env.get("no_proxy") or env.get("NO_PROXY"):
+        env["no_proxy"] = none
+        arguments += ["--build-arg", "no_proxy"]
+    if urlsplit(proxy).hostname in ("localhost", "127.0.0.1", "::1"):
+        arguments += ["--network", "host"]
+    certificates = env.get("SSL_CERT_FILE")
+    if certificates and Path(certificates).is_file():
+        arguments += ["--secret", f"id=ca,src={certificates}"]
+    return arguments, env
+
+
+def _digest(*parts: bytes) -> str:
+    whole = hashlib.sha256()
+    for part in parts:
+        whole.update(hashlib.sha256(part).digest())
+    return whole.hexdigest()[:12]
+
+
+def _build(
+    engine: Engine, tags: Sequence[str], context: Path, dockerfile: Path, more: Sequence[str],
+    say: Callable[[str], None],
+) -> None:  # fmt: skip
+    arguments, env = _build_environment(engine)
+    command = ["build", *arguments, *more, "-f", str(dockerfile)]
+    for tag in tags:
+        command += ["-t", tag]
+    started = time.monotonic()
+    done = engine.follow([*command, str(context)], lambda _: None, env)
+    if done.returncode != 0:
+        raise ContainerError(
+            f"the image {tags[0]} could not be built:\n{done.stdout.decode(errors='replace')[-3000:]}",
+            "read the last lines above; building needs the internet, and playing does not",
+        )
+    say(f"Built {tags[0]} in {time.monotonic() - started:.0f} seconds.")
+
+
+def _ours(engine: Engine, stage: str, platform: str, say: Callable[[str], None]) -> str:
+    if stage not in OURS:
+        raise ContainerError(f"there is no image playtester/{stage}", f"use one of: {', '.join(OURS)}")
+    files = {f.name: f.read_bytes() for f in sorted(FOLDER.iterdir()) if f.is_file()}
+    files["clock.c"] = CLOCK.read_bytes() if CLOCK.is_file() else b""
+    parts = [name.encode() + b"\0" + data for name, data in files.items()]
+    name = f"playtester/{stage}:{_digest(*parts, platform.encode())}"
+    with _building:
+        if engine.has_image(name):
+            return name
+        say(f"Building the image playtester/{stage}, only this once: {OURS[stage]}.")
+        with tempfile.TemporaryDirectory(prefix="playtester-build-") as folder:
+            context = Path(folder).resolve()
+            for file, data in files.items():
+                # Git on Windows may have changed the line ends, and no shell in Linux takes those.
+                (context / file).write_bytes(data.replace(b"\r\n", b"\n"))
+                (context / file).chmod(0o755)
+            more = ["--target", stage, "--label", "playtester=image"]
+            if platform:
+                more += ["--platform", platform]
+            tags = [name, f"playtester/{stage}:latest"]
+            _build(engine, tags, context, context / "Dockerfile", more, say)
+    return name
+
+
+def ensure_image(
+    engine: Engine,
+    image: str = "screen",
+    *,
+    packages: Sequence[str] = (),
+    dockerfile: Path | None = None,
+    platform: str = "",
+    say: Callable[[str], None] = say_on_stderr,
+) -> str:
+    """The name of an image that is ready to run. Builds what is missing and says so.
+
+    `image` is `base`, `screen`, `browser` or any image that holds python3. `packages` are Ubuntu packages to
+    add.
+    A `dockerfile` of your own replaces `image`, and may start with `FROM playtester/screen`.
+    """
+    if dockerfile is not None:
+        return _from_dockerfile(engine, dockerfile, platform, say)
+    name = _ours(engine, image, platform, say) if image in OURS else image
+    if not packages:
+        return name
+    if wrong := [p for p in packages if not PACKAGE.match(p)]:
+        raise ContainerError(f"{wrong[0]!r} is not the name of an Ubuntu package", "correct `packages`")
+    if image not in OURS:
+        raise ContainerError(
+            f"`packages` can only be added to {', '.join(OURS)}", "install them in your own image"
+        )
+    wanted = " ".join(sorted(packages))
+    text = f"FROM {name}\nRUN --mount=type=secret,id=ca,mode=0444 playtester-packages {wanted}\n"
+    more_name = f"playtester/{image}-more:{_digest(text.encode())}"
+    with _building:
+        if not engine.has_image(more_name):
+            say(f"Adding {', '.join(packages)} to the image, only this once.")
+            with tempfile.TemporaryDirectory(prefix="playtester-build-") as folder:
+                file = Path(folder).resolve() / "Dockerfile"
+                file.write_text(text, encoding="utf-8")
+                more = ["--platform", platform] if platform else []
+                _build(engine, [more_name], file.parent, file, more, say)
+    return more_name
+
+
+def _from_dockerfile(engine: Engine, dockerfile: Path, platform: str, say: Callable[[str], None]) -> str:
+    """Built each time: the engine's own cache knows best whether something changed, and is quick."""
+    try:
+        text = dockerfile.read_text(encoding="utf-8")
+    except OSError as error:
+        raise ContainerError(f"{dockerfile} cannot be read: {error}", "correct `dockerfile`") from error
+    for start in re.findall(r"(?im)^\s*FROM\s+(?:--\S+\s+)*(\S+)", text):
+        if ours := OUR_NAME.match(start):
+            _ours(engine, ours[1], platform, say)
+    name = f"playtester/own:{_digest(str(dockerfile.resolve()).encode())}"
+    with _building:
+        more = ["--platform", platform] if platform else []
+        _build(engine, [name], dockerfile.resolve().parent, dockerfile.resolve(), more, say)
+    return name
+
+
+def remove_images(engine: Engine) -> int:
+    """Removes every image that we built. The next run builds what it needs again."""
+    listed = engine.run("image", "ls", "--format", "{{.Repository}}:{{.Tag}}").stdout.decode().split()
+    ours = [name for name in listed if name.removeprefix("localhost/").startswith("playtester/")]
+    if ours:
+        engine.run("image", "rm", "-f", *ours, timeout=300)
+    return len(ours)
