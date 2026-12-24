@@ -32,9 +32,10 @@ def one_after_the_other(*messages: dict) -> Brain:
 class FakeModel:
     """`with FakeModel(brain) as server:` listens on this machine. `requests` holds what it was asked."""
 
-    def __init__(self, brain: Brain, tokens: tuple[int, int] = (100, 20)) -> None:
+    def __init__(self, brain: Brain, tokens: tuple[int, int] = (100, 20), name: str = "") -> None:
         self.requests: list[dict] = []
         self.headers: list[dict] = []
+        self.named = {"model": name} if name else {}
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -53,7 +54,7 @@ class FakeModel:
                     self.answer(said[0], {"error": {"message": said[1]}})
                     return
                 usage = {"prompt_tokens": tokens[0], "completion_tokens": tokens[1]}
-                self.answer(200, {"choices": [{"message": said}], "usage": usage})
+                self.answer(200, {"choices": [{"message": said}], "usage": usage, **outer.named})
 
             def answer(self, status: int, body: dict) -> None:
                 data = json.dumps(body).encode()

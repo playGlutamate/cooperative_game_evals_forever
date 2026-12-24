@@ -289,8 +289,8 @@ async def converse(request: Request, partner: Partner) -> None:
     """Returns when the model stops, or is stopped. Raises PlayerError if it could not be asked."""
     server = Server.from_environment()
     prompt: str | list[JsonObject] = request.prompt
-    if request.picture is not None:
-        prompt = [{"type": "text", "text": request.prompt}, _picture(request.picture)]
+    if request.pictures:
+        prompt = [{"type": "text", "text": request.prompt}, *map(_picture, request.pictures)]
     messages: list[JsonObject] = [
         {"role": "system", "content": request.system},
         {"role": "user", "content": prompt},
@@ -328,6 +328,8 @@ async def converse(request: Request, partner: Partner) -> None:
         usage = reply.get("usage") or {}
         put_in, out = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
         partner.used(Used(put_in, out, written=len(f"{text or ''}{json.dumps(calls)}")))
+        if isinstance(name := reply.get("model"), str) and name:
+            partner.answered(name)
         # OpenAI itself keeps this back. Others send it, under one of two names.
         thought = message.get("reasoning_content") or message.get("reasoning")
         if isinstance(thought, str):

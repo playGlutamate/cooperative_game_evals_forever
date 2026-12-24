@@ -145,6 +145,14 @@ class GoalSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class JudgeSettings:
+    """`[judge]`: what `playtester judge` gets beside the player's words."""
+
+    pictures: int = 0
+    """At most so many pictures of the run. 0: it judges by the words alone."""
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     root: Path
     """The folder that holds playtester.toml. Every path in it starts there."""
@@ -153,6 +161,7 @@ class Settings:
     agent: AgentSettings = field(default_factory=AgentSettings)
     container: ContainerSettings = field(default_factory=ContainerSettings)
     goals: GoalSettings = field(default_factory=GoalSettings)
+    judge: JudgeSettings = field(default_factory=JudgeSettings)
 
     @property
     def folder(self) -> Path:
@@ -166,6 +175,7 @@ SECTIONS: Mapping[str, type] = {
     "agent": AgentSettings,
     "container": ContainerSettings,
     "goals": GoalSettings,
+    "judge": JudgeSettings,
 }
 
 
@@ -217,6 +227,7 @@ def read_settings(text: str, path: Path) -> Settings:
         agent=reader.section("agent", AgentSettings, document),
         container=reader.section("container", ContainerSettings, document),
         goals=reader.section("goals", GoalSettings, document),
+        judge=reader.section("judge", JudgeSettings, document),
     )
     reader.check_game(settings)
     return settings
@@ -332,6 +343,8 @@ class _Reader:
         for key in ("max_actions", "max_minutes", "parallel", "feelings_every"):
             if getattr(agent, key) <= 0:
                 raise self.error("agent", key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+        if settings.judge.pictures < 0:
+            raise self.error("judge", "pictures", "`pictures` must be 0 or more", "Write pictures = 8.")
         if len(agent.price) not in (0, 2):
             raise self.error(
                 "agent", "price", "`price` must be two numbers", "Write price = [1, 5]: in, out."

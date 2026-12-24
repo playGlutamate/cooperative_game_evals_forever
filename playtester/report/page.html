@@ -430,6 +430,12 @@ function links(numbers) {
     return el("button", { class: "jump", on: () => choose(n) }, word(m.emotion) + ", action " + m.action);
   })) : null;
 }
+function views(numbers) {
+  return numbers.length ? el("div", {}, numbers.map(n => {
+    const s = R.taste.pictures[n];
+    return el("button", { class: "jump", on: () => jump({ player: s.player, step: s.action }) }, "picture, action " + s.action);
+  })) : null;
+}
 const ticks = text => text.split("`").map((part, n) => n % 2 ? el("code", {}, part) : part);
 // The quotes that an improvement rests on. Those of this run lead to their moment.
 function proof(i) {
@@ -445,7 +451,7 @@ function proof(i) {
 if (R.taste) {
   const T = R.taste, moments = T.moments.map((m, index) => ({ ...m, index })), out = $("taste");
   const many = new Set(moments.map(m => m.player)).size > 1;
-  out.append(el("h2", {}, "Was it fun?", el("small", {}, "read from the session by " + T.judge)), el("p", { class: "sum" }, T.summary),
+  out.append(el("h2", {}, "Was it fun?", el("small", {}, "read from the session by " + T.judge + (T.pictures ? ", with " + T.pictures.length + " of " + plural(T.pictures_taken, "picture") : ""))), el("p", { class: "sum" }, T.summary),
     el("p", { class: "about" }, "The quotes are the player's own words. The feelings and their strength are the judge's reading. " + WHOLE.not_a_measure
       + (T.dropped ? " " + plural(T.dropped, "moment") + " left out: the quote was not in the record." : "")));
   if (moments.length) {
@@ -466,7 +472,12 @@ if (R.taste) {
     const bar = el("i");
     bar.style.width = 100 * (v.score || 0) + "%";
     return el("div", { class: "verdict" }, el("b", {}, WHOLE.titles[v.criterion] || word(v.criterion)),
-      el("div", {}, v.score === null ? el("span", { class: "quote" }, "not shown") : [el("span", { class: "meter" }, bar), v.score.toFixed(1)]), el("div", {}, el("p", {}, v.why), links(v.moments)));
+      el("div", {}, v.score === null ? el("span", { class: "quote" }, "not shown") : [el("span", { class: "meter" }, bar), v.score.toFixed(1)]), el("div", {}, el("p", {}, v.why), links(v.moments), views(v.pictures || [])));
+  })));
+  if ((T.observations || []).length) out.append(el("h2", {}, "What the judge saw itself", el("small", {}, "in the pictures, also where the player said nothing")), el("div", { class: "moments" }, T.observations.map(o => {
+    const s = T.pictures[o.picture], open = () => jump({ player: s.player, step: s.action });
+    return el("article", { class: "card" }, PICTURES[s.frame] ? el("button", { class: "thumb", "aria-label": "Show this picture in the session", on: open }, el("img", { src: PICTURES[s.frame], alt: "The game after action " + s.action })) : null,
+      el("div", { class: "tag idea" }, WHOLE.titles[o.criterion] || word(o.criterion)), el("p", {}, o.what), el("p", { class: "cause" }, o.where), el("button", { class: "jump", on: open }, (many ? nameOf(s.player) + ", " : "") + "action " + s.action));
   })));
   if ((R.improvements || []).length) out.append(el("h2", {}, "What to change", el("small", {}, "most useful first, proposed by a model")), el("ol", { class: "improve" }, R.improvements.map((i, n) => el("li", { class: "card" },
     el("h3", {}, (n + 1) + ". " + i.title), el("div", { class: "tag idea" }, i.effort + " · helps " + i.helps.join(" and ")), el("p", {}, ticks(i.problem)), el("p", {}, el("b", {}, "Change: "), ticks(i.change)),
@@ -488,7 +499,7 @@ for (const p of R.players) {
     ...["won", "lost", "over"].flatMap(k => { const o = p.outcomes.filter(o => o.status === k); return o.length ? [(k === "over" ? "reached an end" : k) + (o.length > 1 ? " " + o.length + " times, first" : "") + " at action " + o[0].step] : []; }), p.review.play_again ? "would play again: " + p.review.play_again + " of 5" : null,
     p.cost ? "about $" + p.cost.toFixed(2) : null].filter(Boolean).join(" · ");
   const review = el("dl", {}, REVIEW.filter(([k]) => p.review[k]).flatMap(([k, label]) => [el("dt", {}, label), el("dd", {}, p.review[k])]));
-  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
+  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + ((p.answered_by || []).some((m) => !p.agent.endsWith(m)) ? " (answered by " + p.answered_by.join(", ") + ")" : "") + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
 }
 
 $("slider").addEventListener("input", e => go(current, Number(e.target.value)));

@@ -10,16 +10,18 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import itertools
 import json
 import os
 import re
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
-from playtester.agents.loop import Answer, Partner, Request, Used
+from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import (
     CHARACTERS_PER_TOKEN,
     FREE,
@@ -31,11 +33,11 @@ from playtester.agents.prices import (
 from playtester.agents.record import plain
 from playtester.agents.session import wrong_arguments
 from playtester.errors import PlaytesterError
-from playtester.taste.contract import TASTE_FILE, TASTE_SCHEMA, Moment, Taste, Verdict
+from playtester.taste.contract import TASTE_FILE, TASTE_SCHEMA, Moment, Observed, Shot, Taste, Verdict
 from playtester.taste.criteria import CRITERIA
 from playtester.taste.emotions import EMOTIONS, TONES
 from playtester.taste.emotions import NAMES as EMOTION_NAMES
-from playtester.taste.trajectory import GAME, PART, Entry, Trajectory, parts, read
+from playtester.taste.trajectory import GAME, PART, Entry, Trajectory, parts, picture, read
 
 JUDGE_MODEL = "claude-opus-5-6"
 MAX_COST = 2.0  # dollars, for the whole reading
@@ -44,10 +46,12 @@ TOGETHER = 4  # parts that are read at the same time
 MOST_TURNS = 12
 LEAST_WORDS = 3
 LONGEST_QUOTE, LONGEST_TEXT = 600, 600
+LONGEST_BEFORE = 300
 ANSWER_TOKENS = 4000  # a guess at what the judge writes for one part, its thinking included
 PROMPT_CHARACTERS = 6000
 FINAL_CHARACTERS = 30_000  # a guess at what the last question holds
 CHARACTERS_PER_ACTION = 1200  # a guess for a session that was not played yet
+PICTURE_TOKENS = 2100  # of the largest picture that a player gets, 1280 x 1280
 MARK, HAND_IN = "mark_moments", "hand_in"
 
 Say = Callable[[str], None]
@@ -72,6 +76,7 @@ class Reading(Partner):
     tool: Tool
     take: Callable[[JsonObject], str | None]  # returns what was wrong, or None
     price: Price | None = None
+    answering: Answering = field(default_factory=lambda: Answering(""))
     done: bool = False
     reminded: bool = False
     why: str = ""
@@ -104,6 +109,9 @@ class Reading(Partner):
             return None
         self.reminded = True
         return f"Call the tool `{self.tool.name}` now."
+
+    def answered(self, model: str) -> None:
+        self.answering.heard(model)
 
     def used(self, used: Used) -> None:
         if self.price:
@@ -161,20 +169,51 @@ VERDICT: JsonObject = {
     },
     "required": ["criterion", "shown", "why", "moments"],
 }
-HAND_IN_TOOL = Tool(
-    HAND_IN,
-    "Hand in your judgement: a summary and one verdict for each criterion.",
-    {
-        "type": "object",
-        "properties": {
-            "summary": _text(
-                "Two or three plain sentences: what this session felt like, and what made it so"
-            ),
-            "verdicts": {"type": "array", "items": VERDICT},
-        },
-        "required": ["summary", "verdicts"],
+BEHIND: JsonObject = {
+    "type": "array",
+    "items": {"type": "integer"},
+    "description": "Numbers of the pictures behind it",
+}
+OBSERVED: JsonObject = {
+    "type": "object",
+    "properties": {
+        "picture": {"type": "integer", "description": "The number of the picture that shows it"},
+        "criterion": VERDICT["properties"]["criterion"],
+        "what": _text("What it shows, good or bad, in one plain sentence"),
+        "where": _text("Where in the picture, in a few words, such as: top left, on the sign"),
     },
-)
+    "required": ["picture", "criterion", "what", "where"],
+}
+OBSERVATIONS: JsonObject = {
+    "type": "array",
+    "items": OBSERVED,
+    "description": "What you saw in the pictures yourself that matters for a criterion, above all what the "
+    "player did not speak of. An empty list is a good answer",
+}
+
+
+def _verdict_schema(pictures: int) -> JsonObject:
+    """A judge that got no pictures is not asked for any."""
+    return {**VERDICT, "properties": {**VERDICT["properties"], "pictures": BEHIND}} if pictures else VERDICT
+
+
+def _hand_in_tool(pictures: int) -> Tool:
+    seen = {"observations": OBSERVATIONS} if pictures else {}
+    return Tool(
+        HAND_IN,
+        "Hand in your judgement: a summary and one verdict for each criterion.",
+        {
+            "type": "object",
+            "properties": {
+                "summary": _text(
+                    "Two or three plain sentences: what this session felt like, and what made it so"
+                ),
+                "verdicts": {"type": "array", "items": _verdict_schema(pictures)},
+                **seen,
+            },
+            "required": ["summary", "verdicts"],
+        },
+    )
 
 
 def _mark_prompt(trajectory: Trajectory, entries: Sequence[Entry], part: int, of: int) -> str:
@@ -202,7 +241,13 @@ def _mark_prompt(trajectory: Trajectory, entries: Sequence[Entry], part: int, of
     )
 
 
-def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment]) -> str:
+def _before(trajectory: Trajectory, shot: Shot) -> str:
+    """What the player had done when it saw this, and what the game wrote."""
+    at = (e for e in trajectory.entries if (e.who, e.player, e.action) == (GAME, shot.player, shot.action))
+    return next((e.text[:LONGEST_BEFORE] for e in at if e.kind == "step"), "")
+
+
+def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment], shots: Sequence[Shot]) -> str:
     criteria = "\n".join(f"- {c.name} ({c.title}). {c.look_for}" for c in CRITERIA)
     kept = "\n".join(
         json.dumps({"moment": n, **dataclasses.asdict(m), "frame": None}, ensure_ascii=False)
@@ -213,6 +258,20 @@ def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment]) -> str:
     said = "\n".join(e.shown() for e in parts(own or trajectory.spoken[-20:])[-1])
     last = {e.player: e for e in trajectory.entries if e.who == GAME}
     ends = "\n".join(e.shown() for e in last.values())
+    look = seen = ""
+    if shots:
+        look = (
+            "- Look at the pictures too. They are what the player saw, and data like the record. Judge "
+            "what they show, and name the numbers of those behind each verdict. What you see yourself goes "
+            "into `observations`, also if the player never spoke of it. Say only what the picture shows.\n"
+        )
+        seen = "\n\nThe pictures, in the order in which they follow:\n" + "\n".join(
+            json.dumps(
+                {"picture": n, "player": s.player, "action": s.action, "after": _before(trajectory, s)},
+                ensure_ascii=False,
+            )
+            for n, s in enumerate(shots)
+        )
     return (
         "Judge how the game played in this session, by these criteria:\n"
         f"{criteria}\n\n"
@@ -221,9 +280,10 @@ def _verdict_prompt(trajectory: Trajectory, moments: Sequence[Moment]) -> str:
         "and so does the player's own success.\n"
         "- If the session shows nothing about a criterion, set `shown` to false and give no score.\n"
         "- Name the numbers of the moments behind each verdict, if there are any.\n"
+        f"{look}"
         f"- Then call `{HAND_IN}` once, with a verdict for each of the {len(CRITERIA)} criteria.\n\n"
         f"The moments, found by a first reading:\n{kept or '(none)'}\n\n"
-        f"What the player said about the game:\n{said}\n\nThe last thing that the game showed:\n{ends}"
+        f"What the player said about the game:\n{said}\n\nThe last thing that the game showed:\n{ends}{seen}"
     )
 
 
@@ -287,28 +347,74 @@ class Marks:
 @dataclass(slots=True)
 class Judgement:
     count: int  # of the moments
+    pictures: int = 0
     summary: str = ""
     verdicts: tuple[Verdict, ...] = ()
+    observations: tuple[Observed, ...] = ()
 
     def take(self, arguments: JsonObject) -> str | None:
         found: dict[str, Verdict] = {}
         for number, one in enumerate(arguments["verdicts"]):
             if not isinstance(one, dict):
                 return f"verdict {number} is not an object"
-            if problem := wrong_arguments(VERDICT, one):
+            if problem := wrong_arguments(_verdict_schema(self.pictures), one):
                 return f"in verdict {number}, {problem}"
             name = one["criterion"]
             if one["shown"] and one.get("score") is None:
                 return f"{name} has no score"
-            behind = [n for n in one["moments"] if isinstance(n, int) and 0 <= n < self.count]
             score = round(float(one["score"]), 2) if one["shown"] else None
             why = " ".join(one["why"].split())[:LONGEST_TEXT]
-            found[name] = Verdict(name, score, why, tuple(dict.fromkeys(behind)))
+            moments = _real(one["moments"], self.count)
+            found[name] = Verdict(name, score, why, moments, _real(one.get("pictures", ()), self.pictures))
         if missing := [c.name for c in CRITERIA if c.name not in found]:
             return f"there is no verdict for {', '.join(missing)}"
+        observed = []
+        for number, one in enumerate(arguments.get("observations", ()) if self.pictures else ()):
+            if not isinstance(one, dict):
+                return f"observation {number} is not an object"
+            if problem := wrong_arguments(OBSERVED, one):
+                return f"in observation {number}, {problem}"
+            if not _real([one["picture"]], self.pictures):
+                return f"in observation {number}, there is no picture {one['picture']}"
+            words = (" ".join(one[key].split())[:LONGEST_TEXT] for key in ("what", "where"))
+            observed.append(Observed(one["picture"], one["criterion"], *words))
+        self.observations = tuple(observed)
         self.summary = " ".join(arguments["summary"].split())[: 2 * LONGEST_TEXT]
         self.verdicts = tuple(found[c.name] for c in CRITERIA)
         return None
+
+
+def _real(numbers: Sequence[Any], count: int) -> tuple[int, ...]:
+    """Those that are places in a list of so many, once each."""
+    return tuple(dict.fromkeys(n for n in numbers if type(n) is int and 0 <= n < count))
+
+
+# What it sees
+
+
+def choose(shots: Sequence[Shot], moments: Sequence[Moment], most: int) -> list[Shot]:
+    """At most `most` pictures, in the order of the session, and the same ones every time.
+
+    The last one always. Up to half are of the strongest moments, and the rest are spread evenly.
+    """
+    if len(shots) <= most:
+        return list(shots)
+    if most < 1:
+        return []
+    chosen = {len(shots) - 1}
+    for moment in sorted(moments, key=lambda m: -m.strength):
+        if len(chosen) >= max(1, most // 2):
+            break
+        seen_then = (
+            n for n, shot in enumerate(shots)
+            if (shot.player, shot.frame) == (moment.player, moment.frame) and shot.action <= moment.action
+        )  # fmt: skip
+        chosen.add(max(seen_then, default=len(shots) - 1))
+    while len(chosen) < most:  # the first one of the longest stretch that has none, or its middle
+        edges = [-1, *sorted(chosen)]
+        start, end = max(itertools.pairwise(edges), key=lambda gap: gap[1] - gap[0])
+        chosen.add(0 if start < 0 else (start + end) // 2)
+    return [shots[n] for n in sorted(chosen)]
 
 
 # What it costs
@@ -327,32 +433,35 @@ def loop_of(model: str) -> tuple[Loop, str, Price | None]:
     return claude.converse, name, claude_price(name)
 
 
-def _cost(characters: float, pieces: int, price: Price) -> Estimate:
+def _cost(characters: float, pieces: int, price: Price, pictures: int) -> Estimate:
     sent = characters + PROMPT_CHARACTERS * pieces + FINAL_CHARACTERS
-    put_in, out = sent / CHARACTERS_PER_TOKEN, ANSWER_TOKENS * (pieces + 1)
+    put_in = sent / CHARACTERS_PER_TOKEN + pictures * PICTURE_TOKENS
+    out = ANSWER_TOKENS * (pieces + 1)
     low = (put_in * price.written + out / 2 * price.output) / 1e6
     # At most, it corrects itself once, and reads all of it a second time.
     return Estimate(low, (put_in * (price.written + price.input) + out * 2 * price.output) / 1e6)
 
 
-def estimate(actions: int, price: Price | None = None) -> Estimate:
+def estimate(actions: int, price: Price | None = None, pictures: int = 0) -> Estimate:
     """What it may cost to judge a session of about so many actions, before it was played."""
     price = price or claude_price(JUDGE_MODEL)
     assert price is not None
     characters = actions * CHARACTERS_PER_ACTION
-    return _cost(characters, characters // PART + 1, price)
+    return _cost(characters, characters // PART + 1, price, min(pictures, actions + 1))
 
 
-def estimate_run(run_folder: Path, model: str = JUDGE_MODEL, price: Price | None = None) -> Estimate | None:
+def estimate_run(
+    run_folder: Path, model: str = JUDGE_MODEL, price: Price | None = None, pictures: int = 0
+) -> Estimate | None:
     """What it may cost to judge this run. None if the price is not known. Spends nothing."""
     trajectory = _worth_reading(read(run_folder))
     price = price or loop_of(model)[2]
-    return _cost_of(trajectory, price) if price else None
+    return _cost_of(trajectory, price, pictures) if price else None
 
 
-def _cost_of(trajectory: Trajectory, price: Price) -> Estimate:
+def _cost_of(trajectory: Trajectory, price: Price, pictures: int) -> Estimate:
     characters = sum(len(e.shown()) for e in trajectory.entries)
-    return _cost(characters, len(parts(trajectory.entries)), price)
+    return _cost(characters, len(parts(trajectory.entries)), price, min(pictures, len(trajectory.shots)))
 
 
 def _worth_reading(trajectory: Trajectory) -> Trajectory:
@@ -369,20 +478,29 @@ def _worth_reading(trajectory: Trajectory) -> Trajectory:
 
 def judge(
     run_folder: Path, model: str = JUDGE_MODEL, *, price: Price | None = None, effort: str = "",
-    max_cost: float = MAX_COST, out: Path | None = None, say: Say = lambda line: None,
+    max_cost: float = MAX_COST, out: Path | None = None, pictures: int = 0, say: Say = lambda line: None,
 ) -> Taste:  # fmt: skip
-    """Read the session in `run_folder`, write taste.json into it, or into `out`, and return it."""
+    """Read the session in `run_folder`, write taste.json into it, or into `out`, and return it.
+
+    With `pictures`, the judge also sees at most so many of what the player saw.
+    """
     trajectory = _worth_reading(read(run_folder))
     if not trajectory.playtest and out is None:
         raise UsageError("a recorded rollout is never changed", "say where taste.json goes: --out FOLDER")
     loop, name, known = loop_of(model)
     price = price or known
-    if price is not None and (least := _cost_of(trajectory, price).low) > max_cost:
+    if price is not None and (least := _cost_of(trajectory, price, pictures).low) > max_cost:
         raise UsageError(
             f"to judge this costs about {money(least)}, more than {money(max_cost)}",
             "raise it with --max-cost",
         )
-    taste, cost = asyncio.run(_judge(trajectory, loop, name, model, price, effort, max_cost, say))
+    frames = {s.frame for s in trajectory.shots} if pictures else set()
+    images = {frame: image for frame in frames if (image := picture(run_folder, frame))}
+    if pictures and not images:
+        say("This run has no pictures, so the judge goes by the words alone.")
+    taste, cost = asyncio.run(
+        _judge(trajectory, loop, name, model, price, effort, max_cost, images, pictures, say)
+    )
     folder = out or run_folder
     folder.mkdir(parents=True, exist_ok=True)
     write_taste(folder, taste)
@@ -397,16 +515,19 @@ def judge(
 
 async def _judge(
     trajectory: Trajectory, loop: Loop, name: str, model: str, price: Price | None, effort: str,
-    max_cost: float, say: Say,
+    max_cost: float, images: Mapping[str, Image], pictures: int, say: Say,
 ) -> tuple[Taste, float]:  # fmt: skip
     marks = [Marks(part) for part in parts(trajectory.entries)]
     each = max_cost / (len(marks) + 1)
     room = asyncio.Semaphore(TOGETHER)
+    answering = Answering(name)
 
-    async def ask(tool: Tool, take: Callable[[JsonObject], str | None], prompt: str) -> float:
-        partner = Reading(tool, take, price)
+    async def ask(
+        tool: Tool, take: Callable[[JsonObject], str | None], prompt: str, seen: Sequence[Image] = ()
+    ) -> float:
+        partner = Reading(tool, take, price, answering)
         request = Request(
-            name, SYSTEM, prompt, (tool,), effort, max_turns=MOST_TURNS, max_cost=each, name="judge",
+            name, SYSTEM, prompt, (tool,), effort, seen, max_turns=MOST_TURNS, max_cost=each, name="judge",
             folder="playtester-judge-", client="playtester",
         )  # fmt: skip
         async with room:
@@ -434,12 +555,17 @@ async def _judge(
     )
     found = sorted((pair for m in marks for pair in m.moments), key=lambda pair: pair[0])
     moments = tuple(moment for _, moment in found)
-    say(f"Found {len(moments)} moments. Now the criteria...")
-    judgement = Judgement(len(moments))
-    last = await ask(HAND_IN_TOOL, judgement.take, _verdict_prompt(trajectory, moments))
+    shots = tuple(choose([s for s in trajectory.shots if s.frame in images], moments, pictures))
+    looks = f", with {len(shots)} pictures" if shots else ""
+    say(f"Found {len(moments)} moments. Now the criteria{looks}...")
+    judgement = Judgement(len(moments), len(shots))
+    tool = _hand_in_tool(len(shots))
+    prompt = _verdict_prompt(trajectory, moments, shots)
+    last = await ask(tool, judgement.take, prompt, [images[s.frame] for s in shots])
     taste = Taste(
         trajectory.run, trajectory.game, trajectory.model, model, judgement.summary, moments,
-        judgement.verdicts, sum(m.dropped for m in marks),
+        judgement.verdicts, sum(m.dropped for m in marks), tuple(answering.by), shots,
+        len(trajectory.shots), judgement.observations,
     )  # fmt: skip
     return taste, sum(costs) + last
 
@@ -469,8 +595,14 @@ def load_taste(run_folder: Path) -> Taste | None:
         if data.pop("schema") != TASTE_SCHEMA:
             raise ValueError("it is of another version")
         moments = tuple(Moment(**m) for m in data.pop("moments"))
-        verdicts = tuple(Verdict(**{**v, "moments": tuple(v["moments"])}) for v in data.pop("verdicts"))
-        return Taste(**data, moments=moments, verdicts=verdicts)
+        verdicts = tuple(
+            Verdict(**{**v, "moments": tuple(v["moments"]), "pictures": tuple(v.get("pictures", ()))})
+            for v in data.pop("verdicts")
+        )
+        shots = tuple(Shot(**s) for s in data.pop("pictures", ()))
+        observed = tuple(Observed(**o) for o in data.pop("observations", ()))
+        data["answered_by"] = tuple(data.get("answered_by", ()))
+        return Taste(**data, moments=moments, verdicts=verdicts, pictures=shots, observations=observed)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise PlaytesterError(f"{path} cannot be read: {error}", "make it again: playtester judge") from None
 
@@ -485,5 +617,9 @@ def overview(taste: Taste) -> str:
     lines.append("")
     for v in taste.verdicts:
         lines.append(f"{v.criterion:<10} {'  - ' if v.score is None else f'{v.score:.2f}'}  {v.why}")
+    if taste.observations:
+        lines += ["", f"Seen in {len(taste.pictures)} of {taste.pictures_taken} pictures:"]
+    for o in taste.observations:
+        lines.append(f"action {taste.pictures[o.picture].action}, {o.criterion}: {o.what} ({o.where})")
     lines += ["", "What a model says about itself is not a measure of fun."]
     return "\n".join(lines)

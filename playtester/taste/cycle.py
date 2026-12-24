@@ -11,12 +11,12 @@ import contextlib
 import json
 import shlex
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from playtester.agents.prices import Estimate, money, parse_price
+from playtester.agents.prices import Estimate, Price, money, parse_price
 from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
 from playtester.settings import Settings, find_settings, load_settings
@@ -134,10 +134,14 @@ def offer(start: Start) -> str:
     most = limits(start)
     given_price = parse_price(start.price) if start.price else None
     price = price_of(start.judge, given_price)
-    after = {"judge": judging, "improve": improving}
+    actions, pictures = start.length.actions, start.settings.judge.pictures
+    after: dict[str, Callable[[Price], Estimate]] = {
+        "judge": lambda price: judging(actions, price, pictures),
+        "improve": lambda price: improving(actions, price),
+    }
     guesses: list[Estimate | None] = [
-        capped(after[step](start.length.actions, price), limit) if price is not None else None
-        for step, limit in most.items() if step in after
+        capped(ask(price), limit) if price is not None else None
+        for step, limit in most.items() if (ask := after.get(step))
     ]  # fmt: skip
     if not start.played:
         length = start.length
@@ -148,7 +152,7 @@ def offer(start: Start) -> str:
         guesses.append(guess and capped(Estimate(guess.low, guess.high * TALKS), most["run"]))
         parts.append(f"{start.agent} plays at most {length.minutes:g} minutes and {length.actions} actions")
     if not start.judged:
-        parts.append(f"{start.judge} judges its thoughts")
+        parts.append(f"{start.judge} judges its thoughts{' and pictures' if pictures else ''}")
     parts.append(f"{start.judge} reads your code and suggests changes")
     known = [guess for guess in guesses if guess is not None]
     if len(known) == len(guesses):
