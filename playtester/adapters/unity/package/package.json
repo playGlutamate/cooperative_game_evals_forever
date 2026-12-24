@@ -1,0 +1,17 @@
+{
+  "name": "com.playglutamate.playtester",
+  "version": "0.1.0",
+  "displayName": "Playtester",
+  "description": "Lets an AI agent play your game and report what was fun and what was confusing. Does nothing at all unless the playtester command starts the game.",
+  "unity": "2021.3",
+  "license": "Apache-2.0",
+  "keywords": ["playtesting", "testing", "ai", "agents"],
+  "author": { "name": "Cooperative Game Evals Forever", "url": "https://github.com/playglutamate/cooperative_game_evals_forever" },
+  "samples": [
+    {
+      "displayName": "Fireflies",
+      "description": "A whole small game with the actions, texts and reset that a playtest can use. Open Fireflies.unity and press Play.",
+      "path": "Samples~/Fireflies"
+    }
+  ]
+}

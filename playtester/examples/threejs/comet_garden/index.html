@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Comet Garden</title>
+    <style>
+      body { margin: 0; overflow: hidden; background: #0c1026; color: #fff; font: 18px system-ui, sans-serif }
+      #top { position: fixed; inset: 16px 16px auto; display: flex; justify-content: space-between; pointer-events: none }
+      #menu { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: #0c1026b0; text-align: center }
+      #menu[hidden] { display: none }
+      button { font: inherit; padding: 12px 28px; border: 0; border-radius: 8px; background: #ffcf5c }
+    </style>
+  </head>
+  <body>
+    <div id="top"><span id="score"></span><span id="time"></span></div>
+    <div id="menu">
+      <h1 id="title">Comet Garden</h1>
+      <div id="hint">Roll with the arrow keys. Gather six comets before they burn out. Do not fall off the island.</div>
+      <button id="start">Start</button>
+    </div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
