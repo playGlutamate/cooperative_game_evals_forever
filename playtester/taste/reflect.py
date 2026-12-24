@@ -16,7 +16,7 @@ from playtester.taste.criteria import CRITERIA, NAMES, criterion
 REFLECT = "reflect"
 REFLECT_EVERY = 8  # actions
 AT_ONCE = 2  # questions in one pause
-AT_THE_END = 4
+AT_THE_END = 3
 END = "end"
 
 REFLECT_TOOL = Tool(
@@ -71,6 +71,7 @@ def told(every: int) -> str:
         f"- About every {every} actions, and when something ends or breaks, a tester asks you to reflect. "
         f"Answer with `{REFLECT}`, once each time, about moments that you can name. Do not repeat what you "
         "said before, and do not look for something nice to say.\n"
+        "- A bug, or something that blocks you, also goes into `write_note`, at that moment.\n"
     )
 
 
@@ -92,7 +93,9 @@ class Reflections:
         by_turn = sorted(NAMES, key=lambda name: (name in self.spoken, self._turns[name], NAMES.index(name)))
         if why == END:
             silent = [name for name in by_turn if name not in self.spoken and name != "replay"]
-            chosen = [*silent[: AT_THE_END - 1], "replay"]
+            chosen = silent[: AT_THE_END - 1]
+            if not chosen or "replay" not in self.asked:  # Not twice in a row, unless nothing else is left.
+                chosen.append("replay")
         else:
             first = [FITTING[why]] if why in FITTING else []
             others = [name for name in by_turn if name not in first and name not in self.asked]
