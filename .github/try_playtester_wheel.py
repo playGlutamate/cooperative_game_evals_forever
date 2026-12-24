@@ -78,6 +78,11 @@ def use(playtester: list[str | Path], folder: Path) -> None:
     said = call(*playtester, "doctor", folder=plain)
     if not said.startswith("ready"):
         fail(f"`doctor` does not say ready:\n{said}")
+    # A whole playtest, without a model: the random player costs nothing.
+    call(*playtester, "run", "--agent", "random", "--max-actions", "20", "--out", "report", folder=plain)
+    for name in ("report.md", "report.html", "report.json"):
+        if not (plain / "report" / name).is_file():
+            fail(f"`run` wrote no {name}")
 
 
 def with_pip(source: str, folder: Path) -> None:

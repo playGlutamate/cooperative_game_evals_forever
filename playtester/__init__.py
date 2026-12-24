@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     # The same names as in _OFFERED, so that editors and type checkers know them.
     from playtester.adapters.python.playtester_adapter import Refused as Refused
+    from playtester.agents.run import run as run
     from playtester.game import Action as Action
     from playtester.game import Game as Game
     from playtester.game import GameCrashed as GameCrashed
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from playtester.game import Status as Status
     from playtester.game import UnknownAction as UnknownAction
     from playtester.games import open_game as open_game
+    from playtester.report.build import Report as Report
     from playtester.settings import Settings as Settings
     from playtester.settings import load_settings as load_settings
 
@@ -30,6 +32,8 @@ __version__ = "0.1.0.dev0"
 _OFFERED: dict[str, str] = {
     "Refused": "playtester.adapters.python.playtester_adapter",
     "open_game": "playtester.games",
+    "Report": "playtester.report.build",
+    "run": "playtester.agents.run",
     "Settings": "playtester.settings",
     "load_settings": "playtester.settings",
     **dict.fromkeys(
