@@ -44,15 +44,19 @@ def open_game(
     if not isinstance(source, Settings):
         return ProtocolGame(_start_object(source))
     game = source.game
-    if listen:
-        start = _start_by_hand(source, notice)
-    elif game.how == "python":
-        start = _start_object(_find_object(source))
-    else:
-        if game.prepare:
-            _prepare(source, notice)
-        start = _start_program(source, notice)
+    start = start_of(source, listen=listen, notice=notice)
     return ProtocolGame(start, answer_seconds=game.answer_seconds, seed=game.seed)
+
+
+def start_of(settings: Settings, *, listen: bool = False, notice: Notice = lambda text: None) -> Start:
+    """What starts this game each time that it is called. Runs `prepare` now."""
+    if listen:
+        return _start_by_hand(settings, notice)
+    if settings.game.how == "python":
+        return _start_object(_find_object(settings))
+    if settings.game.prepare:
+        _prepare(settings, notice)
+    return _start_program(settings, notice)
 
 
 class ObjectLink:
