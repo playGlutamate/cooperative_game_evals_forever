@@ -201,7 +201,8 @@ what it does not see, keeps out of the glowing ember and strikes back when told.
 | The Rootworld | 0 | 10 |
 | The worm dead, and the tree in bloom | 0 | 10 |
 
-Ten of ten was luck, too: of the next twenty worlds, 9011 to 9030, it won 14 and lost six to the worm. The old hints stopped
+Ten of ten was luck, too: of the next twenty worlds, 9011 to 9030, it won 14. After later changes to the hints, made for two
+players, it wins seven of the same ten and again 14 of the twenty. So expect about seven of ten. The old hints stopped
 at "Craft an iron helm, plate and boots", and the script does not work out for itself what that takes. A person would. So
 this measures the hints, and not how a person fares.
 
