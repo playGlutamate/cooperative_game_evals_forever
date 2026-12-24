@@ -151,6 +151,9 @@ def test_the_makers_own_actions(play: Open):
     assert seen.text == "You have jumped 0 times."
     assert list(game.act("slide").events) == ["arrived at 400"]
     assert game.act("wall").error == "There is a wall."
+    odd = game.act("odd")
+    assert odd.events[0].split() == ["one", "two", "\\v", '"ä"', "🌱", "end"]
+    assert (odd.state or {})["odd"] == ["inf", "nan", "(1.0, 2.0)", {"3": "three"}]
     broken = game.act("break")
     if game.info.engine >= "godot 4.5":
         assert "main.gd:" in broken.problems[0]

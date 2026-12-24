@@ -177,6 +177,10 @@ func act(name: String, arguments: Dictionary) -> String:
 	for needed: String in _descriptions[name].arguments.required:
 		if not arguments.has(needed):
 			return "%s needs the argument %s." % [name, needed]
+	for given_name: String in arguments:
+		var rule: Dictionary = _descriptions[name].arguments.properties.get(given_name, {})
+		if rule.get("type") == "string" and rule.has("enum") and arguments[given_name] not in rule.enum:
+			return "%s must be one of: %s." % [given_name, ", ".join(rule.enum)]
 	for number: String in ["seconds", "x", "y", "to_x", "to_y", "down", "right"]:
 		if arguments.has(number) and not (arguments[number] is float or arguments[number] is int) and name != "gamepad":
 			return "%s must be a number." % number
