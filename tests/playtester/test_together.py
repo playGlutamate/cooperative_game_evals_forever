@@ -190,7 +190,8 @@ def test_a_server_with_a_program_for_each_player(use, tmp_path):
         port = free.getsockname()[1]
     (tmp_path / "playtester.toml").write_text(
         '[game]\nname = "Total"\ncommand = "python3 game.py client"\nserver = "python3 -u game.py server"\n'
-        f'players = ["ann", "bob"]\nenv = {{ GAME_PORT = "{port}", PYTHONPATH = "{HERE.parents[1].as_posix()}" }}\n'
+        f'players = ["ann", "bob"]\n'
+        f'env = {{ GAME_PORT = "{port}", PYTHONPATH = "{HERE.parents[1].as_posix()}" }}\n'
         f'[screen]\nsize = "640x480"\n[container]\nuse = "{use}"\nimage = "base"\n'
     )
     ann, bob = seats = open_seats(tmp_path / "playtester.toml", 2, "co-op", notice=lambda line: None)
