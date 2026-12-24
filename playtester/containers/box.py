@@ -429,6 +429,13 @@ def _find_program(command: Sequence[str], folder: Path) -> list[str]:
     return list(command)
 
 
+def _is_program(path: Path) -> bool:
+    try:
+        return path.is_file() and os.access(path, os.X_OK)
+    except (OSError, ValueError):
+        return False
+
+
 def _shown(program: Path, places: Sequence[Path]) -> bool:
     return any(place in (program, *program.parents, *program.resolve().parents) for place in places)
 
@@ -496,7 +503,7 @@ def open_box(
     `folder` is the only thing of yours that a container sees, at `/game`, and it cannot change it. With
     `writable` it gets a copy that it can change and that is thrown away. `mounts` are more files or folders
     to show; use their paths on this machine in `command`. A program that `command` names with its whole path,
-    such as an engine's own, is shown by itself.
+    such as an engine's own, is shown by itself, and so is one that is the whole value of a variable in `env`.
 
     `isolation="none"` starts the program directly on this machine; show `notice` to the person then.
     `screen` is the size of a virtual screen, or empty for none.
@@ -518,9 +525,12 @@ def open_box(
     )
     if command[0] == sys.executable:
         command, built_for = ["python3", *command[1:]], ""
-    elif (program := Path(command[0])).is_absolute() and not _shown(program, [folder, *mounts]):
-        # A program of this machine that the command names, such as the engine itself.
-        mounts = [*mounts, Path(command[0])]
+    # Programs of this machine that the caller names, such as the engine itself.
+    named = [] if command[0] == "python3" else [command[0]]
+    for word in [*named, *(value for name, value in given.items() if name != "PATH")]:
+        program = Path(word)
+        if program.is_absolute() and not _shown(program, [folder, PACKAGE, *mounts]) and _is_program(program):
+            mounts = [*mounts, program]
     engine = find_engine(isolation)
     platform = f"linux/{built_for}" if built_for and built_for != engine.architecture else ""
     if platform:
@@ -549,13 +559,18 @@ def open_box(
     for place in ("/tmp", HOME):
         options += ["--tmpfs", f"{place}:rw,exec,nosuid,nodev,mode=1777"]
     ports = [address_port(address)] if address is not None else []
+    seen = {name: _inside(value, places) for name, value in given.items()}
+    if "PYTHONPATH" in seen:
+        # Folders of this machine mean nothing there, and our own package always comes first.
+        kept = [part for part in seen["PYTHONPATH"].split(os.pathsep) if part.startswith((GAME, "/mnt/"))]
+        seen["PYTHONPATH"] = ":".join([LIBRARY, *kept])
     plan = {
         "command": [_inside(argument, places) for argument in command],
         "cwd": GAME,
         "env": {
             "HOME": HOME, "USER": "player", "LOGNAME": "player",
             "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/games",
-            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **given,
+            "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **seen,
         },
         "ports": ports,
         "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
