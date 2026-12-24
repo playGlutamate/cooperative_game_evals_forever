@@ -71,7 +71,7 @@ playtester run --agent script:.playtester/runs/<run>/bugs/1.txt
 If the same players have played the game before, the report begins with what has changed since then. `playtester report OLD NEW` compares
 any two runs. With one or two players a difference can be chance.
 
-`run` ends with 0 if the playtest was made, 1 if the game crashed or hung, and 2 if there was no playtest.
+`run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest.
 
 ## Your own agent plays
 

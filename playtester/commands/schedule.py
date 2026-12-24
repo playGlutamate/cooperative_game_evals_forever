@@ -38,7 +38,7 @@ Plays every playtest of a plan, several at the same time. A plan looks like this
 def _as_json(result: Result) -> dict[str, object]:
     return {
         "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
-        "status": result.status, "crashed": result.crashed, "error": result.error,
+        "status": result.status, "crashed": result.crashed, "replay": result.replay, "error": result.error,
         "problems": result.problems, "errors": result.errors,
         "enjoyment": result.enjoyment, "confusion": result.confusion, "feelings": result.feelings,
         "actions": result.report.actions if result.report is not None else 0,
@@ -82,14 +82,18 @@ def _run(args: argparse.Namespace) -> int:
     crashed = sum(one.crashed for one in results)
     made = len(results) - failed
     tell(f"\n{len(results)} playtests: {made} made, {crashed} with a crash, {failed} failed.")
-    return 2 if failed else 1 if crashed else 0
+    differs = sum(one.report is not None and one.report.differs for one in results)
+    if differs:
+        tell(f"{differs} of them came out differently when the same actions were played again.")
+    return 2 if failed else 1 if crashed or differs else 0
 
 
 def add_command(commands: Commands) -> None:
     parser = commands.add_parser(
         "schedule", help="play many playtests from a plan, several at once",
         description=EXAMPLE,
-        epilog="Ends with 0 if all were made, 1 if a game crashed or hung, 2 if one could not be made.",
+        epilog="Ends with 0 if all were made, 1 if a game crashed, hung or broke its promise "
+        "of a replay, 2 if one could not be made.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     parser.add_argument("plan", help="the file, such as plan.toml. Paths in it start at its folder")
