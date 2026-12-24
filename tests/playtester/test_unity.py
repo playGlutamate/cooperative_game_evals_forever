@@ -236,6 +236,23 @@ def test_the_axes_of_the_project_are_used(start, tmp_path):
 
 
 @dotnet
+def test_an_error_in_every_frame_is_told_once_and_stops_nothing(start, tmp_path):
+    settings = tmp_path / "ProjectSettings"
+    settings.mkdir()
+    # The scripts ask for `Horizontal`, which is missing here. That is an error in each frame, with a long trace.
+    (settings / "InputManager.asset").write_text(
+        "  m_Axes:\n  - m_Name: Jump\n    positiveButton: j\n    type: 0\n"
+    )
+    game = start()
+    for _ in range(20):
+        seen = game.act("wait", seconds=0.5)
+    ours = [problem for problem in seen["problems"] if "Probe" in problem]
+    (horizontal,) = [problem for problem in ours if "Horizontal is not setup" in problem]
+    assert re.search(r"\((30|31) times\)$", horizontal)
+    assert len(game.log()) > 100_000, "more than any pipe holds"
+
+
+@dotnet
 def test_the_mouse(start):
     game = start()
     # The picture is 1280 wide and the window 1600. Unity counts from the bottom.
