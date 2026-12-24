@@ -188,8 +188,8 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         body = _body(args)
         game = ScreenGame(body, size=args.size, settle=args.settle, picture=args.picture)
+        # First the page, then the connection: hello must come soon after it, and a browser may be slow.
         game.start()
-        # Only now: who connects has 30 seconds to say hello, and a big game on a slow machine needs longer.
         line = Line(address)
         stopped = args.time == "stopped"
         line.send(

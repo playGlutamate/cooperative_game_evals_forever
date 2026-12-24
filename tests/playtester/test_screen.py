@@ -10,8 +10,6 @@ from pathlib import Path
 
 import pytest
 
-import playtester
-from playtester import wire
 from playtester.messages import argument_fault
 from playtester.screen.actions import Refused, offered, steps_for
 from playtester.screen.body import CannotStart, Ended

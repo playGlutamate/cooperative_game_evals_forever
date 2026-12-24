@@ -114,9 +114,6 @@ class GameError(PlaytesterError):
         super().__init__(message, fix)
         self.log = log
         self.exit_code = exit_code
-        if log.strip():
-            # Python shows this below the error, so nobody has to know about `log` to see the reason.
-            self.add_note("Its last lines:\n" + "\n".join(log.strip().splitlines()[-20:]))
 
     def __str__(self) -> str:
         """In a traceback too, what the program said last is what a person needs."""

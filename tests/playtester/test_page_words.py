@@ -119,3 +119,9 @@ def test_a_game_in_a_page_within_the_page_speaks_for_itself(open_page, tmp_path)
     with playtester.open_game(tmp_path) as game:
         assert game.info.about.startswith("Hop three times.")
         assert game.act("glide").text.startswith("Hops 2")
+
+
+def test_a_slow_start_is_not_turned_away(open_page, monkeypatch) -> None:
+    """A browser on a busy machine needs longer than a connection may stay silent."""
+    monkeypatch.setattr("playtester.wire.HELLO_PATIENCE", 0.05)
+    assert open_page().observe().ok
