@@ -121,6 +121,15 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `score` | What training goes by. Do not compare scores between the two stages, which count differently |
 | `damage` | The share of the worm's health that it took away, on average |
 | `reached` | Only for whole games: in how many of them it reached each of the nine milestones |
+| `life` | Only for the first life of a new plan, which all new plans of a round live in one world. `seed`: the world. `path`: where it was after every `every` steps, as whole blocks [east, up, south]. `end`, `steps`, `by`: where and when it ended, and what killed it, or null. `had`: the milestones it reached, 0 for the first |
+
+**`first`**, once for each milestone, when a whole life reaches it for the first time. The fight rounds do not count, because they begin in the
+middle of a life:
+
+| Field | |
+|---|---|
+| `name`, `round`, `member`, `seconds` | Which milestone, in whose life, and when. `member` is null if it was the bot of the round, in a check world or in its film |
+| `seed`, `step`, `film` | The world, the step in which it happened, and the film of that very life: played once more with the same plan and the same chance, up to 60 steps later |
 
 **`round`**, one for each round. Round 0 is the bot before training:
 
