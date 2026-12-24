@@ -70,6 +70,9 @@ the first of everything to you for a while. A line says what it is doing, and it
 | You hold, I strike | | Holds the heartroot in the fight, and you have the sword |
 | I hold, you strike | | Strikes, and you hold the root when it calls. This is how it starts, as it goes far better |
 
+Before the first dusk it calls you, digs a shelter for two and closes it behind you. Follow it down the stair, and let time pass until
+the morning.
+
 **Hold the root** is G or the yellow button. **Let time pass** waits until you act, something happens or you are hurt: like all time here,
 the bot's stands still while you do nothing. If one of you falls, the game ends for both.
 

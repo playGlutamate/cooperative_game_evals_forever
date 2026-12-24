@@ -36,7 +36,7 @@ class Company {
     this.hearts = make("span", { className: "vitals health" }); this.doing = make("p", { id: "doing", role: "status" }); this.place = make("small");
     this.talk = make("div", { id: "talk", ariaLabel: "Say to the bot" }); this.talk.setAttribute("role", "group");
     this.chips = Object.fromEntries([...new Set(Object.values(TALK).flat())].map((word) => [word, chip(ORDERS[word]?.[0] ?? { yours: "You hold, I strike", mine: "I hold, you strike", now: "Hold it now!" }[word], () => this.tell(word), ORDERS[word] ? `Key ${ORDERS[word][1].toUpperCase()}` : "")]));
-    this.pass = chip("Let time pass", () => this.passing(!live.passing), "Wait until you do something, so that the bot can work");
+    this.pass = chip("Let time pass", () => this.passing(!live.passing), "Until something happens, or the bot says something");
     this.hold = make("button", { type: "button", id: "hold", textContent: "Hold the root", title: "Key G. Keep it pressed" });
     this.hold.addEventListener("pointerdown", (e) => { e.preventDefault(); live.keys.add("g"); live.tapped.add("g"); });
     for (const kind of ["pointerup", "pointerleave", "pointercancel"]) this.hold.addEventListener(kind, () => live.keys.delete("g"));
@@ -79,7 +79,7 @@ class Company {
   // What was said in a new frame, and whether time should stop passing.
   hear(frame, before) {
     frame.players.forEach((p, who) => { if (p.said) this.words[who] = { text: p.said, until: performance.now() + (who ? 5200 : 2200) }; });
-    if (this.live.passing && (frame.players[0].health < before.health || frame.events?.some((e) => ["milestone", "boss", "death"].includes(e.kind)))) this.passing(false);
+    if (this.live.passing && (frame.players[0].health < before.health || frame.events?.some((e) => ["dusk", "dawn", "milestone", "boss", "death"].includes(e.kind)) || Boolean(frame.players[1].said))) this.passing(false);
   }
 
   draw() {

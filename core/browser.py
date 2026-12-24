@@ -138,7 +138,7 @@ GAMES = (
         # The bot that plays beside a person.
         tuple(
             f"reference_bot/{name}"
-            for name in ("partner.py", "pair.py", "bot.py", "training/pair/agreeing.json")
+            for name in ("partner.py", "shelter.py", "pair.py", "bot.py", "training/pair/agreeing.json")
         ),
     ),
     BrowserGame(

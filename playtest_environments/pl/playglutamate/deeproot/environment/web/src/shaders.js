@@ -95,6 +95,7 @@ void main() {
 }`, `${COMMON}${LIGHT}
 in vec3 vPos; in vec3 vUv; in float vShade; flat in int vNormal; flat in int vFlags;
 uniform sampler2DArray uTiles, uGlow; uniform vec4 uCrack;
+uniform float uClear; // how wide leaves make room for the keeper, in blocks
 uniform vec4 uCut; // the open side of a cutaway: which way it looks, and where it lies
 const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 out vec4 color;
@@ -104,6 +105,11 @@ void main() {
   if (cut && tile.a < .42) discard;
   // Leaves dissolve when they come close to the lens.
   if (cut && distance(vPos, uEye) < 2. + 3. * hash12(floor(gl_FragCoord.xy))) discard;
+  // Between the lens and the keeper they make room, most of it around the keeper. The method clearedLeaf in live.js is the same.
+  if (cut && uClear > 0.) {
+    vec3 d = uKeeper + vec3(0., 1., 0.) - uEye; float t = dot(vPos - uEye, d) / dot(d, d);
+    if (t < 1.05 && distance(vPos, uEye + d * t) < uClear * mix(.35, 1., clamp(t, 0., 1.)) * (.75 + .5 * hash12(floor(gl_FragCoord.xy)))) discard;
+  }
   vec3 n = N[vNormal], base = pow(tile.rgb, vec3(2.2));
   if ((vFlags & ${FLAG.vary}) != 0) {
     float v = texture(uNoise, vPos.xz * .013).r, w = texture(uNoise, vPos.zx * .05 + vPos.y * .02).g;

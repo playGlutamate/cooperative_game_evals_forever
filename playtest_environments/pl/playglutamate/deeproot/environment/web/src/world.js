@@ -134,6 +134,9 @@ class World {
 
   #hidden(x, z) { const { axis, side, at } = this.slice; return ((axis === 0 ? x : z) - at) * side > 0; }
 
+  // Whether a place lies in the half that is taken away.
+  isCutAway([x, , z]) { return this.slice !== null && this.#hidden(Math.floor(x), Math.floor(z)); }
+
   // Opens the island like a doll's house: hides every block beyond one plane. Light still comes from the whole
   // world, so a cave stays dark and a torch lights only what it reaches. `null` closes it.
   cutAway(slice) {
