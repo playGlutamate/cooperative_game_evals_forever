@@ -6,6 +6,7 @@ Attempts that are posted in the repository are counted apart. Nothing is shown t
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -14,13 +15,18 @@ from pathlib import Path
 from core import films, replay, seal
 from core.doctor import CLI
 from core.listing import facts
-from core.models import OPENAI_HARNESS, is_isolated
+from core.models import OPENAI_HARNESS, OUTSIDE
 from core.rollouts import BAD_DATA, Catalog, load_record
 from core.tasks import Task, benchmark_tasks
 from interfaces import CLAUDE_HARNESS, RolloutRecord
 from interfaces.serialization import JsonObject
 
 LADDER = "ladder"
+HERE = Path(__file__).resolve().parent / "ladder_page"
+POLICY = (
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+    "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:\">"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,47 +78,83 @@ def own_attempts(steps: Sequence[Task]) -> dict[str, list[Own]]:
     return found
 
 
-def typed(record: RolloutRecord) -> str:
-    """The model as it is written after `--model`, or a place to fill in for one that we cannot start."""
-    if len(record.players) != 1 or not is_isolated(record.harness):
-        return "<model>"
-    [player] = record.players
+# How to give a task to a model. The commands are those of docs/models.md and docs/your-agent.md, and a test
+# keeps them alike. `{task}` is filled in on the page.
+WAYS: tuple[JsonObject, ...] = (
+    {
+        "id": "claude",
+        "label": "Claude",
+        "setup": "uv sync --all-extras",
+        "words": "It uses your own Claude login.",
+        "command": f"{CLI} run {{task}} --model claude-haiku-5-5",
+    },
+    {
+        "id": "openai",
+        "label": "OpenAI or similar",
+        "setup": "uv sync",
+        "words": "First set OPENAI_API_KEY, OPENAI_BASE_URL or both in the terminal: see docs/models.md.",
+        "command": f"{CLI} run {{task}} --model openai:<name>",
+    },
+    {
+        "id": "agent",
+        "label": "Codex, Gemini CLI, \u2026",
+        "setup": "uv sync --all-extras",
+        "words": "It prints what your agent needs. docs/your-agent.md has a recipe for each agent.",
+        "command": f"{CLI} join {{task}} --agent codex --model <the model it uses>",
+    },
+)
+# What may stand in a command that somebody copies. A record can hold any text.
+PLAIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*")
+
+
+def ways(last: RolloutRecord | None) -> tuple[list[JsonObject], str]:
+    """The ways to run a model, and which one to begin with: that of the reader's last attempt, filled in."""
+    found = [dict(way) for way in WAYS]
+    if last is None or len(last.players) != 1:
+        return found, "claude"
+    [player] = last.players
     name = player.requested or player.model
-    return {CLAUDE_HARNESS: name, OPENAI_HARNESS: f"openai:{name}"}.get(player.harness, "<model>")
+    way, words = {
+        CLAUDE_HARNESS: ("claude", ("claude-haiku-5-5", name)),
+        OPENAI_HARNESS: ("openai", ("openai:<name>", f"openai:{name}")),
+    }.get(player.harness, ("agent", ("<the model it uses>", name)))
+    agent = player.harness.removeprefix(OUTSIDE)
+    for one in found:
+        if one["id"] == way and PLAIN_NAME.fullmatch(name) and PLAIN_NAME.fullmatch(agent):
+            one["command"] = str(one["command"]).replace(*words)
+            if way == "agent":
+                one["command"] = str(one["command"]).replace("--agent codex", f"--agent {agent}")
+    return found, way
 
 
-def _run(task: Task, model: str = "<model>") -> str:
-    return f"{CLI} run {task.path.name} --model {model}"
-
-
-def advice(steps: Sequence[Step]) -> JsonObject:
-    """The step to take next, by the rule in docs/models.md: up after a pass, down when it gets nowhere."""
+def newest(steps: Sequence[Step]) -> tuple[Own, int] | None:
+    """The last attempt that counts, and its step."""
     tried = [(one, number) for number, step in enumerate(steps) for one in step.counted]
-    if not tried:
-        return {"step": 0, "words": "Begin with step 1.", "command": _run(steps[0].task)}
-    last, at = max(tried, key=lambda pair: pair[0].record.started_at)
-    model, name = typed(last.record), last.record.model
+    return max(tried, key=lambda pair: pair[0].record.started_at, default=None)
+
+
+def advice(steps: Sequence[Step]) -> tuple[int, str]:
+    """The step to take next, by the rule in docs/models.md: up after a pass, down when it gets nowhere."""
+    if not (found := newest(steps)):
+        return 0, "Begin with step 1."
+    last, at = found
+    name = last.record.model
 
     def passed(number: int) -> bool:
         return any(
             one.record.verdict.passed
-            and one.record.model == name
-            and one.record.harness == last.record.harness
+            and (one.record.model, one.record.harness) == (name, last.record.harness)
             for one in steps[number].counted
         )
 
     if last.record.verdict.passed:
         left = [n for n in range(at + 1, len(steps)) if not passed(n)]
         if not left:
-            words = f"{name} passed the last step. There is no higher one here yet."
-            return {"step": at, "words": words, "command": f"{CLI} list"}
-        words = f"{name} passed step {at + 1}. Next: step {left[0] + 1}."
-        return {"step": left[0], "words": words, "command": _run(steps[left[0]].task, model)}
+            return at, f"{name} passed step {at + 1}, and no higher step is left."
+        return left[0], f"{name} passed step {at + 1}. Next: step {left[0] + 1}."
     if last.record.verdict.reward == 0 and at and not passed(at - 1):
-        words = f"{name} got nowhere on step {at + 1}. Go one down, to step {at}."
-        return {"step": at - 1, "words": words, "command": _run(steps[at - 1].task, model)}
-    words = f"{name} did not pass step {at + 1} yet. Try it again."
-    return {"step": at, "words": words, "command": _run(steps[at].task, model)}
+        return at - 1, f"{name} got nowhere on step {at + 1}. Go one down, to step {at}."
+    return at, f"{name} did not pass step {at + 1} yet. Try it again."
 
 
 def _row(task: Task, name: str) -> str:
@@ -139,7 +181,7 @@ def _own(one: Own) -> JsonObject:
 
 
 def told(catalog: Catalog) -> JsonObject:
-    """Everything that the page shows, as values."""
+    """Everything that the page says, as values. Whoever serves it adds the pictures and the links."""
     chosen = benchmark_tasks(LADDER)
     mine = own_attempts(chosen)
     steps = [Step(task, mine[task.id]) for task in chosen]
@@ -154,14 +196,40 @@ def told(catalog: Catalog) -> JsonObject:
                 "name": task.path.name,
                 "id": task.id,
                 "title": task.title,
+                "minutes": known.limit_minutes,
                 "limits": known.length,
                 "needs": list(known.needs),
                 "passes": _row(task, "Pass"),
-                "credit": known.credit,
-                "posted": f"Posted here: {len(here)}, {known.tried}" if here else "",
+                "posted": len(here),
+                "tried": known.tried,
                 "own": [_own(one) for one in step.own],
                 "best": step.best.record.run_id if step.best else "",
-                "command": _run(task),
             }
         )
-    return {"steps": shown, "next": advice(steps), "begun": any(s.own for s in steps), "posted": posted}
+    last = newest(steps)
+    found, way = ways(last[0].record if last else None)
+    at, words = advice(steps)
+    return {
+        "steps": shown,
+        "next": {"step": at, "words": words},
+        "begun": any(step.own for step in steps),
+        "posted": posted,
+        "ways": found,
+        "way": way,
+        "look": f"{CLI} replay deeproot",
+        "again": "",
+    }
+
+
+def page(facts: JsonObject, *, whole: bool = False) -> str:
+    """The page with these facts. `whole` puts its style and its script inside, for one file."""
+    # Without "<", nothing in a record can close the script tag that it sits in.
+    text = json.dumps(facts).replace("<", "\\u003c")
+    html = (HERE / "ladder.html").read_text(encoding="utf-8").replace('id="told">', f'id="told">{text}', 1)
+    if not whole:
+        return html
+    style, script = ((HERE / name).read_text(encoding="utf-8") for name in ("ladder.css", "ladder.js"))
+    html = html.replace("<head>", f"<head>\n{POLICY}", 1)
+    html = html.replace('<link rel="stylesheet" href="/ladder.css">', f"<style>\n{style}</style>", 1)
+    html = html.replace('<script src="/ladder.js" defer></script>', "", 1)
+    return html.replace("</body>", f"<script>\n{script}</script>\n</body>", 1)
