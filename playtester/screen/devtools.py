@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn
 
+from .tree import end_tree
+
 Json = dict[str, Any]
 
 # The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
@@ -328,7 +330,11 @@ class Browser:
 
     def close(self, *, politely: bool = True) -> None:
         process = self._line.process
-        if not politely:
+        if sys.platform == "win32":
+            # Asked to close, it takes many seconds on a busy machine, and its helpers then hold on to files of
+            # the profile. There is nothing to save, so all of them end at once.
+            end_tree(process)
+        elif not politely:
             process.kill()
         elif not self.gone:
             try:

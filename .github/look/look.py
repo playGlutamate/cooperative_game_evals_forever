@@ -22,7 +22,7 @@ def one(number):
     code = running.box.wait(25)
     took = time.monotonic() - began
     print(f"{way} {took:.1f} s, exit code {code}", flush=True)
-    if took > 4: print(running.box.log(400), flush=True)
+    if took > 6: print(running.box.log(400), flush=True)
     probe.stop()
 if len(sys.argv) > 1:
     end = time.monotonic() + float(sys.argv[2]); n = int(sys.argv[1])
