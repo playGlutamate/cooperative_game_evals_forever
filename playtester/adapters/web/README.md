@@ -20,7 +20,6 @@ needs a server, that file says how to start it and where it is:
 [game]
 command = "npm run dev"
 url = "http://localhost:5173"
-way = "screen"
 ```
 
 ## 2. Get a report
@@ -62,7 +61,7 @@ window.playtester?.won("You gathered every comet.");
 | `playing()` | A new round has begun in the same page |
 | `event(text)` | Something that just happened |
 | `action(name, description, run, arguments)` | Offers an action of your own. `run` gets an object with the arguments, may be `async`, and may return a sentence that says what happened |
-| `refuse(why)` | Return it from an action that cannot be done now, or `throw new playtester.Refused(why)` |
+| `refuse(why)` | Return it from an action that cannot be done now |
 | `connect({ controls: ["press"] })` | Keeps some general controls beside your own actions, or all with `true`. Otherwise yours replace them |
 
 Each argument of an action is a list of choices, a type such as `"number"`, or a JSON Schema:
@@ -79,7 +78,6 @@ For a game with a server, name the server and the players. Each player gets a br
 [game]
 server = "node server.js"
 url = "http://127.0.0.1:8321/"
-way = "screen"
 players = ["red", "blue"]
 ```
 

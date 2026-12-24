@@ -51,10 +51,8 @@
     playing() {
       [status, ending] = ["playing", ""];
     },
-    /** Return it from an action: `return playtester.refuse("There is a wall.")` */
+    /** Return it from an action, or throw it: `return playtester.refuse("There is a wall.")` */
     refuse: (reason) => new Refusal(reason),
-    /** The same from deep within your code: `throw new playtester.Refused("You cannot pay for that.")` */
-    Refused: class Refused extends Error {},
   };
   Object.defineProperty(window, "playtester", { value: api, configurable: true, writable: true });
 
@@ -183,6 +181,12 @@
     channel.port1.close();
   };
   const failed = (error) => window.reportError(error); // as if it had happened in the game
+  /** Copies what the maker's code returned, if it is an object that can be sent. */
+  const add = (answer, what, value) => {
+    const sent = plain(value);
+    if (sent && typeof sent === "object") Object.assign(answer, sent);
+    else if (sent !== null) failed(new Error(`playtester: ${what} ${sent}`));
+  };
 
   const page = {
     isConnected: () => connected,
@@ -191,7 +195,7 @@
       try {
         const told = await soon(own.observe?.());
         if (typeof told === "string") answer.text = told;
-        else if (told) Object.assign(answer, plain(told));
+        else if (told) add(answer, "observe", told);
         if (!answer.text) answer.text = read();
       } catch (error) {
         failed(error);
@@ -202,8 +206,7 @@
       const facts = three();
       if (facts) answer.state.three = facts;
       try {
-        const told = JSON.parse(JSON.stringify((await soon(own.state?.())) ?? null));
-        if (told !== null) Object.assign(answer.state, typeof told === "object" ? told : { state: told });
+        if (own.state) add(answer.state, "state", await soon(own.state()));
       } catch (error) {
         failed(error);
       }
@@ -224,7 +227,7 @@
         else if (said === false) mine.refused = `${name} cannot be done now.`;
         else if (typeof said === "string" && said) events.push(said);
       })()
-        .catch((error) => (error instanceof api.Refused ? (mine.refused = error.message) : failed(error)))
+        .catch((error) => (error instanceof Refusal ? (mine.refused = error.reason) : failed(error)))
         .finally(() => (mine.done = true));
       for (let i = 0; i < 5 && !mine.done; i++) await newTasks(1); // most are done at once
       return plain(mine);
