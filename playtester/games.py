@@ -150,10 +150,17 @@ def command_words(command: str | Sequence[str]) -> list[str]:
         words = list(command)
     else:
         words = [word.strip('"') for word in shlex.split(command, posix=os.name != "nt")]
-    if words and words[0] in ("python", "python3"):
+    if words and words[0] in ("python", "python3") and not _is_a_tool():
         # the Python that runs us, so that a game finds the same packages. In a container it is the one there
         words[0] = sys.executable
     return words
+
+
+def _is_a_tool() -> bool:
+    """Whether `uv tool`, `uvx` or `pipx` runs us, in an environment that has nothing of the game."""
+    home = Path(sys.prefix)
+    receipts = ("uv-receipt.toml", "pipx_metadata.json")
+    return any((home / one).exists() for one in receipts) or "archive-v0" in home.parts
 
 
 def _open_game_box(
@@ -199,10 +206,12 @@ def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
     game = settings.game
     if game.how == "screen":
         return _screen_command(settings), dict(game.env)
+    engine = next((one for one in engines.engines() if one.name == game.engine), None)
     if game.command:
-        return command_words(game.command), dict(game.env)
-    if game.engine in {engine.name for engine in engines.engines()}:
-        start = engines.engine(game.engine).function("start")
+        environment = engine.function("environment") if engine else None
+        return command_words(game.command), {**game.env, **(environment(settings) if environment else {})}
+    if engine is not None:
+        start = engine.function("start")
         if start is not None:
             command, env = start(settings)
             return command, {**env, **game.env}
