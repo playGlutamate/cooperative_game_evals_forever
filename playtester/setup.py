@@ -115,7 +115,7 @@ def _workflow(root: Path) -> Step | None:
 def _inside(root: Path, change: Change) -> Path:
     path = Path(os.path.abspath(root / change.path))
     if not path.is_relative_to(root):
-        raise PlaytesterError(f"the adapter wants to change {path}, which is outside the game's folder")
+        raise PlaytesterError(f"The adapter wants to change {path}, which is outside the game's folder.")
     return path
 
 
@@ -148,16 +148,16 @@ def _command(target: str, root: Path) -> list[str]:
         try:
             words = shlex.split(target, posix=os.name != "nt")
         except ValueError as error:
-            raise PlaytesterError(f"`{target}` is not a command: {error}") from error
+            raise PlaytesterError(f"`{target}` is not a command: {error}.") from error
     if not words:
-        raise PlaytesterError("--screen needs a program or an address")
+        raise PlaytesterError("--screen needs a program or an address.")
     program = Path(words[0]).expanduser()
     if program.is_file():
         full = Path(os.path.abspath(program))
         inside = full.is_relative_to(root)
         words[0] = f"./{full.relative_to(root).as_posix()}" if inside else str(full)
     elif shutil.which(words[0]) is None:
-        raise PlaytesterError(f"there is no program `{words[0]}`", "give the path from the folder you are in")
+        raise PlaytesterError(f"There is no program `{words[0]}`.", "Give its path from where you are.")
     return words
 
 
@@ -171,7 +171,7 @@ def screen_settings(target: str, root: Path) -> str:
         if not target.startswith("http"):
             file = Path(os.path.abspath(Path(target).expanduser()))
             if not file.is_file():
-                raise PlaytesterError(f"there is no file {target}")
+                raise PlaytesterError(f"There is no file {target}.")
             target = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
         how = f"url = {_toml(target)}"
     else:
@@ -197,7 +197,7 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
     else:
         found = _one_game(folder, args.engine)
         engine, root = found.engine, found.root
-        print(f"Found a game made with {engine.title} in {root}")
+        print(f"Found {engine.title}: {root}")
         steps, kept = adapter(engine, root, replace=args.replace)
         settings = engine.settings(root)
         following = engine.steps(root)
@@ -206,7 +206,7 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
         steps.insert(0, Step(file, settings.encode(), None, "the settings"))
     elif args.screen and not _same(file.read_bytes(), settings.encode()):
         raise PlaytesterError(
-            f"{file} is there already, and stays as it is", 'write `way = "screen"` under [game] in it'
+            f"{file} is there already, and stays as it is.", 'Write way = "screen" under [game] in it.'
         )
     extra = [_agents_text(root), _ignore(root), _workflow(root) if args.github else None]
     return Plan(root, [*steps, *(step for step in extra if step is not None)], kept, following)
@@ -220,13 +220,13 @@ def _one_game(folder: Path, name: str | None) -> Found:
         return games[0]
     if games:
         listed = "\n".join(f"  {game.root}  ({game.engine.title})" for game in games)
-        raise PlaytesterError(f"there is more than one game here:\n{listed}", "playtester init <folder>")
+        raise PlaytesterError(f"There is more than one game here:\n{listed}", "playtester init <folder>")
     if name is not None:
         return Found(chosen[0], folder)
     titles = ", ".join(engine.title for engine in known)
     raise PlaytesterError(
-        f"no game found in {folder}. Looked for: {titles}",
-        "go to the folder of your game, or name its engine with --engine. An agent can also play any program "
+        f"No game found in {folder}. Looked for: {titles}.",
+        "Go to the folder of your game, or name its engine with --engine. An agent can also play any program "
         "or web page as it is: playtester init --screen <program or address>",
     )
 
@@ -273,7 +273,7 @@ def write(plan: Plan) -> None:
             step.path.write_bytes(step.new)
         except OSError as error:
             raise PlaytesterError(
-                f"cannot write {step.path}: {error.strerror}", "mend that, then run this again"
+                f"Cannot write {step.path}: {error.strerror}.", "Mend that, then run this again."
             ) from error
 
 
@@ -290,7 +290,7 @@ def _say_next(plan: Plan) -> None:
 def init(args: argparse.Namespace) -> int:
     folder = Path(args.folder).expanduser().resolve()
     if not folder.is_dir():
-        raise PlaytesterError(f"there is no folder {folder}")
+        raise PlaytesterError(f"There is no folder {folder}.")
     plan = make_plan(folder, args)
     if plan.steps or plan.kept:
         print("\nTo write:" if plan.steps else "")
