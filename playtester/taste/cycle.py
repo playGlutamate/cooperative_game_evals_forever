@@ -21,7 +21,7 @@ from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
 from playtester.settings import Settings, find_settings, load_settings
 from playtester.taste.contract import IMPROVEMENTS_FILE, TASTE_FILE
-from playtester.taste.lengths import ANY_GOAL, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
+from playtester.taste.lengths import ANY_GOAL, GO_ON, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
 
 PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
@@ -190,7 +190,7 @@ def priced(start: Start, model: str) -> list[str]:
 
 def play(start: Start, most: float) -> None:
     length = start.length
-    words = ["--taste", "--agent", start.agent, "--goal", start.goal,
+    words = ["--taste", "--agent", start.agent, "--goal", start.goal + GO_ON,
              "--reflect-every", str(length.reflect_every),
              "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
              "--max-cost", f"{most:.4f}", "--out", str(start.folder), "--yes",
@@ -283,6 +283,10 @@ def _finish(start: Start) -> None:
 
     report = write_report(start.folder)
     listed = improvements(start.folder)
+    done = max((player["actions"] for player in report.data["players"]), default=0)
+    if done < start.length.actions / 4:
+        print(f"\nThe player was done after {done} of {start.length.actions} actions. A larger goal for "
+              f"`{start.length.name}` under [goals] in playtester.toml shows more of the game.")  # fmt: skip
     print("\nWhat to improve, most useful first:" if listed else "\nNo improvement was suggested.")
     print("\n".join(listed))
     print(f"\nReport:       {report.path / 'report.html'}")

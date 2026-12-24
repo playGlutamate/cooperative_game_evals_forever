@@ -56,6 +56,7 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Steps:
 
     class Report:
         path = tmp_path
+        data = {"players": [{"actions": 14}]}  # noqa: RUF012
 
     monkeypatch.setattr(write, "write_report", lambda folder: Report)
     return steps
@@ -64,10 +65,12 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Steps:
 def test_it_goes_the_whole_way(steps: Steps, capsys: pytest.CaptureFixture) -> None:
     assert cli.run(["fun", "--yes"]) == 0
     run = next(words for words in steps.called if words[0] == "run")
-    for flag, value in (("--goal", "Water three lamps."), ("--max-minutes", "5"), ("--agent", cycle.PLAYER)):
+    for flag, value in (("--max-minutes", "5"), ("--agent", cycle.PLAYER)):
         assert run[run.index(flag) + 1] == value
+    assert run[run.index("--goal") + 1].startswith("Water three lamps. If you lose, try again")
     assert steps.names() == ["doctor", "run", "judge", "improve"]
     said = capsys.readouterr().out
+    assert "done after 14 of 60 actions" in said
     assert "$0.30 to $1.12" in said
     assert "1. Light the door  (small)" in said
     assert "\nImprovements: " in said
