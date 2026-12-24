@@ -6,10 +6,10 @@ import time
 
 import pytest
 
-from core import containers
 from core.containers import InfraError, Session
 from core.runner import Arena, model_contestant
 from interfaces import ToolCall
+from playtester.containers.lines import LineSession
 
 ECHO = """
 import json, sys, time
@@ -26,22 +26,17 @@ for line in sys.stdin:
 """
 
 
-def with_session(scenario):
+def with_session(scenario, seconds=60.0):
     """A session that runs in a plain process, so these tests need no Docker."""
 
     async def run():
-        session = Session("unused")
-        session._process = await asyncio.create_subprocess_exec(
-            sys.executable, "-c", ECHO, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )  # fmt: skip
-        try:
-            async with asyncio.timeout(20):
-                return await scenario(session)
-        finally:
-            if session._process.returncode is None:
-                session._process.kill()
-            await session._process.wait()
+        def end():
+            if lines._process.returncode is None:
+                lines._process.kill()
+
+        lines = LineSession([sys.executable, "-c", ECHO], end=end, seconds=seconds)
+        async with asyncio.timeout(20), Session("unused", lines) as session:
+            return await scenario(session)
 
     return asyncio.run(run())
 
@@ -54,10 +49,9 @@ def with_session(scenario):
         ({"sleep": 5}, "did not answer"),
     ],
 )
-def test_a_broken_session_is_an_infra_error(monkeypatch, arguments, reason):
-    monkeypatch.setattr(containers, "SESSION_TIMEOUT", 1.0)
+def test_a_broken_session_is_an_infra_error(arguments, reason):
     with pytest.raises(InfraError, match=reason):
-        with_session(lambda session: session.call(ToolCall("move", arguments)))
+        with_session(lambda session: session.call(ToolCall("move", arguments)), seconds=1.0)
 
 
 def test_arguments_that_are_not_json_do_not_break_the_session():

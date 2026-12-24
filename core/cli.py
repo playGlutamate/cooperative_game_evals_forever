@@ -96,7 +96,9 @@ def cmd_check(args: argparse.Namespace) -> bool:
         try:
             solved, empty = check(task)
         except (InfraError, OSError, ValueError, KeyError, TypeError) as error:
-            return [Check(f"{name}: can be checked", passed=False, detail=f"{type(error).__name__}: {error}")]
+            # The engine has names of its own for each kind of trouble. Here it is one kind.
+            kind = "InfraError" if isinstance(error, InfraError) else type(error).__name__
+            return [Check(f"{name}: can be checked", passed=False, detail=f"{kind}: {error}")]
         return [
             Check(f"{name}: reference solution passes", solved.passed, solved.summary),
             Check(f"{name}: empty attempt fails", not empty.passed, empty.summary),

@@ -5,6 +5,7 @@ import pytest
 from core import cli
 from core.errors import InfraError, UsageError
 from interfaces import Verdict
+from playtester.containers import ContainerError
 
 
 @pytest.fixture(autouse=True)
@@ -16,11 +17,12 @@ PASSED = Verdict(passed=True, reward=1.0, summary="counted to three")
 FAILED = Verdict(passed=False, reward=0.0, summary="counted to zero")
 
 
+@pytest.mark.parametrize("trouble", [InfraError, ContainerError])
 @pytest.mark.parametrize("parallel", [1, 2])
-def test_a_task_that_cannot_be_checked_does_not_hide_the_others(repo, monkeypatch, capsys, parallel):
+def test_a_task_that_cannot_be_checked_does_not_hide_the_others(repo, monkeypatch, capsys, parallel, trouble):
     def check(task):
         if task.path.name == "count_together":
-            raise InfraError("docker build failed")
+            raise trouble("docker build failed")
         return PASSED, FAILED
 
     monkeypatch.setattr(cli, "check", check)

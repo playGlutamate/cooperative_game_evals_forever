@@ -423,7 +423,7 @@ class ContainerBox(Box):
             with contextlib.suppress(subprocess.TimeoutExpired):
                 process.wait(3)
         if process is None or process.poll() is None or self._engine_keeps_it():
-            self._engine.remove(self._name)
+            self._engine.remove(self._name, "-v")
         if process is not None:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 process.wait(5)

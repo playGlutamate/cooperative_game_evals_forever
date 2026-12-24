@@ -10,3 +10,8 @@ class PlaytesterError(Exception):
         super().__init__(message)
         self.message = message
         self.fix = fix
+
+
+class InfraError(PlaytesterError):
+    """The machinery failed, not the game and not the player: Docker, a login, a server. Nobody is to blame
+    for such an attempt, so it is never scored."""
