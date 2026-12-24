@@ -88,6 +88,18 @@ def test_seeds_and_players_must_be_the_same(here: Path) -> None:
     assert play(agents="script:moves.txt", seed=7) == ["playing"]
 
 
+def test_a_named_goal_that_changes_is_played_again(here: Path) -> None:
+    settings = here / "moon" / "playtester.toml"
+    before = settings.read_text()
+
+    def play(text: str) -> str:
+        settings.write_text(f'{before}[goals.night]\ntext = "{text}"\n')
+        one = Playtest("moon", agents="random", max_actions=2, goal="night", watch="moon/*.py")
+        return schedule([one], history="kept", only_changed=True)[0].status
+
+    assert [play("Wait."), play("Wait."), play("Wait long.")] == ["playing", "unchanged", "playing"]
+
+
 def test_an_earlier_result_never_looks_like_a_new_one(here: Path) -> None:
     one = Playtest("moon", agents="random", max_actions=2)
     schedule([one], history="kept")

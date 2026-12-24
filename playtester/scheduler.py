@@ -380,9 +380,12 @@ def version_of(playtest: Playtest, settings: Settings | None, folder: Path, vers
     ours = ("name", "game", "agents", "runs", "seed", "max_cost", "labels", "watch", "gates")
     words = {one.name: getattr(playtest, one.name) for one in dataclasses.fields(playtest)}
     asked = dataclasses.asdict(settings.agent)
+    goal = settings.named_goals.get(playtest.goal or "")
     words = {
         **{key: value for key, value in words.items() if key not in ours},
         "game": settings.game.python,
+        # It stands in playtester.toml, which `watch` may leave out.
+        "named goal": (goal.text, dict(goal.env), goal.max_actions, goal.max_minutes) if goal else None,
         "agent": {key: value for key, value in asked.items() if key not in ("model", "max_cost")},
     }
     return versions.of(_tuple(playtest.watch), settings.root, [history], words)
