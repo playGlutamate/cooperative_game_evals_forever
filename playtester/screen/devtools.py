@@ -22,7 +22,7 @@ from typing import Any, NoReturn
 Json = dict[str, Any]
 
 # The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
-# 24.04 and later ask for. A Chromium that was only unpacked somewhere does not have it, and ends at once.
+# 24.04 and later ask for. A Chromium that was only unpacked does not have it, and then ends at once.
 _NAMES = (
     *("google-chrome", "google-chrome-stable", "chrome", "microsoft-edge", "microsoft-edge-stable", "msedge"),
     *("chromium", "chromium-browser", "brave-browser"),
@@ -304,7 +304,11 @@ class Browser:
             text = (self._profile / "log.txt").read_text(errors="replace")
         except OSError:
             return ""
-        reasons = [line[:500] for line in text.splitlines() if ":FATAL:" in line or "sandbox" in line.lower()]
+        reasons = [
+            line[:500]
+            for line in text.splitlines()
+            if any(word in line for word in (":FATAL:", "sandbox", "ZygoteHostImpl"))
+        ]
         return "\n".join([*reasons[:5], text[-1000:]])
 
     def close(self, *, politely: bool = True) -> None:

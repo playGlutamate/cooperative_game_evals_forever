@@ -350,12 +350,12 @@ def test_a_websocket_does_as_well_as_a_pipe():
         body.close()
 
 
-@pytest.fixture
-def broken_browser(tmp_path):
+@pytest.fixture(params=["[1:FATAL:zygote.cc(1)] No usable sandbox!", "#5 content::ZygoteHostImpl::Init()"])
+def broken_browser(tmp_path, request):
     """As an unpacked Chromium behaves on Ubuntu 24.04."""
     path = tmp_path / "chromium"
     noise = "echo noise; " * 500
-    path.write_text(f"#!/bin/sh\necho '[1:FATAL:zygote.cc(1)] No usable sandbox!' >&2\n{noise}\nexit 1\n")
+    path.write_text(f"#!/bin/sh\necho '{request.param}' >&2\n{noise}\nexit 1\n")
     path.chmod(0o755)
     return str(path)
 
@@ -365,7 +365,7 @@ def broken_browser(tmp_path):
 def test_a_browser_that_does_not_start_says_why(broken_browser, monkeypatch, websocket):
     monkeypatch.setenv("PLAYTESTER_BROWSER", broken_browser)
     body = Page("screen_page.html", folder=HERE, size=SIZE, websocket=websocket)
-    with pytest.raises(CannotStart, match=r"No usable sandbox!(.|\n)*Install Google Chrome"):
+    with pytest.raises(CannotStart, match=r"(No usable sandbox!|ZygoteHostImpl)(.|\n)*Install Google Chrome"):
         body.start()
     body.close()
 

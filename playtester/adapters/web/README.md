@@ -8,7 +8,7 @@ report: three.js, React Three Fiber, Phaser, PixiJS or a plain canvas.
 You need Chrome, Edge or Chromium. In the folder of your game:
 
 ```bash
-uv tool install "playtester[claude]"
+uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 playtester doctor
 ```
@@ -61,7 +61,7 @@ window.playtester?.won("You gathered every comet.");
 | `playing()` | A new round has begun in the same page |
 | `event(text)` | Something that just happened |
 | `action(name, description, run, arguments)` | Offers an action of your own. `run` gets an object with the arguments, may be `async`, and may return a sentence that says what happened |
-| `refuse(why)` | Return it from an action that cannot be done now |
+| `refuse(why)` | Return it from an action that cannot be done now, or `throw new playtester.Refused(why)` |
 | `connect({ controls: ["press"] })` | Keeps some general controls beside your own actions, or all with `true`. Otherwise yours replace them |
 
 Each argument of an action is a list of choices, a type such as `"number"`, or a JSON Schema:
@@ -108,7 +108,7 @@ that moves the world by its own clock goes on meanwhile.
 
 Paste this:
 
-> Set up `playtester` for this web game. Run `uv tool install "playtester[claude]"`, `playtester init --yes` and `playtester doctor`, and fix what
+> Set up `playtester` for this web game. Run `uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes` and `playtester doctor`, and fix what
 > `doctor` names until its first line is `ready`. Then add `window.playtester?.connect({ about, state })` and the calls
 > `window.playtester?.won(...)` and `window.playtester?.lost(...)` where the game ends. Tell only what a player can know in `about`. Run
 > `playtester run --agent random` and show me the report. Ask me before you run `playtester run`: that uses my plan or credits.
