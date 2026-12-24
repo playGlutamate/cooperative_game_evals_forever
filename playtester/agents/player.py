@@ -174,7 +174,8 @@ async def _until_over(talk: Coroutine[Any, Any, None], session: Session) -> None
             if session.seconds_left() <= 0:
                 session.end("out of time")
                 break
-            if session.over == STOPPED:
+            if session.stopping.is_set():
+                session.end(STOPPED)
                 break  # Nobody waits for the last words, and what was used so far still gets into the report.
             if session.over:
                 over_since = over_since or clock()
