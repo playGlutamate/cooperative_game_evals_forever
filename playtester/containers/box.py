@@ -577,8 +577,10 @@ def open_box(
     ports = [address_port(address)] if address is not None else []
     seen = {name: _inside(value, places) for name, value in given.items()}
     if "PYTHONPATH" in seen:
-        # Folders of this machine mean nothing there, and our own package always comes first.
-        kept = [part for part in seen["PYTHONPATH"].split(os.pathsep) if part.startswith((GAME, "/mnt/"))]
+        # Folders of this machine mean nothing there, except in our own package, which always comes first.
+        ours = {PACKAGE: f"{LIBRARY}/playtester"}
+        parts = [_inside(part, ours) for part in seen["PYTHONPATH"].split(os.pathsep)]
+        kept = [part for part in parts if part.startswith((GAME, "/mnt/", f"{LIBRARY}/playtester/"))]
         seen["PYTHONPATH"] = ":".join([LIBRARY, *kept])
     plan = {
         "command": [_inside(argument, places) for argument in command],
