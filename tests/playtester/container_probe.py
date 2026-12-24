@@ -22,6 +22,26 @@ def echo() -> None:
             stream.flush()
 
 
+def hold() -> None:
+    """Keeps a port busy, as a server or as the near end of a connection that goes out."""
+    port, how = int(sys.argv[2]), sys.argv[3]
+    with (
+        socket.create_server(("127.0.0.1", port if how == "server" else 0)) as server,
+        socket.socket() as out,
+    ):
+        if how == "connection":
+            out.bind(("127.0.0.1", port))
+            out.connect(server.getsockname())
+        print("held", flush=True)
+        time.sleep(300)
+
+
+def told() -> None:
+    """Says where it was told to connect, and connects there."""
+    print("told", sys.argv[2], os.environ["PLAYTESTER_ADDRESS"], flush=True)
+    echo()
+
+
 def twice() -> None:
     for number in (b"1", b"2"):
         with tester() as connection:
