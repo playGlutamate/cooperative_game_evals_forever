@@ -1,0 +1,15 @@
+:root { --ink: #fff7ec; --soft: #cfc6dc; --night: #16122b; --panel: #211b3d; --gold: #ffcf70; color-scheme: dark; font: 16px/1.45 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; } [hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--ink); } h1, h2, p { margin: 0; }
+header, main { max-width: 1360px; margin: auto; padding: 0 max(14px, 2vw); } header { padding-top: 14px; } h1 { font-size: clamp(22px, 3vw, 34px); line-height: 1.1; } #said, #alike { color: var(--soft); } #alike { padding: 8px 0 24px; }
+#nights { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+.night h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 20px; }
+.hearts { display: flex; gap: 2px; } .hearts i { width: 13px; height: 12px; border-radius: 3px; background: #ffffff24; } .hearts i.full { background: #f0566b; } .hearts i.half { background: linear-gradient(90deg, #f0566b 50%, #ffffff24 50%); }
+.picture { position: relative; height: min(66vh, 640px); border-radius: 10px; overflow: hidden; background: #0d0b1a; } .picture canvas { display: block; width: 100%; height: 100%; }
+.picture::after { content: ""; position: absolute; inset: 0; border: 5px solid transparent; border-radius: 10px; pointer-events: none; transition: border-color .3s; } .struck .picture::after { border-color: #f0566b; transition: none; }
+.end { position: absolute; inset: auto 0 0; padding: 40px 12px 12px; background: linear-gradient(transparent, #0d0b1af0 60%); text-align: center; font-size: 22px; font-weight: 800; } .now { min-height: 1.5em; margin-top: 6px !important; font-weight: 600; }
+#clock { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-radius: 10px; background: var(--panel); } #step { min-width: 5.2em; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+button { min-height: 44px; padding: 6px 14px; border: 1px solid #fff5; border-radius: 7px; background: var(--panel); color: inherit; font: inherit; font-weight: 700; cursor: pointer; } #play { min-width: 88px; border: 0; background: var(--gold); color: #33200b; } :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#track { position: relative; flex: 1; height: 44px; } #scrub { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+#marks i { position: absolute; top: 5px; width: 3px; height: 8px; margin-left: -1.5px; border-radius: 2px; background: #f0566b; pointer-events: none; } #marks i.end-mark { height: 12px; background: var(--ink); }
+@media (max-width: 800px) { #nights { grid-template-columns: 1fr; gap: 8px; } .picture { height: 32vh; min-height: 190px; } .night h2 { font-size: 17px; margin-bottom: 3px; } .now { margin-top: 2px !important; font-size: 14px; } .end { padding: 24px 8px 6px; font-size: 17px; } #said { font-size: 14px; } #clock { gap: 6px; } button { padding: 6px 10px; } #play { min-width: 72px; } }

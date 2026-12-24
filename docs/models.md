@@ -13,7 +13,7 @@ task, look for "no model has posted an attempt" in `uv run python -m core.cli li
 | You write | Harness in the record | What runs the model |
 |---|---|---|
 | `claude-opus-5-6` or `claude:<name>` | `claude-agent-sdk` | The Claude Agent SDK |
-| `openai:<name>` | `openai-chat` | Our own loop over the Chat Completions API, in `core/openai_agent.py` |
+| `openai:<name>` | `openai-chat` | Our own loop over the Chat Completions API, in `playtester/agents/openai.py` |
 
 ## What has really been tried
 
@@ -65,19 +65,39 @@ Codex, Gemini CLI, OpenCode and other agents that speak MCP can join a task for 
 
 ## Which task first?
 
-`uv run python -m core.cli run starter --model <model>` runs four tasks for small models, one after the other. All give credit
-for each part that is solved. The list is in `benchmarks/starter.toml`. `core.cli list` shows every task with what it needs and
-who has tried it.
+`uv run python -m core.cli run starter --model <model>` runs five tasks for small models, one after the other. All give credit
+for each part that is solved. `core.cli list starter` shows them with their limits, what earns a part of the score, and who has
+tried them.
 
 | Task | The prompt | What a solution shows the model in all | Note |
 |---|---|---|---|
 | `predict_the_board` | 3,000 characters | 1,800 for the questions, and its own work | Ten questions from easy to hard, each counts |
+| `safe_till_dawn` | 1,000 | 2,300 | One mistake to find in a bot of twenty lines. The shortest limits of all: 15 minutes and 40 turns |
 | `first_night` | 2,400 | 6,100, and 1,300 for each look around | Simple tools, explained rules, and four goals that each count |
 | `basic_play_test` | 1,400 | 3,200 | The model has to find out the rules by itself, so expect much more |
 | `through_the_wood` | 2,300 | 150,000 for a whole won run | Every floor counts. A small context fills up long before the end |
 
 As a rough guide, four characters are one token. The numbers were measured on our own solutions, without what the model itself
 writes. Only `basic_play_test` has been run by models so far. That the others suit small models is what we expect, not a result.
+
+### The ladder
+
+`uv run python -m core.cli list ladder` shows seven tasks about writing a bot, each a step up from the one before. When a model
+passes one, try the next. When it gets nowhere, go one down. An attempt never takes longer or more turns than its limits.
+
+| Step | Task | Limits | To read first | What is new |
+|---|---|---|---|---|
+| 1 | `safe_till_dawn` | 15 min, 40 turns | 4,800 characters | One mistake, and a story that shows it |
+| 2 | `night_bot` | 60 min, 150 turns | 10,800 | Several things to add, each found in a lost world |
+| 3 | `halfway_bot` | 60 min, 150 turns | 7,300 | Chance: a better bot can look worse |
+| 4 | `teach_a_worm` | 120 min, 150 turns | 10,600 | Rules written by hand are not enough: train |
+| 5 | `help_a_stranger` | 90 min, 150 turns | 15,800 | A partner with habits that nobody tells |
+| 6 | `fix_the_bot` | 120 min, 200 turns | 41,800 | Long code, and no command that says how well it does |
+| 7 | `build_the_bot` | 240 min, 400 turns | 7,400 | A whole game from an empty file |
+
+"To read first" is the prompt with the files that it points to first and, for steps 1 to 5, two rounds of the task's trial command and
+one told game. What the model writes and looks up itself comes on top, and is usually more. No model has posted an attempt at any of
+the seven, so the order is what we expect from how they are built.
 
 ## What is the same for every model
 

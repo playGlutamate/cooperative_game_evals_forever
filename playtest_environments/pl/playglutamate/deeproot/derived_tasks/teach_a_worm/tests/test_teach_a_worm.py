@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -162,3 +163,115 @@ def test_the_pages_name_the_real_numbers(verify, world):
     assert f"list of exactly {world.NUMBERS} numbers" in text and f"{len(verify.LIVES)} hidden lives" in text
     readme = (TASK / "README.md").read_text("utf-8")
     assert re.search(rf"at least {verify.NEEDED:g} bites", readme)
+
+
+# --- Watching a worm learn: `core.cli train teach_a_worm` and the page
+
+
+@pytest.fixture(scope="module")
+def crawl_page(world):
+    before = list(sys.path)
+    module = load("worm_page", TASK / "watch/crawl_page.py")
+    yield module
+    sys.path[:] = before
+
+
+def train(folder, *more):
+    script = TASK / "training/train_and_watch.py"
+    command = [sys.executable, script, "--quick", "--out", folder, *more]
+    return subprocess.run(command, capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+
+
+def told(folder):
+    return [json.loads(line) for line in (folder / "rounds.jsonl").read_text("utf-8").splitlines()]
+
+
+def numbers_of(lines):
+    return [line["numbers"] for line in lines if line["kind"] == "round"]
+
+
+def test_a_training_that_goes_on_finds_the_same_worm(tmp_path):
+    train(tmp_path / "whole", "--rounds", "3")
+    train(tmp_path / "parts", "--rounds", "1")
+    half = told(tmp_path / "parts")
+    # A round that was cut off leaves lines that do not count.
+    with (tmp_path / "parts/rounds.jsonl").open("a", encoding="utf-8") as file:
+        file.write('{"kind": "stop"}\n')
+    assert "Going on after round 1" in train(tmp_path / "parts", "--rounds", "3")
+    whole, parts = told(tmp_path / "whole"), told(tmp_path / "parts")
+    assert [line["kind"] for line in half] == ["start", "round", "round", "test"]
+    assert numbers_of(whole) == numbers_of(parts) and len(numbers_of(whole)) == 4
+    assert parts[0]["rounds"] == 3 and not any(line["kind"] == "stop" for line in parts)
+    best = max(numbers_of(whole), key=lambda one: next(x["score"] for x in whole if x.get("numbers") == one))
+    assert json.loads((tmp_path / "whole/numbers.json").read_text("utf-8")) == best
+
+
+def test_a_new_training_keeps_the_old_one(tmp_path):
+    train(tmp_path / "worm")
+    train(tmp_path / "worm", "--new", "--seed", "1")
+    assert numbers_of(told(tmp_path / "worm")) != numbers_of(told(tmp_path / "worm-1"))
+
+
+def test_the_command_finds_the_trainer_and_the_page():
+    from core.training import trainers
+
+    course = trainers()["teach_a_worm"]
+    assert course.script == TASK / "training/train_and_watch.py"
+    assert course.page == TASK / "watch/crawl_page.py"
+
+
+def test_the_lives_on_the_page_are_those_of_the_simulator(crawl_page, world, solution, tmp_path):
+    (tmp_path / "worm.json").write_text(json.dumps(solution), "utf-8")
+    source = crawl_page.OneWorm(tmp_path / "worm.json")
+    with crawl_page.CrawlServer(source, 0) as server:
+        first, shown = server.lives(4242, 1)["worms"]
+    track = lives(world, solution, 4242)
+    assert first["limp"] == shown["limp"] == track[0][7]
+    assert first["steps"][0] == shown["steps"][0], "the same place and the same first fruit"
+    assert len(shown["steps"]) == world.STEPS
+    for step, (x, y, facing, joints, food_x, food_y, eaten, _) in zip(shown["steps"], track):
+        ends = [[round(a, 2), round(b, 2)] for a, b in world.shape(x, y, facing, joints)]
+        assert step == {"body": ends, "food": [round(food_x, 2), round(food_y, 2)], "eaten": eaten}
+
+
+def test_a_file_that_is_no_worm_is_refused(crawl_page, tmp_path):
+    for text in ("[1, 2]", "{}", json.dumps([math.nan] * 109), json.dumps([True] * 109)):
+        (tmp_path / "worm.json").write_text(text, "utf-8")
+        with pytest.raises(ValueError, match="not a list of 109 numbers"):
+            crawl_page.OneWorm(tmp_path / "worm.json")
+
+
+def test_the_page_follows_a_training_and_a_changed_file(crawl_page, solution, tmp_path):
+    train(tmp_path / "worm")
+    training = crawl_page.WormTraining(tmp_path / "worm")
+    news = training.news()
+    assert [line["kind"] for line in news["lines"]] == ["start", "round", "round", "test"]
+    assert training.news(news["next"], news["run"])["lines"] == []
+    further = news["lines"][-1]["further"]
+    assert further.startswith("uv run python -m core.cli train teach_a_worm --rounds 60 --out ")
+    file = tmp_path / "worm.json"
+    file.write_text(json.dumps([0] * 109), "utf-8")
+    worm = crawl_page.OneWorm(file)
+    before = worm.news()
+    assert worm.news(before["next"], before["run"])["lines"] == []
+    file.write_text(json.dumps(solution), "utf-8")
+    os.utime(file, (1, 1))
+    after = worm.news(before["next"], before["run"])
+    assert after["from"] == 0 and after["lines"][-1]["score"] > 1.2 > before["lines"][-1]["score"]
+
+
+def test_the_page_needs_nothing_from_outside(crawl_page):
+    page = crawl_page.page()
+    assert "<script src" not in page and "<link" not in page
+    assert "class Burrow" in page and "Clip.record" in page
+    assert "connect-src 'self'" in page
+
+
+def test_a_search_says_how_to_see_its_worm(tmp_path):
+    script, out = TASK / "training/search.py", tmp_path / "my worm.json"
+    command = [sys.executable, script, "--minutes", "0", "--workers", "1", "--out", out]
+    said = subprocess.run(
+        command, cwd=TASK, capture_output=True, encoding="utf-8", timeout=120, check=True
+    ).stdout
+    page = Path("watch/crawl_page.py")
+    assert said == f'See it crawl: uv run python "{page}" "{out}"\n'

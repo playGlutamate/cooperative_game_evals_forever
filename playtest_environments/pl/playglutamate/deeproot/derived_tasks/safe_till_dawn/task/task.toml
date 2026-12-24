@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/safe_till_dawn"
+version = "1.0.0"
+title = "Find the one mistake of a bot that hides from monsters"
+kind = "workspace"
+capabilities = ["improving_by_testing"]
+
+[agent]
+players = 1
+max_turns = 40
+timeout_sec = 900
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 900

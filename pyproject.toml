@@ -1,19 +1,71 @@
+# One library. `pip install git+https://...` brings the folder playtester and nothing else, because that is all a
+# stranger's game needs. In a checkout, `uv sync` also gives what core/ and the games need for work on them.
+# playtester/install.py says from where people install it. tests/playtester/test_package.py checks what the wheel holds.
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
 [project]
-name = "cooperative-game-evals"
-version = "0.1.0"
-description = "Crowd-sourced game environments, evals and agent rollouts"
-requires-python = ">=3.12"
+name = "cooperative-game-evals-forever"
+dynamic = ["version"]
+description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
+readme = "playtester/README.md"
+# People install playtester with the Python they have. core/ needs 3.12, which .python-version gives a checkout.
+requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+# Keep this short. What only one kind of agent or game needs belongs in an extra.
 dependencies = ["pillow>=11"]
 
 [project.optional-dependencies]
-agents = ["claude-agent-sdk>=0.2.100"]
+claude = ["claude-agent-sdk>=0.2.100"]
+mcp = ["mcp>=2.4"]
+# These two need no package: OpenAI's API and a browser are spoken to with what Python has already. The extras
+# exist so that nobody who writes them gets a warning.
+openai = []
+browser = []
+all = ["cooperative-game-evals-forever[claude,mcp,openai,browser]"]
+
+[project.scripts]
+playtester = "playtester.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester"
+Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
+
+[tool.hatch.version]
+path = "playtester/__init__.py"
+
+[tool.hatch.build]
+exclude = ["*.local.*", "__pycache__"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["playtester"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["playtester", "LICENSE"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3.6", "numpy>=2", "ruff>=0.8", "mypy>=1.13"]
-
-[tool.uv]
-package = false
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.6",
+    "numpy>=2",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pygame-ce>=2.5",
+    "gymnasium>=1.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -24,6 +76,8 @@ norecursedirs = ["task", "rollouts", ".venv", "runs"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+# People install playtester with the Python they have.
+per-file-target-version = { "playtester/**" = "py311" }
 extend-exclude = ["playtest_environments/**/rollouts", "core/templates"]
 
 [tool.ruff.lint]
@@ -36,12 +90,21 @@ ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003
 # A game may come as it is: a stranger's working rules need no type hints.
 "playtest_environments/**/environment/**" = ["ANN", "FBT"]
 "tests/**" = ["ANN", "FBT"]
+# What `playtester init` writes into a stranger's game, to be filled in.
+"playtester/adapters/*/starter/**" = ["ANN", "RUF012"]
 # Small bots that weaker agents read and change.
 "playtest_environments/**/derived_tasks/night_bot/**" = ["ANN"]
 "playtest_environments/**/derived_tasks/halfway_bot/**" = ["ANN"]
 "playtest_environments/**/derived_tasks/teach_a_worm/**" = ["ANN", "B905"]
+"playtest_environments/**/derived_tasks/help_a_stranger/**" = ["ANN", "B905", "RUF012"]
+"playtest_environments/**/derived_tasks/safe_till_dawn/**" = ["ANN"]
 
 [tool.mypy]
 strict = true
-files = ["interfaces", "core"]
-exclude = ["^core/templates/"]
+files = ["interfaces", "core", "playtester"]
+exclude = ["^core/templates/", "^playtester/adapters/[^/]+/starter/"]
+
+# These are found only while playtester plays a game.
+[[tool.mypy.overrides]]
+module = ["playtester_adapter", "playtester_console", "playtester_pygame"]
+ignore_missing_imports = true

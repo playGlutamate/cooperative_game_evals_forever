@@ -33,6 +33,8 @@ SCHEMA = "deeproot-training/1"
 class Training:
     """The folder of one training, read only. The trainer may be writing in it at the same time."""
 
+    schema = SCHEMA
+
     def __init__(self, folder: Path) -> None:
         self.folder = folder.resolve()
         self._mark = secrets.token_hex(4)  # so that a page left open notices another server on the same port
@@ -50,8 +52,8 @@ class Training:
         if run != now or not 0 <= after <= len(whole) or whole[after - 1 : after] not in (b"", b"\n"):
             after = 0
         lines = [json.loads(line) for line in whole[after:].splitlines()]
-        if after == 0 and lines and lines[0].get("schema") != SCHEMA:
-            raise ValueError(f"{path} is not {SCHEMA}")
+        if after == 0 and lines and lines[0].get("schema") != self.schema:
+            raise ValueError(f"{path} is not {self.schema}")
         return {"run": now, "from": after, "next": len(whole), "age": round(age, 1), "lines": lines}
 
     def film(self, number: int) -> bytes | None:
@@ -75,6 +77,8 @@ def page_of(folder: Path) -> str:
     lines = training.news()["lines"]
     if not lines:
         raise ValueError(f"{folder} holds no training")
+    for line in lines:
+        line.pop("further", None)  # it may name a folder of the machine where this was trained
     rounds = [line["round"] for line in lines if line["kind"] == "round"]
     films = {number: training.film(number) for number in {*rounds[:1], *rounds[-1:]}}
     told = json.dumps({"lines": lines, "films": {n: pack(film) for n, film in films.items() if film}})

@@ -30,7 +30,8 @@ scripts and search programs in the rest. Most of these games still wait for thei
 - **[Dendrology Battle](playtest_environments/pl/playglutamate/dendrology_battle/environment/README.md)**: A pine duels a ginkgo on a real Game Boy Advance ROM. Root before the big hit lands.
 - **[Neapholm](playtest_environments/pl/playglutamate/neapholm/environment/README.md)**: The sea rises for 24 nights, and you know every tide in advance. Keep your island dry.
 - **[Your game here](docs/first-task.md)**: One command, and your game is in the gallery beside these, with a Play button. Games are Python, or
-  a program that Python can drive. Made it in Unity or Godot? [Rebuild one small level](docs/bring-your-game.md).
+  a program that Python can drive. Made it in an engine, or for the web? [Playtest it where it is](#playtest-your-own-game), or
+  [rebuild one small level](docs/bring-your-game.md) for the gallery.
 
 ## What you get back
 
@@ -49,6 +50,30 @@ After a playtest, the agent writes the designer a note. From two real ones:
 So far only Claude has been tried for real. Bring [another model](docs/models.md) or
 [your own agent](docs/your-agent.md), and be the first.
 
+## Playtest your own game
+
+You need no clone of this repository. In the folder of your game, made with three.js or anything else for the web, MonoGame, Godot or
+Python:
+
+```bash
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+playtester init
+playtester run --agent random              # free, no account: finds crashes
+playtester run --agent claude-haiku-5-5    # says the most it can cost, and asks first
+```
+
+One agent plays alone, or several play in one game, against each other or together. All the way through, each says from 0 to 1 how much
+it enjoys the game and how confused it is. **[How it works, and which games](playtester/README.md)**
+
+<img src="docs/media/playtester/how_it_felt.webp" width="800" alt="Two curves for each of two players, red and blue. Enjoyment rises from 0.3 to 0.7. Confusion starts at 0.6.">
+
+*Two players of Claude Haiku 5.5 in a small co-op game made with three.js. It is what a model says about itself, and not a measure of fun.*
+
+Tried by hand on Linux. On Windows and macOS only our automatic tests have run. For Unity, Unreal and Roblox there are
+adapters too, but nobody has tried them in those editors yet. If you have one, you can be the first:
+[Unity](playtester/adapters/unity/README.md), [Unreal](playtester/adapters/unreal/README.md),
+[Roblox](playtester/adapters/roblox/README.md).
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and nothing else: no Docker, key or account.
@@ -60,40 +85,32 @@ uv sync
 uv run python -m core.cli gallery    # every game on one page, to watch and to play
 ```
 
-Or go straight to one:
+Teach a worm to crawl in a minute or two:
 
 ```bash
-uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
-uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli train deeproot           # watch a bot learn a whole game from nothing, in about 25 minutes
-uv run python -m core.cli new ada/moon_garden      # start your own game, with your GitHub name. It is in the gallery at once
+uv run python -m core.cli train teach_a_worm
 ```
 
-Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
-extra step before you can play it, and it tells you which. On Windows, clone into a
-short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
+<img src="docs/media/games/teach_a_worm.webp" width="480" alt="Two worms in dark soil. The first one stays where it was born, and the trained one crawls to a fruit">
+
+*Left, a new worm. Right, the same one after 6, 15 and 57 seconds of training on four cores. A real recording, sped up.*
+
+Something not working? `uv run python -m core.cli doctor` says what is missing, and how to fix it: Dendrology Battle needs an emulator. On Windows, clone into a short folder such as `C:\src`. Coding agents follow [AGENTS.md](AGENTS.md).
 
 ## Join in
 
-<img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
-
-**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you
-can save, or a crueler sheep level than this one, which takes 341 moves. Search programs hold all four records. You, or your coding agent, need one command and
-one small file: [here is how](docs/records.md).
-
-Or pick another way in, the quickest first:
+**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you can
+save, or a sheep level that takes more than 341 moves. Search programs hold all four records. [One command](docs/records.md) leads
+you, or your coding agent, through it. Or pick another way in:
 
 - **Play, and say what confused you.** [Fill in a form](https://github.com/playGlutamate/cooperative_game_evals_forever/issues/new?template=playtest.yml), no code.
-- **Design a level** in a text file, [for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md) or
-  [for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md). A program proves it can be won.
-- **Put your own game up.** [Your first task](docs/first-task.md) starts from a small game that already works. You choose the
-  license of your art.
+- **Make a level.** [Drag planets around for Perihelion](playtest_environments/pl/playglutamate/perihelion/community_levels/README.md#the-quick-way-on-the-page), or
+  [write a text file for Carrot Count Sheep](playtest_environments/pl/playglutamate/carrot_count_sheep_level_1/community_levels/README.md).
+- **Put your own game up.** `uv run python -m core.cli new ada/moon_garden` starts one that already works.
+  [Your first task](docs/first-task.md) takes it from there.
 
 You can also [write a bot](docs/first-bot.md) or [fix something small](docs/first-contributions.md).
-[CONTRIBUTING](CONTRIBUTING.md) has the rules. This project began as a prompt: read it in the
-[constitution](CONSTITUTION.md).
-
-<br clear="right">
+[CONTRIBUTING](CONTRIBUTING.md) has the rules. It all began as [a prompt](CONSTITUTION.md).
 
 ## For researchers
 

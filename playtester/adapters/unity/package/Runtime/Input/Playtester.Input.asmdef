@@ -1,0 +1,14 @@
+{
+    "name": "Playtester.Input",
+    "rootNamespace": "",
+    "references": ["Playtester"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["!PLAYTESTER_KEEP_INPUT"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

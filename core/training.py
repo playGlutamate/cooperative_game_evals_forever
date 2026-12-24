@@ -9,6 +9,8 @@ A game with such a trainer names it in its `environment.toml`:
     [train.parts]                              # optional: what `--only NAME` trains instead
     fight = "../reference_bot/train_live.py"
 
+A task whose agent has to train something names its trainer in the same way, in `training/train.toml`.
+
 All are programs of their own, so Ctrl+C reaches them as it does in the terminal. An agent that
 runs this in the background stops it with a signal to this process alone, which then ends both.
 """
@@ -38,9 +40,10 @@ class Course:
 
 
 def trainers() -> dict[str, Course]:
-    """Every game that has a trainer, by folder name."""
+    """Every game and every task that has a trainer, by folder name."""
     found: dict[str, Course] = {}
-    for file in sorted(tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")):
+    games = tasks.ENVIRONMENTS.glob("*/*/*/environment/environment.toml")
+    for file in sorted([*games, *tasks.ENVIRONMENTS.glob("*/*/*/derived_tasks/*/training/train.toml")]):
         table = tomllib.loads(file.read_text(encoding="utf-8")).get("train")
         if table:
             home = file.parent
@@ -126,9 +129,9 @@ def cmd_train(args: argparse.Namespace) -> bool:
 
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     train = commands.add_parser(
-        "train", help="watch a game's bot learn on this machine; needs no Docker, key or account"
+        "train", help="watch a bot or a worm learn on this machine; needs no Docker, key or account"
     )
-    train.add_argument("game", help="for example deeproot")
+    train.add_argument("game", help="for example deeproot, or teach_a_worm")
     train.add_argument("--only", metavar="PART", help="train one part of the bot, for example fight")
     train.add_argument("--rounds", type=int, help="how many in all; more than before trains further")
     train.add_argument("--quick", action="store_true", help="one tiny round, to see that it works")

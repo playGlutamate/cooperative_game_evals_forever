@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A page for the tests of the screen driver</title>
+<!-- The dot runs to the right, 100 pixels a second. `j` turns the ground red while it is held, `h` hangs, `e` makes an
+     error, `a` opens a box. A click puts a green square there. The text shows what the page's clocks say. -->
+<body style="margin: 0; background: #203050; color: white; font: 20px monospace">
+<canvas id="view" width="640" height="300" style="display: block"></canvas>
+<pre id="log"></pre>
+<script>
+const still = location.search.includes("still");
+const pen = document.getElementById("view").getContext("2d");
+const seen = {frames: 0, timers: 0, pressed: 0, repeats: 0, moved: 0, pad: 0, stick: 0, text: "", start: performance.now(), date: Date.now()};
+window.seen = seen;
+document.addEventListener("pointerlockchange", () => { seen.locked = !!document.pointerLockElement; });
+let held = false, mark = null;
+setInterval(() => seen.timers++, 100);
+addEventListener("keydown", (event) => {
+  if (event.repeat) seen.repeats++; else seen.pressed++;
+  if (event.key.length === 1) seen.text += event.key;
+  if (event.key === "j") held = true;
+  if (event.key === "h") for (;;);
+  if (event.key === "e") undefinedFunction();
+  if (event.key === "a") alert("Really?");
+});
+addEventListener("keyup", (event) => { if (event.key === "j") held = false; });
+addEventListener("mousedown", (event) => {
+  if (location.search.includes("lock")) document.getElementById("view").requestPointerLock();
+  mark = [event.clientX, event.clientY];
+});
+addEventListener("mousemove", (event) => { seen.moved += event.movementX; });
+function frame(now) {
+  seen.frames++;
+  const pad = navigator.getGamepads()[0];
+  if (pad) { seen.pad = Math.max(seen.pad, pad.buttons[0].value); seen.stick = Math.min(seen.stick, pad.axes[1]); }
+  const passed = (now - seen.start) / 1000;
+  pen.fillStyle = held ? "#a00" : "#203050";
+  pen.fillRect(0, 0, 640, 300);
+  pen.fillStyle = "#fff";
+  pen.fillRect(still ? 100 : (passed * 100) % 640, 100, 20, 20);
+  if (mark) { pen.fillStyle = "#0f0"; pen.fillRect(mark[0] - 5, mark[1] - 5, 10, 10); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

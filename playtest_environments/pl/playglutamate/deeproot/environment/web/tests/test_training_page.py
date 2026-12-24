@@ -2,6 +2,7 @@ import gzip
 import json
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -137,3 +138,46 @@ def test_one_file_holds_every_line_and_the_first_and_the_last_film(folder):
     assert told["lines"] == lines
     assert set(told["films"]) == {"0", "2"}
     assert "connect-src" not in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+@pytest.mark.parametrize(
+    ("planned", "lines", "over"),
+    [
+        (1, [], True),
+        (3, [], False),
+        (3, [{"kind": "member", "round": 2, "member": 0}], False),
+        (3, [{"kind": "member", "round": 2, "member": 0}, {"kind": "stop"}], False),
+        (2, [a_round(2), {"kind": "test", "round": 2}], True),
+    ],
+    ids=["ended", "goes on", "plays the next round", "stopped again", "ended again"],
+)
+def test_the_last_test_counts_only_until_somebody_trains_further(planned, lines, over):
+    source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
+    story = source[source.index("class Story") : source.index("const isFight")]
+    told = [{"kind": "start", "rounds": planned}, {"kind": "member", "round": 1, "member": 0}]
+    told += [a_round(1), {"kind": "test", "round": 1}, *lines]
+    script = f"{story}; const s = new Story(), told = {json.dumps(told)};"
+    script += "for (const line of told) s.take(line); console.log(Boolean(s.test));"
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == str(over).lower()
+
+
+def test_a_page_to_share_does_not_tell_where_it_was_made(folder):
+    write(folder, START, a_round(0), {"kind": "stop", "further": f"train --out {folder}"})
+    assert str(folder) not in training_page.page_of(folder)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+@pytest.mark.parametrize(("done", "rounds"), [(8, 30), (30, 40)])
+def test_the_page_tells_what_the_bot_cannot_do_yet(done, rounds):
+    source = (training_page.WEB / "src" / "training.js").read_text("utf-8")
+    source = source[source.index("const ENOUGH") : source.index("class Films")]
+    check = {"games": 24, "reached": [24, 13, 12, 0]}
+    story = json.dumps({"last": {"round": done, "check": check}, "test": {"games": 200}})
+    script = f"const NINE = ['a', 'b', 'c', 'd'], titleOf = (name) => [name]; {source};"
+    script += f"console.log(JSON.stringify(progress({story})))"
+    told = json.loads(
+        subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+    )
+    assert (told["can"], told["not"], told["rounds"]) == (["a", "b"], ["c", "d"], rounds)

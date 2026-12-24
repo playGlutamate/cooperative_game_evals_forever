@@ -19,7 +19,7 @@ from core.errors import InfraError, UsageError
 from core.harness import AgentRun, load, plain
 from core.models import harness_label
 from core.submissions import MAX_BYTES, SUBMISSION, pack, unpack
-from core.tasks import REPO, Task, find_task
+from core.tasks import REPO, Task, find_task, ladder_step
 from interfaces import (
     AgentUsage,
     ImageContent,
@@ -332,6 +332,12 @@ def describe_outcome(record: RolloutRecord, task: Task) -> str:
     return f"WON BY PLAYER {verdict.winner + 1} ({record.players[verdict.winner].model})"
 
 
+def _from_here(folder: Path) -> str:
+    """Short for whoever stands in the repository, and in quotes if a space would cut it in two."""
+    text = str(folder.relative_to(REPO) if folder.is_relative_to(REPO) else folder)
+    return f'"{text}"' if " " in text else text
+
+
 def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: bool) -> str:
     """What to tell the person, after posting the rollout next to its task if they asked for that."""
     lines = [
@@ -348,6 +354,12 @@ def finish_rollout(task: Task, record: RolloutRecord, folder: Path, *, post: boo
             f"  NOTE: what the agent handed in has over {MAX_BYTES // 1024**2} MB, so it is not part "
             "of the rollout, and nobody else can grade it again"
         )
+    if record.has_replay:
+        lines.append(f"  watch it: uv run python -m core.cli replay {_from_here(folder)}")
+    step = ladder_step(task, 1 if record.verdict.passed else -1)
+    if step:
+        which = "next step up" if record.verdict.passed else "one step down"
+        lines.append(f"  {which}: {step.path.name}. All steps: uv run python -m core.cli list ladder")
     if post:
         target = task.rollouts / record.model / record.run_id
         shutil.copytree(folder, target)

@@ -14,4 +14,4 @@ def page_of(folder: Path, note: str) -> str:
     file = folder / "shown" / "lives.json"
     # Without numbers that can be read, no worm lived.
     lives = json.loads(file.read_text(encoding="utf-8"))["lives"] if file.is_file() else []
-    return build(read(folder), note, HERE / "page.js", lives=lives)
+    return build(read(folder), note, HERE / "page.js", (str(HERE / "worm.js"),), lives=lives)

@@ -51,9 +51,12 @@ is stopped**.
 To watch another one, give a task name, and part of a model name if you like:
 `uv run python -m core.cli replay play_visual --model haiku --gif visual.local.gif`
 
-To train a bot for a whole game and watch it learn, in about 25 minutes on four cores:
-`uv run python -m core.cli train deeproot`. Add `--only fight` for a training of about four minutes. It opens a page and also **keeps running until it is stopped**. With `--no-page`
-it only prints, and ends by itself. Success: a line that starts with a time and `Test: won`.
+To train something and watch it learn: `uv run python -m core.cli train teach_a_worm` teaches a worm to crawl in a minute or two on
+four cores. It opens a page and also **keeps running until it is stopped**. With `--no-page` it only prints, and ends by itself.
+Success: a line with `The best worm on 1,000 new lives`.
+
+`uv run python -m core.cli train deeproot` does the same with a bot for a whole game. It takes about 25 minutes, or about four with
+`--only fight`. Success: a line that starts with a time and `Test: won`.
 
 ## 4. Play a game (no Docker, key or account)
 
@@ -76,7 +79,7 @@ uv run python -m core.cli list starter
 uv run python -m core.cli check predict_the_board
 ```
 
-Success: `list starter` prints four tasks, each marked `[good first task]`, and `check` prints two lines that start with
+Success: `list starter` prints five tasks, each marked `[good first task]`, and `check` prints two lines that start with
 `ok`. `list` alone prints every task, grouped by game: how long it may take, whether the model must see images, how many
 players it has, and which models have tried it. The name above a task's title is what `check` and `run` take.
 
@@ -90,8 +93,8 @@ uv run python -m core.cli doctor run
 uv run python -m core.cli run predict_the_board --model claude-haiku-5-5
 ```
 
-`predict_the_board` is short and suits a small model. `run starter` runs a list of such tasks, and
-[docs/models.md](docs/models.md) says how much each one shows the model.
+`predict_the_board` is short and suits a small model, and so does `safe_till_dawn`. `run starter` runs a list of such tasks,
+`list ladder` prints the way up from there, and [docs/models.md](docs/models.md) says how much each one shows the model.
 
 Success: a line that starts with `PASS` or `fail`, then the folder with the record. Both are valid results. `INFRA` means
 that the attempt could not be made: read the message, fix that and run it again.

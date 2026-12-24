@@ -3,11 +3,10 @@
 import difflib
 from collections.abc import Sequence
 
+from playtester.errors import InfraError
+
+__all__ = ["InfraError", "UsageError", "suggest"]
 FEW = 12  # names that still fit into a message
-
-
-class InfraError(RuntimeError):
-    """The harness failed, not the agent. Such runs are never scored."""
 
 
 class UsageError(ValueError):

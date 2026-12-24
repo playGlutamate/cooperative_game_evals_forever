@@ -1,0 +1,10 @@
+title = "Godot 4"
+next = []
+
+[[detect]]
+file = "project.godot"
+contains = "(?m)^config_version=5"
+
+[[copy]]
+from = "addons/playtester"
+to = "addons/playtester"

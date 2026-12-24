@@ -1,0 +1,16 @@
+:root { --ink: #fff7ec; --soft: #cfc6dc; --night: #16122b; --line: #ffffff2b; --gold: #ffcf70; --first: #8f86e0; --best: #1fa37a; color-scheme: dark; font: 16px/1.45 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; } [hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--ink); } h1, h2, p { margin: 0; }
+header, main { max-width: 1500px; margin: auto; padding: 12px 20px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; } h1 { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.1; } #state { margin-left: auto; color: var(--soft); }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; padding-top: 0; }
+article canvas { display: block; width: 100%; height: clamp(230px, 50vh, 560px); border-radius: 12px; background: #0d0b1a; border-bottom: 4px solid var(--first); } .best canvas { border-color: var(--best); }
+h2 { font-size: 20px; line-height: 1.25; } article h2 { margin-top: 8px; } article small { display: block; font-size: 15px; font-weight: 500; color: var(--soft); }
+#same, nav { grid-column: 1 / -1; } #same, section p { color: var(--soft); font-size: 15px; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } nav input { flex: 1 1 200px; accent-color: var(--best); height: 44px; }
+button { min-height: 44px; padding: 5px 16px; border: 2px solid #fff3; border-radius: 9px; background: #221c3f; color: inherit; font: inherit; font-weight: 700; cursor: pointer; } button:hover { background: #30285a; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#chart { height: 210px; } #chart svg { display: block; } .grid { stroke: var(--line); } .asked { stroke: var(--gold); stroke-dasharray: 5 5; } .line { fill: none; stroke: var(--best); stroke-width: 3; } text { fill: var(--soft); font-size: 13px; } .gold { fill: var(--gold); } .big { fill: var(--ink); font-size: 22px; font-weight: 800; }
+#numbers { width: 100%; max-width: 560px; height: auto; margin: 8px 0 12px; image-rendering: pixelated; border-radius: 6px; }
+code { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #0006; color: #ffd98a; font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 760px) { header, main { padding-left: 14px; padding-right: 14px; } #state { margin-left: 0; } main { grid-template-columns: 1fr; gap: 12px; } article canvas { height: 218px; } }

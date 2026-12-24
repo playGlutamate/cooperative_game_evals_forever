@@ -1,0 +1,9 @@
+[game]
+engine = "godot"
+# Godot is found by itself. If not, set the variable GODOT to the program.
+# To play an exported build instead: command = ["./build/{name}.x86_64", "--fixed-fps", "60"]
+# and env = { PLAYTESTER_FIXED_FPS = "60" }
+
+[agent]
+# What do you want to know? The report answers it first.
+# ask = "Was it clear what to do in the first minute?"

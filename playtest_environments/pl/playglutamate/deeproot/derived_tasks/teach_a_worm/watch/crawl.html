@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16122b">
+<title>Teach a worm to crawl</title>
+<link rel="stylesheet" href="../../derived_tasks/teach_a_worm/watch/crawl.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Waiting for the first worm</h1>
+  <p id="state" role="status"></p>
+</header>
+<main>
+  <article class="first"><canvas id="first" role="img" aria-label="The first worm"></canvas><h2>The first worm<small id="first-note"></small></h2></article>
+  <article class="best"><canvas id="best" role="img" aria-label="The best worm so far"></canvas><h2><span id="best-name">The best worm so far</span><small id="best-note"></small></h2></article>
+  <p id="same"></p>
+  <nav><button id="play" type="button">Pause</button><button id="other" type="button">Another life</button><button id="clip" type="button" hidden>Save clip</button><input id="bar" type="range" min="0" max="399" value="0" aria-label="Step of this life"></nav>
+  <section id="learning"><h2 id="curve-title">Bites in a life</h2><p id="curve-note"></p><div id="chart"></div></section>
+  <section id="mind"><h2>All that it knows: 109 numbers</h2><p>Gold is above zero, blue below. Training changes only these.</p><canvas id="numbers" role="img" aria-label="The 109 numbers of the best worm as coloured squares"></canvas>
+    <div id="further"></div></section>
+</main>
+<script src="../../derived_tasks/teach_a_worm/watch/worm.js"></script>
+<script src="../../derived_tasks/teach_a_worm/watch/clip.js"></script>
+<script src="../../derived_tasks/teach_a_worm/watch/crawl.js"></script>
+</body>
+</html>
