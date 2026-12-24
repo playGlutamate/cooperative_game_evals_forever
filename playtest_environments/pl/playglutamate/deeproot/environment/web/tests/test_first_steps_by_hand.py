@@ -67,7 +67,7 @@ def play():
     server = live.make_server(0, seed=7)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def run(body, options=KEYS, has=None, steps=0, nearly_dead=False, place=None):
+    def run(body, options=KEYS, has=None, steps=0, nearly_dead=False, place=None, before=None):
         session = server.session
         for _ in range(steps):
             session.step("wait", {})
@@ -81,6 +81,8 @@ def play():
             cut_a_log(session)
             session.game.players[0].inventory = dict(has)
             session.step("wait", {})
+        if before:
+            before(session)
         script = PAGE.replace("OPTIONS", options).replace("HELPERS", HELPERS).replace("BODY", body)
         url = f"http://127.0.0.1:{server.server_port}/"
         done = subprocess.run(["node", "-e", script, url], capture_output=True, text=True, timeout=240)
@@ -341,3 +343,65 @@ def test_waiting_is_quick(play):
     )
     seconds, steps = told
     assert steps == 360 and seconds < 360 * 0.15 / 2
+
+
+def in_a_shaft(session):
+    """With a workbench above, a wood pick, and the first stone just cut."""
+    cut_a_log(session)
+    player = session.game.players[0]
+    player.inventory = {"plank": 12}
+    session.step("craft", {"item": "workbench"})
+    session.step("place", {"block": "workbench", "at": [player.x, player.y, player.z + 1]})
+    session.step("craft", {"item": "wood_pick"})
+    while player.inventory.get("stone", 0) < 1:
+        session.step("mine", {"at": [player.x, player.y - 1, player.z]})
+    assert "workbench" in session.game.milestones and "workbench" not in player.inventory
+
+
+def test_the_way_up_is_counted_in_stones(play):
+    """A shaft yields one block for each that it costs, so digging down alone never leaves four."""
+    told, session = play(
+        """
+        await page.click("#help >> text=Start"); await page.waitForTimeout(1500);
+        told.push(await goal());
+        """,
+        before=in_a_shaft,
+    )
+    player = session.game.players[0]
+    [bench] = [i // live.LAYER for i, b in enumerate(session.game.blocks) if b == live.ID["workbench"]]
+    needed = 4 + bench - player.y - player.inventory["dirt"]
+    assert needed > 4
+    assert f"Stone: 1 of {needed}, for the pick and the way up." in told[0]
+    assert "Hold the mouse on the stone walls beside you." in told[0]
+
+
+def hungry(session):
+    session.game.players[0].food = 9
+    session.step("wait", {})
+
+
+def fed(session):
+    session.game.players[0].inventory = {"berry": 2}
+    hungry(session)
+
+
+def test_hunger_is_told_before_it_hurts(play):
+    told, _ = play("told.push(await goal());", before=hungry)
+    assert "You are hungry" in told[0]
+
+
+def test_whoever_has_food_is_told_to_eat(play):
+    told, session = play(
+        """
+        told.push(await goal()); await page.keyboard.press("e"); await quiet();
+        await page.keyboard.press("e"); await quiet(); told.push(await goal());
+        """,
+        before=fed,
+    )
+    assert "Eat the berry: E." in told[0]
+    assert session.game.players[0].food == 13 and "hungry" not in told[1]
+
+
+def test_before_dusk_the_shelter_comes_first(play):
+    told, _ = play("told.push(await goal());", steps=310)
+    assert "Night falls in 50 steps. By then, dig yourself in with X, three blocks deep." in told[0]

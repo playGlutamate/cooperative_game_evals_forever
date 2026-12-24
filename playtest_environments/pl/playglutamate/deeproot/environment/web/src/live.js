@@ -7,7 +7,7 @@ const PACE_WAITING = 0.03, WAITED = 10; // the same while time passes, and how m
 const EYES = 1; // the game measures reach from this height above the feet
 const HINTS = {
   wood: "Press and hold on a tree trunk to cut it.", workbench: "Craft a workbench.",
-  iron: "Craft a furnace. Iron lies deep, and so does the coal that smelts it.", armour: "Craft an iron helm, plate and boots.",
+  armour: "Craft an iron helm, plate and boots.",
   rootworld: "With an iron pick, dig through the dark rock at the bottom.", boss_down: "Cut the four glowing galls, then fight what wakes. Only an iron sword hurts it.",
   bloom: "Bring the heartseed back up to the sapling and plant it.",
 };
@@ -179,7 +179,7 @@ class Live extends Player {
   #feelHole(dt, player) {
     const room = this.room(player), now = room < (this.inHole ? HOLE.opens : HOLE.shuts);
     this.turned = now === this.inHole ? 0 : this.turned + dt;
-    if (this.turned > HOLE.steady) { this.inHole = now; this.turned = 0; this.#markCut(); }
+    if (this.turned > HOLE.steady) { this.inHole = now; this.turned = 0; this.#markCut(); this.#showGoal(); }
   }
 
   // Everything the player does comes through here, one action at a time.
@@ -250,7 +250,10 @@ class Live extends Player {
   // What goes down next: the chosen block while there is one, or else earth and stone before what is needed for crafting.
   #block() { const have = this.#blocksInBag(); return have.includes(this.choice) ? this.choice : have.find((name) => !DEAR.includes(name)) ?? have[0]; }
   // A block under your own feet lifts you by one.
-  #lift() { const block = this.#block(); if (block) this.once = ["place", { block, at: this.film.frames.at(-1).player.pos.map(Math.floor) }]; else this.#tell("No blocks to place"); }
+  #lift() {
+    const [x, y, z] = this.film.frames.at(-1).player.pos.map(Math.floor);
+    if (this.world.solid(x, y + 2, z)) { this.#tell("There is a block above you. Cut it first"); return; }
+    const plain = this.#blocksInBag().find((name) => !DEAR.includes(name)), block = PUT_DOWN.includes(this.choice) && plain ? plain : this.#block(); if (block) this.once = ["place", { block, at: this.film.frames.at(-1).player.pos.map(Math.floor) }]; else this.#tell("No blocks to place"); }
   // Time passes until something happens or you do something.
   #letPass(on) { if (this.film.partner) { this.company.passing(on); return; } this.passing = on; this.waitButton?.setAttribute("aria-pressed", String(on)); this.help.hidden ||= on; }
   #choose(name) { if (name && this.rules.placeable.includes(name)) { this.choice = name; this.#toggle(true); this.#tell(`Placing ${name.replaceAll("_", " ")}`); } }
@@ -305,6 +308,8 @@ class Live extends Player {
     this.tapped.clear();
     if (this.passing && keys.size) this.#letPass(false);
     if (keys.has("g") && this.film.partner) return this.company.grip();
+    const under = this.world.names[this.world.get(here[0], here[1] - 1, here[2])];
+    if (keys.has("x") && PUT_DOWN.includes(under)) { this.keys.delete("x"); this.#tell(`You stand on your ${under}. Step aside to dig`); return null; }
     if (keys.has("x")) return ["mine", { at: [here[0], here[1] - 1, here[2]] }];
     if (keys.has(" ")) return ["mine", {}];
     const ahead = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), right = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
@@ -332,6 +337,8 @@ class Live extends Player {
         this.#after(frame);
       }
       this.news = news; this.#showNews();
+      // What is refused once is refused again, and every blow would cost a step.
+      if (news.message && body.name === "mine") { this.hold = null; this.keys.delete("x"); this.keys.delete(" "); }
     } catch (error) {
       this.#tell(error instanceof TypeError ? "The game has stopped answering. Is live.py still running?" : error.message);
       this.pause = 1;
@@ -391,16 +398,24 @@ class Live extends Player {
   #tell(text, bad = false) { this.say.textContent = text; this.say.classList.toggle("bad", bad); this.say.classList.add("on"); clearTimeout(this.quiet); this.quiet = setTimeout(() => this.say.classList.remove("on"), 2600); }
 
   // The blocks of these kinds around the keeper, the nearest first.
-  #blocksNear(names) {
+  #blocksNear(names, up = POINT.up) {
     const { world } = this, [px, py, pz] = this.film.frames.at(-1).player.pos, ids = new Set(names.map((n) => world.names.indexOf(n))), found = [];
-    for (let y = Math.max(0, Math.floor(py) - POINT.up); y <= Math.min(world.Y - 1, py + POINT.up); y++)
+    for (let y = Math.max(0, Math.floor(py) - up); y <= Math.min(world.Y - 1, py + up); y++)
       for (let z = Math.max(0, Math.floor(pz) - POINT.far); z <= Math.min(world.Z - 1, pz + POINT.far); z++)
         for (let x = Math.max(0, Math.floor(px) - POINT.far); x <= Math.min(world.X - 1, px + POINT.far); x++) if (ids.has(world.get(x, y, z))) found.push([x, y, z]);
     const far = ([x, y, z]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) + Math.abs(y - py) * 1.5;
     return found.sort((a, b) => far(a) - far(b));
   }
-  // Nothing lies between: neither rock nor leaves.
-  #inSight(eye, [x, y, z]) { const to = [x + 0.5, y + 0.5, z + 0.5], far = len3(sub3(to, eye)); return this.world.reach(eye, to) > far - 0.95; }
+  // Nothing that the picture shows lies between: neither rock nor leaves. What is cut away does not count.
+  #inSight(eye, [x, y, z]) {
+    const { world } = this, to = [x + 0.5, y + 0.5, z + 0.5], d = sub3(to, eye), steps = Math.ceil(len3(d) / 0.2);
+    for (let s = 1; s <= steps; s++) {
+      const [a, b, c] = add3(eye, d, s / steps).map(Math.floor);
+      if (a === x && b === y && c === z) return true;
+      if (a >= 0 && b >= 0 && c >= 0 && a < world.X && b < world.Y && c < world.Z && world.shape[world.shown[world.at(a, b, c)]] === "cube") return false;
+    }
+    return true;
+  }
 
   // Points to what the hint names, but only to what has been in the picture: the page tells nothing that nobody has seen.
   #look(dt) {
@@ -410,7 +425,8 @@ class Live extends Player {
     this.looked = POINT.every;
     const near = this.wanted ? this.#blocksNear(this.wanted) : [];
     this.aim = null;
-    for (const cell of near) {
+    const prey = (this.film.frames.at(-1).mobs ?? []).filter((m) => m.kind === this.hunting).map((m) => m.pos.map(Math.floor));
+    for (const cell of [...near, ...prey]) {
       const key = String(cell), [x, y, z] = M.point(lens.view, add3(cell, [0.5, 0.5, 0.5]));
       if (!this.seen.has(key) && Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && z < 1 && this.#inSight(lens.eye, cell)) this.seen.set(key, true);
       if (this.seen.has(key)) { this.aim = cell; break; }
@@ -432,38 +448,97 @@ class Live extends Player {
 
   // What to do for the first workbench, in the numbers of the server.
   #hint(next) {
-    this.wanted = next === "wood" ? LOGS : null;
-    const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0];
+    this.wanted = next === "wood" ? LOGS : null; this.hunting = "";
+    const recipe = (item) => this.news.recipes.find((r) => r.item === item), [name, needed, have] = recipe("workbench").needs[0], { step, player } = this.film.frames.at(-1), now = step % DAY;
+    // What threatens comes first: the night for whoever stands in the open, and hunger by day.
+    const dusk = now >= DUSK - 60 && now < DAWN, open = !this.inHole && player.pos[1] > 20;
+    if (next === "first_night" && (dusk || !this.#foodHint())) { this.wanted = null; this.hunting = ""; return this.#nightHint(next, recipe); }
+    if (dusk && open) { this.wanted = null; return this.#nightHint(next, recipe); }
+    const hungry = this.#foodHint(); if (hungry) return hungry;
     if (next === "stone_tools") return this.#stoneHint(recipe);
-    if (next === "first_night") return this.#nightHint();
+    if (next === "iron") return this.#ironHint(recipe);
     if (next !== "workbench" || have >= needed) return (this.film.partner && TOGETHER[next]) || HINTS[next];
     if (!recipe(name).ready) this.wanted = LOGS;
     return recipe(name).ready ? `Craft planks: ${have} of ${needed}.` : `Cut one more log: ${have} of ${needed} planks.`;
   }
 
+  // What is still missing of so many stones. The way back up to the workbench takes blocks, too, and a shaft yields no more
+  // than it costs, so the rest has to come out of its walls.
+  #stoneLeft(needed, what) {
+    const bag = this.film.inventories.at(-1), y = Math.floor(this.film.frames.at(-1).player.pos[1]), [bench] = this.#blocksNear(["workbench"], 30), climb = bench ? Math.max(0, bench[1] - y) : 0;
+    const spare = Object.entries(bag).reduce((sum, [name, n]) => sum + (this.rules.placeable.includes(name) && !DEAR.includes(name) && name !== "stone" ? n : 0), 0), { stone = 0 } = bag, all = needed + Math.max(0, climb - spare);
+    if (stone >= all) return "";
+    const [x, , z] = this.film.frames.at(-1).player.pos.map(Math.floor), walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => [0, 1].some((up) => this.world.names[this.world.get(x + a, y + up, z + b)] === "stone"));
+    return walls && climb > 1 ? `Stone: ${stone} of ${all}, for ${what} and the way up. ${FINGERS ? "Press" : "Hold the mouse on"} the stone walls beside you.` : `Now stone: ${stone} of ${all}. ${climb > 1 ? "" : "It lies under the soil. "}Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
+  }
+
   // One thing at a time on the way to the stone pick.
   #stoneHint(recipe) {
-    const bag = this.film.inventories.at(-1), { near } = recipe("wood_pick"), { plank = 0, stone = 0 } = bag, wood = (n, what) => (this.wanted = bag.log ? null : LOGS, bag.log ? `Craft planks. ${what} takes ${n}.` : `Cut another log: ${what.toLowerCase()} takes ${n} planks, and you have ${plank}.`);
+    const bag = this.film.inventories.at(-1), { near } = recipe("wood_pick"), { plank = 0 } = bag, stones = this.#stoneLeft(4, "the pick"), wood = (n, what) => (this.wanted = bag.log ? null : LOGS, bag.log ? `Craft planks. ${what} takes ${n}.` : `Cut another log: ${what.toLowerCase()} takes ${n} planks, and you have ${plank}.`);
     this.wanted = near ? null : ["workbench"];
-    if (!near && bag.workbench) return `Put the workbench down: ${FINGERS ? "tap" : "right-click"} the ground beside you.`;
+    if (!near && bag.workbench) return this.#putDown("workbench");
     if (!bag.wood_pick) return plank < 4 ? wood(4, "A wood pick") : near ? "Craft a wood pick." : "Go back to the workbench and craft a wood pick.";
-    if (stone < 4) this.wanted = null;
-    if (stone < 4) return `Now stone: ${stone} of 4. It lies under the soil. Hold ${FINGERS ? "Dig" : "X"} to dig down.`;
+    if (stones) { this.wanted = null; return stones; }
     if (plank < 2) return wood(2, "A stone pick");
     return near ? "Craft a stone pick." : `Go back to the workbench and craft a stone pick. ${FINGERS ? "Up" : "B"} puts a block under your feet, and lifts you out of a hole.`;
   }
 
+  // In a shaft there is no room beside you, and under your feet it would be in the way.
+  #putDown(what) { this.choice ??= what; return `Put the ${what} down: ${this.inHole ? `climb out with ${FINGERS ? "Up" : "B"} first` : `${FINGERS ? "tap" : "right-click"} the ground beside you`}.`; }
+
+  // On the way to the first ingot.
+  #ironHint(recipe) {
+    const bag = this.film.inventories.at(-1), { coal = 0, iron_ore: iron = 0 } = bag, dig = FINGERS ? "Dig" : "X";
+    const home = recipe("wood_pick").near, fire = recipe("ingot").near, built = this.film.events.some((e) => e.kind === "craft" && e.name === "furnace" && !e.player);
+    if (!built) {
+      const stones = this.#stoneLeft(10, "a furnace");
+      if (stones) return stones;
+      if (home) return "Craft a furnace.";
+      this.wanted = ["workbench"];
+      return `Go back to the workbench and craft a furnace. ${FINGERS ? "Up" : "B"} lifts you out of a hole.`;
+    }
+    if (bag.furnace) return this.#putDown("furnace");
+    if (!coal || !iron) {
+      this.wanted = [...(coal ? [] : ["coal_ore"]), ...(iron ? [] : ["iron_ore"])];
+      const what = coal ? "iron: orange specks in the stone, deeper than coal" : iron ? "coal: black specks in the stone" : "coal and iron: black and orange specks in the stone, the orange ones deeper";
+      const [x, y, z] = this.film.frames.at(-1).player.pos.map(Math.floor), bottom = this.world.names[this.world.get(x, y - 1, z)] === "deeprock";
+      return `Find ${what}. ${bottom ? "Only an iron pick gets deeper than this, so dig sideways" : `Dig down with ${dig}, then sideways`}.`;
+    }
+    if (fire) return "Craft an ingot.";
+    this.wanted = ["furnace"];
+    return "You have coal and iron. Go back to the furnace and craft an ingot.";
+  }
+
+  // Below 12 no wound heals, and at 0 you starve. Who is deep down has time until it gets low.
+  #foodHint() {
+    const { food, pos } = this.film.frames.at(-1).player, deep = pos[1] <= 20, bag = this.film.inventories.at(-1);
+    if (food >= 12) return "";
+    const has = this.rules.food.find((name) => bag[name]);
+    if (has) return `You are hungry, and wounds do not heal. Eat the ${has.replaceAll("_", " ")}: ${FINGERS ? "the button Eat" : "E"}.`;
+    if (deep && food > 6) return "";
+    this.wanted = ["berry_bush"]; this.hunting = "puffling";
+    return `You are hungry, and wounds do not heal. ${this.inHole ? `Climb out with ${FINGERS ? "Up" : "B"}, then pick` : "Pick"} a bush with red berries, or strike a puffling${FINGERS ? "" : " with F"} for its meat.`;
+  }
+
   // Husks reach nobody who stands three blocks down, even without a lid: 37 of 40 worlds, against 3 of 20 in the open.
-  #nightHint() {
-    const now = this.film.frames.at(-1).step % DAY, dark = now >= DUSK && now < DAWN, dig = `dig yourself in with ${FINGERS ? "Dig" : "X"}, three blocks deep`;
-    return dark ? `It is night. Husks hunt you in the open: ${dig}, and wait. Dawn comes in ${DAWN - now} steps.` : `Live to see the dawn. Night falls in ${(DUSK - now + DAY) % DAY} steps. By then, ${dig}. Husks cannot reach you there.`;
+  #nightHint(next, recipe) {
+    const now = this.film.frames.at(-1).step % DAY, left = (DUSK - now + DAY) % DAY, dig = `dig yourself in with ${FINGERS ? "Dig" : "X"}, three blocks deep`;
+    if (now >= DUSK && now < DAWN) return this.inHole ? `Dawn comes in ${DAWN - now} steps. Down here husks do not reach you: Wait, or go on digging for coal and iron.` : `It is night. Husks hunt you in the open: ${dig}. Dawn comes in ${DAWN - now} steps.`;
+    if (!this.inHole && (left <= 60 || next !== "first_night")) return `Night falls in ${left} steps. By then, ${dig}. Husks cannot reach you there.`;
+    const early = this.#ironHint(recipe);
+    return `Night falls in ${left} steps. Until then, ${early[0].toLowerCase()}${early.slice(1)}`;
+  }
+
+  #showGoal() {
+    const { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
+    this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
   }
 
   #showNews() {
     const { message, status, recipes } = this.news, { make } = this, next = Object.keys(TITLES)[this.film.milestones.length];
     if (message && !this.bot) this.#tell(message[0].toUpperCase() + message.slice(1).replace(/ of tier ([123])/, (_, tier) => ` of ${["wood", "stone", "iron"][tier - 1]}${tier < 3 ? " or better" : ""}`));
     if (this.struck) { this.#tell(this.struck, true); this.struck = null; }
-    this.goal.replaceChildren(...(next ? [make("strong", { textContent: `Next: ${titleOf(next)[0]}` }), document.createTextNode(this.bot ? `Played by ${this.bot}` : this.#hint(next))] : []));
+    this.#showGoal();
     this.company?.news(this.news);
     if (status !== "playing" && this.end.hidden) {
       this.help.hidden = true; this.helped.hidden = !this.canPair || Boolean(this.film.partner); this.again.hidden = status === "won";
@@ -524,11 +599,20 @@ class Live extends Player {
     }
   }
 
+  // Something right behind the keeper would fill the picture, so the camera looks over it.
+  #over(view) {
+    if (this.isCut) { this.raise = 0; return view; }
+    const { turn, tilt, far } = this.manual, from = (up) => { const t = Math.min(1.4, tilt + up); return add3(view.target, [Math.sin(turn) * Math.cos(t), Math.sin(t), Math.cos(turn) * Math.cos(t)], far); };
+    const want = [0, 0.25, 0.5, 0.75, 1].find((up) => this.world.reach(view.target, from(up), true) > Math.min(far, 5)) ?? 0;
+    this.raise = this.calm ? want : mix(this.raise ?? 0, want, 0.12);
+    return this.raise > 0.01 ? { ...view, eye: from(this.raise) } : view;
+  }
+
   manualView(player) {
     // Whoever is far away when the tree blooms sees it all the same.
     const { heart } = this.film, far = this.film.partner && this.news.status === "won" && len3(sub3(player.pos, heart)) > 18;
     if (far) player = { ...player, pos: add3(heart, [0, 5, 0]) };
-    const view = super.manualView(player);
+    const view = this.#over(super.manualView(player));
     if (far) return { ...view, eye: add3(view.target, sub3(view.eye, view.target), 34 / len3(sub3(view.eye, view.target))), shot: "bloom", free: true };
     if (!this.isCut) return { ...view, shot: this.manual, throughLeaves: true, clear: CLEAR };
     // Cut on the side that the camera looks from, right in front of the keeper. The other way only once the camera has
