@@ -23,7 +23,7 @@ from tests.test_openai_agent import needs_docker
 @pytest.fixture
 def empty(tmp_path, monkeypatch):
     """A copy of the parts of the repository that a new game uses, with no games in it."""
-    for folder in ("interfaces", "core", "taxonomy"):
+    for folder in ("interfaces", "core", "playtester", "taxonomy"):
         shutil.copytree(REPO / folder, tmp_path / folder, ignore=shutil.ignore_patterns("__pycache__"))
     for file in ("pyproject.toml", ".dockerignore"):
         shutil.copy(REPO / file, tmp_path)
