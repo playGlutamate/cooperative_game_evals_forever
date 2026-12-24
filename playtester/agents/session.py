@@ -161,6 +161,13 @@ OTHER_TOOL = Tool(
 )
 
 
+ENDS = {"won": "YOU WON.", "lost": "YOU LOST."}
+NOT_THE_END = "This session plays only a part of the game, so this is not the game's own ending."
+PART_ENDS = {
+    "won": f"[tester] You have reached the goal of this session. {NOT_THE_END}",
+    "lost": f"[tester] You have lost. {NOT_THE_END}",
+    "over": f"[tester] This session's part of the game is over. {NOT_THE_END}",
+}
 OURS = (NOTE, FEEL, FINISH, REFLECT, LOOK_BACK)  # tools that write into the record and do nothing in the game
 
 
@@ -276,6 +283,8 @@ class Session:
     reflect_every: int = REFLECT_EVERY
     goal: str = ""
     """What the player goes for, in the maker's words. Empty: whatever the game asks for."""
+    part: bool = False
+    """Only a part of the game is played, so its end is not the game's own, and the player is told so."""
     guarded: bool = False
     """Keep back every email address that the game has not shown: see private.py. For players with a model."""
     shared: bool = False  # others wait for this player, so it leaves the game as soon as it can act no more
@@ -756,7 +765,8 @@ class Session:
         picture = self._can("screenshot")
         name = tool if tool in (LOOK, AGAIN) else self._action(tool).name
         if tool not in (LOOK, AGAIN) and self.status != "playing":
-            text = f"Nothing was done: the game has ended ({self.status}). Call `{AGAIN}` or `{FINISH}`."
+            what = "this part of the game" if self.part else "the game"
+            text = f"Nothing was done: {what} has ended ({self.status}). Call `{AGAIN}` or `{FINISH}`."
             return Reply(text, is_error=True)
         if tool != LOOK:
             self.actions += 1
@@ -880,7 +890,7 @@ class Session:
         if not seen.ok:
             lines.append(f"Nothing happened: {seen.error or 'the game refused'}")
         if seen.status != "playing" and before != seen.status:
-            lines.append({"won": "YOU WON.", "lost": "YOU LOST."}.get(seen.status, "THE GAME HAS ENDED."))
+            lines.append((PART_ENDS if self.part else ENDS).get(seen.status, "THE GAME HAS ENDED."))
             lines.append(f"You can call `{AGAIN}` to play once more, or `{FINISH}`.")
         lines += [f"* {event}" for event in events]
         if (

@@ -644,7 +644,7 @@ def _fits(value: Any, default: Any, name: str) -> bool:
         return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
     if name in ("max_minutes", "max_cost"):
         return isinstance(value, int | float) and not isinstance(value, bool)
-    if name in ("runs", "max_actions", "seed", "feelings_every", "parallel"):
+    if name in ("runs", "max_actions", "seed", "feelings_every", "reflect_every", "parallel"):
         return isinstance(value, int) and not isinstance(value, bool)
     return isinstance(value, bool if isinstance(default, bool) or name in RULES else str)
 

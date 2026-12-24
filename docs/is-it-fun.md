@@ -80,6 +80,9 @@ has to come back to that start. The limits, `max_cost` among them, can be left o
 goal, so a run is compared with the last one that had the same goal. `playtester fun --no-improve` stops after the judge, which
 leaves out the dearest step.
 
+When a player wins or loses such a part, it is told that this is not the game's own ending, and so is the judge. Else both marked games
+down for an ending that they never had.
+
 To choose who plays and who judges for good, or to let only some models do it: [only some models](../playtester/agents/README.md#only-some-models).
 
 **5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
