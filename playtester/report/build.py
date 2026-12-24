@@ -54,6 +54,11 @@ class Report:
         return any(f["kind"] in ("crash", "hang") for f in self.data["findings"])
 
     @property
+    def errors(self) -> list[str]:
+        """What went wrong in the game itself: crashes, hangs and errors of its code, each kind once."""
+        return [f["title"] for f in self.data["findings"] if f["kind"] in ("crash", "hang", "problem")]
+
+    @property
     def status(self) -> str:
         """The best that a player reached: `won`, `lost`, `over` or `playing`."""
         reached = {o["status"] for p in self.data["players"] for o in p["outcomes"]}
