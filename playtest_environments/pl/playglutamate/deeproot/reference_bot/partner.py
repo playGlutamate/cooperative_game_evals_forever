@@ -13,6 +13,7 @@ from typing import Any
 
 from bot import HOSTILE, SIDES, WORM, Act, Cell, Observation, Y, cell, far
 from pair import Agreeing, Knowing
+from shelter import Shelter
 
 # What a person can say. The first four are the pair's own words for the fight.
 FIGHT_WORDS = {"mine": False, "yours": True, "now": True, "take": True}  # whether the bot holds the root then
@@ -108,6 +109,7 @@ class Partner(Agreeing):
         self.sentence = "Is ready"
         self.digging = False
         self.arrived = 0
+        self.shelter = Shelter(self)  # for the first night
         self.free = False  # the person has said that the last gall may be cut
 
     # --- What it knows about the person -----------------------------------------------------------------
@@ -131,7 +133,9 @@ class Partner(Agreeing):
         elif said in ORDERS:
             self.order, self.free = said, said == "go on"
             self.linger = 0
-            if said == "go on":  # it may do what it had left to the person
+            if said == "go on":
+                self.shelter.go_on()
+                # It may do what it had left to the person.
                 self.asked = dict.fromkeys(self.asked, -PATIENCE)
 
     # --- One step ---------------------------------------------------------------------------------------
@@ -163,6 +167,9 @@ class Partner(Agreeing):
             return super().plan()
         if "boss_down" in self.o["milestones"]:  # the person has the heartseed
             return self.say("near", self.beside())
+        night = self.shelter.plan()
+        if night:
+            return self.say("night", night)
         if self.order == "stay":
             return self.say("stay", {"name": "wait"})
         if self.order == "come":
@@ -339,6 +346,8 @@ class Partner(Agreeing):
                 return DIGS.get(chr(self.map[cell(*args["at"])]), "Digs its way")
         if self.doing == "guard":
             return "Protects you"
+        if self.doing == "night":
+            return self.shelter.tell() or "Opens the shelter"
         if self.count("heartseed"):
             if self.arrived:
                 return "Waits at the sapling, so that you can see the tree bloom"
