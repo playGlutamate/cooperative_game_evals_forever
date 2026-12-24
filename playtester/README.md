@@ -116,8 +116,11 @@ class Nim:
         return f"{self.stones} stones are left."
 ```
 
+Try both with `playtester run --agent random --mode multi`. `--mode co-op` is for players who win together.
+
 In a game without turns, all players choose first, and then everything happens at the same moment. So a quick model has no advantage. In
-co-op, agents can also talk to each other.
+co-op, agents can also talk to each other. One thing to know about a web game with a server: the browsers stand still while the agents
+think, and your server does not.
 
 ## Many playtests, and regular ones
 
