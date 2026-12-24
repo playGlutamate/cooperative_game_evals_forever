@@ -187,6 +187,8 @@ def benchmark_tasks(name: str) -> list[Task]:
 
 def ladder_step(task: Task, by: int) -> Task | None:
     """The task so many steps above this one in `benchmarks/ladder.toml`, or below it. None at both ends."""
+    if not (REPO / "benchmarks" / "ladder.toml").is_file():  # someone's own copy may have no ladder
+        return None
     steps = benchmark_tasks("ladder")
     at = next((n for n, step in enumerate(steps) if step.id == task.id), None)
     return steps[at + by] if at is not None and 0 <= at + by < len(steps) else None
