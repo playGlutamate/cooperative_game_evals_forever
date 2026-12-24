@@ -94,6 +94,11 @@ class AgentSettings:
     price: tuple[float, ...] = ()
     """Dollars for a million tokens in and out, for a model whose price we do not know."""
     effort: str = ""
+    allowed: tuple[str, ...] = ()
+    """The only models that may play, by the names that `model` takes. Empty: everybody.
+
+    Players without a model, such as random, always may.
+    """
     ask: str = ""
     """What the maker wants to know. The report answers it first."""
     feelings: tuple[str, ...] = ("enjoyment", "confusion")
@@ -113,6 +118,20 @@ class AgentSettings:
     For games that promise it.
     """
     parallel: int = 4
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeSettings:
+    """`[judge]`: who reads a playtest, to judge it and to suggest improvements, and what the judge gets."""
+
+    model: str = ""
+    """claude-... or openai:<name>. Empty: our own choice."""
+    allowed: tuple[str, ...] = ()
+    """The only models that may do it. Empty: everybody."""
+    pictures: int = 0
+    """At most so many pictures of the run. 0: it judges by the words alone."""
+    criteria: str = ""
+    """A TOML file with the game's own criteria, beside this file. Without it: the eight of ours."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,13 +164,16 @@ class GoalSettings:
 
 
 @dataclass(frozen=True, slots=True)
-class JudgeSettings:
-    """`[judge]`: what `playtester judge` gets beside the player's words."""
+class NamedGoal:
+    """`[goals.<name>]`: a part of the game to play, with a start and limits of its own if it needs them."""
 
-    pictures: int = 0
-    """At most so many pictures of the run. 0: it judges by the words alone."""
-    criteria: str = ""
-    """A TOML file with the game's own criteria, beside this file. Without it: the eight of ours."""
+    text: str = ""
+    """What the player goes for."""
+    max_actions: int | None = None
+    max_minutes: float | None = None
+    max_cost: float | None = None
+    env: Mapping[str, str] = field(default_factory=dict)
+    """What the game's program finds in its environment, so that it can start in the right place."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,23 +183,41 @@ class Settings:
     game: GameSettings = field(default_factory=GameSettings)
     screen: ScreenSettings = field(default_factory=ScreenSettings)
     agent: AgentSettings = field(default_factory=AgentSettings)
+    judge: JudgeSettings = field(default_factory=JudgeSettings)
     container: ContainerSettings = field(default_factory=ContainerSettings)
     goals: GoalSettings = field(default_factory=GoalSettings)
-    judge: JudgeSettings = field(default_factory=JudgeSettings)
+    named_goals: Mapping[str, NamedGoal] = field(default_factory=dict)
 
     @property
     def folder(self) -> Path:
         """Where the game's command runs."""
         return (self.root / self.game.folder).resolve()
 
+    def for_goal(self, words: str) -> tuple[Settings, str, str]:
+        """The settings to play with for a goal, its text and its name, which is empty for a goal in words."""
+        goal = self.named_goals.get(words)
+        if goal is None:
+            if self.named_goals and re.fullmatch(r"[\w-]+", words):
+                near = difflib.get_close_matches(words, self.named_goals, n=1)
+                names = ", ".join(self.named_goals)
+                raise SettingsError(
+                    f"{FILE_NAME} has no goal `{words}`.",
+                    f"Did you mean `{near[0]}`?" if near else f"The goals are: {names}.",
+                )
+            return self, words, ""
+        limits = {name: getattr(goal, name) for name in ("max_actions", "max_minutes", "max_cost")}
+        agent = dataclasses.replace(self.agent, **{k: v for k, v in limits.items() if v is not None})
+        game = dataclasses.replace(self.game, env={**self.game.env, **goal.env})
+        return dataclasses.replace(self, agent=agent, game=game), goal.text, words
+
 
 SECTIONS: Mapping[str, type] = {
     "game": GameSettings,
     "screen": ScreenSettings,
     "agent": AgentSettings,
+    "judge": JudgeSettings,
     "container": ContainerSettings,
     "goals": GoalSettings,
-    "judge": JudgeSettings,
 }
 
 
@@ -222,14 +262,23 @@ def read_settings(text: str, path: Path) -> Settings:
             raise reader.error(
                 None, name, f"`{name}` must be a section", f"Write it as [{name}] on a line of its own."
             )
+    goals = document.get("goals", {})
+    named = [
+        name for name, one in goals.items() if isinstance(one, dict) and name not in _hints(GoalSettings)
+    ]
     settings = Settings(
         root=path.resolve().parent,
         game=reader.section("game", GameSettings, document),
         screen=reader.section("screen", ScreenSettings, document),
         agent=reader.section("agent", AgentSettings, document),
-        container=reader.section("container", ContainerSettings, document),
-        goals=reader.section("goals", GoalSettings, document),
         judge=reader.section("judge", JudgeSettings, document),
+        container=reader.section("container", ContainerSettings, document),
+        goals=reader.section(
+            "goals", GoalSettings, {"goals": {k: v for k, v in goals.items() if k not in named}}
+        ),
+        named_goals={
+            name: reader.section(f"goals.{name}", NamedGoal, {f"goals.{name}": goals[name]}) for name in named
+        },
     )
     reader.check_game(settings)
     return settings
@@ -345,6 +394,15 @@ class _Reader:
         for key in ("max_actions", "max_minutes", "parallel", "feelings_every"):
             if getattr(agent, key) <= 0:
                 raise self.error("agent", key, f"`{key}` must be more than 0", f"Write {key} = 4.")
+        for name, goal in settings.named_goals.items():
+            there = f"goals.{name}"
+            if not goal.text.strip():
+                raise self.error(
+                    None, there, f"the goal `{name}` has no text", 'Write text = "..." under it.'
+                )
+            for key in ("max_actions", "max_minutes", "max_cost"):
+                if (value := getattr(goal, key)) is not None and value <= 0:
+                    raise self.error(there, key, f"`{key}` must be more than 0", f"Write {key} = 4.")
         if settings.judge.pictures < 0:
             raise self.error("judge", "pictures", "`pictures` must be 0 or more", "Write pictures = 8.")
         if len(agent.price) not in (0, 2):

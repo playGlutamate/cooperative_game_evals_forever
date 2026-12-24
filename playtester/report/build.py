@@ -172,6 +172,7 @@ def build(folder: Path) -> JsonObject:
         "limits": run.get("limits") or {},
         "players_saw_state": bool(run.get("show_state")),
         "question": run.get("question") or "",
+        "goal": {"name": run.get("goal_name") or "", "text": run.get("goal") or ""},
         "answers": [
             {"player": p["id"], "text": p["review"]["answer"]} for p in players if p["review"].get("answer")
         ],

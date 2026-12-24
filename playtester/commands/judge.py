@@ -18,7 +18,7 @@ def _run(args: argparse.Namespace) -> int:
     from playtester.agents.prices import money, parse_price
     from playtester.agents.scripted import find_run
     from playtester.settings import JudgeSettings, find_settings, load_settings
-    from playtester.taste.judge import JUDGE_MODEL, estimate_run, judge, overview
+    from playtester.taste.judge import estimate_run, judge, overview, reader_of
     from playtester.taste.rubric import load_rubric
 
     found = find_settings()
@@ -31,7 +31,7 @@ def _run(args: argparse.Namespace) -> int:
         rubric = load_rubric(Path(args.criteria))
     else:
         rubric = load_rubric(found.parent / own.criteria if found and own.criteria else None)
-    model = args.model or JUDGE_MODEL
+    model = reader_of(folder, args.model or "")[0]
     price = parse_price(args.price) if args.price else None
     expected = estimate_run(folder, model, price, pictures)
     free = expected is not None and not expected.high
@@ -65,7 +65,8 @@ def add_command(commands: Commands) -> None:
     )  # fmt: skip
     add = parser.add_argument
     add("first", metavar="run", nargs="?", default="last", help="its name or folder (the last one)")
-    add("--model", metavar="WHO", help="who judges (claude-opus-5-6), or openai:<name>")
+    add("--model", metavar="WHO", help="who judges, or openai:<name> (the one in playtester.toml, or "
+        "claude-opus-5-6)")  # fmt: skip
     add("--pictures", type=int, metavar="N",
         help="let it see at most so many of the pictures that the player saw (0)")  # fmt: skip
     add("--criteria", metavar="FILE", help="a TOML file with the criteria of your own game")

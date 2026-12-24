@@ -218,6 +218,7 @@ REPORT: JsonObject = {
             "limits": {"type": "object"},
             "players_saw_state": {"type": "boolean"},
             "question": TEXT,
+            "goal": _object({"name": TEXT, "text": TEXT}, about="Empty: whatever the game asks for"),
             "answers": _list(_object({"player": TEXT, "text": TEXT})),
             "mode": {"enum": ["single", "multi", "co-op"]},
             "replay": {

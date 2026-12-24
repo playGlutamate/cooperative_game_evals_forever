@@ -63,6 +63,23 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
+A larger game has more than two parts worth playing. Give each a goal with a name of its own:
+
+```toml
+[goals.first_night]
+text = "Live through the first night."
+max_actions = 120
+max_minutes = 10
+env = { START_AT = "dusk" }    # what your game's program finds in its environment, to start in the right place
+```
+
+`playtester fun --goal first_night` plays it, and so do `playtester run --goal first_night` and `goal = "first_night"` in a `plan.toml` or a
+`Playtest`. The limits, `max_cost` among them, can be left out. The player of a named goal hears only its text, and `report.json` names the
+goal, so a run is compared with the last one that had the same goal. `playtester fun --no-improve` stops after the judge, which
+leaves out the dearest step.
+
+To choose who plays and who judges for good, or to let only some models do it: [only some models](../playtester/agents/README.md#only-some-models).
+
 **5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
 done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it
 always ended early all the same, see below. So `long` means a larger goal and more room, not half an hour of play.
@@ -153,8 +170,8 @@ A whole circle on a larger game, with twelve playtests and their numbers: [Is De
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one
 playtest is one opinion. Use it to find the moments worth a look, and to compare two versions of your game. Then ask people.
 
-**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, with pictures if you want that, and your game's code goes
-to the feedback agent. All three run on your own account.
+**What leaves your machine:** what the player sees goes to the model that plays, its record goes to the judge, with pictures if you want
+that, and your game's code goes to the feedback agent. All three run on your own account.
 
 **Not tried yet:** Codex as the agent that sets everything up. It reads the same instructions, from `.agents/skills/`. Its sandbox has
 no network at first, so it has to ask you before it can playtest. A ChatGPT login is not enough for the player: that needs a Claude

@@ -264,6 +264,13 @@ def test_another_word_is_another_fingerprint(tmp_path: Path) -> None:
     assert load_rubric(path).names == [*OURS.names, "calm"] and load_rubric(None) is OURS
 
 
+def test_the_criteria_on_the_page_can_be_read(tmp_path: Path) -> None:
+    page = (Path(__file__).parents[2] / "docs" / "is-it-fun.md").read_text(encoding="utf-8")
+    path = tmp_path / "criteria.toml"
+    path.write_text(page.split("```toml\n# criteria.toml\n")[1].split("```")[0], encoding="utf-8")
+    assert load_rubric(path).names == [*OURS.names, "calm"]
+
+
 @pytest.mark.parametrize(
     ("text", "says_so"),
     [

@@ -248,6 +248,7 @@ class Table:
                 feelings_when=plan.feelings_when,
                 taste=plan.taste,
                 reflect_every=plan.reflect_every,
+                guarded=True,
                 goal=plan.goal,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))

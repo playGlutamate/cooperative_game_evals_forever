@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from playtester.agents.answering import Answering
+from playtester.agents.answering import Answering, refuse_others
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
 from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import (
@@ -33,6 +33,7 @@ from playtester.agents.prices import (
 from playtester.agents.record import plain
 from playtester.agents.session import wrong_arguments
 from playtester.errors import PlaytesterError
+from playtester.settings import find_settings, load_settings
 from playtester.taste.contract import TASTE_FILE, TASTE_SCHEMA, Moment, Observed, Shot, Taste, Verdict
 from playtester.taste.criteria import OURS, Anchor, Criterion, Rubric
 from playtester.taste.emotions import EMOTIONS, TONES
@@ -421,6 +422,20 @@ def choose(shots: Sequence[Shot], moments: Sequence[Moment], most: int) -> list[
     return [shots[n] for n in sorted(chosen)]
 
 
+# Who reads
+
+
+def reader_of(run_folder: Path, model: str = "", usual: str = JUDGE_MODEL) -> tuple[str, tuple[str, ...]]:
+    """Who reads this run, and all who may: from `[judge]` of its game. Raises UsageError for anybody else."""
+    found = find_settings(run_folder) or find_settings()
+    if found is None:
+        return model or usual, ()
+    judges = load_settings(found).judge
+    model = model or judges.model or usual
+    refuse_others(model, judges.allowed, "judge")
+    return model, judges.allowed
+
+
 # What it costs
 
 
@@ -455,11 +470,11 @@ def estimate(actions: int, price: Price | None = None, pictures: int = 0) -> Est
 
 
 def estimate_run(
-    run_folder: Path, model: str = JUDGE_MODEL, price: Price | None = None, pictures: int = 0
+    run_folder: Path, model: str = "", price: Price | None = None, pictures: int = 0
 ) -> Estimate | None:
     """What it may cost to judge this run. None if the price is not known. Spends nothing."""
     trajectory = _worth_reading(read(run_folder))
-    price = price or loop_of(model)[2]
+    price = price or loop_of(reader_of(run_folder, model)[0])[2]
     return _cost_of(trajectory, price, pictures) if price else None
 
 
@@ -481,14 +496,16 @@ def _worth_reading(trajectory: Trajectory) -> Trajectory:
 
 
 def judge(
-    run_folder: Path, model: str = JUDGE_MODEL, *, price: Price | None = None, effort: str = "",
+    run_folder: Path, model: str = "", *, price: Price | None = None, effort: str = "",
     max_cost: float = MAX_COST, out: Path | None = None, pictures: int = 0,
     rubric: Rubric = OURS, say: Say = lambda line: None,
 ) -> Taste:  # fmt: skip
     """Read the session in `run_folder`, write taste.json into it, or into `out`, and return it.
 
+    Without `model`, the one under [judge] in the game's playtester.toml reads it, or else JUDGE_MODEL.
     With `pictures`, the judge also sees at most so many of what the player saw. It judges by `rubric`.
     """
+    model, allowed = reader_of(run_folder, model)
     trajectory = _worth_reading(read(run_folder))
     if not trajectory.playtest and out is None:
         raise UsageError("a recorded rollout is never changed", "say where taste.json goes: --out FOLDER")
@@ -504,7 +521,7 @@ def judge(
     if pictures and not images:
         say("This run has no pictures, so the judge goes by the words alone.")
     taste, cost = asyncio.run(
-        _judge(trajectory, loop, name, model, price, effort, max_cost, images, pictures, rubric, say)
+        _judge(trajectory, loop, name, model, allowed, price, effort, max_cost, images, pictures, rubric, say)
     )
     unknown = not cost and price is None
     taste = dataclasses.replace(taste, cost=None if unknown else round(cost, 6))
@@ -521,13 +538,14 @@ def judge(
 
 
 async def _judge(
-    trajectory: Trajectory, loop: Loop, name: str, model: str, price: Price | None, effort: str,
-    max_cost: float, images: Mapping[str, Image], pictures: int, rubric: Rubric, say: Say,
+    trajectory: Trajectory, loop: Loop, name: str, model: str, allowed: Sequence[str], price: Price | None,
+    effort: str, max_cost: float, images: Mapping[str, Image], pictures: int, rubric: Rubric,
+    say: Say,
 ) -> tuple[Taste, float]:  # fmt: skip
     marks = [Marks(part) for part in parts(trajectory.entries)]
     each = max_cost / (len(marks) + 1)
     room = asyncio.Semaphore(TOGETHER)
-    answering = Answering(name)
+    answering = Answering(name, allowed)
 
     async def ask(
         tool: Tool, take: Callable[[JsonObject], str | None], prompt: str, seen: Sequence[Image] = ()
@@ -569,6 +587,7 @@ async def _judge(
     tool = _hand_in_tool(rubric.names, len(shots))
     prompt = _verdict_prompt(trajectory, moments, shots, rubric)
     last = await ask(tool, judgement.take, prompt, [images[s.frame] for s in shots])
+    answering.check_known()
     taste = Taste(
         trajectory.run, trajectory.game, trajectory.model, model, judgement.summary, moments,
         judgement.verdicts, sum(m.dropped for m in marks), tuple(answering.by), shots,
