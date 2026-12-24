@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from playtester.settings import Settings
 
-START = "playtester/adapters/python/start"
 USUAL_NAMES = ("main.py", "__main__.py", "game.py", "run.py", "app.py")
 SETTINGS = """\
 [game]
@@ -46,17 +45,9 @@ def settings_for(engine: str, root: Path, file: str) -> str:
 
 def environment_for(engine: str, settings: Settings) -> dict[str, str]:
     """The variables that load our adapter into the game's own Python."""
-    from playtester.containers.box import LIBRARY
-
-    own = settings.game.env.get("PYTHONPATH")
-    if settings.container.use == "none":
-        start, line = str(Path(__file__).parent / "start"), os.pathsep
-        paths = [start, own or os.environ.get("PYTHONPATH")]
-    else:
-        # our package is at a place of its own there
-        line, paths = ":", [f"{LIBRARY}/{START}", own]
+    own = settings.game.env.get("PYTHONPATH") or os.environ.get("PYTHONPATH")
     return {
-        "PYTHONPATH": line.join(filter(None, paths)),
+        "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).parent / "start"), own])),
         "PYTHONHASHSEED": "0",
         "PYTHONUNBUFFERED": "1",
         "PLAYTESTER_ADAPTER": engine,

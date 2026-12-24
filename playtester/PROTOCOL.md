@@ -53,7 +53,8 @@ first time: the tester waits 120 seconds unless `playtester.toml` says otherwise
   arguments leaves them out.
 - `can` lists what this running game is able to do: `reset`, `seed`, `screenshot`, `frames`, `state` and `together`. It is decided at the start, not
   when the game is built: without a display, for example, there is no `screenshot`. What is not in the list is never asked for.
-- A game without `reset` is no mistake. The tester then ends the program and starts it again.
+- A game without `reset` is no mistake. The tester then ends the program and starts it again. If such a game has `seed` in `can`, it
+  takes the seed from the environment variable `PLAYTESTER_SEED` when it starts.
 
 If the tester cannot accept the hello, it sends `{"op": "refused", "error": "<why>"}` and closes. An adapter does well to log it.
 

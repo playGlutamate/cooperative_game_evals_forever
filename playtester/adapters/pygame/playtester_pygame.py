@@ -577,9 +577,7 @@ class _Bridge:
     # Answers
 
     def _hello(self) -> dict[str, Any]:
-        can = [name for name in ("reset", "state") if self.options.get(name)]
-        if "reset" in can:
-            can.append("seed")
+        can = ["seed", *(name for name in ("reset", "state") if self.options.get(name))]
         if self._picture() is not None:
             can += ["screenshot", "frames"]
         title = self.pygame.display.get_caption()[0]

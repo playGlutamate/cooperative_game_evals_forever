@@ -55,6 +55,16 @@ def test_a_script_is_found_and_played_to_its_end(folder) -> None:
         assert game.act("enter", {"text": str(guess)}).text == "Right, after 1 tries!"
 
 
+def test_a_seed_gives_other_dice(folder) -> None:
+    def first_answers(seed: int) -> str:
+        game.reset(seed=seed)
+        return "".join(game.act("enter", {"text": str(guess)}).text for guess in (20, 40, 60, 80))
+
+    with playtester.open_game(folder) as game:
+        answers = [first_answers(seed) for seed in (1, 2, 3, 4, 1)]
+    assert answers[0] == answers[-1] and len(set(answers)) > 1
+
+
 def test_how_a_script_ends(folder) -> None:
     with playtester.open_game(folder) as game:
         assert game.act("enter", {"text": "bye"}).status == "over"
