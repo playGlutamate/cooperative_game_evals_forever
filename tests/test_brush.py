@@ -61,13 +61,14 @@ def test_a_game_without_a_poster_shows_itself_on_its_card(repo):
     "line", ["raise SystemExit", "raise NameError('unfinished')", "return b'no picture'", "while True: pass"]
 )
 def test_a_card_survives_a_game_that_is_being_written_and_sees_the_repair(repo, monkeypatch, line):
-    monkeypatch.setattr(first_look, "TIME_LIMIT", 2)
     file, game = repo.environment / "cge_test_counter.py", card()
     works = file.read_text(encoding="utf-8")
     drawing = "def render_png(self):\n"
     assert works.count(drawing) == 1
     file.write_text(works.replace(drawing, f"{drawing}        {line}\n"), encoding="utf-8")
-    assert gallery.kind_of(gallery.poster(game)) == "image/svg+xml"
+    with monkeypatch.context() as short:  # Only here: a busy machine needs its time for the one that works.
+        short.setattr(first_look, "TIME_LIMIT", 2)
+        assert gallery.kind_of(gallery.poster(game)) == "image/svg+xml"
     file.write_text(works, encoding="utf-8")
     later = file.stat().st_mtime_ns + 10**9
     os.utime(file, ns=(later, later))

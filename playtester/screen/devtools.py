@@ -9,6 +9,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -18,7 +19,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from .tree import end_tree
 
@@ -26,6 +27,10 @@ if sys.platform == "win32":
     from ..programs import hold
 
 Json = dict[str, Any]
+
+_START_SECONDS = 30.0  # until the browser has opened its port
+_ANSWER_SECONDS = 10.0  # for its first answer there
+_LONGEST_HEAD = 10_000  # bytes
 
 # The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
 # 24.04 and later ask for. A Chromium that was only unpacked does not have it, and then ends at once.
@@ -78,26 +83,34 @@ class _Pipe:
     def __init__(self, command: list[str], log: int) -> None:
         to_browser, self._out = os.pipe()
         self._in, from_browser = os.pipe()
+        self._rest = b""
         # The browser reads from 3 and writes to 4. This puts them there, whatever numbers we were given.
         shuffle = (
             "import os, sys; a, b = (os.dup(os.dup(os.dup(int(n)))) for n in sys.argv[1:3]); "
             "os.dup2(a, 3); os.dup2(b, 4); os.execv(sys.argv[3], sys.argv[3:])"
         )
-        self.process = subprocess.Popen(
-            [
-                *(sys.executable, "-I", "-c", shuffle, str(to_browser), str(from_browser)),
-                *command,
-                "--remote-debugging-pipe",
-            ],
-            pass_fds=[to_browser, from_browser],
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=log,
-            start_new_session=True,
-        )
-        os.close(to_browser)
-        os.close(from_browser)
-        self._rest = b""
+        try:
+            self.process = subprocess.Popen(
+                [
+                    *(sys.executable, "-I", "-c", shuffle, str(to_browser), str(from_browser)),
+                    *command,
+                    "--remote-debugging-pipe",
+                ],
+                pass_fds=[to_browser, from_browser],
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+        except BaseException:
+            self.close()
+            raise
+        finally:
+            os.close(to_browser)
+            os.close(from_browser)
+
+    def open(self) -> None:
+        """Nothing to do: the pipe is there from the beginning."""
 
     def send(self, text: str) -> None:
         data = text.encode() + b"\0"
@@ -124,28 +137,38 @@ class _WebSocket:
     descriptors."""
 
     def __init__(self, command: list[str], log: int, profile: Path) -> None:
+        self._note = profile / "DevToolsActivePort"
+        self._rest = b""
+        self._socket = socket.socket()
         self.process = subprocess.Popen(
-            [*command, "--remote-debugging-port=0"], stdin=subprocess.DEVNULL, stdout=log, stderr=log
+            [*command, "--remote-debugging-port=0"],
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
         )
         if sys.platform == "win32":
             hold(self.process)
-        note, end = profile / "DevToolsActivePort", time.monotonic() + 30
+
+    def open(self) -> None:
+        """Finds the browser's port and shakes hands. The caller ends the browser if this fails."""
+        note, end = self._note, time.monotonic() + _START_SECONDS
         while not (note.exists() and len(note.read_text().splitlines()) == 2):
             if self.process.poll() is not None or time.monotonic() > end:
-                self.process.kill()
-                self.process.wait()
                 raise BrowserGone("The browser did not open its debugging port.")
             time.sleep(0.05)
         port, path = note.read_text().splitlines()
-        self._socket = socket.create_connection(("127.0.0.1", int(port)), timeout=10)
+        self._socket.settimeout(_ANSWER_SECONDS)
+        self._socket.connect(("127.0.0.1", int(port)))
         key = base64.b64encode(os.urandom(16)).decode()
         self._socket.sendall(
             f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
             f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode()
         )
-        self._rest = b""
-        head = b""
+        head, end = b"", time.monotonic() + _ANSWER_SECONDS
         while not head.endswith(b"\r\n\r\n"):
+            if time.monotonic() > end or len(head) > _LONGEST_HEAD:
+                raise BrowserGone("The browser did not finish its first answer.")
             head += self._read(1)
         if b" 101 " not in head.partition(b"\r\n")[0]:
             raise BrowserGone("The browser refused the debugging connection.")
@@ -200,6 +223,18 @@ class _WebSocket:
         self._socket.close()
 
 
+def _end_all(process: subprocess.Popen[bytes]) -> None:
+    """Ends a browser and its helpers, also those that are left when the browser itself is gone already. They
+    are found as its children, and by the group of processes that it began. Every wait in here has an end."""
+    if sys.platform == "win32" or process.poll() is None:
+        end_tree(process, seconds=1)
+    if sys.platform != "win32":
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(2)
+
+
 class Browser:
     """One browser without a window, with a profile of its own that is thrown away."""
 
@@ -244,37 +279,36 @@ class Browser:
             command.append("--no-sandbox")  # Chrome refuses to start as root with it
         if websocket is None:
             websocket = sys.platform == "win32"
+        line: _Pipe | _WebSocket | None = None
         try:
             with (self._profile / "log.txt").open("wb") as log:
                 if websocket:
-                    self._line: _Pipe | _WebSocket = _WebSocket(command, log.fileno(), self._profile)
+                    line = _WebSocket(command, log.fileno(), self._profile)
                 else:
-                    self._line = _Pipe(command, log.fileno())
-        except (BrowserGone, OSError) as error:
-            self._fail(error)
-        threading.Thread(target=self._listen, daemon=True).start()
-        try:
-            self.ask("Browser.getVersion")
-        except (BrowserGone, TimeoutError) as error:
-            self._line.process.kill()
-            self._line.process.wait()
-            self._fail(error)
-
-    def _fail(self, error: Exception) -> NoReturn:
-        """It did not start. Its own words say why."""
-        words = self.log()
-        shutil.rmtree(self._profile, ignore_errors=True)
-        raise BrowserGone(f"{error}\n{words}".strip()) from error
+                    line = _Pipe(command, log.fileno())
+            self._line = line
+            line.open()
+            threading.Thread(target=self._listen, daemon=True).start()
+            self.ask("Browser.getVersion", seconds=2 * _ANSWER_SECONDS)
+        except BaseException as error:  # also a Ctrl+C: nothing may stay behind
+            if line is not None:
+                _end_all(line.process)
+                line.close()
+            words = self.log()
+            shutil.rmtree(self._profile, ignore_errors=True)
+            if isinstance(error, (BrowserGone, DevtoolsError, OSError, ValueError)):
+                raise BrowserGone(f"{error}\n{words}".strip()) from error  # Its own words say why.
+            raise
 
     def _listen(self) -> None:
         while True:
             try:
                 text = self._line.receive()
+                message = None if text is None else json.loads(text)
             except (OSError, ValueError):
-                text = None
-            if text is None:
+                message = None
+            if message is None:
                 break
-            message = json.loads(text)
             if "id" in message:
                 waiting = self._answers.pop(message["id"], None)
                 if waiting is not None:
