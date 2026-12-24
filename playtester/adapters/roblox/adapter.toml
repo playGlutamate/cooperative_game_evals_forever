@@ -1,0 +1,20 @@
+title = "Roblox"
+order = 40
+next = [
+  "In Studio: File > Experience Settings > Security, switch on Allow HTTP Requests. It is needed in Studio only",
+  "Write in Playtester/Playtest.server.luau what your game is about, and name its actions",
+  "Start `rojo serve` and connect Studio to it, as always. When playtester says so, press Play",
+]
+
+[[copy]]
+from = "files/Playtester.luau"
+to = "Playtester/Playtester.luau"
+
+[[copy]]
+from = "files/.gitignore"
+to = "Playtester/.gitignore"
+
+[[copy]]
+from = "files/Playtest.server.luau"
+to = "Playtester/Playtest.server.luau"
+once = true
