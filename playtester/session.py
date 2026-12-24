@@ -77,6 +77,8 @@ class ProtocolGame(Game):
         info = messages.read_hello(running.link.hello)
         self._info = dataclasses.replace(info, name=self._name or info.name, about=self._about or info.about)
         self._known = {action.name: action for action in self._info.actions}
+        # Two players may each have an action of the same name, with choices of their own.
+        self._own: dict[str | None, dict[str, Action]] = {}
         self._now: dict[str | None, tuple[Action, ...]] = {}
         self._status: dict[str | None, Status] = {}
         self._fresh = True
@@ -160,16 +162,15 @@ class ProtocolGame(Game):
         self, name: str, arguments: Mapping[str, Any] | None, player: str | None
     ) -> dict[str, Any] | Observation:
         """What to send to the game, or why it is not worth sending."""
-        action = self._known.get(name)
-        if action is None:
+        if name not in self._known:
             real = ", ".join(one.name for one in self.actions(player))
             raise UnknownAction(f"There is no action `{name}`. The actions are: {real}.")
-        now = [one.name for one in self.actions(player)]
+        now = {one.name: one for one in self.actions(player)}
         if name not in now:
             possible = ", ".join(now) or "nothing"
             return self._refusal(player, f"`{name}` is not possible now. Possible now: {possible}.")
         tidy = tidy_arguments(name, arguments or {})
-        if fault := messages.argument_fault(action.arguments, tidy, name):
+        if fault := messages.argument_fault(now[name].arguments, tidy, name):
             return self._refusal(player, fault)
         return {"name": name, "arguments": tidy}
 
@@ -224,11 +225,14 @@ class ProtocolGame(Game):
             raise self._failure(
                 ProtocolError, f"The game's answer to {what} is not right: {'; '.join(faults)}."
             )
-        observation = messages.read_answer(answer, self._known, self._status.get(player, Status.PLAYING))
+        known = self._known | self._own.get(player, {})
+        observation = messages.read_answer(answer, known, self._status.get(player, Status.PLAYING))
         if observation.ok:
             self._status[player] = observation.status
         if observation.actions is not None:
-            self._known |= {action.name: action for action in observation.actions}
+            described = {action.name: action for action in observation.actions}
+            self._known |= described
+            self._own.setdefault(player, {}).update(described)
             self._now[player] = observation.actions
         return observation
 

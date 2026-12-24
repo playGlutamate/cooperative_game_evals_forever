@@ -31,6 +31,7 @@ var _across := {"type": "number", "minimum": 0}
 var _downward := {"type": "number", "minimum": 0}
 var _playtester: Node
 var _inputs := {}
+var _input_words := {}
 var _fitting: Array[String] = []
 var _descriptions := {}
 var _mouse := Vector2.ZERO
@@ -45,7 +46,8 @@ func _init(playtester: Node) -> void:
 #region What fits this game
 
 
-func list(wanted: Variant) -> Array:
+## `inputs` names the part of the Input Map that one of several players has, or is null for all of it.
+func list(wanted: Variant, inputs: Variant = null) -> Array:
 	var all := []
 	# The picture may change its size with the window.
 	var size: Vector2 = _playtester._screen.picture_size()
@@ -55,7 +57,9 @@ func list(wanted: Variant) -> Array:
 	for name in names:
 		if name == "look" and wanted == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			continue
-		if _descriptions.has(str(name)):
+		if name == "input" and inputs != null:
+			all.append(_describe_input(inputs))
+		elif _descriptions.has(str(name)):
 			all.append(_descriptions[str(name)])
 	return all
 
@@ -69,22 +73,19 @@ func _look_at_the_game() -> void:
 		return not known or RegEx.create_from_string(pattern).search(source) != null
 
 	var buttons_needed := false
-	var words: Array[String] = []
 	for action: StringName in InputMap.get_actions():
 		var name := str(action)
 		if name.begins_with("spatial_editor/") or (name.begins_with("ui_") and not (known and _is_word(source, name))):
 			continue
 		var events := InputMap.action_get_events(action)
 		_inputs[name] = _best_event(events)
-		words.append("%s (%s)" % [name, _describe(events)])
+		_input_words[name] = "%s (%s)" % [name, _describe(events)]
 		if events and events.all(func(event: InputEvent) -> bool: return event is InputEventJoypadButton or event is InputEventJoypadMotion):
 			buttons_needed = true
 
 	if _inputs:
-		_offer("input", "Hold one or more of the game's own controls together, then let go: %s. The game goes on meanwhile and stands still again afterwards." % ", ".join(words), {
-			"actions": {"type": "array", "items": {"type": "string", "enum": _inputs.keys()}, "minItems": 1},
-			"seconds": SECONDS,
-		}, ["actions"])
+		_fitting.append("input")
+		_descriptions["input"] = _describe_input(_inputs.keys())
 	var keys := _keys_in(source)
 	_offer("press", "Hold one or more keys of the keyboard together, then let go.%s" % (" The game knows these: %s." % ", ".join(keys) if keys else ""), {
 		"keys": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "Such as a, 1, up, space, enter, escape, shift"},
@@ -116,6 +117,25 @@ func _look_at_the_game() -> void:
 		_fitting.erase("gamepad")
 	_offer("wait", "Do nothing and let the game go on for some seconds.", {
 		"seconds": {"type": "number", "minimum": 0.02, "maximum": LONGEST}}, ["seconds"])
+
+
+func _describe_input(names: Array) -> Dictionary:
+	var words := names.map(func(name: Variant) -> String: return _input_words.get(str(name), "%s (not in the Input Map)" % name))
+	return {
+		"name": "input",
+		"description": (
+			"Hold one or more of the game's own controls together, then let go: %s. " % ", ".join(words)
+			+ "The game goes on meanwhile and stands still again afterwards."
+		),
+		"arguments": {
+			"type": "object",
+			"properties": {
+				"actions": {"type": "array", "items": {"type": "string", "enum": names}, "minItems": 1},
+				"seconds": SECONDS,
+			},
+			"required": ["actions"],
+		},
+	}
 
 
 func _offer(name: String, description: String, properties: Dictionary, required: Array) -> void:
@@ -181,7 +201,7 @@ func _best_event(events: Array[InputEvent]) -> InputEvent:
 
 
 ## Returns why it cannot be done, or nothing.
-func act(name: String, arguments: Dictionary) -> String:
+func act(name: String, arguments: Dictionary, inputs: Variant = null) -> String:
 	for needed: String in _descriptions[name].arguments.required:
 		if not arguments.has(needed):
 			return "%s needs the argument %s." % [name, needed]
@@ -198,6 +218,9 @@ func act(name: String, arguments: Dictionary) -> String:
 	var seconds := clampf(given, 0.02, LONGEST)
 	match name:
 		"input":
+			for one: Variant in _as_list(arguments.actions):
+				if inputs != null and one not in inputs:
+					return "%s is not yours. You have: %s." % [one, ", ".join(inputs)]
 			return await _input(_as_list(arguments.actions), seconds)
 		"press":
 			return await _press(_as_list(arguments.keys), seconds)
