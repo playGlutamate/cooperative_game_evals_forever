@@ -21,6 +21,7 @@ public sealed class Probe : MonoBehaviour
     void Update()
     {
         updates++;
+        MovePlayers();
         seconds += Time.deltaTime;
 #if ENABLE_LEGACY_INPUT_MANAGER
         foreach (KeyCode key in System.Enum.GetValues(typeof(KeyCode)))
@@ -89,12 +90,46 @@ public sealed class Probe : MonoBehaviour
         return Heard;
     }
 
+    static readonly Dictionary<string, float> places = new Dictionary<string, float> { { "red", 0 }, { "blue", 0 } };
+    static string next = "red";
+    const float Goal = 1.95f; // 120 steps of 1/60 do not add up to exactly 2
+
+    // Red has the key d for the older input, blue has the right arrow for the newer one. So both inputs carry a player at once.
+    static void MovePlayers()
+    {
+#if ENABLE_LEGACY_INPUT_MANAGER
+        if (Input.GetKey(KeyCode.D)) places["red"] += Time.deltaTime;
+#endif
+#if ENABLE_INPUT_SYSTEM
+        if (Keyboard.current != null && Keyboard.current.rightArrowKey.isPressed) places["blue"] += Time.deltaTime;
+#endif
+    }
+
+    static void TwoPlayers(Playtest play, bool turns)
+    {
+        play.Players("red", "blue");
+        play.TextFor = who => who + " is at " + places[who].ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        play.StatusFor = who => Mathf.Max(places["red"], places["blue"]) < Goal ? GameStatus.Playing : places[who] >= Goal ? GameStatus.Won : GameStatus.Lost;
+        play.Keys("run", "Run", 1, who => new[] { who == "red" ? "d" : "right" }).Lasts(0);
+        play.Action("rest", "Rest", () => { }).Lasts(0.5);
+        play.Action("whisper", "Only the other one hears it", said => play.EventFor(said.Player == "red" ? "blue" : "red", said.Player + " whispers"));
+        if (!turns) return;
+        play.Turn = () => new[] { next };
+        play.Action("step", "One step", said =>
+        {
+            places[said.Player] += 1;
+            next = next == "red" ? "blue" : "red";
+        });
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Begin()
     {
         UnityPlaytest.Describe(play =>
         {
             play.State = Tell;
+            string players = System.Environment.GetEnvironmentVariable("STAND_IN_PLAYERS");
+            if (players != null) TwoPlayers(play, players == "turns");
             if (System.Environment.GetEnvironmentVariable("STAND_IN_RESET") != null) play.OnReset(UnityPlaytest.LoadFirstScene);
         });
     }
