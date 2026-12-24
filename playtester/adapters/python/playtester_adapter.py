@@ -164,7 +164,7 @@ class Tester:
         self._socket.close()
 
 
-def connect() -> Tester | None:
+def connect_to_tester() -> Tester | None:
     """None without PLAYTESTER_ADDRESS, which is how the game knows that nobody tests it."""
     address = os.environ.get("PLAYTESTER_ADDRESS")
     return Tester(address) if address else None
@@ -172,7 +172,7 @@ def connect() -> Tester | None:
 
 def serve(game: Any) -> bool:
     """Lets the tester play until it is done. False at once if nobody tests the game."""
-    tester = connect()
+    tester = connect_to_tester()
     if tester is None:
         return False
     host = Host(game)

@@ -24,6 +24,7 @@ They use the standard library only:
     def name(root: Path) -> str | None                              # what the project calls itself
     def settings(root: Path) -> str                                 # instead of the file playtester.toml
     def start(settings: Settings) -> tuple[list[str], dict[str, str]]   # when [game] command is missing
+    def environment(settings: Settings) -> dict[str, str]   # added to a [game] command
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
 """
 
