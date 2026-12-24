@@ -72,10 +72,11 @@ close their output and live on, and submit links to the grader's own files. None
 **Weak spot:** the seeds are fixed and this repository is public. An agent with access to the network could prepare for these
 sixty woods; the workspace has none.
 
-## Watch the best walk
+## Watch an attempt
 
-The replay has every pick of the walk that came furthest. `core.cli replay build_the_walker` shows it on the game's own page,
-once an attempt has been posted.
+`core.cli replay build_the_walker` opens an attempt, once one has been posted: all sixty walks of the bot that was handed in beside
+those of the bot that it began with, each as a light where it ended. The record has every pick of the walk that came furthest, so
+that one plays on the game's own page. The submitted bot itself never runs on your machine.
 
 ```bash
 uv run python -m core.cli check build_the_walker

@@ -12,7 +12,7 @@ const make = (tag, props = {}, ...kids) => {
 class Runner extends Player {
   direct() {
     const { clock, film } = this;
-    this.timeline = { length: clock.length, at: clock.at, frame: (s) => Math.min(film.count - 1, clock.frame(s)), second: (f) => clock.second(f), rate: (s) => clock.rate(s), shared: [], together: () => false };
+    this.timeline = { length: clock.length, at: clock.at, frame: (s) => Math.min(film.count - 1, clock.frame(s)), second: (f) => clock.second(f), rate: (s) => clock.rate(s), scenes: clock.scenes, shared: [], together: () => false };
     this.director = new Director(film, this.world, this.timeline, this.calm);
   }
   labels() {}

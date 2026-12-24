@@ -103,7 +103,14 @@ more in gold, while they play in other worlds. When a life reaches a milestone f
 
 ![The tree in full bloom, under the words: the first bloom](../../../../../docs/media/deeproot_live_bloom.jpg)
 
-*From one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
+When the last test is over, the page ends with the best life that was filmed, in 40 seconds: only the moments that counted, with cuts between
+them. Beside it are the bot before any training and, if another round had the best life, the one of the last round, all at the same step
+of their lives. If no filmed life got to the bloom, it is the one that got furthest, and the page says so. `Save as a clip` records it as a
+video, in the page itself. To see the film of any round, click on its point of the curve.
+
+![The end of a training: large, the best life fights the worm. Beside it, the bot before training has long fallen](../../../../../docs/media/deeproot_live_ending.jpg)
+
+*The pictures are from one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
 15, after 7 minutes, in one of the worlds that the bot is checked on.*
 
 ## The folder

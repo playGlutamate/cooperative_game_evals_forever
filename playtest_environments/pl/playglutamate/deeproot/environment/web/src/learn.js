@@ -30,16 +30,16 @@ class Race {
       box.append(make("div", { className: "picture" }, make("strong", { textContent: "No film yet" }), make("span", { textContent: "This run has not been made. Nothing stands in for it." })), head, words);
       return { key, box };
     }
-    const canvas = make("canvas", { role: "img", ariaLabel: `The ${name.toLowerCase()} bot's run` }), end = make("p", { className: "end", hidden: true });
+    const canvas = make("canvas", { role: "img", ariaLabel: `The ${name.toLowerCase()} bot's run` }), end = make("p", { className: "end", hidden: true }), deed = make("p", { className: "deed" });
     const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] })));
     const now = make("p", { className: "now" });
     const tally = this.test?.bots[key];
-    box.append(...[make("div", { className: "picture" }, canvas, end), head, words, pips, now, tally && make("p", { className: "tally" }, "Last test: ", make("b", { textContent: `${tally.wins} of ${tally.games}` }), " worlds won")].filter(Boolean));
+    box.append(...[make("div", { className: "picture" }, canvas, deed, end), head, words, pips, now, tally && make("p", { className: "tally" }, "Last test: ", make("b", { textContent: `${tally.wins} of ${tally.games}` }), " worlds won")].filter(Boolean));
     const player = new Runner(film, { canvas, clock: this.clock });
     player.renderer.setQuality({ ...player.renderer.quality, shadow: 1024, shadowEvery: 2 });
     const { status, steps } = film.json.result, by = film.events.findLast((e) => e.kind === "death")?.name;
     end.append(make("strong", { textContent: status === "won" ? "Won" : status === "lost" ? "Fell" : "Stopped" }), make("span", { textContent: `at step ${steps}${by ? `, to ${{ gnaw: "the Gnaw", husk: "a husk", rootling: "a rootling", fall: "a fall" }[by] ?? by}` : ""}` }));
-    return { key, box, player, film, pips, now, end };
+    return { key, box, player, film, pips, deed, now, end };
   }
 
   // Up to which step do the bots do exactly the same? Worked out from the films.
@@ -99,11 +99,12 @@ class Race {
     $("scrub").style.setProperty("--done", this.#along(this.second));
     const here = this.chapters.findLast((c) => this.second >= c.second);
     for (const c of this.chapters) c.button.ariaCurrent = c === here ? "step" : null;
-    for (const { film, pips, now, end } of this.live) {
+    for (const { film, player, pips, deed, now, end } of this.live) {
       const reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1), over = frame >= film.count - 1;
       [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
       now.textContent = last ? `${titleOf(last.name)[0]}, ${reached.length} of 9` : "0 of 9 milestones";
       end.hidden = !over;
+      deed.textContent = over || this.second < INTRO / 2 ? "" : player.doing(this.second);
     }
   }
 
