@@ -12,7 +12,6 @@ import sys
 import time
 import traceback
 from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -31,10 +30,10 @@ QUIET = "wait"
 
 
 def look(folder: Path) -> Place:
-    from playtester.settings import load_settings
+    from playtester.settings import find_settings, load_settings
 
     try:
-        return Place(folder, load_settings(folder))
+        return Place(folder, load_settings(find_settings(folder) or folder))
     except PlaytesterError as error:
         return Place(folder, None, error.message, error.fix or "correct playtester.toml")
 
@@ -87,7 +86,7 @@ def start_game(place: Place) -> Need:
 
     started = time.monotonic()
     try:
-        with open_game(place.settings) as game:
+        with open_game(place.settings, notice=_notice) as game:
             need = _play_a_little(game)
     except PlaytesterError as error:
         log = str(getattr(error, "log", "") or "").strip()
@@ -110,30 +109,21 @@ def lines(need: Need) -> Iterator[str]:
         yield f"          fix: {need.fix}"
 
 
-@contextmanager
-def _waiting(words: str) -> Iterator[None]:
-    """For a person at a terminal only. The first line of the output stays the answer."""
-    shown = sys.stderr.isatty()
-    if shown:
-        print(words, end="", file=sys.stderr, flush=True)
-    try:
-        yield
-    finally:
-        if shown:
-            print("\r" + " " * len(words) + "\r", end="", file=sys.stderr, flush=True)
+def _notice(text: str) -> None:
+    """Not on standard output, where the first line is the answer."""
+    print(text, file=sys.stderr, flush=True)
 
 
 def doctor(args: argparse.Namespace) -> int:
     folder = Path(args.folder).expanduser().resolve()
     if not folder.is_dir():
-        raise PlaytesterError(f"there is no folder {folder}")
+        raise PlaytesterError(f"There is no folder {folder}.")
     place = look(folder)
     groups = examine(place)
     gaps = [need for _, needs in groups for need in missing(needs)]
     started = not gaps and not args.no_start
     if started:
-        with _waiting("Starting the game ..."):
-            groups.append(("Trying it", [start_game(place)]))
+        groups.append(("Trying it", [start_game(place)]))
         gaps = missing(groups[-1][1])
     if gaps:
         print(f"not ready: {gaps[0].name if len(gaps) == 1 else f'{len(gaps)} things are missing'}")

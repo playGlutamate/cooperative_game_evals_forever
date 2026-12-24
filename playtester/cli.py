@@ -19,7 +19,11 @@ EPILOG = "Start with `playtester init` in the folder of your game."
 def build_parser(only: str | None = None) -> argparse.ArgumentParser:
     """With `only`, loads no other command, which keeps each one quick to start."""
     parser = argparse.ArgumentParser(
-        prog="playtester", description="Let any agent playtest your game.", epilog=EPILOG
+        prog="playtester",
+        description="Let any agent playtest your game.",
+        epilog=EPILOG,
+        # Wide enough for the longest command, so that each one stays on a line with its help.
+        formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=30),
     )
     parser.add_argument("--version", action="version", version=f"playtester {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="<command>")
@@ -50,9 +54,12 @@ def run(arguments: Sequence[str]) -> int:
         if os.environ.get("PLAYTESTER_DEBUG"):
             raise
         sys.stdout.flush()
-        print(f"playtester: {error.message}", file=sys.stderr)
+        # What the game printed last comes first, so that the answer stands at the end.
+        log = str(getattr(error, "log", "")).strip()
+        print(f"{log}\n" if log else "", end="", file=sys.stderr)
+        print(error.message, file=sys.stderr)
         if error.fix:
-            print(f"  fix: {error.fix}", file=sys.stderr)
+            print(f"Fix: {error.fix}", file=sys.stderr)
         return 2
 
 

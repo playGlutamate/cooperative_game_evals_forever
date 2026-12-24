@@ -85,9 +85,19 @@ def _as_json(message: Any) -> Any:
 
 def _start_object(source: object) -> Start:
     def start() -> Running:
-        return Running(ObjectLink(source() if callable(source) else source))
+        try:
+            game = source() if callable(source) else source
+        except Exception as error:
+            raise _code_failed(error) from error
+        return Running(ObjectLink(game))
 
     return start
+
+
+def _code_failed(error: Exception) -> GameNotStarted:
+    """An error in the game's own code, with the lines that lead to it."""
+    where = "".join(traceback.format_exception(error, limit=-4)).strip()
+    return GameNotStarted(f"The game's code failed:\n{where}", "Mend that line, then try again.")
 
 
 def _find_object(settings: Settings) -> object:
@@ -105,7 +115,11 @@ def _find_object(settings: Settings) -> object:
             "It must be next to playtester.toml or in `folder`, and what it imports must be installed.",
         ) from error
     except AttributeError as error:
+        if getattr(error, "obj", None) is None or error.name not in name.split("."):
+            raise _code_failed(error) from error
         raise GameNotStarted(f"{module} has no `{name}`.", "Correct `python` in playtester.toml.") from error
+    except Exception as error:
+        raise _code_failed(error) from error
     return found
 
 

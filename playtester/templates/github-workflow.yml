@@ -45,7 +45,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: uv tool install "playtester[claude]==PLAYTESTER_VERSION"
+      - name: Install playtester
+        run: |
+          if [ "$WITH_MODEL" = true ]; then extra="[claude]"; fi
+          uv tool install "playtester${extra:-}==PLAYTESTER_VERSION"
 
       # If your game must be built first, build it here.
 
