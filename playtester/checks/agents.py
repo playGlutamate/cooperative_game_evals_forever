@@ -11,6 +11,7 @@ from pathlib import Path
 
 from playtester.checks import Need, Place
 from playtester.errors import PlaytesterError
+from playtester.install import package
 
 TITLE = "Who plays"
 ORDER = 40
@@ -67,7 +68,7 @@ def _program() -> str | None:
 
 def _claude() -> list[Need]:
     if importlib.util.find_spec("claude_agent_sdk") is None:
-        fix = 'install "playtester[claude]" instead of "playtester"'
+        fix = f"uv tool install --force {package('claude')}"
         return [Need("the package claude-agent-sdk", ok=False, optional=True, detail="for Claude", fix=fix)]
     program = _program()
     login = "a Claude login"

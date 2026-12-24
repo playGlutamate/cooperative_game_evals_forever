@@ -4,7 +4,7 @@ fallback = true
 order = 90
 next = [
   "Open playtester_game.py and fill in the three places marked TODO",
-  "Install playtester where your game's own packages are, such as: uv add --dev playtester",
+  "Install playtester where your game's own packages are, such as: uv add --dev {package}",
 ]
 
 [[detect]]

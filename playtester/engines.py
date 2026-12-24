@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from playtester.errors import PlaytesterError
+from playtester.install import package
 
 ADAPTERS = Path(__file__).parent / "adapters"
 DEEPEST = 3  # folders below the first one
@@ -149,12 +150,16 @@ class Found:
 
 
 def fill(text: str, root: Path, name: str, *, toml: bool = False) -> str:
-    """Only these two words are replaced, so a template may hold other braces."""
+    """Only these three words are replaced, so a template may hold other braces."""
 
     def value(words: str) -> str:
         return json.dumps(words, ensure_ascii=False)[1:-1] if toml else words
 
-    return text.replace("{name}", value(name)).replace("{root}", value(str(root)))
+    return (
+        text.replace("{package}", value(package()))
+        .replace("{name}", value(name))
+        .replace("{root}", value(str(root)))
+    )
 
 
 def _engine(file: Path) -> Engine:
