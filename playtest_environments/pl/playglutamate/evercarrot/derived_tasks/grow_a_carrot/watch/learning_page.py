@@ -1,6 +1,7 @@
 """Watch a carrot learn to heal. `python learning_page.py FOLDER` follows the training in that folder.
 
-`core.cli train grow_a_carrot` starts it like that. A file of 3,136 numbers in place of a folder shows that net.
+`core.cli train grow_a_carrot` starts it like that. Instead of a folder it also takes a file of 3,136 numbers,
+and shows that net.
 """
 
 from __future__ import annotations
