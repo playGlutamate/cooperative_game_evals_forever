@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from playtester.adapters.python.plain import as_game
 from playtester.adapters.python.playtester_adapter import serve
 from playtester.errors import PlaytesterError
 from playtester.games import find_object
@@ -20,7 +21,7 @@ def main() -> None:
         found = find_object(settings)
     except PlaytesterError as error:
         sys.exit(error.message)  # Its last line says what is wrong, and is what the tester shows.
-    if not serve(found() if callable(found) else found):
+    if not serve(as_game(found)):
         sys.exit("This is started by playtester. To play yourself: playtester play")
 
 

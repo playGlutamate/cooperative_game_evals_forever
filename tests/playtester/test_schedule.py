@@ -94,6 +94,23 @@ def test_each_agent_of_a_single_playtest_has_its_own_game(here: Path) -> None:
     assert [r.error for r in results] == ["", ""]
 
 
+class Counter:
+    """Count to three."""
+
+    def __init__(self) -> None:
+        self.number = 0
+
+    def add(self, amount: int = 1) -> str:
+        self.number += amount
+        return f"It is {self.number}."
+
+
+def test_an_ordinary_class_needs_no_adapter(here: Path) -> None:
+    (here / "count.py").write_text("class Counter:\n    n = 0\n    def add(self):\n        self.n += 1\n")
+    results = schedule([Playtest(one, agents="random", max_actions=3) for one in (Counter, "count:Counter")])
+    assert [(r.error, r.report.actions) for r in results] == [("", 3), ("", 3)]
+
+
 def test_an_object_is_played_by_one_at_a_time_and_a_class_by_several(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -156,22 +173,35 @@ def test_a_build_runs_once_for_all_runs(here: Path) -> None:
     assert (game / "built").read_text() == "x"
 
 
-def test_several_players_go_to_the_shared_game(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("agents", "expected"),
+    [(["random", "script:x"], ("random", "script:x")), ("random", ("random", "random", "random"))],
+    ids=["one for each seat", "one for all"],
+)
+def test_several_players_share_a_game(
+    monkeypatch: pytest.MonkeyPatch, agents: object, expected: tuple[str, ...]
+) -> None:
     seen = {}
 
-    def play_together(plan: object, source: object, agents: tuple, mode: str, *, say: object) -> object:
-        seen.update(source=source, agents=agents, mode=mode, actions=plan.max_actions)
-        return types.SimpleNamespace(
-            data={"cost": 0.0}, crashed=False, status="won", actions=1, path=Path(),
-            feelings=[{"enjoyment": 0.5, "confusion": 0.0}, {"enjoyment": 1}],
-        )  # fmt: skip
+    def open_seats(source: object, count: int | None, mode: str, *, notice: object) -> list[object]:
+        seen.update(source=source, count=count, seat_mode=mode)
+        return [types.SimpleNamespace(close=lambda: None) for _ in range(count or 3)]
+
+    def play(plan: object, open_game: object, *, say: object, open_seats: object) -> types.SimpleNamespace:
+        seen.update(agents=plan.agents, mode=plan.mode, seats=len(open_seats(len(plan.agents))))
+        return types.SimpleNamespace(data={"cost": 0.0}, enjoyment=0.75, crashed=False)
 
     fake = types.ModuleType("playtester.together")
-    fake.play_together = play_together
+    fake.open_seats = open_seats
     monkeypatch.setitem(sys.modules, "playtester.together", fake)
-    (result,) = schedule([Playtest(Lantern, mode="co-op", agents=["random", "random"], max_actions=7)])
-    assert seen == {"source": Lantern, "agents": ("random", "random"), "mode": "co-op", "actions": 7}
-    assert (result.enjoyment, result.confusion) == (0.75, 0.0)
+    monkeypatch.setattr("playtester.agents.run.play", play)
+    (result,) = schedule([Playtest(Lantern, mode="co-op", agents=agents)])
+    assert (result.error, result.enjoyment) == ("", 0.75)
+    count = 2 if len(expected) == 2 else None
+    assert seen == {
+        "source": Lantern, "count": count, "seat_mode": "co-op",
+        "agents": expected, "mode": "co-op", "seats": len(expected),
+    }  # fmt: skip
 
 
 def test_ctrl_c_closes_the_games(monkeypatch: pytest.MonkeyPatch) -> None:

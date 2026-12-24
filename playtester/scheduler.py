@@ -44,7 +44,6 @@ MODES: tuple[Mode, ...] = get_args(Mode)
 FREE_AGENTS = ("random", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
 LEAST_MONEY = 0.01  # dollars. With less, a paid playtest would end before it began
-SAYS_FEELINGS = ("enjoyment", "confusion")
 
 
 class ScheduleError(PlaytesterError):
@@ -68,6 +67,8 @@ class _Words:
     ask: str | None = None
     seed: int | None = None
     """For the first run. The next ones count up from it, so that they differ."""
+    feelings: Sequence[str] | str = ()
+    """More scales than enjoyment and confusion, which are always there, such as tension."""
     feelings_every: int | None = None
     """How many actions lie between two questions about enjoyment and confusion."""
     container: bool = False
@@ -125,27 +126,24 @@ class Result:
     @property
     def feelings(self) -> list[dict[str, Any]]:
         """What the players said about themselves while they played, in the order in which they said it."""
-        return list(getattr(self.report, "feelings", None) or ())
+        return self.report.feelings if self.report is not None else []
 
     @property
     def enjoyment(self) -> float | None:
         """From 0 to 1, the mean over the session. None if nobody said it, as with random players."""
-        return self.feeling("enjoyment")
+        return self.report.enjoyment if self.report is not None else None
 
     @property
     def confusion(self) -> float | None:
-        return self.feeling("confusion")
-
-    def feeling(self, name: str) -> float | None:
-        said = [one[name] for one in self.feelings if isinstance(one.get(name), int | float)]
-        return round(sum(said) / len(said), 3) if said else None
+        return self.report.confusion if self.report is not None else None
 
     def __str__(self) -> str:
         who = " + ".join(self.agents) or "nobody"
         start = f"{self.name}  [{self.mode}, {who}]"
         if self.report is None:
             return f"{start}  FAILED: {self.error}"
-        felt = [f"{name} {value:.2f}" for name in SAYS_FEELINGS if (value := self.feeling(name)) is not None]
+        means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
+        felt = [f"{name} {value:.2f}" for name, value in means.items() if value is not None]
         words = ["CRASHED" if self.crashed else self.status, f"{self.report.actions} actions", *felt]
         return f"{start}  {', '.join(words)}  {self.path}"
 
@@ -216,23 +214,25 @@ def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
     return settings, settings
 
 
-def _plan(playtest: Playtest, settings: Settings | None, folder: Path, agent: str, run: int) -> Plan:
-    from playtester.agents.run import Plan, plan_from
+def _plan(
+    playtest: Playtest, settings: Settings | None, folder: Path, agents: tuple[str, ...], run: int
+) -> Plan:
+    from playtester.agents.run import plan_from
 
     seed = playtest.seed if playtest.seed is not None or settings is None else settings.game.seed
     given: dict[str, Any] = {
-        "agent": agent,
+        "agent": agents[0],
+        "agents": agents,
+        "mode": playtest.mode,
         "players": _tuple(playtest.players) or None,
         "max_actions": playtest.max_actions,
         "max_minutes": playtest.max_minutes,
         "max_cost": playtest.max_cost,
         "ask": playtest.ask,
         "seed": None if seed is None else seed + run - 1,
+        "feelings": _tuple(playtest.feelings) or None,
+        "feelings_every": playtest.feelings_every,
     }
-    if playtest.feelings_every is not None:
-        if "feelings_every" not in {one.name for one in dataclasses.fields(Plan)}:
-            raise ScheduleError("`feelings_every` is not there yet.")
-        given["feelings_every"] = playtest.feelings_every
     root = settings.root if settings is not None else folder.resolve()
     return plan_from(settings.agent if settings is not None else AgentSettings(), root, given)
 
@@ -264,7 +264,7 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
         name = _name_of(playtest, settings)
 
         def job(agents: tuple[str, ...], run: int) -> _Job:
-            plan = _plan(playtest, settings, folder, agents[0], run)
+            plan = _plan(playtest, settings, folder, agents, run)
             return _Job(playtest, name, agents, run, settings, source, plan)
 
         return [job(agents, run) for run in range(1, playtest.runs + 1) for agents in each]
@@ -344,13 +344,18 @@ class _Stage:
         def start() -> Game:
             self.check()
             game = open_game(source)
-            with self._lock:
-                self._games.append(game)
-            if self.stopped.is_set():
-                game.close()
+            self.watch([game])
             return game
 
         return start
+
+    def watch(self, games: Sequence[Game]) -> None:
+        """Remembers them, so that `stop` can close them."""
+        with self._lock:
+            self._games += games
+        if self.stopped.is_set():
+            for game in games:
+                game.close()
 
     def check(self) -> None:
         if self.stopped.is_set():
@@ -387,7 +392,8 @@ class _Stage:
 @contextmanager
 def _alone(stage: _Stage, source: Any) -> Iterator[None]:
     """An object is one game, so one playtest at a time has it. A class makes a new one for each."""
-    if isinstance(source, Settings) or callable(source):
+    makes_games = isinstance(source, Settings | type) or (callable(source) and not hasattr(source, "act"))
+    if makes_games:
         yield
         return
     with stage.lock_for(id(source)):
@@ -402,16 +408,19 @@ def _play(job: _Job, stage: _Stage, plan: Plan) -> Report:
 
     with _alone(stage, source):
         stage.check()
-        if job.playtest.mode == "single":
-            from playtester.agents.run import play
+        from playtester.agents.run import play
 
+        mode = job.playtest.mode
+        if mode == "single":
             return play(plan, stage.opener(source), say=say)
-        try:
-            from playtester.together import play_together  # type: ignore[import-not-found,unused-ignore]
-        except ModuleNotFoundError as error:
-            raise PlaytesterError(f"Mode {job.playtest.mode} is not there yet.") from error
-        report: Report = play_together(plan, source, job.agents, job.playtest.mode, say=say)
-        return report
+        from playtester.together import open_seats  # type: ignore[import-not-found,unused-ignore]
+
+        # One agent alone counts for every seat that the game has.
+        count = max(len(job.agents), len(plan.players))
+        seats = open_seats(source, count if count > 1 else None, mode, notice=say)
+        stage.watch(seats)
+        plan = dataclasses.replace(plan, agents=job.agents if count > 1 else job.agents * len(seats))
+        return play(plan, stage.opener(source), say=say, open_seats=lambda _: seats)
 
 
 def _run(job: _Job, stage: _Stage) -> Result:
@@ -496,7 +505,7 @@ def _nearest(word: str, words: Iterable[str]) -> str:
 
 
 def _fits(value: Any, default: Any, name: str) -> bool:
-    if name in ("agents", "players"):
+    if name in ("agents", "players", "feelings"):
         return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
     if name in ("max_minutes", "max_cost"):
         return isinstance(value, int | float) and not isinstance(value, bool)
