@@ -6,16 +6,17 @@ import contextlib
 import importlib
 import json
 import os
+import shlex
+import shutil
 import sys
-import traceback
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from playtester import engines
-from playtester.adapters.python.playtester_adapter import Host
+from playtester.adapters.python.playtester_adapter import Host, where
+from playtester.containers import Box, Limits, ProgramNotStartedError, open_box
 from playtester.game import Game, GameNotStarted
-from playtester.launch import Box, LocalBox, command_words
 from playtester.session import ProtocolGame, Running, Start
 from playtester.settings import Settings, load_settings
 from playtester.wire import ConnectionLost, Listener
@@ -44,15 +45,21 @@ def open_game(
     if not isinstance(source, Settings):
         return ProtocolGame(_start_object(source))
     game = source.game
+    start = start_of(source, listen=listen, notice=notice)
+    return ProtocolGame(
+        start, answer_seconds=game.answer_seconds, seed=game.seed, name=game.name, about=game.about
+    )
+
+
+def start_of(settings: Settings, *, listen: bool = False, notice: Notice = lambda text: None) -> Start:
+    """What starts this game each time that it is called. Runs `prepare` now."""
     if listen:
-        start = _start_by_hand(source, notice)
-    elif game.how == "python":
-        start = _start_object(_find_object(source))
-    else:
-        if game.prepare:
-            _prepare(source, notice)
-        start = _start_program(source, notice)
-    return ProtocolGame(start, answer_seconds=game.answer_seconds, seed=game.seed)
+        return _start_by_hand(settings, notice)
+    if settings.game.how == "python":
+        return _start_object(_find_object(settings))
+    if settings.game.prepare:
+        _prepare(settings, notice)
+    return _start_program(settings, notice)
 
 
 class ObjectLink:
@@ -67,8 +74,7 @@ class ObjectLink:
             answer: dict[str, Any] = _as_json(self._host.answer(_as_json(request)))
             return answer
         except Exception as error:
-            where = traceback.format_exception(error, limit=-4)
-            raise ConnectionLost(f"The game's code failed:\n{''.join(where).strip()}") from error
+            raise ConnectionLost(f"The game's code failed:\n{where(error)}") from error
 
     def close(self) -> None:
         pass
@@ -92,8 +98,7 @@ def _start_object(source: object) -> Start:
 
 def _code_failed(error: Exception) -> GameNotStarted:
     """An error in the game's own code, with the lines that lead to it."""
-    where = "".join(traceback.format_exception(error, limit=-4)).strip()
-    return GameNotStarted(f"The game's code failed:\n{where}", "Mend that line, then try again.")
+    return GameNotStarted(f"The game's code failed:\n{where(error)}", "Mend that line, then try again.")
 
 
 def _find_object(settings: Settings) -> object:
@@ -120,8 +125,10 @@ def _find_object(settings: Settings) -> object:
 
 
 def _prepare(settings: Settings, notice: Notice) -> None:
+    """On this machine, also for a game that then runs in a container: that is where the tools are."""
     notice("Preparing the game. The first time this can take minutes.")
-    box = LocalBox(settings.game.prepare, folder=settings.folder, env=settings.game.env)
+    words, limits = command_words(settings.game.prepare), Limits(seconds=PREPARE_SECONDS + 60)
+    box = _open(words, settings, dict(settings.game.env), isolation="none", screen="", limits=limits)
     try:
         code = box.wait(PREPARE_SECONDS)
         if code != 0:
@@ -135,6 +142,56 @@ def _prepare(settings: Settings, notice: Notice) -> None:
             )
     finally:
         box.close()
+
+
+def command_words(command: str | Sequence[str]) -> list[str]:
+    """A command as a list. Backslashes stay as they are on Windows, where paths have them."""
+    if not isinstance(command, str):
+        words = list(command)
+    else:
+        words = [word.strip('"') for word in shlex.split(command, posix=os.name != "nt")]
+    if words and words[0] in ("python", "python3"):
+        # the Python that runs us, so that a game finds the same packages. In a container it is the one there
+        words[0] = sys.executable
+    return words
+
+
+def _open_game_box(
+    command: Sequence[str], settings: Settings, env: Mapping[str, str], address: str, notice: Notice
+) -> Box:
+    game, container = settings.game, settings.container
+    # the screen driver makes a screen of its own
+    screen = "" if game.how == "screen" else settings.screen.size
+    if screen and container.use == "none" and sys.platform == "linux" and shutil.which("Xvfb") is None:
+        screen = ""
+    limits = Limits(
+        memory=container.memory,
+        cpus=container.cpus,
+        seconds=container.seconds,
+        network=container.network,
+    )
+    return _open(
+        command,
+        settings,
+        env,
+        address=address,
+        isolation=container.use,
+        image=container.image or ("browser" if game.url else "screen"),
+        dockerfile=settings.root / container.dockerfile if container.dockerfile else None,
+        packages=container.packages,
+        mounts=[settings.root / mount for mount in container.mounts],
+        screen=screen,
+        writable=container.writable,
+        limits=limits,
+        say=notice,
+    )
+
+
+def _open(command: Sequence[str], settings: Settings, env: Mapping[str, str], **options: Any) -> Box:
+    try:
+        return open_box(command, folder=settings.folder, env=env, **options)
+    except ProgramNotStartedError as error:
+        raise GameNotStarted(error.message, error.fix) from error
 
 
 def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
@@ -169,7 +226,7 @@ def _screen_command(settings: Settings) -> list[str]:
         "--picture": screen.picture,
     }
     given = [word for flag, value in flags.items() if value != "" for word in (flag, str(value))]
-    return ["python3", "-m", "playtester.screen", *given]
+    return [sys.executable, "-m", "playtester.screen", *given]
 
 
 def _start_program(settings: Settings, notice: Notice) -> Start:
@@ -178,7 +235,7 @@ def _start_program(settings: Settings, notice: Notice) -> Start:
 
     def start() -> Running:
         with Listener() as listener:
-            box: Box = LocalBox(command, folder=settings.folder, env={**env, **listener.environment})
+            box = _open_game_box(command, settings, {**env, **listener.environment}, listener.address, notice)
             try:
                 notice("Waiting for the game to start.")
                 connection = listener.wait(game.start_seconds, lambda: box.exit_code is not None)
