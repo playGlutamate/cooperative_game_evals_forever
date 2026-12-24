@@ -410,9 +410,25 @@ def _headline(data: JsonObject) -> str:
     winners = sum(any(o["status"] == "won" for o in p["outcomes"]) for p in players)
     if len(players) == 1:
         result = f"The player {_result(players[0])}."
-    else:
+    elif data["mode"] == "single":
         result = f"{winners} of {len(players)} players won, with {count(actions, 'action')} in all."
+    else:
+        result = f"{_shared_result(data)}, with {count(actions, 'action')} in all."
     return worst + result
+
+
+def _shared_result(data: JsonObject) -> str:
+    """How it went in one game with several players."""
+    names = {s: [p["id"] for p in data["players"] if any(o["status"] == s for o in p["outcomes"])] for s in
+             ("won", "lost", "over")}  # fmt: skip
+    everybody = len(data["players"])
+    if data["mode"] == "co-op":
+        for status, words in (("won", "won together"), ("lost", "lost together"), ("over", "reached an end")):
+            if len(names[status]) == everybody:
+                return f"The {everybody} players {words}"
+    if names["won"]:
+        return f"{' and '.join(names['won'])} won at least once"
+    return f"None of the {everybody} players won"
 
 
 def _result(player: JsonObject) -> str:
