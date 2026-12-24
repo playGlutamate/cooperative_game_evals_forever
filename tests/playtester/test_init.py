@@ -1,5 +1,6 @@
 """`playtester init` on made-up engines and games."""
 
+import importlib
 import os
 import subprocess
 import sys
@@ -260,3 +261,11 @@ def test_every_real_adapter_is_complete(name: str, tmp_path: Path) -> None:
     assert len(list(engine.copies(tmp_path))) >= len(engine.copy)
     read_settings(text, tmp_path / "playtester.toml")
     assert engine.detect or engine.function("find")
+
+
+def test_a_file_of_an_adapter_is_never_taken_for_what_the_adapter_says(monkeypatch) -> None:
+    """Importing `adapters/python/environment.py` once made every second start of a game fail."""
+    python = next(engine for engine in engines.engines() if engine.name == "python")
+    package = importlib.import_module("playtester.adapters.python")
+    monkeypatch.setattr(package, "environment", os, raising=False)
+    assert python.function("environment") is None

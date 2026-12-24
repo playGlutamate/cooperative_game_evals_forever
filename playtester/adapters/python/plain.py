@@ -35,7 +35,7 @@ import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, Union, get_args, get_origin
 
-from playtester.adapters.python.environment import HeadlessGame, is_game_environment
+from playtester.adapters.python.headless import HeadlessGame, is_game_environment
 from playtester.adapters.python.playtester_adapter import Refused
 from playtester.errors import PlaytesterError
 
