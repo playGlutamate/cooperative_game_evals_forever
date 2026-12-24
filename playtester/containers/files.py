@@ -89,22 +89,28 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
                 # A grader may build the work, and `make` goes by the times.
                 os.utime(place, (member.mtime, member.mtime))
             elif member.islnk() and (first := _parts(member.linkname)) is not None:
-                # A second name of a file that came before. It counts in full, because it takes the room here.
+                # A second name of a file that came before. Here too it takes no room of its own.
                 whole = target.joinpath(*first[1:])
                 if not whole.is_file():
                     continue
-                total += whole.stat().st_size
-                if total > most_bytes:
-                    raise TooMuchError(f"more than {most_bytes // 1024**2} MB")
                 place.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(whole, place)
+                place.unlink(missing_ok=True)
+                try:
+                    os.link(whole, place)
+                except OSError:  # not every disk knows second names
+                    total += whole.stat().st_size
+                    if total > most_bytes:
+                        raise TooMuchError(f"more than {most_bytes // 1024**2} MB") from None
+                    shutil.copy2(whole, place)
             else:
                 continue
             found = True
     return found
 
 
-def copy_out(command: Sequence[str], target: Path, *, most_bytes: int, seconds: float) -> bool:
+def copy_out(
+    command: Sequence[str], target: Path, *, most_bytes: int, seconds: float, most_files: int = MOST_FILES
+) -> bool:
     """Run a command that prints a tar stream, such as `docker cp name:path -`, and unpack it.
 
     All of it or nothing: False leaves no half of it behind, and neither does TooMuchError. Only a target that
@@ -118,7 +124,7 @@ def copy_out(command: Sequence[str], target: Path, *, most_bytes: int, seconds: 
     clock.start()
     whole, was_there = False, target.exists()
     try:
-        found = unpack(process.stdout, target, most_bytes=most_bytes)
+        found = unpack(process.stdout, target, most_bytes=most_bytes, most_files=most_files)
         while process.stdout.read(CHUNK):
             pass
         whole = process.wait() == 0 and found

@@ -139,6 +139,8 @@ class ContainerShell(Workspace):
         write = files.pack(source.resolve(), self._whole(target).strip("/"), self._owner)
         files.copy_in([self._engine.name, "cp", "-a", "-", f"{self._name}:/"], write, COPY_SECONDS)
 
+    most_files = files.MOST_FILES
+
     def copy_out(self, source: str, target: Path, most_bytes: int = files.MOST_BYTES) -> bool:
         whole = self._whole(source)
         # Podman would follow a link here, though never out of the container.
@@ -146,7 +148,8 @@ class ContainerShell(Workspace):
         if link is None or link.returncode == 0:
             return False
         command = [self._engine.name, "cp", f"{self._name}:{whole}", "-"]
-        if files.copy_out(command, target, most_bytes=most_bytes, seconds=COPY_SECONDS):
+        most = {"most_bytes": most_bytes, "most_files": self.most_files}
+        if files.copy_out(command, target, **most, seconds=COPY_SECONDS):
             return True
         self._engine.require()
         return False
