@@ -331,8 +331,8 @@ class Browser:
     def close(self, *, politely: bool = True) -> None:
         process = self._line.process
         if sys.platform == "win32":
-            # Asked to close, it takes many seconds on a busy machine, and its helpers then hold on to files of
-            # the profile. There is nothing to save, so all of them end at once.
+            # Asked to close, it takes many seconds on a busy machine, and its helpers go on using the profile.
+            # There is nothing to save, so all of them end at once.
             end_tree(process)
         elif not politely:
             process.kill()
