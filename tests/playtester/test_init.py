@@ -74,8 +74,7 @@ def test_it_writes_everything_once(moonlight: Path, game: Path, capsys: pytest.C
     assert cli.run(["init", "--yes"]) == 0
     files = _files(game)
     assert set(files) == {
-        ".agents/skills/is-it-fun/SKILL.md", ".claude/skills/is-it-fun/SKILL.md", ".gitignore", "AGENTS.md",
-        "addons/playtester/client.moon", "addons/playtester/deep/picture.png",
+        ".gitignore", "AGENTS.md", "addons/playtester/client.moon", "addons/playtester/deep/picture.png",
         "game.moon", "playtester.toml",
     }  # fmt: skip
     assert files["game.moon"] == b"start\r\nuse playtester\r\n"
@@ -83,7 +82,7 @@ def test_it_writes_everything_once(moonlight: Path, game: Path, capsys: pytest.C
     said = capsys.readouterr().out
     assert "+use playtester" in said
     assert f"1. Open {game.name} and press the moon" in said
-    assert "3. playtester doctor" in said
+    assert "2. playtester doctor" in said
 
     assert cli.run(["init", "--yes"]) == 0
     assert _files(game) == files

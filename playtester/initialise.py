@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING
 
 from playtester.engines import Change, Engine, Found, choose, engines, find_games
 from playtester.errors import PlaytesterError
-from playtester.taste.lengths import GOALS
 
 if TYPE_CHECKING:
     from playtester.commands import Commands
@@ -29,8 +28,6 @@ SETTINGS = "playtester.toml"
 TEMPLATES = Path(__file__).parent / "templates"
 WORKFLOW = Path(".github/workflows/playtest.yml")
 RESULTS = ".playtester/"
-# Codex reads the first folder, Claude Code the second.
-SKILLS = tuple(Path(folder) / "skills/is-it-fun/SKILL.md" for folder in (".agents", ".claude"))
 MARKED = re.compile(r"<!-- playtester: start.*?<!-- playtester: end -->\n?", re.DOTALL)
 MOST_LINES = 40  # of one difference on the screen
 
@@ -90,13 +87,6 @@ def _agents_text(root: Path) -> Step | None:
     text = _read(path)
     new = MARKED.sub(lambda _: part, text, count=1) if MARKED.search(text) else _join(text, part, "\n\n")
     return _text_step(path, new, "tells coding agents how to playtest this game")
-
-
-def _skills(root: Path) -> list[Step]:
-    """Beside playtester.toml. One that is there already may have been changed by the person, and stays."""
-    text = (TEMPLATES / "skill.md").read_text(encoding="utf-8")
-    why = "how to find out whether the game is fun"
-    return [Step(root / one, text.encode(), None, why) for one in SKILLS if not (root / one).exists()]
 
 
 def _ignore(root: Path) -> Step | None:
@@ -213,13 +203,13 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
         following = engine.steps(root)
     file = root / SETTINGS
     if not file.exists():
-        steps.insert(0, Step(file, (settings.rstrip("\n") + "\n" + GOALS).encode(), None, "the settings"))
+        steps.insert(0, Step(file, settings.encode(), None, "the settings"))
     elif args.screen and not _same(file.read_bytes(), settings.encode()):
         raise PlaytesterError(
             f"{file} is there already, and stays as it is.",
             f"Write this in it, or move it away and run this again:\n{settings}",
         )
-    extra = [_agents_text(root), *_skills(root), _ignore(root), _workflow(root) if args.github else None]
+    extra = [_agents_text(root), _ignore(root), _workflow(root) if args.github else None]
     return Plan(root, [*steps, *(step for step in extra if step is not None)], kept, following)
 
 
@@ -292,7 +282,6 @@ def _say_next(plan: Plan) -> None:
     steps = [*plan.next]
     if plan.root != Path.cwd():
         steps.insert(0, f"cd {shlex.quote(str(plan.root))}")
-    steps.append("Write a goal for `short` and for `long` under [goals] in playtester.toml")
     steps.append("playtester doctor")
     print("\nNext:")
     for number, step in enumerate(steps, 1):

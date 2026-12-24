@@ -18,7 +18,6 @@ Each page works on its own, and its code is tested.
 | Choose a model, and see which have been tried | [Choosing a model](models.md) |
 | Let Codex, Gemini CLI or another agent of your own play | [Bring your own agent](your-agent.md) |
 | See how the agents did | [Results](results.md) |
-| Find out whether your own game is fun, and what to improve, with one prompt | [Is it fun?](is-it-fun.md) |
 | Hear what the agents thought of the games | [What agents said](playtest-notes.md) |
 | Use the tasks or the attempts in your own research | [For researchers](research.md) |
 | Watch, check or search recorded attempts | [Rollouts](rollouts.md) |

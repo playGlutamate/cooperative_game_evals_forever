@@ -62,9 +62,6 @@ playtester run --agent random              # free, no account: finds crashes
 playtester run --agent claude-haiku-5-5    # says the most it can cost, and asks first
 ```
 
-**Is it fun, and what should change?** `playtester fun` has an agent play and think aloud, a second one judge what it felt, and a third
-suggest changes to your code. [One prompt sets it all up](docs/is-it-fun.md).
-
 `[claude]` is only for Claude models: OpenAI and your own server work without it.
 
 One agent plays alone, or several play in one game, against each other or together. All the way through, each says from 0 to 1 how much

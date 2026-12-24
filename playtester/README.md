@@ -51,23 +51,6 @@ in the `AGENTS.md` and the workflow that `playtester init` wrote into your game.
 
 The last line names the report. Open it, or type `playtester report`.
 
-## Is it fun? One prompt for all of it
-
-Open Claude Code or Codex in the folder of your game and paste this:
-
-```text
-Find out whether my game is fun. The game is in this folder.
-If the command `playtester` is missing, install it:
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
-Then run `playtester init`, show me what it would write, and write it with `playtester init --yes`.
-Now follow .agents/skills/is-it-fun/SKILL.md from its first step to its last. Tell me what a playtest costs, and wait for my yes.
-```
-
-It sets up the game, has it played for about 5 minutes by an agent that thinks aloud, has a second agent find every moment of joy,
-confusion or boredom in its words, and a third one suggest changes to your code. You choose, it builds them, and the game is played
-again. By hand it is one command, `playtester fun`, and `playtester fun --length long` plays for about 30 minutes.
-[How it works](../docs/is-it-fun.md).
-
 ## What you get back
 
 - **How it felt.** While it plays, each agent says how much it enjoys the game and how confused it is, from 0 to 1, with a sentence
