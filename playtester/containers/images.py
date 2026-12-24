@@ -81,8 +81,8 @@ def _build(
     if b"exec format error" in done.stdout:
         raise ContainerError(
             f"the game is built for {platform_of(more)}, and this machine cannot run such programs yet",
-            f"{engine.name} run --privileged --rm docker.io/tonistiigi/binfmt --install all, or export the game "
-            f"for {engine.architecture}",
+            f"{engine.name} run --privileged --rm docker.io/tonistiigi/binfmt --install all, "
+            f"or export the game for {engine.architecture}",
         )
     if done.returncode != 0:
         raise ContainerError(
