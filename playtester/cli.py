@@ -10,6 +10,7 @@ import sys
 from collections.abc import Sequence
 
 from playtester import __version__, plugins
+from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
 
 COMMANDS = "playtester.commands"
@@ -66,7 +67,8 @@ def run(arguments: Sequence[str]) -> int:
 def main() -> None:
     _plain_streams()
     try:
-        code = run(sys.argv[1:])
+        with closes_games_on_sigterm():
+            code = run(sys.argv[1:])
         sys.stdout.flush()
     except KeyboardInterrupt:
         code = 130

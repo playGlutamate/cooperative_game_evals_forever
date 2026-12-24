@@ -2,6 +2,9 @@
 
 import dataclasses
 import json
+import os
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -353,3 +356,38 @@ def test_a_wrong_plan_says_what_to_change(here: Path, text: str, words: str) -> 
     import re
 
     assert re.search(words, f"{error.value.message} {error.value.fix}")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such signal")
+def test_a_time_limit_leaves_no_game_behind(here: Path) -> None:
+    game = _folder(here, "slow", "Sun", more="import time; time.sleep(0.05)")
+    text = (game / "playtester_game.py").read_text()
+    (game / "playtester_game.py").write_text(f"import os\nopen('pid', 'w').write(str(os.getpid()))\n{text}")
+    code = (
+        "from playtester import Playtest, schedule;"
+        "schedule([Playtest('slow', agents='random', max_actions=2000)])"
+    )
+    env = {**os.environ, "PYTHONPATH": str(Path(playtester.__file__).parents[1])}
+    running = subprocess.Popen([sys.executable, "-c", code], env=env)
+    pid = game / "pid"
+    until = time.monotonic() + 20
+    while not (pid.exists() and pid.read_text()) and time.monotonic() < until:
+        time.sleep(0.05)
+    time.sleep(0.5)
+    running.terminate()
+    assert running.wait(20) == 128 + signal.SIGTERM
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid.read_text()), 0)
+
+
+def test_what_doctor_misses_stops_a_schedule_at_once(here: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from playtester.adapters import monogame
+    from playtester.checks import Need
+
+    missing = Need("the adapter", ok=False, fix="playtester init")
+    monkeypatch.setattr(monogame, "needs", lambda root: [missing])
+    (here / "playtester.toml").write_text('[game]\nengine = "monogame"\n')
+    began = time.monotonic()
+    (result,) = schedule([Playtest(".", agents="random")])
+    assert "Missing: the adapter." in result.error and "playtester init" in result.error
+    assert time.monotonic() - began < 5
