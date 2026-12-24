@@ -6,7 +6,7 @@ import base64
 from typing import Any
 
 from ..controls import key_name
-from .actions import TAP, Refused, Step, offered, steps_for
+from .actions import LONGEST, TAP, Refused, Step, offered, steps_for
 from .body import Body, Ended, Shot
 
 Json = dict[str, Any]
@@ -150,7 +150,20 @@ class ScreenGame:
             raise Refused(done["refused"])
         if done.get("problem"):
             self._own_problems.append(done["problem"])
-        return [Step(lambda body: None, seconds)]
+        return [Step(self._until_done if done.get("pending") else lambda body: None, seconds)]
+
+    def _until_done(self, body: Body) -> None:
+        """An action of the game's own that takes time, such as one that waits for a timer."""
+        end = body.time() + LONGEST
+        while (done := body.acted()) is None and body.time() < end:
+            body.run(_SLICE)
+        # Too late for a refusal: time has passed. The player is told all the same.
+        if done and done.get("refused"):
+            self._events.append(done["refused"])
+        if done and done.get("problem"):
+            self._own_problems.append(done["problem"])
+        if done is None:
+            self._own_problems.append(f"An action was not done after {LONGEST:g} seconds of game time.")
 
     def _wait_until_still(self, before: Shot, *, waited: bool) -> Shot:
         """Give the game time to show what the input did. A game that moves by itself gets no more than a
