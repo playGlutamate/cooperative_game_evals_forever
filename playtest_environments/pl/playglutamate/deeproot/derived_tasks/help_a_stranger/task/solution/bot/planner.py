@@ -149,12 +149,12 @@ class Planner(Fighter):
                         action, next_held, gain = {"name": "hold"}, step, price
                     else:
                         gain = price * 0.4
-                elif step >= ready and now > 0.02:
+                elif self.head and step >= ready and now > 0.02:
                     if reach(spot, worm_at):
                         gain = (28 if stunned else 14) * now
                         action, next_ready = {"name": "attack", "args": {"id": self.head["id"]}}, step + 3
                     elif not stunned:
-                        for i, at in enumerate(worm[4][1:], 1):
+                        for i, at in enumerate(worm[4][1 : len(self.worm)], 1):
                             if reach(spot, at):
                                 gain, next_ready = 4 * now, step + 3
                                 action = {"name": "attack", "args": {"id": self.worm[i]["id"]}}
