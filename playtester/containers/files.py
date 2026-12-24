@@ -60,7 +60,9 @@ def _parts(name: str) -> tuple[str, ...] | None:
 def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int = MOST_FILES) -> bool:
     """Write the ordinary files and folders of a tar stream to `target`, but no links and no devices.
 
-    The first name in the stream becomes `target` itself. False if there was no file or folder to take.
+    The first name in the stream becomes `target` itself. False if there was no file or folder to take. Modes
+    and times stay, but for the setuid and setgid bits: an agent shall leave nobody a program that runs as
+    root.
     """
     count, total, found = 0, 0, False
     with tarfile.open(fileobj=stream, mode="r|") as archive:

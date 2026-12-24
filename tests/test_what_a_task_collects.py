@@ -10,7 +10,7 @@ MAKE = r"""
 umask 022; mkdir -p out/deep/er 'out/a:b' && cd out
 echo one > plain.txt; echo all > open.txt; chmod 666 open.txt; touch -d @1000000000 plain.txt
 echo two > deep/er/two.txt; echo odd > 'a:b/back\slash.txt'
-printf '#!/bin/sh\n' > run.sh; chmod 755 run.sh; echo x > closed.txt; chmod 000 closed.txt
+printf '#!/bin/sh\n' > run.sh; chmod 6755 run.sh; echo x > closed.txt; chmod 000 closed.txt
 ln plain.txt second-name.txt; ln -s /etc/passwd link; ln -s /etc folder-link; mkfifo pipe; mkdir empty shut
 echo in > shut/in.txt; chmod 000 shut
 cd ..; ln -s out/plain.txt only-a-link; ln -s out only-a-folder-link
@@ -40,7 +40,8 @@ def test_a_folder_comes_out_with_its_ordinary_files(workspace, tmp_path):
     assert found["closed.txt"].read_text() == "x\n"
     times = {name: int(found[name].stat().st_mtime) for name in ("plain.txt", "second-name.txt")}
     assert times == {"plain.txt": 1_000_000_000, "second-name.txt": 1_000_000_000}
-    modes = {name: oct(p.stat().st_mode & 0o777) for name, p in found.items()}
+    # run.sh has the setuid and setgid bits in the container, and must not have them here.
+    modes = {name: oct(p.stat().st_mode & 0o7777) for name, p in found.items()}
     assert modes["run.sh"] == "0o755" and modes["shut"] == "0o755"
     assert modes["plain.txt"] == "0o644" and modes["closed.txt"] == "0o600"
     assert modes["open.txt"] == "0o666"
