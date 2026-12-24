@@ -88,13 +88,14 @@ def who_played(data: JsonObject) -> str:
         data["mode"], ""
     )
     if not data["with_opinions"]:
-        return f"Played by {count(number, 'player')} without a model ({agents}){shared}, so nobody had an opinion."
+        who = f"{count(number, 'player')} without a model ({agents})"
+        return f"Played by {who}{shared}, so nobody had an opinion."
     few = "One player is" if number == 1 else f"{number} players are"
     if any(p["kind"] == "outside" for p in data["players"]):
         few = f"It could have read the game's code, so what it finds easy may not be easy. {few}"
     return (
-        f"Played by {count(number, 'AI player')} ({agents}){shared}. What they say is their opinion, and they can be "
-        f"wrong. {few} a first look and not a survey, and an AI is not a person."
+        f"Played by {count(number, 'AI player')} ({agents}){shared}. What they say is their opinion, and "
+        f"they can be wrong. {few} a first look and not a survey, and an AI is not a person."
     )
 
 

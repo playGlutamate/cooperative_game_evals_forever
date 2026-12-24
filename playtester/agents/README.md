@@ -108,6 +108,7 @@ On Linux, in December 2026:
 | | |
 |---|---|
 | Claude, through the Agent SDK | Yes, with Claude Haiku 5.5 |
+| Two Claude players in one co-op game | Yes, with Claude Haiku 5.5, in a small Python game |
 | Claude Code, over MCP | Yes, with Claude Haiku 5.5 |
 | Codex 0.180.0, over MCP | The program yes, with a stand-in for its model |
 | Servers that speak OpenAI's API | Only a stand-in of ours |
