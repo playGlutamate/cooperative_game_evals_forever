@@ -1,0 +1,5 @@
+[game]
+name = "{name}"
+engine = "python"
+# The object that an agent plays, as "module:name".
+python = "playtester_game:PlaytesterGame"

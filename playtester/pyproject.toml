@@ -1,0 +1,57 @@
+# The package that people install. playtester/install.py says from where. The pyproject.toml one folder up is for this
+# repository's own tools and is never published. tests/playtester/test_package.py checks what the wheel holds.
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cooperative-game-evals-forever"
+dynamic = ["version"]
+description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["playtesting", "game", "testing", "agents", "unity", "godot", "unreal", "monogame", "llm", "mcp"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+# Keep this short. What only one kind of agent or game needs belongs in an extra.
+dependencies = ["pillow>=11"]
+
+[project.optional-dependencies]
+claude = ["claude-agent-sdk>=0.2.100"]
+mcp = ["mcp>=2.4"]
+# These two need no package: OpenAI's API and a browser are spoken to with what Python has already. The extras
+# exist so that nobody who writes them gets a warning.
+openai = []
+browser = []
+all = ["cooperative-game-evals-forever[claude,mcp,openai,browser]"]
+
+[project.scripts]
+playtester = "playtester.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester"
+Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
+
+[tool.hatch.version]
+path = "__init__.py"
+
+# This folder is the package itself, so its files go under `playtester/` in the wheel.
+[tool.hatch.build]
+exclude = ["*.local.*", "/dist", "__pycache__"]
+
+[tool.hatch.build.targets.wheel]
+include = ["**"]
+exclude = ["/pyproject.toml", "/PKG-INFO", "/.gitignore"]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "playtester"
