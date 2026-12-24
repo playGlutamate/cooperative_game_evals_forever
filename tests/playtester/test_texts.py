@@ -1,8 +1,10 @@
 """Nothing that a page tells a stranger to type may be wrong: commands, settings and Python names."""
 
 import ast
+import inspect
 import re
 import shlex
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -47,8 +49,28 @@ def test_the_pages_do_name_commands() -> None:
 
 
 def test_the_settings_on_the_first_page_are_valid(tmp_path: Path) -> None:
-    (tmp_path / "playtester.toml").write_text(_blocks(README, "toml")[0], encoding="utf-8")
-    assert load_settings(tmp_path / "playtester.toml").agent.max_actions == 60
+    blocks = [block for block in _blocks(README, "toml") if "[[playtest]]" not in block]
+    assert len(blocks) >= 2
+    for block in blocks:
+        (tmp_path / "playtester.toml").write_text(block, encoding="utf-8")
+        load_settings(tmp_path / "playtester.toml")
+
+
+def test_the_plan_on_the_first_page_uses_real_words() -> None:
+    [plan] = [tomllib.loads(b) for b in _blocks(README, "toml") if "[[playtest]]" in b]
+    for table in plan.pop("playtest"):
+        playtester.Playtest(**table)
+    assert set(plan) <= set(inspect.signature(playtester.schedule).parameters)
+
+
+def test_the_class_for_two_on_the_first_page_can_be_played(tmp_path: Path) -> None:
+    [block] = [b for b in _blocks(README, "python") if b.startswith("class Nim")]
+    names: dict = {}
+    exec(block, names)
+    playtest = playtester.Playtest(names["Nim"], mode="multi", agents="random", max_actions=30)
+    [result] = playtester.schedule([playtest], folder=tmp_path)
+    assert result.ok, result.error or result.problems
+    assert result.status == "won"
 
 
 def test_the_python_on_the_first_page_uses_real_names() -> None:
