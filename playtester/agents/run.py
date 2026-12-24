@@ -247,7 +247,7 @@ def play(
         session = Session(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
-            feelings_every=plan.feelings_every,
+            feelings_every=plan.feelings_every, shared=bool(shared),
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)

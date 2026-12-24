@@ -141,7 +141,7 @@ def peaks(data: JsonObject, player: str) -> list[tuple[str, str, JsonObject]]:
     found = [
         ("Best moment", "enjoyment", max(said, key=lambda f: float(f["enjoyment"]))),
         ("Worst moment", "enjoyment", min(said, key=lambda f: float(f["enjoyment"]))),
-        ("Most confusing", "confusion", max(said, key=lambda f: float(f["confusion"]))),
+        ("Most confusing moment", "confusion", max(said, key=lambda f: float(f["confusion"]))),
     ]
     if found[0][2]["enjoyment"] == found[1][2]["enjoyment"]:
         found = found[2:]
@@ -165,7 +165,7 @@ def _feelings(data: JsonObject) -> list[str]:
     for p in data["players"]:
         for title, scale, felt in peaks(data, p["id"]):
             why = f": {safe(felt['note'])}" if felt["note"] else ""
-            out.append(f"- {title} of {p['id']}: {scale} {felt[scale]:.1f} at action {felt['action']}{why}")
+            out.append(f"- {title} of {p['id']}: {scale} {felt[scale]:g} at action {felt['action']}{why}")
     missed = sum(p["feelings_missed"] for p in data["players"])
     if missed:
         out += [

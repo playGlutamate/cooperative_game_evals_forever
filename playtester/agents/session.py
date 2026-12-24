@@ -237,6 +237,7 @@ class Session:
     pictures: bool = True  # whether this player can see pictures at all
     feelings: tuple[str, ...] = FEELINGS
     feelings_every: int = FEELINGS_EVERY
+    shared: bool = False  # others wait for this player, so it leaves the game as soon as it can act no more
 
     on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
     game: Game | None = None
@@ -413,6 +414,7 @@ class Session:
                 self.recorder.write("feel_missed", self.player, step=self.actions, why=self._feel_due)
                 self._feel_due = ""
             self.over = self.over or reason
+            self._leave()
 
     def close(self) -> None:
         if self.game is not None:
@@ -444,6 +446,11 @@ class Session:
             self.closing = why
             self._closed_at = time.monotonic()
             self.recorder.write("limit", self.player, why=why)
+            self._leave()
+
+    def _leave(self) -> None:
+        if self.shared:
+            self.close()
 
     def _check_limits(self) -> None:
         if self.actions >= self.limits.actions:

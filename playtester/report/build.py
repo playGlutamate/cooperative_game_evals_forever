@@ -61,6 +61,12 @@ class Report:
         return sum(p["actions"] for p in self.data["players"])
 
     @property
+    def cost(self) -> float | None:
+        """Dollars that were spent, at the API's prices. None if that is not known."""
+        cost: float | None = self.data["cost"]
+        return cost
+
+    @property
     def feelings(self) -> list[JsonObject]:
         """What the players said they felt, from 0 to 1, in order. Empty without a model."""
         return list(self.data["feelings"])

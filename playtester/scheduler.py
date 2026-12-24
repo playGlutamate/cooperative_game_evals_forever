@@ -101,8 +101,14 @@ class Result:
 
     @property
     def ok(self) -> bool:
-        """The playtest was made, and the game stood it."""
-        return self.report is not None and not self.crashed
+        """The playtest was made to its end, and the game stood it."""
+        return self.report is not None and not self.crashed and not self.problems
+
+    @property
+    def problems(self) -> list[str]:
+        """Why a player could not play on, such as a login that ended. That is not the game's fault."""
+        players = self.report.data.get("players", ()) if self.report is not None else ()
+        return [f"{one['id']}: {one['problem']}" for one in players if one.get("problem")]
 
     @property
     def crashed(self) -> bool:
@@ -145,7 +151,8 @@ class Result:
         means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
         felt = [f"{name} {value:.2f}" for name, value in means.items() if value is not None]
         words = ["CRASHED" if self.crashed else self.status, f"{self.report.actions} actions", *felt]
-        return f"{start}  {', '.join(words)}  {self.path}"
+        cut = f"  CUT SHORT: {'; '.join(self.problems)}" if self.problems else ""
+        return f"{start}  {', '.join(words)}  {self.path}{cut}"
 
 
 @dataclass(frozen=True)
@@ -345,6 +352,14 @@ class _Stage:
             self.check()
             game = open_game(source)
             self.watch([game])
+            names = game.info.players
+            if len(names) > 1:
+                game.close()
+                who = f"{len(names)} players ({', '.join(names)})"
+                raise ScheduleError(
+                    f"{game.info.name} has {who}, so nobody can play it alone.",
+                    'Use mode="co-op" or mode="multi".',
+                )
             return game
 
         return start
@@ -413,14 +428,14 @@ def _play(job: _Job, stage: _Stage, plan: Plan) -> Report:
         mode = job.playtest.mode
         if mode == "single":
             return play(plan, stage.opener(source), say=say)
-        from playtester.together import open_seats  # type: ignore[import-not-found,unused-ignore]
+        from playtester.together import open_seats
 
         # One agent alone counts for every seat that the game has.
         count = max(len(job.agents), len(plan.players))
         seats = open_seats(source, count if count > 1 else None, mode, notice=say)
         stage.watch(seats)
         plan = dataclasses.replace(plan, agents=job.agents if count > 1 else job.agents * len(seats))
-        return play(plan, stage.opener(source), say=say, open_seats=lambda _: seats)
+        return play(plan, lambda: seats[0], say=say, open_seats=lambda _: seats)
 
 
 def _run(job: _Job, stage: _Stage) -> Result:
