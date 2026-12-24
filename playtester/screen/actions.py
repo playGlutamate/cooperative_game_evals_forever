@@ -421,6 +421,7 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
                         "type": "object",
                         "properties": {"action": {"type": "string", "enum": list(_IN_DO)}},
                         "required": ["action"],
+                        "additionalProperties": True,
                     },
                 },
             ),
