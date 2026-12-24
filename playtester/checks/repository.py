@@ -39,7 +39,7 @@ def needs(place: Place) -> list[Need]:
     root = place.settings.root
     found = [Need("playtester.toml", ok=True, detail=str(root / setup.SETTINGS))]
     name = place.settings.game.engine
-    if not name or place.settings.game.way == "screen":
+    if not name or place.settings.game.how == "screen":
         return found
     try:
         engine = choose(name, engines())[0]

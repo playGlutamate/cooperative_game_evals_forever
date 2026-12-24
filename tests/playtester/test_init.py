@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from playtester import adapters, cli, engines
+from playtester.settings import read_settings
 
 ADAPTER = """\
 title = "Moonlight 3"
@@ -213,6 +214,7 @@ def test_the_screen_way_needs_no_engine(game: Path, target: str, expected: dict)
     (game / "my game").touch()
     assert cli.run(["init", "--yes", "--screen", target]) == 0
     written = engines.tomllib.loads((game / "playtester.toml").read_text(encoding="utf-8"))["game"]
+    read_settings((game / "playtester.toml").read_text(encoding="utf-8"), game / "playtester.toml")
     assert written == {"name": game.name, "way": "screen", **expected}
 
 
@@ -242,6 +244,6 @@ def test_every_real_adapter_is_complete(name: str, tmp_path: Path) -> None:
     values = engines.tomllib.loads(text)
     assert values["game"].get("engine", name) == name
     assert (engine.folder / "README.md").is_file()
-    copies = list(engine.copies(tmp_path))
-    assert len(copies) >= len(engine.copy)
+    assert len(list(engine.copies(tmp_path))) >= len(engine.copy)
+    read_settings(text, tmp_path / "playtester.toml")
     assert engine.detect or engine.function("find")

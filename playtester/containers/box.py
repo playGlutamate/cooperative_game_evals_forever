@@ -204,7 +204,8 @@ class LocalBox(Box):
         except OSError as error:
             self.close()
             raise _not_started(command, error.errno, str(error)) from error
-        threading.Thread(target=self._read, daemon=True).start()
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
         threading.Thread(target=self._watch, daemon=True).start()
         self._limit(limits.seconds)
 
@@ -214,7 +215,10 @@ class LocalBox(Box):
             self._log.add(data)
 
     def _watch(self) -> None:
-        self._finish(self._process.wait())
+        code = self._process.wait()
+        # its last words may still be in the pipe. A child that lives on would keep it open for ever
+        self._reader.join(1)
+        self._finish(code)
 
     def port(self, number: int) -> int:
         return number
@@ -425,6 +429,10 @@ def _find_program(command: Sequence[str], folder: Path) -> list[str]:
     return list(command)
 
 
+def _shown(program: Path, places: Sequence[Path]) -> bool:
+    return any(place in (program, *program.parents, *program.resolve().parents) for place in places)
+
+
 def _inside(argument: str, places: Mapping[Path, str]) -> str:
     """The same path as the container sees it, if it lies in something that is mounted."""
     path = Path(argument)
@@ -510,7 +518,7 @@ def open_box(
     )
     if command[0] == sys.executable:
         command, built_for = ["python3", *command[1:]], ""
-    elif Path(command[0]).is_absolute() and folder not in Path(command[0]).parents:
+    elif (program := Path(command[0])).is_absolute() and not _shown(program, [folder, *mounts]):
         # A program of this machine that the command names, such as the engine itself.
         mounts = [*mounts, Path(command[0])]
     engine = find_engine(isolation)

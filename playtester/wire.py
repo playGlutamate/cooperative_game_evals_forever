@@ -218,7 +218,6 @@ class Connection:
         self._stream = _Socket(raw)
         self.is_websocket = False
         self.hello: dict[str, Any] = {}
-        self.late_answers = 0
         try:
             self.is_websocket = self._stream.peek(4) == b"GET "
             self._channel = _WebSocket(self._stream, token) if self.is_websocket else _Lines(self._stream)
@@ -242,11 +241,17 @@ class Connection:
     def ask(self, request: Mapping[str, Any], seconds: float) -> dict[str, Any]:
         self._stream.deadline = time.monotonic() + seconds
         self._channel.send(json.dumps(request, ensure_ascii=False))
+        late: object = None
         while True:
-            answer = _read(self._channel)
+            try:
+                answer = _read(self._channel)
+            except NoAnswer:
+                if late is None:
+                    raise
+                raise BadMessage(f'the answer to request {request["id"]} has "id": {late}') from None
             if answer.get("id") != request["id"]:
                 if isinstance(answer.get("id"), int | float) and answer["id"] < request["id"]:
-                    self.late_answers += 1
+                    late = answer["id"]
                     continue
                 raise BadMessage(
                     f'the answer to request {request["id"]} has "id": {json.dumps(answer.get("id"))}'
