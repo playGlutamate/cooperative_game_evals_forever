@@ -17,6 +17,7 @@ import importlib.util
 import json
 import random
 import sys
+from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,7 +29,7 @@ WEB = Path(__file__).resolve().parent
 REPOSITORY = next(p for p in WEB.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(p) for p in (WEB, WEB.parent, REPOSITORY) if str(p) not in sys.path]
 
-from deeproot.blocks import BLOCKS, FOOD, ID, LAYER, PLACEABLE, RECIPES, ROW, SZ  # noqa: E402
+from deeproot.blocks import ARMOUR, BLOCKS, FOOD, ID, LAYER, PLACEABLE, RECIPES, ROW, SZ  # noqa: E402
 from deeproot.engine import MAX_STEPS, REACH, STRIKE, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from film_page import build_live_page, build_page  # noqa: E402
@@ -80,10 +81,17 @@ class Session:
         if together and not self.can_pair:
             raise ValueError("there is no bot here that could play beside you")
         self.partner = load_partner() if together else None
-        self.game = Game(seed, 2 if together else 1)
+        self.game = self.new_game(seed, 2 if together else 1)
         self.message = ""
         self.recorder = Recorder(self.game)
         self.bot = self.bot_class() if self.bot_class else None
+
+    # A game by other rules, such as that of a strange island, has its own of these two.
+    def new_game(self, seed: int, players: int) -> Game:
+        return Game(seed, players)
+
+    def page(self) -> str:
+        return build_live_page()
 
     def step(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         done = self.game.step(name, args)
@@ -161,7 +169,10 @@ class Session:
             phase = "lair"
         shelter = self.partner.shelter
         night = {"phase": shelter.phase, "way": [[c & 63, c >> 12, c >> 6 & 63] for c in shelter.stair()]}
-        return {"doing": self.partner.sentence, "phase": phase, "shelter": night}
+        you, bot = self.game.players
+        armed = len(bot.worn) == len(ARMOUR) and {"iron_sword", "iron_pick"} <= set(bot.inventory)
+        found = {"ready": armed, "calls": bot.said == "now", "slipped": you.slipped}
+        return {"doing": self.partner.sentence, "phase": phase, "shelter": night, **found}
 
     def everything(self) -> dict[str, Any]:
         rules = {"reach": REACH, "strike": STRIKE, "placeable": list(PLACEABLE), "food": list(FOOD)}
@@ -235,7 +246,7 @@ class Handler(LocalHandler):
             return
         session, path = self.server.session, urlsplit(self.path).path
         if path == "/":
-            self._send(HTTPStatus.OK, "text/html; charset=utf-8", build_live_page().encode())
+            self._send(HTTPStatus.OK, "text/html; charset=utf-8", session.page().encode())
             return
         with self.server.lock:
             if path == "/api/state":
@@ -322,8 +333,12 @@ def make_server(
 def serve(
     port: int = DEFAULT_PORT, seed: int | None = None, bot: Path | None = None, *, together: bool = False
 ) -> None:
+    run(lambda: make_server(port, seed, bot, together=together), port)
+
+
+def run(make: Callable[[], LiveServer], port: int) -> None:
     try:
-        server = make_server(port, seed, bot, together=together)
+        server = make()
     except (OSError, OverflowError) as error:
         why = getattr(error, "strerror", None) or "it must be from 0 to 65535"
         sys.exit(f"cannot use port {port}: {why}. Try another with --port.")

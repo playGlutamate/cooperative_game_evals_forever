@@ -14,6 +14,7 @@ New here? [Get the repository](../../../../../README.md#try-it) first: three com
 ```bash
 uv run python -m core.cli play deeproot            # play it in the browser, in 3D
 uv run python -m core.cli replay deeproot --learn  # watch how our bot learned to win
+uv run python -m core.cli play strange_island      # the same game, but nobody knows the recipes
 uv run python -m core.cli train deeproot           # watch one learn the whole game from nothing, in about 20 minutes
 ```
 

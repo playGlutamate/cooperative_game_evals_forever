@@ -70,6 +70,16 @@ that one, and the page says how it ended only when the film gets there.
 `--island 4` ends well, and is the one in the picture. `--bot <folder>` shows a bot of yours. The page of an attempt looks the same, with the best of its
 40 games and the results of all.
 
+## Play it yourself
+
+```bash
+uv run python -m core.cli play strange_island
+```
+
+It opens an island with rules that nobody has told you either. Choose a thing, put materials in with + and −, and read the answer. The
+notebook fills up beside the game, or under the workbench on a phone. The hints say what to aim for and what you have found out, and
+never what the book says. The true rules are not sent to the page before the game is over. For a certain island, start `watch/play.py --seed 4`.
+
 ## Sit in the agent's place
 
 ```bash
