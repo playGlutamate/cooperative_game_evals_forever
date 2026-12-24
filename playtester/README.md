@@ -91,12 +91,14 @@ It needs Docker. The first time it builds an image, which takes some minutes.
 ```python
 import playtester
 
+
 def test_the_first_level_can_be_won():
-    with playtester.open_game() as game:         # reads playtester.toml
+    with playtester.open_game() as game:  # reads playtester.toml
         seen = game.reset(seed=7)
         for direction in ["up", "up", "right"]:
             seen = game.act("move", {"direction": direction})
         assert seen.status == "won"
+
 
 def test_random_buttons_do_not_crash_it():
     report = playtester.run(agent="random", max_actions=200)

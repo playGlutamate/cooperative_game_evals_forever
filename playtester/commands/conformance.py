@@ -13,4 +13,4 @@ ORDER = 70
 
 
 def add_command(commands: Commands) -> None:
-    _later.add(commands, "conformance", "playtester.conformance", "test whether a game speaks the protocol correctly")
+    _later.add(commands, "conformance", "playtester.conformance", "test whether a game speaks the protocol")

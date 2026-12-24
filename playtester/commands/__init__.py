@@ -4,7 +4,7 @@ A command has:
 
     ORDER = 30                                    # optional: its place in the list of commands
     def add_command(commands) -> None:            # what `add_subparsers()` returned
-        parser = commands.add_parser("dance", help="one line for the list", description="what --help says first")
+        parser = commands.add_parser("dance", help="one line", description="what --help says first")
         parser.set_defaults(run=dance)            # dance(args: argparse.Namespace) -> int: 0 good, 1 not good
 
 Raise `PlaytesterError(message, fix)` for whatever the person can mend. Import heavy or optional packages only
