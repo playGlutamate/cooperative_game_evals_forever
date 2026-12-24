@@ -1,0 +1,5 @@
+[[playtest]]
+game = "."
+mode = "co-op"
+agents = ["random", "random"]
+max_actions = 30

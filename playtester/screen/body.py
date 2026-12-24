@@ -101,24 +101,19 @@ class Body(ABC):
         """For the maker: how fast the game draws, for example."""
         return {}
 
-    # ---- what a game says itself, if it wants to: only a web page can ----
-
-    def about(self) -> dict[str, Any]:
-        """name, about, controls and actions. Empty for a game that says nothing."""
-        return {}
+    # ---- the game's own voice. A web page may have one, see page.js ----
 
     def look(self) -> dict[str, Any]:
-        """What the game adds to the picture: text, status, events, state and problems."""
+        """What the game says about itself now: text, status, events, state, actions, controls and about."""
         return {}
 
-    def act(self, name: str, arguments: dict[str, Any]) -> dict[str, str]:
-        """One of the game's own actions. The answer has `refused` or `problem` if it was not done, and
-        `pending` if it needs time to pass."""
-        raise NotImplementedError
+    def act(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Begin one of the game's own actions: {"done": bool, "refused": str}."""
+        return {"done": True, "refused": f"There is no action {name}."}
 
-    def acted(self) -> dict[str, str] | None:
-        """How a pending action has ended, or None while it still goes on."""
-        return {}
+    def progress(self) -> dict[str, Any]:
+        """How that action stands."""
+        return {"done": True}
 
     # ---- hands ----
 
