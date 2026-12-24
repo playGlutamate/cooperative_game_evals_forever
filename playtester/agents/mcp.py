@@ -248,6 +248,7 @@ class Table:
                 feelings_when=plan.feelings_when,
                 taste=plan.taste,
                 reflect_every=plan.reflect_every,
+                guarded=True,
                 goal=plan.goal,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))
@@ -411,9 +412,7 @@ def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
     settings = load_settings(args.settings)
-    if args.segment:
-        settings = settings.at(args.segment)
-    given = {"max_actions": args.max_actions, "max_minutes": args.max_minutes, "segment": args.segment}
+    given = {"max_actions": args.max_actions, "max_minutes": args.max_minutes}
     plan = plan_from(settings.agent, settings.root, given)
     plan.seed = settings.game.seed
     asyncio.run(_serve(Table(plan, open_with(settings), settings=settings)))

@@ -12,7 +12,6 @@ import socket
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -81,9 +80,8 @@ def start_of(
     """What starts this game each time that it is called. Runs `prepare` now."""
     if listen or settings.game.by_hand:
         return _start_by_hand(settings, notice)
-    if settings.game.how == "python" and not settings.game.env:
+    if settings.game.how == "python":
         return _start_object(find_object(settings))
-    settings = as_program(settings)  # An object in this process would share our own environment.
     if settings.game.prepare:
         prepare(settings, notice)
     return _start_program(settings, notice, beside)
@@ -161,23 +159,6 @@ def _start_object(source: object) -> Start:
 def _code_failed(error: Exception) -> GameNotStarted:
     """An error in the game's own code, with the lines that lead to it."""
     return GameNotStarted(f"The game's code failed:\n{where(error)}", "Mend that line, then try again.")
-
-
-def as_program(settings: Settings) -> Settings:
-    """A game in Python as a program of its own, with its own environment and modules."""
-    game = settings.game
-    if game.how != "python":
-        return settings
-    package = str(Path(__file__).resolve().parents[1])
-    path = [package, game.env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")]
-    alone = replace(
-        game,
-        python="",
-        way="adapter",
-        command=(sys.executable, "-m", "playtester.adapters.python", game.python),
-        env={**game.env, "PYTHONPATH": os.pathsep.join(filter(None, path))},
-    )
-    return replace(settings, game=alone)
 
 
 def find_object(settings: Settings) -> object:

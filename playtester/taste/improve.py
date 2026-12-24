@@ -8,7 +8,6 @@ change names something that stands in the code. The ranking is code too, so no m
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -17,7 +16,7 @@ from typing import Any
 
 from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
-from playtester.agents.loop import Answer, Image, Partner, Request, Used
+from playtester.agents.loop import Answer, Partner, Request, Used
 from playtester.agents.prices import CHARACTERS_PER_TOKEN, Estimate, Price, claude_price
 from playtester.agents.record import TRANSCRIPT, now
 from playtester.agents.session import wrong_arguments
@@ -30,8 +29,9 @@ from playtester.taste.contract import (
     Moment,
     Taste,
 )
-from playtester.taste.judge import load_taste
+from playtester.taste.judge import load_taste, reader_of
 from playtester.taste.source import GameFiles, NotReadable
+from playtester.taste.trajectory import picture
 
 MODEL = "claude-opus-5-6"
 MARKDOWN_FILE = "improvements.md"
@@ -117,7 +117,7 @@ class Feedback:
 def improve(
     run_folder: Path | Sequence[Path],
     game_folder: Path,
-    model: str = MODEL,
+    model: str = "",
     *,
     effort: str = "",
     price: Price | None = None,
@@ -133,12 +133,13 @@ def improve(
     folders = _folders(run_folder)
     tastes = _tastes(folders)
     evidence = _evidence(folders, tastes)
+    model, allowed = reader_of(folders[-1], model, MODEL)
     seated = _model(model, effort, price)
     files = GameFiles(game_folder)
     if not files.paths:
         raise UsageError(f"there is no file to read in {game_folder}", "name the game's folder with --game")
     desk = Desk(files, folders, evidence)
-    partner = FeedbackPartner(desk, seated.price, max_cost, seated.model)
+    partner = FeedbackPartner(desk, seated.price, max_cost, seated.model, allowed)
     request = Request(
         seated.model, SYSTEM, _prompt(folders, tastes, evidence, files), TOOLS, seated.effort,
         max_turns=MOST_TURNS, max_cost=max_cost, name="feedback", folder="playtester-", client="playtester",
@@ -148,6 +149,7 @@ def improve(
     if feedback is None:
         why = partner.why or "the model stopped"
         raise PlayerError(f"no improvements were handed in: {why}", "try again, or raise --max-cost")
+    partner.answering.check_known()
     ranked = sorted(feedback.improvements, key=lambda i: -usefulness(i, evidence))
     here = folders[-1]
     data = {
@@ -321,8 +323,8 @@ class Desk:
         folder = next(f for f in self.folders if f.name == one.run)
         lines = "\n".join(_around(folder, one.moment))
         text = f"Around moment {number}, action {one.moment.action} of {one.moment.player}:\n{lines}"
-        picture = _picture(folder, one.moment.frame)
-        return Answer((text, picture) if picture else (text,))
+        seen = picture(folder, one.moment.frame)
+        return Answer((text, seen) if seen else (text,))
 
     def _hand_in(self, arguments: JsonObject) -> Answer:
         given, aside = arguments.get("improvements"), arguments.get("set_aside", [])
@@ -415,14 +417,16 @@ def _names(quoted: str) -> list[str]:
 class FeedbackPartner(Partner):
     """Between the model and the desk. Reminds it of its answer, and keeps the money."""
 
-    def __init__(self, desk: Desk, price: Price | None, max_cost: float, asked: str = "") -> None:
+    def __init__(
+        self, desk: Desk, price: Price | None, max_cost: float, asked: str = "", allowed: Sequence[str] = ()
+    ) -> None:
         self.desk, self.price, self.max_cost = desk, price, max_cost
         self.reminders = 0
         self.cost: float | None = None
         self.why = ""
         self.last_input = 0
         self.new = (0, 0)
-        self.answering = Answering(asked)
+        self.answering = Answering(asked, allowed)
 
     async def call(self, tool: str, arguments: JsonObject) -> Answer:
         return await asyncio.to_thread(self.desk.call, tool, arguments)
@@ -616,14 +620,6 @@ def _told(line: JsonObject) -> str:
         case kind:
             facts = {k: v for k, v in line.items() if k not in ("type", "player", "at", "step", "steps")}
             return f"{kind}: {_cut(json.dumps(facts, ensure_ascii=False))}"
-
-
-def _picture(folder: Path, frame: str) -> Image | None:
-    path = (folder / frame).resolve()
-    if not frame or path.parent != folder / "frames" or not path.is_file():
-        return None
-    media_type = "image/jpeg" if path.suffix in (".jpg", ".jpeg") else "image/png"
-    return Image(base64.b64encode(path.read_bytes()).decode(), media_type)
 
 
 def _cut(text: str) -> str:

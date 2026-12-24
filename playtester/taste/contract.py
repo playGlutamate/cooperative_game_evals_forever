@@ -31,6 +31,15 @@ class Moment:
 
 
 @dataclass(frozen=True, slots=True)
+class Shot:
+    """A picture that a player saw, and when."""
+
+    player: str
+    action: int
+    frame: str  # path of the picture in the run's folder
+
+
+@dataclass(frozen=True, slots=True)
 class Verdict:
     """One criterion of criteria.py, for the whole session."""
 
@@ -38,6 +47,17 @@ class Verdict:
     score: float | None  # 0 to 1, or None if the session does not show it
     why: str
     moments: tuple[int, ...] = ()  # places in the list of moments that support it
+    pictures: tuple[int, ...] = ()  # places in the list of pictures that support it
+
+
+@dataclass(frozen=True, slots=True)
+class Observed:
+    """Something that the judge saw in a picture itself, whether or not the player spoke of it."""
+
+    picture: int  # its place in the list of pictures
+    criterion: str
+    what: str
+    where: str  # in the picture
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +71,9 @@ class Taste:
     verdicts: tuple[Verdict, ...]
     dropped: int = 0  # moments whose quote was not in the transcript
     answered_by: tuple[str, ...] = ()  # the models that judged, as their server names them. Empty: not known
+    pictures: tuple[Shot, ...] = ()  # that the judge has seen, in the order of the session
+    pictures_taken: int = 0  # how many there were to choose from
+    observations: tuple[Observed, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

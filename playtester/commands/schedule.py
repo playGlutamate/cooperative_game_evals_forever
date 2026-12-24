@@ -31,15 +31,13 @@ Plays every playtest of a plan, several at the same time. A plan looks like this
   mode = "multi"                 # or "co-op": several players in one game. Otherwise "single"
   agents = ["claude-haiku-5-5", "random"]
   runs = 3
-  segments = "all"               # or a list: parts with a section of their own in playtester.toml
   max_actions = 80               # also: max_minutes, max_cost, ask, seed, players, name, container
 """
 
 
 def _as_json(result: Result) -> dict[str, object]:
     return {
-        "name": result.name, "segment": result.segment, "mode": result.mode,
-        "agents": result.agents, "run": result.run,
+        "name": result.name, "mode": result.mode, "agents": result.agents, "run": result.run,
         "status": result.status, "stopped": result.stopped, "crashed": result.crashed,
         "replay": result.replay, "error": result.error,
         "problems": result.problems, "errors": result.errors,

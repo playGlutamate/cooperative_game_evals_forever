@@ -86,12 +86,17 @@ def since(before: JsonObject, after: JsonObject) -> JsonObject:
     }
 
 
+def goal_of(data: JsonObject) -> str:
+    """Its name in playtester.toml, or empty: goals in words change too often to tell runs apart."""
+    return str((data.get("goal") or {}).get("name") or "")
+
+
 def comparable(before: JsonObject, after: JsonObject) -> bool:
-    """The same game or part of it, and the same players. Anything else would compare the players."""
+    """The same game, with the same players and the same goal. Anything else would compare those."""
 
     def of(data: JsonObject) -> tuple[str, str, str, list[tuple[str, str]]]:
         players = sorted((p["persona"], p["agent"]) for p in data["players"])
-        return data["game"]["name"], data.get("segment", ""), data.get("mode", "single"), players
+        return data["game"]["name"], data.get("mode", "single"), goal_of(data), players
 
     return of(before) == of(after) and any(p["actions"] for p in before["players"])
 
@@ -116,12 +121,10 @@ def _alike(before: JsonObject, after: JsonObject) -> list[str]:
     warnings = []
     if before["game"]["name"] != after["game"]["name"]:
         warnings.append("They are runs of two different games.")
-    if before.get("segment", "") != after.get("segment", ""):
-        warnings.append("Different parts of the game were played.")
-    if before.get("goal", "") != after.get("goal", ""):
-        warnings.append("The players were given different goals.")
     if line_up(before) != line_up(after):
         warnings.append("Different players took part, so the players can be the reason for a difference.")
+    if goal_of(before) != goal_of(after):
+        warnings.append("The goals were different, so the players saw different parts of the game.")
     if before["limits"] != after["limits"]:
         warnings.append("The limits were different.")
     if before["seed"] != after["seed"]:

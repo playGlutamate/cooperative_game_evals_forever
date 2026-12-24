@@ -106,16 +106,14 @@ REPLAY = "The same actions were played again in a fresh game, without a model. P
 def markdown(data: JsonObject) -> str:
     game = " ".join(x for x in (data["game"]["name"], data["game"]["version"]) if x) or "The game"
     out = [f"## Playtest of {safe(game)}", "", f"**{data['headline']}**", "", safe(who_played(data)), ""]
-    if data["segment"]:
-        out += [f"Only this part of the game was played: {safe(data['segment'])}.", ""]
-    if data["goal"]:
-        out += [f"The goal that the players were given: {safe(data['goal'])}", ""]
     if not data["complete"]:
         out += ["This run was stopped before its end.", ""]
     if data["players_saw_state"]:
         out += ["The players could also read the game's hidden `state`, which a person cannot.", ""]
     if data.get("replay"):
         out += [f"**Replay {safe(replay_in_words(data['replay']))}.** {REPLAY}", ""]
+    if (goal := data.get("goal") or {}).get("name"):
+        out += [f"The goal `{safe(goal['name'])}`: {safe(goal['text'])}", ""]
     out += _since(data)
     if data["question"]:
         out += [f"### You asked: {safe(data['question'])}", ""]

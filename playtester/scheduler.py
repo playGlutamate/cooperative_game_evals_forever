@@ -17,21 +17,22 @@ from __future__ import annotations
 
 import dataclasses
 import difflib
+import os
 import queue
 import re
+import sys
 import threading
 import time
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, wait
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
 from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
-from playtester.games import as_program
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
 
 if TYPE_CHECKING:
@@ -44,7 +45,6 @@ MODES: tuple[Mode, ...] = get_args(Mode)
 # These players use no model, so they cost nothing.
 FREE_AGENTS = ("random", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
-ALL = "all"
 STOP_SEC = 10  # to let the players come to an end
 NOT_BEGUN = "not begun: the schedule was stopped"
 LEAST_MONEY = 0.01  # dollars. With less, a paid playtest would end before it began
@@ -82,12 +82,10 @@ class _Words:
     reflect_every: int | None = None
     """With taste: how many actions lie between two questions."""
     goal: str | None = None
-    """What the player goes for, instead of what the game asks for."""
+    """What the player goes for, instead of what the game asks for. Or a goal's name in playtester.toml."""
     replay: bool | None = None
     """A rule: all actions are played again afterwards and must give the same game."""
     container: bool = False
-    segments: Sequence[str] | str = ()
-    """Parts of the game that have a section in playtester.toml, or "all". Each is played by itself."""
     name: str = ""
 
 
@@ -114,7 +112,6 @@ class Result:
     report: Report | None = None
     error: str = ""
     seconds: float = 0.0
-    segment: str = ""
 
     @property
     def ok(self) -> bool:
@@ -224,16 +221,13 @@ class _Job:
     source: Any
     plan: Plan | None = None
     error: str = ""
-    segment: str = ""
 
     @property
     def paid(self) -> bool:
         return any(not agent.startswith(FREE_AGENTS) for agent in self.agents)
 
     def result(self, **more: Any) -> Result:
-        return Result(
-            self.playtest, self.name, self.playtest.mode, self.agents, self.run, segment=self.segment, **more
-        )
+        return Result(self.playtest, self.name, self.playtest.mode, self.agents, self.run, **more)
 
 
 def _tuple(words: Sequence[str] | str) -> tuple[str, ...]:
@@ -248,7 +242,24 @@ def _say(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"
 
 
-def _source(game: Any, folder: Path, segment: str = "") -> tuple[Settings | None, Any]:
+def as_program(settings: Settings) -> Settings:
+    """A game in Python as a program of its own: two folders may both have a module `playtester_game`."""
+    game = settings.game
+    if game.how != "python":
+        return settings
+    package = str(Path(__file__).resolve().parents[1])
+    path = [package, game.env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")]
+    alone = dataclasses.replace(
+        game,
+        python="",
+        way="adapter",
+        command=(sys.executable, "-m", "playtester.adapters.python", game.python),
+        env={**game.env, "PYTHONPATH": os.pathsep.join(filter(None, path))},
+    )
+    return dataclasses.replace(settings, game=alone)
+
+
+def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
     """The settings of a game that has some, and what `open_game` gets."""
     if isinstance(game, Settings):
         settings = game
@@ -258,13 +269,8 @@ def _source(game: Any, folder: Path, segment: str = "") -> tuple[Settings | None
             settings = Settings(folder.resolve(), GameSettings(python=str(game)))
         else:
             settings = load_settings(path)
-    elif segment:
-        raise ScheduleError("A Python object has no segments.", "Give its folder, with playtester.toml.")
     else:
         return None, game
-    if segment:
-        settings = settings.at(segment)
-    # Two folders may both have a module `playtester_game`.
     settings = as_program(settings)
     return settings, settings
 
@@ -290,16 +296,10 @@ def _plan(
         "feelings_when": playtest.feelings_when,
         "taste": playtest.taste,
         "reflect_every": playtest.reflect_every,
-        "goal": playtest.goal,
         "replay": playtest.replay,
-        "segment": settings.segment if settings is not None else None,
     }
     root = settings.root if settings is not None else folder.resolve()
     return plan_from(settings.agent if settings is not None else AgentSettings(), root, given)
-
-
-def _named(name: str, segment: str) -> str:
-    return f"{name}, {segment}" if segment else name
 
 
 def _name_of(playtest: Playtest, settings: Settings | None) -> str:
@@ -313,21 +313,14 @@ def _name_of(playtest: Playtest, settings: Settings | None) -> str:
 
 
 def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
-    """Those of each segment, or of the whole game."""
-    names = _tuple(playtest.segments)
-    if names == (ALL,):
-        # If the settings cannot be read, the whole game says why.
-        with suppress(Exception):
-            settings, _ = _source(playtest.game, folder)
-            names = tuple(settings.segments) if settings is not None else names
-    return [job for name in names or ("",) for job in _jobs_of(playtest, name, folder)]
-
-
-def _jobs_of(playtest: Playtest, segment: str, folder: Path) -> list[_Job]:
     """One for each run, and in mode single one for each agent too."""
     given = playtest.seats
     try:
-        settings, source = _source(playtest.game, folder, segment)
+        settings, source = _source(playtest.game, folder)
+        goal, goal_name = playtest.goal, ""
+        if settings is not None and goal:
+            settings, goal, goal_name = settings.for_goal(goal)
+            source = settings
         if playtest.container:
             if settings is None:
                 raise ScheduleError("A Python object cannot run in a container.", "Give its folder instead.")
@@ -337,27 +330,21 @@ def _jobs_of(playtest: Playtest, segment: str, folder: Path) -> list[_Job]:
         if not seats:
             raise ScheduleError("Nobody was chosen to play.", 'Say it, such as agents=["random"].')
         each = [(seat,) for seat in seats] if playtest.mode == "single" else [seats]
-        name = _named(_name_of(playtest, settings), segment)
+        name = _name_of(playtest, settings)
+        if goal_name and not playtest.name:
+            name = f"{name}, {goal_name}"  # each has results of its own
 
         def job(agents: tuple[str, ...], run: int) -> _Job:
             plan = _plan(playtest, settings, folder, agents, run)
-            return _Job(playtest, name, agents, run, settings, source, plan, segment=segment)
+            plan.goal, plan.goal_name = goal or "", goal_name
+            return _Job(playtest, name, agents, run, settings, source, plan)
 
         return [job(agents, run) for run in range(1, playtest.runs + 1) for agents in each]
     except Exception as error:  # noqa: BLE001 - one wrong playtest must not stop the others
-        name = _named(playtest.name or str(getattr(playtest.game, "__name__", playtest.game)), segment)
+        name = playtest.name or str(getattr(playtest.game, "__name__", playtest.game))
         count = max(1, len(given)) if playtest.mode == "single" else 1
         return [
-            _Job(
-                playtest,
-                name,
-                given[n : n + 1] if count > 1 else given,
-                run,
-                None,
-                None,
-                error=_say(error),
-                segment=segment,
-            )
+            _Job(playtest, name, given[n : n + 1] if count > 1 else given, run, None, None, error=_say(error))
             for run in range(1, playtest.runs + 1)
             for n in range(count)
         ]
@@ -654,13 +641,13 @@ def _nearest(word: str, words: Iterable[str]) -> str:
 
 
 def _fits(value: Any, default: Any, name: str) -> bool:
-    if name in ("agents", "players", "feelings", "segments"):
+    if name in ("agents", "players", "feelings"):
         return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
     if name in ("max_minutes", "max_cost"):
         return isinstance(value, int | float) and not isinstance(value, bool)
     if name in ("runs", "max_actions", "seed", "feelings_every", "parallel"):
         return isinstance(value, int) and not isinstance(value, bool)
-    return isinstance(value, bool if isinstance(default, bool) or name in ("taste", "replay") else str)
+    return isinstance(value, bool if isinstance(default, bool) else str)
 
 
 def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:

@@ -23,6 +23,7 @@ from playtester.agents.interface import (
 )
 from playtester.agents.personas import Persona
 from playtester.agents.pictures import Seen, alike, prepare
+from playtester.agents.private import WHY, addresses, without_addresses
 from playtester.agents.record import Recorder, plain
 from playtester.game import Action, Game, GameError, GameHung, Observation, UnknownAction
 from playtester.taste.contract import REFLECTION
@@ -160,6 +161,9 @@ OTHER_TOOL = Tool(
 )
 
 
+OURS = (NOTE, FEEL, FINISH, REFLECT, LOOK_BACK)  # tools that write into the record and do nothing in the game
+
+
 @dataclass(frozen=True, slots=True)
 class Limits:
     """For one player. `cost` is in dollars, and None if the player costs nothing or its cost is unknown."""
@@ -271,6 +275,8 @@ class Session:
     reflect_every: int = REFLECT_EVERY
     goal: str = ""
     """What the player goes for, in the maker's words. Empty: whatever the game asks for."""
+    guarded: bool = False
+    """Keep back every email address that the game has not shown: see private.py. For players with a model."""
     shared: bool = False  # others wait for this player, so it leaves the game as soon as it can act no more
 
     on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
@@ -306,6 +312,7 @@ class Session:
     _number_before: int = -1
     stopping: threading.Event = field(default_factory=threading.Event)
     """Set when a person stops the run, before the games are closed. What fails then is not their fault."""
+    _addresses: set[str] = field(default_factory=set)  # that the game or its maker has shown
     _lock: threading.RLock = field(default_factory=threading.RLock)
 
     # What a player gets to know
@@ -322,6 +329,7 @@ class Session:
             else self.game.observe(screenshot=picture)
         )
         self.last = self._take(seen, "start", {})
+        self._addresses = addresses(f"{self.game.info.about} {self.goal} {self.question} {self.last.text}")
         self._began = time.monotonic()
         self._feel_due = "start" if self._asks_during else ""
         if self.feelings and self.feelings_when == AFTER:
@@ -436,6 +444,7 @@ class Session:
         """Never raises for anything that a player or a game does."""
         with self._lock:
             arguments = plain(arguments)
+            kept = self._without_addresses(arguments)
             self._check_limits()
             if self.over:
                 return Reply("The playtest is over. There is nothing more to do.", is_error=True)
@@ -444,6 +453,10 @@ class Session:
                 return self._refuse(f"the game is over for you. Only {left} is left")
             if not isinstance(arguments, dict):
                 return self._refuse("the arguments must be an object")
+            if kept != arguments:
+                if tool not in OURS:  # for the game, and half of what the player meant would be another act
+                    return self._refuse(WHY)
+                arguments = kept
             if tool == OTHER and isinstance(arguments.get("name"), str):
                 tool, arguments = arguments["name"], arguments.get("arguments") or {}
             spec = next((t for t in [*self.tools, *self.possible] if t.name == tool), None)
@@ -473,8 +486,12 @@ class Session:
                     f"Nothing was done: {self.closing} Call `{FINISH}` with your review now.", is_error=True
                 )
             self.last = self._play(tool, arguments)
+            self._addresses |= addresses(self.last.text)
             self._tell(tool, arguments)
             return self._ask_reflection(self._ask_feeling(self.last))
+
+    def _without_addresses(self, value: Any) -> Any:
+        return without_addresses(value, self._addresses) if self.guarded else value
 
     def _tell(self, tool: str, arguments: JsonObject) -> None:
         if self.on_step is None or tool == LOOK:
@@ -488,12 +505,14 @@ class Session:
 
     def said(self, text: str) -> None:
         if text.strip():
-            self.recorder.write("said", self.player, step=self.actions, text=text)
+            self.recorder.write("said", self.player, step=self.actions, text=self._without_addresses(text))
 
     def thought(self, text: str) -> None:
         """What a model thinks before it acts, or its server's summary of that. Few servers send it."""
         if text.strip():
-            self.recorder.write("thinking", self.player, step=self.actions, text=text)
+            self.recorder.write(
+                "thinking", self.player, step=self.actions, text=self._without_addresses(text)
+            )
 
     def spend(
         self, *, turns: int = 0, input_tokens: int = 0, output_tokens: int = 0, cost: float | None = None

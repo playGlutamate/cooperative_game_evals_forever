@@ -52,7 +52,7 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Steps:
     monkeypatch.setattr(cycle, "call", steps)
     monkeypatch.setattr(playing, "offer", lambda plan, open_game: ("", Estimate(0.1, 0.2)))
     for module in (judge, improve):
-        monkeypatch.setattr(module, "estimate", lambda actions, price: Estimate(0.1, 0.4))
+        monkeypatch.setattr(module, "estimate", lambda actions, price, pictures=0: Estimate(0.1, 0.4))
 
     class Report:
         path = tmp_path
