@@ -14,12 +14,12 @@ import pytest
 
 from core import cli, rollouts, runner, submissions, tasks
 from core.affected import changed_attempts
-from core.containers import keep_plain_files
 from core.errors import UsageError
 from core.plan import make_plan
 from core.rollouts import check_rollout, load_record, scan_private
 from core.submissions import SUBMISSION, TOO_LARGE, contents, is_as_packed, pack, unpack
 from interfaces import Check, PlayerModel, Verdict
+from playtester.containers.files import keep_plain_files
 from tests.conftest import play, write_json
 
 

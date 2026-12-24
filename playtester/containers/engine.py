@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -17,6 +18,9 @@ from typing import IO
 from playtester.containers.errors import ContainerError
 
 LABEL = "playtester"
+# By default every build adds a note of its own to the image, so that building it again replaces it. While
+# that happens the image has no name for a moment, and whoever starts it then does not find it.
+PLAIN_BUILDS = {"BUILDX_NO_DEFAULT_ATTESTATIONS": "1"}
 CHUNK = 64 * 1024
 # Kept from each end of what a command prints, however much that is.
 KEPT_OUTPUT = 128 * 1024
@@ -64,10 +68,12 @@ class Drain(threading.Thread):
         return bytes(self._head + self._tail)
 
 
-def run_bounded(command: Sequence[str], timeout: float, keep: int = KEPT_OUTPUT) -> Output:
+def run_bounded(
+    command: Sequence[str], timeout: float, keep: int = KEPT_OUTPUT, env: dict[str, str] | None = None
+) -> Output:
     """Raises TimeoutError if the command, or whatever holds its output open, does not end in time."""
     process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
     assert process.stdout is not None and process.stderr is not None
     out, err = Drain(process.stdout, keep), Drain(process.stderr, keep)
@@ -91,13 +97,13 @@ class Engine:
     """A container program that answers, and the machine that it runs containers on."""
 
     name: str
-    cpus: int
-    memory: int
-    architecture: str
+    cpus: int = 0
+    memory: int = 0
+    architecture: str = ""
 
     def run(self, *arguments: str, timeout: float = 120) -> Output:
         try:
-            done = run_bounded([self.name, *arguments], timeout)
+            done = run_bounded([self.name, *arguments], timeout, env={**os.environ, **PLAIN_BUILDS})
         except (TimeoutError, OSError) as error:
             raise ContainerError(f"{self.name} {arguments[0]}: {error}", f"restart {self.name}") from error
         if done.returncode != 0:
@@ -105,9 +111,14 @@ class Engine:
             raise ContainerError(f"{self.name} {arguments[0]} failed: {said}")
         return done
 
-    def remove(self, container: str) -> None:
+    def require(self) -> None:
+        """Raises if the engine is in trouble. A container that hangs or is gone is the agent's doing."""
+        self.run("version", "--format", "{{.Server.Version}}", timeout=30)
+
+    def remove(self, container: str, *flags: str) -> None:
         """Succeeds if it is gone already."""
-        subprocess.run([self.name, "rm", "-f", "-v", container], capture_output=True, timeout=60)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            subprocess.run([self.name, "rm", "-f", *flags, container], capture_output=True, timeout=60)
 
     def has_image(self, image: str) -> bool:
         return subprocess.run([self.name, "image", "inspect", image], capture_output=True).returncode == 0

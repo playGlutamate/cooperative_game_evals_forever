@@ -16,6 +16,8 @@ from core import containers
 from core.runner import workspace_tool
 from core.tasks import REPO, find_task
 from interfaces import ToolCall
+from interfaces.serialization import canonical_json
+from playtester.containers.lines import LineSession
 
 FAKE = """#!{python}
 import json, os, sys
@@ -104,3 +106,20 @@ def test_a_build(told):
         ["build", "-q", "-t", f"cge/{task.id}:session".lower(), "-f", dockerfile, str(REPO)],
     ]
     assert json.loads(told.log.read_text(encoding="utf-8"))[1] == "1"
+
+
+def test_a_session_speaks_the_same_json_as_our_records():
+    """The engine writes its lines itself, since it cannot import `interfaces`."""
+    message = {"b": [1, 2.5, None], "a": {"é": "x\n\u2028"}}
+
+    class Pipe:
+        said = b""
+
+    async def exchange(line):
+        Pipe.said = line
+        return {}
+
+    session = LineSession([], end=lambda: None)
+    session._exchange = exchange
+    asyncio.run(session.request(message))
+    assert Pipe.said == canonical_json(message).encode() + b"\n"

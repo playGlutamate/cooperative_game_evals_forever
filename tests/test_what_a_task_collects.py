@@ -8,7 +8,8 @@ from tests.test_openai_agent import needs_docker
 
 MAKE = r"""
 umask 022; mkdir -p out/deep/er 'out/a:b' && cd out
-echo one > plain.txt; echo all > open.txt; chmod 666 open.txt; echo two > deep/er/two.txt; echo odd > 'a:b/back\slash.txt'
+echo one > plain.txt; echo all > open.txt; chmod 666 open.txt
+echo two > deep/er/two.txt; echo odd > 'a:b/back\slash.txt'
 printf '#!/bin/sh\n' > run.sh; chmod 755 run.sh; echo x > closed.txt; chmod 000 closed.txt
 ln plain.txt second-name.txt; ln -s /etc/passwd link; ln -s /etc folder-link; mkfifo pipe; mkdir empty shut
 echo in > shut/in.txt; chmod 000 shut

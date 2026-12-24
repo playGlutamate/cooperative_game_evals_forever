@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -16,6 +17,7 @@ from playtester.containers.errors import ContainerError
 MOST_BYTES = 256 * 1024 * 1024
 MOST_FILES = 20_000
 MOST_DEPTH = 64
+CHUNK = 1024 * 1024
 # Never needed to play, often large, and sometimes private.
 LEFT_OUT = frozenset({".git", ".hg", ".svn", ".playtester"})
 
@@ -24,13 +26,35 @@ class TooMuchError(Exception):
     """More files or bytes than anybody would hand in."""
 
 
-def _safe_parts(name: str) -> tuple[str, ...] | None:
+def keep_plain_files(path: Path) -> bool:
+    """Remove everything but ordinary files and folders. False when `path` itself had to go.
+
+    A link that somebody handed in could lead to the grader's own reference answer.
+    """
+    waiting = [path]
+    while waiting:
+        item = waiting.pop()
+        mode = item.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            # A closed folder could hide a link from us, but not from a grader that runs as root.
+            item.chmod(0o755)
+            waiting += item.iterdir()
+        elif stat.S_ISREG(mode):
+            # Nor could we pass on a file that we cannot read.
+            item.chmod(stat.S_IMODE(mode) | stat.S_IRUSR | stat.S_IWUSR)
+        else:
+            item.unlink()
+    return path.exists()
+
+
+def _parts(name: str) -> tuple[str, ...] | None:
+    """The folders and the name, or None if this would lead out of the target."""
     path = PurePosixPath(name)
     parts = tuple(p for p in path.parts if p != ".")
     # A backslash or a colon is an ordinary letter in Linux, but leads elsewhere on Windows.
-    if path.is_absolute() or ".." in parts or any(c in p for p in parts for c in "\\:\0"):
+    if os.name == "nt" and any(c in p for p in parts for c in "\\:"):
         return None
-    return parts
+    return None if path.is_absolute() or not parts or ".." in parts else parts
 
 
 def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int = MOST_FILES) -> bool:
@@ -41,46 +65,77 @@ def unpack(stream: IO[bytes], target: Path, *, most_bytes: int, most_files: int 
     count, total, found = 0, 0, False
     with tarfile.open(fileobj=stream, mode="r|") as archive:
         for member in archive:
+            parts = _parts(member.name)
             count += 1
             total += member.size
-            if count > most_files or total > most_bytes:
-                raise TooMuchError(f"more than {most_files} files or {most_bytes // 1024**2} MB")
-            parts = _safe_parts(member.name)
-            if parts is None or len(parts) > MOST_DEPTH or not (member.isreg() or member.isdir()):
+            if count > most_files or total > most_bytes or len(parts or ()) > MOST_DEPTH:
+                most = f"{most_files} files, {most_bytes // 1024**2} MB or {MOST_DEPTH} folders in each other"
+                raise TooMuchError(f"more than {most}")
+            if parts is None:
                 continue
             place = target.joinpath(*parts[1:])
             if member.isdir():
                 place.mkdir(parents=True, exist_ok=True)
-            else:
+                place.chmod(0o755)
+            elif member.isreg():
                 place.parent.mkdir(parents=True, exist_ok=True)
                 source = archive.extractfile(member)
                 assert source is not None
                 with place.open("wb") as file:
-                    while data := source.read(1024 * 1024):
-                        file.write(data)
-                place.chmod(0o755 if member.mode & 0o100 else 0o644)
+                    shutil.copyfileobj(source, file, CHUNK)
+                place.chmod(member.mode & 0o777 | 0o600)
+            elif member.islnk() and (first := _parts(member.linkname)) is not None:
+                # A second name of a file that came before. It counts in full, because it takes the room here.
+                whole = target.joinpath(*first[1:])
+                if not whole.is_file():
+                    continue
+                total += whole.stat().st_size
+                if total > most_bytes:
+                    raise TooMuchError(f"more than {most_bytes // 1024**2} MB")
+                place.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(whole, place)
+            else:
+                continue
             found = True
     return found
 
 
 def copy_out(command: Sequence[str], target: Path, *, most_bytes: int, seconds: float) -> bool:
-    """Run a command that prints a tar stream, such as `docker cp name:path -`, and unpack it."""
+    """Run a command that prints a tar stream, such as `docker cp name:path -`, and unpack it.
+
+    All of it or nothing: False leaves no half of it behind, and neither does TooMuchError. Only a target that
+    was there before keeps what it got.
+    """
     process = subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
     )
     assert process.stdout is not None
     clock = threading.Timer(seconds, process.kill)
     clock.start()
+    whole, was_there = False, target.exists()
     try:
-        return unpack(process.stdout, target, most_bytes=most_bytes)
+        found = unpack(process.stdout, target, most_bytes=most_bytes)
+        while process.stdout.read(CHUNK):
+            pass
+        whole = process.wait() == 0 and found
     except (tarfile.TarError, EOFError, FileExistsError, IsADirectoryError, NotADirectoryError):
         # Nothing at all came, the stream was cut, or two names are the same on this machine.
-        return False
+        pass
     finally:
         clock.cancel()
         process.kill()
         process.stdout.close()
         process.wait()
+        if not whole and not was_there:
+            _remove(target)
+    return whole
+
+
+def _remove(target: Path) -> None:
+    if target.is_dir() and not target.is_symlink():
+        shutil.rmtree(target)
+    else:
+        target.unlink(missing_ok=True)
 
 
 def everybody_can_read(folder: Path) -> bool:
