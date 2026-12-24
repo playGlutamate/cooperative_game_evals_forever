@@ -10,6 +10,7 @@ import os
 import shutil
 import socket
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,9 @@ class Line:
         self.listener.settimeout(seconds)
         address = f"127.0.0.1:{self.listener.getsockname()[1]}"
         environment = {**os.environ, "PLAYTESTER_ADDRESS": address, "PLAYTESTER_TOKEN": "a secret"}
-        self.process = subprocess.Popen(command, env=environment, stderr=subprocess.PIPE, text=True)
+        # A file and not a pipe: a game that writes many errors would fill a pipe that nobody reads, and hang.
+        self.errors = tempfile.TemporaryFile()
+        self.process = subprocess.Popen(command, env=environment, stderr=self.errors)
         self.socket, _ = self.listener.accept()
         self.socket.settimeout(seconds)
         self.reader = self.socket.makefile("rb")
@@ -78,6 +81,10 @@ class Line:
         extra = {} if frames is None else {"frames": frames}
         return self.ask("act", name=action, arguments=arguments, screenshot=screenshot, **extra)
 
+    def log(self):
+        self.errors.seek(0)
+        return self.errors.read().decode(errors="replace")
+
     def close(self):
         self.reader.close()
         self.socket.close()
@@ -86,6 +93,7 @@ class Line:
             return self.process.wait(10)
         finally:
             self.process.kill()
+            self.errors.close()
 
 
 @pytest.fixture
@@ -323,7 +331,7 @@ def test_a_tester_that_does_not_accept_the_game(start):
     game = start("walker")
     game.socket.sendall(b'{"op": "refused", "error": "wrong token"}\n')
     assert game.process.wait(10) == 0
-    assert "wrong token" in game.process.stderr.read()
+    assert "wrong token" in game.log()
 
 
 def moves(**each):
