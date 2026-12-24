@@ -189,3 +189,65 @@ def test_a_gymnasium_environment(name: str, options: dict, action: str, argument
             action, {"action": 99 if action == "step" and name != "MountainCarContinuous-v0" else [7]}
         )
         assert not wrong.ok
+
+
+@pytest.mark.parametrize(
+    ("code", "found"),
+    [
+        (
+            """
+            class Card:
+                def flip(self): pass
+            class Deck:
+                def __init__(self, cards): self.cards = cards
+                def draw(self): pass
+                def __str__(self): return ""
+            class Patience:
+                def move(self, pile: int): pass
+                def __str__(self): return "A K Q"
+                @property
+                def won(self): return False
+            """,
+            "patience:Patience",
+        ),
+        ("class Tool:\n    def run(self): pass\n    def __str__(self): return ''", None),
+        ("def broken(:", None),
+    ],
+)
+def test_init_finds_the_class(tmp_path, code: str, found: str | None) -> None:
+    from playtester.engines import engines, find_games
+
+    (tmp_path / "patience.py").write_text(textwrap.dedent(code))
+    engine = find_games(tmp_path, engines())[0].engine
+    if found is None:
+        assert engine.name == "python"
+        return
+    settings = read_settings(engine.settings(tmp_path), tmp_path / "playtester.toml")
+    assert (engine.name, settings.game.python) == ("plain", found)
+    with playtester.open_game(settings) as game:
+        assert game.act("move", {"pile": 1}).text == "A K Q"
+
+
+class Tug:
+    """Pull the rope to your side."""
+
+    players = ("left", "right")
+    rope = 0
+
+    def pull(self, strength: int, player: str) -> None:
+        self.act_together({player: ("pull", {"strength": strength})})
+
+    def act_together(self, moves) -> None:
+        self.rope += sum(
+            given["strength"] * (1 if who == "right" else -1) for who, (_, given) in moves.items()
+        )
+
+    def show(self) -> str:
+        return f"The rope is at {self.rope}"
+
+
+def test_a_class_whose_players_act_at_once() -> None:
+    with playtester.open_game(Tug) as game:
+        assert "together" in game.info.can and [action.name for action in game.actions()] == ["pull"]
+        seen = game.act_together({"left": ("pull", {"strength": 2}), "right": ("pull", {"strength": 5})})
+        assert {one.text for one in seen.values()} == {"The rope is at 3"}
