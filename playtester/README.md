@@ -28,12 +28,14 @@ for result in results:
 In the folder of your game:
 
 ```bash
-uv tool install "playtester[claude]"    # or: pip install "playtester[claude]"
+uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 playtester doctor
 playtester run --agent random
 playtester run --agent claude-haiku-5-5
 ```
+
+The package is not on PyPI yet, and that name there is not ours. So the command gives our address. `pip install` takes the same words.
 
 - **`init`** finds out how your game is made, writes `playtester.toml`, copies a small adapter if your engine needs one, and says what
   is left for you to do. It shows every change to your files and asks first.

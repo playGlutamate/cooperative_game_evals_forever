@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from playtester import adapters, cli, engines
+from playtester.install import ADDRESS
 from playtester.settings import read_settings
 
 ADAPTER = """\
@@ -194,7 +195,7 @@ def test_the_workflow_goes_to_the_top_of_the_repository(moonlight: Path, game: P
     (game / "game.moon").rename(game / "one/game.moon")
     assert cli.run(["init", "--yes", "--github"]) == 0
     text = (game / ".github/workflows/playtest.yml").read_text()
-    assert "PLAYTESTER_VERSION" not in text
+    assert ADDRESS in text
 
 
 @pytest.mark.parametrize(

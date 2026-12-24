@@ -46,6 +46,7 @@ from playtester.agents.session import (
 )
 from playtester.errors import PlaytesterError
 from playtester.game import Game
+from playtester.install import package
 
 if TYPE_CHECKING:
     from mcp.server.lowlevel import Server
@@ -388,7 +389,7 @@ def command(args: argparse.Namespace) -> int:
         import mcp_types  # noqa: F401 - comes with mcp 2.4 and later, and not with the older ones
     except ImportError:
         raise PlaytesterError(
-            "`playtester mcp` needs one more package", 'pip install "playtester[mcp]"'
+            "`playtester mcp` needs one more package", f"pip install {package('mcp')}"
         ) from None
     from playtester.settings import load_settings
 

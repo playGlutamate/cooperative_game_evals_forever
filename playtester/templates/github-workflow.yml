@@ -45,10 +45,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # Not on PyPI yet, so this takes the newest version. To stay with one, write `.git@<commit>` after `_forever`.
       - name: Install playtester
         run: |
           if [ "$WITH_MODEL" = true ]; then extra="[claude]"; fi
-          uv tool install "playtester${extra:-}==PLAYTESTER_VERSION"
+          uv tool install "playtester${extra:-} @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 
       # If your game must be built first, build it here.
       # For a game with several players, add --mode co-op or --mode multi to both commands below.
