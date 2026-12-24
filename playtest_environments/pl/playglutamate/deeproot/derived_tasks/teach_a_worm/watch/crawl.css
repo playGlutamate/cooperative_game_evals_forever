@@ -7,7 +7,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; padding-to
 article canvas { display: block; width: 100%; height: clamp(230px, 50vh, 560px); border-radius: 12px; background: #0d0b1a; border-bottom: 4px solid var(--first); } .best canvas { border-color: var(--best); }
 h2 { font-size: 20px; line-height: 1.25; } article h2 { margin-top: 8px; } article small { display: block; font-size: 15px; font-weight: 500; color: var(--soft); }
 #same, nav { grid-column: 1 / -1; } #same, section p { color: var(--soft); font-size: 15px; }
-nav { display: flex; align-items: center; gap: 10px; } nav input { flex: 1; accent-color: var(--best); height: 44px; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } nav input { flex: 1 1 200px; accent-color: var(--best); height: 44px; }
 button { min-height: 44px; padding: 5px 16px; border: 2px solid #fff3; border-radius: 9px; background: #221c3f; color: inherit; font: inherit; font-weight: 700; cursor: pointer; } button:hover { background: #30285a; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #chart { height: 210px; } #chart svg { display: block; } .grid { stroke: var(--line); } .asked { stroke: var(--gold); stroke-dasharray: 5 5; } .line { fill: none; stroke: var(--best); stroke-width: 3; } text { fill: var(--soft); font-size: 13px; } .gold { fill: var(--gold); } .big { fill: var(--ink); font-size: 22px; font-weight: 800; }

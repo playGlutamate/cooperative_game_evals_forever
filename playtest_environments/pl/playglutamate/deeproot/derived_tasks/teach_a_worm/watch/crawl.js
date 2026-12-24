@@ -31,7 +31,7 @@ function draw(dt) {
   if (!page.lives) return;
   page.burrows.forEach((burrow, n) => {
     const { eaten } = burrow.draw(page.at, dt, calm ? 0 : page.time), note = $(n ? "best-note" : "first-note"), one = n ? page.rounds.find((r) => r.round === page.shown) : page.rounds[0];
-    const text = `In this life: ${ate(eaten)}. On average: ${one.score.toFixed(2)}`; if (note.textContent !== text) note.textContent = text;
+    const text = `In this life: ${ate(eaten)}. On average, in checks: ${one.score.toFixed(2)}`; if (note.textContent !== text) note.textContent = text;
   });
   $("bar").value = Math.floor(page.at); $("play").textContent = page.playing ? "Pause" : "Play";
 }
@@ -60,11 +60,11 @@ function mind() {
 function words(age, gone) {
   const { start, rounds, test, stopped, file } = page, last = rounds.at(-1);
   if (!start || !last) return;
-  $("title").textContent = file ? `The worm of ${file}` : test ? "It has learned to crawl" : stopped ? `Stopped after round ${last.round}` : last.round < start.rounds ? `A worm learns to crawl: round ${last.round + 1} of ${start.rounds}` : "The last test, on new lives";
-  if (test && test.score < 0.5) $("title").textContent = `Trained for ${several(last.round, "round")}`;
+  $("title").textContent = file ? `The worm of ${file}` : test ? `It takes ${test.score.toFixed(2)} bites on ${test.lives.toLocaleString("en")} new lives` : stopped ? `Stopped after round ${last.round}` : last.round < start.rounds ? `A worm learns to crawl: round ${last.round + 1} of ${start.rounds}` : "The last test, on new lives";
   $("state").textContent = file ? "" : `${test ? "Finished" : stopped ? "Stopped" : gone ? "The trainer has stopped" : age > QUIET ? "No news for a while" : "Training now"}, ${spent((test ?? last).seconds)}, ${several(last.lives, "life").replace("lifes", "lives")} lived`;
   $("learning").hidden = Boolean(file); const [from, to] = start.checks;
-  $("curve-note").textContent = test ? `On ${test.lives.toLocaleString("en")} lives that nothing before has used, the best worm takes ${test.score.toFixed(2)} bites. The task asks for ${WANTED}, on hidden lives of its own.` : `After each round the worm lives the same ${to - from + 1} lives, which training never uses.`;
+  $("curve-note").textContent = `After each round the worm lives the same ${to - from + 1} check lives, which training never uses.${test ? ` The best one then lived ${test.lives.toLocaleString("en")} new lives and took ${test.score.toFixed(2)} bites. ${test.score >= WANTED ? `That reaches the task's mark of ${WANTED}. The task itself` : `The task's mark is ${WANTED}, and the task`} counts other, hidden lives.` : ""}`;
+  $("curve-title").textContent = `Bites in a life, on ${to - from + 1} practice checks`;
   const further = $("further"), command = file ? "uv run python -m core.cli train teach_a_worm" : page.further;
   further.hidden = !command;
   if (!further.hidden && further.dataset.command !== command) { further.dataset.command = command; further.replaceChildren(make("p", { textContent: file ? "To train a worm of your own in about a minute, and watch it:" : stopped ? "To go on from the last finished round:" : "To train it further, press Ctrl+C in the terminal and run:" }), make("code", { textContent: command })); }
@@ -94,6 +94,15 @@ async function follow() {
   }
 }
 
+if (Clip.possible) {
+  $("clip").hidden = false;
+  $("clip").addEventListener("click", async () => {
+    if (!page.lives) return;
+    const one = page.rounds.find((r) => r.round === page.shown), button = $("clip"); button.disabled = true;
+    const video = await Clip.record({ lives: page.lives, title: page.file ? "Two worms in the same life" : one.round ? `The first worm, and one after ${spent(one.seconds)} of training` : "The first worm", names: ["The first worm", page.file ? "This worm" : `After round ${one.round}`], tell: (done) => { button.textContent = `Recording ${Math.round(done * 100)}%`; } });
+    button.disabled = false; button.textContent = "Save clip"; Clip.save(video, `worm-in-life-${page.seed}`);
+  });
+}
 $("play").addEventListener("click", () => { page.playing = !page.playing; if (page.playing && page.at >= 399) page.at = 0; draw(0); });
 $("other").addEventListener("click", () => live(page.seed + 1));
 $("bar").addEventListener("input", () => { page.playing = false; page.at = Number($("bar").value); page.burrows.forEach((b) => { b.eye = null; }); draw(0); });

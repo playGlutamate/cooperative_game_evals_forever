@@ -196,3 +196,6 @@ These tasks ask the same of a model, each step harder than the one before. You c
 
 In [`teach_a_worm`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/teach_a_worm) nobody writes the rules: you train a
 worm with a search until it crawls.
+
+In [`help_a_stranger`](../playtest_environments/pl/playglutamate/deeproot/derived_tasks/help_a_stranger) your bot fights beside players it
+has never met, and has to find out what they need.
