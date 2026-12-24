@@ -33,6 +33,11 @@ def add_command(commands: Commands) -> None:
         "(the one in playtester.toml, or claude-haiku-5-5)")  # fmt: skip
     add("--judge", metavar="WHO", help="the model that judges and suggests, such as openai:<name> "
         "(claude-opus-5-6)")  # fmt: skip
+    add(
+        "--price",
+        metavar="IN/OUT",
+        help="for openai:<name>: dollars for a million tokens in and out, or free",
+    )
     add("--max-cost", type=float, metavar="DOLLARS", help="for all steps together")
     add("--new", action="store_true", help="play again, even if the last playtest was not finished")
     add("--estimate", action="store_true", help="say what it may cost, and stop")

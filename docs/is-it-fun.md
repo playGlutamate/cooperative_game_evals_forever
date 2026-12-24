@@ -2,7 +2,7 @@
 
 Paste one prompt into a coding agent, and it sets up your game, has it played, and comes back with a list of changes to choose from.
 It works in your game's own folder. You need [uv](https://docs.astral.sh/uv/), and a Claude login or `ANTHROPIC_API_KEY`. For other
-models: `playtester fun --agent openai:<name> --judge openai:<name>`, see [who plays](../playtester/README.md#who-plays).
+models: `playtester fun --agent openai:<name> --judge openai:<name> --price 2.50/10`, see [who plays](../playtester/README.md#who-plays).
 
 ## The one prompt
 
@@ -43,6 +43,17 @@ playtester report OLD NEW            # what is different
 
 If a step fails, type the same command again. It goes on where it stopped, and pays for nothing twice. Each step is also a command of
 its own: `playtester run --taste`, `playtester judge`, `playtester improve`.
+
+`playtester run --taste --reflect-every 5` asks the player to reflect after every five actions. Without the number it is eight.
+To have every playtest think aloud, write it into `playtester.toml`:
+
+```toml
+[agent]
+taste = true
+reflect_every = 8
+```
+
+`playtester fun` always thinks aloud, every 8 actions in a short playtest and every 15 in a long one.
 
 The goals look like this. Say what to reach, not how: whether your game explains itself is what you want to learn.
 

@@ -68,7 +68,7 @@ def test_it_goes_the_whole_way(steps: Steps, capsys: pytest.CaptureFixture) -> N
         assert run[run.index(flag) + 1] == value
     assert steps.names() == ["doctor", "run", "judge", "improve"]
     said = capsys.readouterr().out
-    assert "$0.30 to $1.00" in said
+    assert "$0.30 to $1.12" in said
     assert "1. Light the door  (small)" in said
     assert "\nImprovements: " in said
 
@@ -98,8 +98,16 @@ def test_all_steps_share_one_limit(steps: Steps, capsys: pytest.CaptureFixture) 
 
 
 def test_an_unknown_price_is_said(steps: Steps, capsys: pytest.CaptureFixture) -> None:
-    assert cli.run(["fun", "--estimate", "--judge", "openai:new-model"]) == 0
+    assert cli.run(["fun", "--estimate", "--judge", "claude-new-model"]) == 0
     assert "there is no estimate" in capsys.readouterr().out
+
+
+def test_a_given_price_is_only_for_models_that_are_not_claude(
+    steps: Steps, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "not-a-key")
+    assert cli.run(["fun", "--yes", "--judge", "openai:new-model", "--price", "2/8"]) == 0
+    assert [w[0] for w in steps.called if "--price" in w] == ["judge", "improve"]
 
 
 def test_another_player_plays_again(steps: Steps) -> None:
