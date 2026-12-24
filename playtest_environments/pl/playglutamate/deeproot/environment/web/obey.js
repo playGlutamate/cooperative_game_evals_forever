@@ -113,6 +113,11 @@ window.obey = async (most) => {
   const RULES = [
     [/stand in ember/, async () => { const [x, y, z] = pos(); for (const [a, b] of [...SIDES, ...SIDES]) for (const up of [0, 1]) if (passes([x + a, y + up, z + b]) && name(x + a, y + up, z + b) !== "ember" && passes([x + a, y + up + 1, z + b]) && (await act("move", { dir: DIRECTIONS[`${a},${b}`] })) && name(...pos()) !== "ember") return true; return climb(); }],
     [/is upon you/, () => act("attack")],
+    [/Go in after it|Go on down the stair/, async () => { const cell = live.aim; if (!cell) return act("wait"); const path = way((c) => String(c) === String(cell)); return path?.length ? walk(path) : act("wait"); }],
+    [/eighteen blocks to the side/, async () => { if (++run % 30 === 0) course = (course + 1) % 4; return (await tunnel(SIDES[course])) || ((course = (course + 1) % 4), true); }],
+    [/hold the root now/, () => press("g")],
+    [/Go back to the glowing root|go to the glowing root|Stay with it/, async () => { const cell = live.aim, h = head(); if (!cell) return act("wait"); if (h && Math.hypot(h.pos[0] - last().player.pos[0], h.pos[2] - last().player.pos[2]) < 3 && !/calls for you/.test(goal())) return step1(h, -1); const path = way(([x, y, z]) => Math.max(Math.abs(x - cell[0]), Math.abs(y + 1 - cell[1]), Math.abs(z - cell[2])) <= 2, 6000); return path ? walk(path, 6) : toward(cell); }],
+    [/Stay (at|near) the root, three/, async () => { const h = head(), body = (last().mobs ?? []).filter((m) => /gnaw/.test(m.kind)); return h && body.some((m) => Math.hypot(m.pos[0] - last().player.pos[0], m.pos[2] - last().player.pos[2]) < 3) ? step1(h, -1) : act("wait"); }],
     [/lies stunned/, async () => { const [x, , z] = live.aim ?? pos(), h = head(); if (!h) return false; return Math.hypot(x - pos()[0], z - pos()[2]) <= 2 && Math.abs(h.pos[1] - pos()[1]) <= 2 ? act("attack", { id: h.id }) : step1(h, 1); }],
     [/circles you/, async () => {
       const h = head(), gap = h ? Math.min(...last().mobs.filter((m) => /gnaw/.test(m.kind)).map((m) => Math.hypot(m.pos[0] - last().player.pos[0], m.pos[2] - last().player.pos[2]))) : 4;
@@ -135,11 +140,11 @@ window.obey = async (most) => {
       return prey ? act("attack", { id: prey.id }) : mine(cell);
     }],
     [/dig yourself in/, async () => { const from = pos()[1]; for (let k = 0; k < 40 && pos()[1] > from - 3 && !over(); k++) await digDown(); for (let k = 0; k < 8; k++) await pump(); return true; }],
-    [/: (Wait|let time pass)[,.]/, async () => { live.waitButton.click(); const words = counted(goal()); for (let k = 0; k < 4000 && live.passing && counted(goal()) === words; k++) await pump(0.3); if (live.passing) live.waitButton.click(); return true; }],
+    [/: (Wait|let time pass)[,.]|[Ll]et time pass|bot comes to take you in/, async () => { live.waitButton.click(); const words = counted(goal()); for (let k = 0; k < 4000 && live.passing && counted(goal()) === words; k++) await pump(0.3); if (live.passing) live.waitButton.click(); return true; }],
     [/Plant the heartseed/, () => press("p")],
-    [/You have the heartseed. Climb/, climb],
-    [/Bring it to/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
-    [/Cut the galls|glowcap/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
+    [/You have the heartseed. Climb|Come along: climb/, climb],
+    [/Bring it to|go to the sapling/, async () => { const cell = live.aim; if (!cell) return wander(); const path = way(([x, , z]) => Math.hypot(x - cell[0], z - cell[2]) <= 2, 6000); return path ? walk(path) : toward(cell); }],
+    [/Cut the (galls|last gall)|glowcap|look for the heartroot/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) && /gall|glowcap/.test(name(...cell)) ? mine(cell) : true; }],
     [/through the dark rock|Dig on down/, digDown],
     [/tree trunk|log[:.]|another log/, async () => { const cell = live.aim ?? (await look()); if (!cell) return wander(); return (await toward(cell)) ? mine(cell) : true; }],
     [/limb out/, climb],

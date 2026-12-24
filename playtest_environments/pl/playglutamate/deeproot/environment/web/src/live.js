@@ -56,7 +56,7 @@ class Live extends Player {
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
     this.company?.start(); this.#offer();
-    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.seen = new Map(); this.aim = null; this.looked = 0; this.busy = false; this.pause = 0; this.#toggle(false);
+    this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.seen = new Map(); this.aim = this.heartroot = this.botIron = null; this.metAtRoot = false; this.looked = 0; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
     this.applyFrame(this.film.count - 1, true);

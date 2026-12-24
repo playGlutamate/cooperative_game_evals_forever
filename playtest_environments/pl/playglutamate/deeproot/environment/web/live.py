@@ -28,7 +28,7 @@ WEB = Path(__file__).resolve().parent
 REPOSITORY = next(p for p in WEB.parents if (p / "interfaces").is_dir())
 sys.path[:0] = [str(p) for p in (WEB, WEB.parent, REPOSITORY) if str(p) not in sys.path]
 
-from deeproot.blocks import BLOCKS, FOOD, ID, LAYER, PLACEABLE, RECIPES, ROW, SZ  # noqa: E402
+from deeproot.blocks import ARMOUR, BLOCKS, FOOD, ID, LAYER, PLACEABLE, RECIPES, ROW, SZ  # noqa: E402
 from deeproot.engine import MAX_STEPS, REACH, STRIKE, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
 from film_page import build_live_page, build_page  # noqa: E402
@@ -161,7 +161,10 @@ class Session:
             phase = "lair"
         shelter = self.partner.shelter
         night = {"phase": shelter.phase, "way": [[c & 63, c >> 12, c >> 6 & 63] for c in shelter.stair()]}
-        return {"doing": self.partner.sentence, "phase": phase, "shelter": night}
+        you, bot = self.game.players
+        armed = len(bot.worn) == len(ARMOUR) and {"iron_sword", "iron_pick"} <= set(bot.inventory)
+        found = {"ready": armed, "calls": bot.said == "now", "slipped": you.slipped}
+        return {"doing": self.partner.sentence, "phase": phase, "shelter": night, **found}
 
     def everything(self) -> dict[str, Any]:
         rules = {"reach": REACH, "strike": STRIKE, "placeable": list(PLACEABLE), "food": list(FOOD)}
