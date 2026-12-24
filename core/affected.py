@@ -35,6 +35,8 @@ SHOWING = (
     "films",
     "gallery",
     "gallery_page",
+    "ladder",
+    "ladder_page",
     "listing",
     "page",
     "picks",

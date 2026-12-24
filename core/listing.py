@@ -10,11 +10,12 @@ from dataclasses import dataclass
 
 from core.errors import UsageError, suggest
 from core.models import VERSUS, harness_label, is_isolated
+from core.replay import output_file
 from core.rollouts import Catalog, load_catalog
 from core.tasks import REPO, Task, benchmark_tasks, benchmark_words, capabilities
 from interfaces import CLAUDE_HARNESS, RolloutRecord
 
-STARTER = "starter"
+STARTER, LADDER = "starter", "ladder"
 HEAD = (
     "Every task here needs Docker, and a model that you choose. Watching and playing the games need neither."
 )
@@ -162,6 +163,15 @@ def describe(catalog: Catalog, name: str | None = None) -> str:
 
 
 def cmd_list(args: argparse.Namespace) -> bool:
+    if args.open or args.html:
+        if args.name != LADDER:
+            raise UsageError("only the ladder has a page: `list ladder --open`. `gallery` shows every task")
+        from core import gallery  # it shows what this module gives it
+
+        if args.html:
+            args.html.write_text(gallery.ladder_file(args.html), encoding="utf-8")
+            print(f"wrote {args.html}")
+        return gallery.serve(args, LADDER) if args.open else True
     print(describe(load_catalog(), args.name))
     return True
 
@@ -169,4 +179,10 @@ def cmd_list(args: argparse.Namespace) -> bool:
 def add_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     listing = commands.add_parser("list", help="which task to run: what each one needs, and who has tried it")
     listing.add_argument("name", nargs="?", help="only this game, or this list of tasks, such as `starter`")
+    listing.add_argument("--open", action="store_true", help="with `ladder`: a page, with your own attempts")
+    listing.add_argument(
+        "--html", type=output_file, metavar="FILE", help="with `ladder`: that page as one file"
+    )
+    listing.add_argument("--port", type=int, default=0, help="with --open. Default: any free port")
+    listing.add_argument("--no-open", action="store_true", help="with --open: do not open a browser")
     listing.set_defaults(run=cmd_list)
