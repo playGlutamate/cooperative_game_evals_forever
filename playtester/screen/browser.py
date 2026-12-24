@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -31,20 +31,14 @@ _ANSWER = 30.0  # seconds that a page may need for one small piece of work befor
 _HANGS = f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?"
 _REPEAT_AFTER, _REPEAT_EVERY = 0.5, 0.05  # seconds, as a keyboard does when a key is held
 _CONTROLS = 'window[Symbol.for("playtester")]'
-_VOICE = 'window[Symbol.for("playtester.page")]'
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 8, "right_alt": 1, "right_ctrl": 2, "right_shift": 8}
 _BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
 _MOST_PROBLEMS = 50
 
 
 @cache
-def _clock_script() -> str:
-    return Path(__file__).with_name("clock.js").read_text(encoding="utf-8")
-
-
-@cache
-def _voice_script() -> str:
-    return Path(__file__).with_name("page.js").read_text(encoding="utf-8")
+def _script(name: str) -> str:
+    return Path(__file__).with_name(name).read_text(encoding="utf-8")
 
 
 class Page(Body):
@@ -124,8 +118,9 @@ class Page(Body):
         )
         self._ask("Emulation.setFocusEmulationEnabled", {"enabled": True})
         if self._stops:
-            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _clock_script()})
-        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _voice_script()})
+            self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("clock.js")})
+        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("words.js")})
+        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _script("page.js")})
         self._loaded.clear()
         began = time.monotonic()
         failure = self._ask("Page.navigate", {"url": url}, seconds=self._start_seconds).get("errorText")
@@ -418,30 +413,61 @@ class Page(Body):
     def _capture(self, how: Json) -> bytes:
         return base64.b64decode(self._guarded("Page.captureScreenshot", how)["data"])
 
+    # ---- what the page says itself ----
+
+    def _voices(self, name: str, call: str) -> Iterator[Json]:
+        """The answers of the page and of the pages within it."""
+        with self._lock:
+            worlds = list(self._worlds)
+        for world in worlds:
+            code = f'window[Symbol.for("playtester.{name}")]?.{call}'
+            what = {"expression": code, "contextId": world, "awaitPromise": True, "returnByValue": True}
+            try:
+                answer = self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
+            except DevtoolsError:
+                continue  # The page has moved on to another one in the meantime.
+            if isinstance(answer, dict):
+                yield answer
+
+    def _words(self, call: str) -> Json:
+        """The answer of the page, or of the page within it, that has called `connect`."""
+        return next(self._voices("words", call), {})
+
+    def about(self) -> Json:
+        return self._words("about()")
+
+    def look(self) -> Json:
+        """What the game says itself comes first. What stands on the page is read where it says no text."""
+        said = self._words("look()")
+        shown = list(self._voices("page", "look()"))
+        texts = [str(said.get("text") or "") or "\n".join(one["text"] for one in shown if one["text"])]
+        for one in shown:
+            if one["status"] != "playing" and said.get("status", "playing") == "playing":
+                said["status"] = one["status"]
+                texts.append(one["ending"])
+        said["text"] = "\n".join(filter(None, texts))
+        said["events"] = [*(said.get("events") or ()), *(event for one in shown for event in one["events"])]
+        three = next((one["three"] for one in shown if one.get("three")), None)
+        if three and isinstance(said.get("state") or {}, dict):
+            said["state"] = {"three": three, **(said.get("state") or {})}
+        return said
+
+    def act(self, name: str, arguments: Json) -> dict[str, str]:
+        return self._words(f"act({json.dumps(name)}, {json.dumps(arguments)})")
+
+    def acted(self) -> dict[str, str] | None:
+        found = self._words("acted()")
+        return None if found.get("pending") else found
+
+    def title(self) -> str:
+        found = self._guarded("Runtime.evaluate", {"expression": "document.title", "returnByValue": True})
+        return str(found.get("result", {}).get("value") or "").strip()
+
     def news(self) -> list[str]:
         return _emptied(self._news)
 
     def problems(self) -> list[str]:
         return _emptied(self._problems)
-
-    # ---- the page's own voice ----
-
-    def _voice(self, code: str) -> Json:
-        what = {"expression": f"{_VOICE}?.{code}", "awaitPromise": True, "returnByValue": True}
-        try:
-            value = self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
-        except DevtoolsError:
-            return {}  # The page is moving on to another one.
-        return value if isinstance(value, dict) else {}
-
-    def look(self) -> Json:
-        return self._voice("look()")
-
-    def act(self, name: str, arguments: Json) -> Json:
-        return self._voice(f"act({json.dumps(name)}, {json.dumps(arguments)})") or {"done": True}
-
-    def progress(self) -> Json:
-        return self._voice("progress()") or {"done": True}
 
     # ---- hands ----
 

@@ -55,21 +55,28 @@ window.playtester?.won("You gathered every comet.");
 
 | Call | What it does |
 |---|---|
-| `connect({ about })` | What a new player reads first: the goal and the controls |
-| `connect({ observe })` | A function that returns the text for the agent, in place of the text on the page |
-| `connect({ state })` | A function that returns an object for you and the report. The agent never sees it |
 | `won(text)`, `lost(text)`, `over(text)` | The end |
 | `playing()` | A new round has begun in the same page |
 | `event(text)` | Something that just happened |
-| `action(name, description, run, arguments)` | Offers an action of your own. `run` gets an object with the arguments, may be `async`, and may return a sentence that says what happened |
-| `refuse(why)` | Return it from an action that cannot be done now |
-| `connect({ controls: ["press"] })` | Keeps some general controls beside your own actions. Otherwise yours replace them |
+| `connect({ name, about })` | What a new player reads first: the goal and the controls |
+| `connect({ observe })` | A function that returns the text for the agent, in place of the text on the page, or `{ text, status, events }` |
+| `connect({ state })` | A function that returns what only you may see, for the report |
+| `connect({ actions })` | Your own actions, see below. Call it again when others are possible, in a shop for example |
+| `connect({ controls: false })` | Only your own actions, without raw keys and mouse |
 
-Each argument of an action is a list of choices, a type such as `"number"`, or a JSON Schema:
+An action presses keys, or calls your code. Its `arguments` are a JSON Schema:
 
 ```js
-window.playtester?.action("buy", "Buy something in the shop", ({ item }) => shop.buy(item), { item: ["hat", "boat"] });
+window.playtester?.connect({
+  actions: [
+    { name: "jump", description: "Jump up", press: ["space"], seconds: 0.3 },
+    { name: "buy", description: "Buy an item", do: ({ item }) => shop.buy(item),
+      arguments: { type: "object", properties: { item: { type: "string", enum: ["hat", "boat"] } }, required: ["item"] } },
+  ],
+});
 ```
+
+To refuse an action: `throw new playtester.Refused("You cannot pay for that.")`.
 
 ## 4. Several players
 

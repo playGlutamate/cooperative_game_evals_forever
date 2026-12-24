@@ -12,7 +12,7 @@ from playtester.agents.interface import Picture
 MOST_PIXELS = 1280  # longest side that a player gets. A larger one costs more and is shrunk by servers anyway
 THUMB = 32
 FEW_COLOURS = 64
-SAME = 1.5  # mean difference of two thumbnails, of 255, that still counts as the same picture
+SAME = 16  # of 255: how much a cell of two thumbnails may differ, if the pictures look the same
 
 # How the three kinds of colour blindness see red, green and blue (Machado, Oliveira and Fernandes 2009,
 # full severity). An approximation: the paper's values are for linear light, and are used so here.
@@ -94,7 +94,8 @@ def prepare(data: bytes, *, blindness: str | None = None, longest: int = MOST_PI
 
 
 def alike(a: bytes, b: bytes) -> bool:
-    return a == b or sum(abs(x - y) for x, y in zip(a, b, strict=True)) <= SAME * len(a)
+    """Whether no part of the picture has changed. A small hero that has moved is a change, noise is not."""
+    return a == b or all(abs(x - y) <= SAME for x, y in zip(a, b, strict=True))
 
 
 def for_report(data: bytes, longest: int = 960) -> Picture | None:

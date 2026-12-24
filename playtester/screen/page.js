@@ -1,57 +1,27 @@
-// The voice of a web page. What it shows in words is read out, and its maker can say more with a few lines:
+// What a page shows without having been asked: its text and buttons in words, so that the agent need not guess them
+// from the picture, and what three.js draws, for the maker's report. words.js comes first: there a game speaks for itself.
 //
-//   window.playtester?.connect({
-//     about: "Catch ten stars before three fall down.",
-//     observe: () => `Score ${score}`,                       // or { text, status: "won", events: [...] }
-//     state: () => ({ stars }),                              // for you and the report. The agent never sees it
-//     actions: [
-//       { name: "jump", description: "Jump up", press: ["space"], seconds: 0.3 },
-//       { name: "buy", description: "Buy an item", arguments: { item: ["hat", "boat"] }, do: ({ item }) => shop.buy(item) },
-//     ],
-//     controls: ["wait"],                                    // general controls to keep beside your own actions
-//   });
-//   window.playtester?.won("You did it.");                   // or lost(), over(), event("The bell rings.")
+// Here are also the short ways to say one thing at the moment when it happens:
 //
-// `window.playtester` exists only while somebody playtests, so `?.` makes all of it do nothing for your players.
+//   window.playtester?.won("You gathered every comet.");    // or lost(), over()
+//   window.playtester?.event("The bell rings.");
+//   window.playtester?.playing();                           // a new round has begun in the same page
 (() => {
   "use strict";
-  if (window.top !== window) return;
   const MOST_LINES = 60;
-  const own = { about: "", observe: null, state: null, actions: [], controls: null };
   const events = [];
   let status = "playing";
   let ending = "";
-  let running = null; // the action that is being done
-
   const finish = (how) => (text = "") => {
     if (status === "playing") [status, ending] = [how, String(text)];
   };
-  class Refusal {
-    constructor(reason) {
-      this.reason = String(reason);
-    }
-  }
-  const api = {
-    /** Everything is optional, and a later call adds to an earlier one. */
-    connect(more = {}) {
-      Object.assign(own, more);
-    },
-    /** Offers one action, or replaces the one of that name. */
-    action(name, description, run, args = {}) {
-      own.actions = [...own.actions.filter((one) => one.name !== name), { name, description, arguments: args, do: run }];
-    },
-    event: (text) => void (events.length < 100 && events.push(String(text))),
+  Object.assign(window.playtester, {
     won: finish("won"),
     lost: finish("lost"),
     over: finish("over"),
-    /** After a new round has begun in the same page. */
-    playing() {
-      [status, ending] = ["playing", ""];
-    },
-    /** Return it from an action: `return playtester.refuse("There is a wall.")` */
-    refuse: (reason) => new Refusal(reason),
-  };
-  Object.defineProperty(window, "playtester", { value: api, configurable: true, writable: true });
+    playing: () => void ([status, ending] = ["playing", ""]),
+    event: (text) => void (events.length < 100 && events.push(String(text))),
+  });
 
   // ---- what stands on the page ----
 
@@ -139,72 +109,14 @@
     return found;
   }
 
-  // ---- for the tester ----
-
-  function schema(args) {
-    if (args?.type === "object") return args;
-    const properties = {};
-    const required = [];
-    for (const [name, rule] of Object.entries(args ?? {})) {
-      if (Array.isArray(rule)) properties[name] = { type: typeof rule[0] === "number" ? "number" : "string", enum: rule };
-      else properties[name] = typeof rule === "string" ? { type: rule } : rule;
-      if (properties[name].default === undefined) required.push(name);
-    }
-    return { type: "object", properties, required };
-  }
-  const plain = (value) => {
-    try {
-      return JSON.parse(JSON.stringify(value ?? null));
-    } catch (error) {
-      return `cannot be shown: ${error}`;
-    }
-  };
-  const failed = (error) => window.reportError(error); // as if it had happened in the game
-
-  const page = {
-    look() {
-      const answer = { about: String(own.about ?? ""), text: "", status, events: [], state: {} };
-      try {
-        const told = own.observe?.();
-        if (typeof told === "string") answer.text = told;
-        else if (told) Object.assign(answer, plain(told));
-        if (!answer.text) answer.text = read();
-      } catch (error) {
-        failed(error);
-      }
-      if (status !== "playing") answer.status = status;
-      if (ending) answer.text = [answer.text, ending].filter(Boolean).join("\n");
-      answer.events = [...(answer.events ?? []), ...events.splice(0)];
-      const facts = three();
-      if (facts) answer.state.three = facts;
-      try {
-        if (own.state) Object.assign(answer.state, plain(own.state()));
-      } catch (error) {
-        failed(error);
-      }
-      answer.actions = own.actions.map(({ name, description = "", arguments: args, press, seconds }) => ({
-        name, description, arguments: schema(args), press, seconds,
-      }));
-      answer.controls = own.controls;
-      return answer;
+  Object.defineProperty(window, Symbol.for("playtester.page"), {
+    value: {
+      look() {
+        const isTop = window.top === window; // the places of a page within the page would be wrong
+        const found = { status, ending, events: events.splice(0), text: isTop ? read() : "" };
+        const facts = three();
+        return facts ? { ...found, three: facts } : found;
+      },
     },
-    /** Begins one of the maker's actions. It may take game time, so ask `progress` until it is done. */
-    async act(name, args) {
-      const chosen = own.actions.find((one) => one.name === name);
-      if (!chosen?.do) return { done: true, refused: `There is no action ${name} now.` };
-      const mine = (running = { done: false });
-      (async () => {
-        const said = await chosen.do(args);
-        if (said instanceof Refusal) mine.refused = said.reason;
-        else if (said === false) mine.refused = `${name} cannot be done now.`;
-        else if (typeof said === "string" && said) events.push(said);
-      })()
-        .catch(failed)
-        .finally(() => (mine.done = true));
-      for (let i = 0; i < 5; i++) await null; // most are done at once
-      return plain(mine);
-    },
-    progress: () => plain(running),
-  };
-  Object.defineProperty(window, Symbol.for("playtester.page"), { value: page });
+  });
 })();
