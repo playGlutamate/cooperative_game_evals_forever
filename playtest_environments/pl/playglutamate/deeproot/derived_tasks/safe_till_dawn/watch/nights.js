@@ -5,9 +5,18 @@
 
 const QUICK = 1 / 45, BEGINNING = 30, LAST_LOOK = 4; // seconds for a dull step; steps shown at leisure; seconds at the end
 
-// How long each step lasts: long for the digging, for every blow and most of all for the first and the last one.
+// The first step in which the two do not do the same, or null if there is none.
+function firstDifference(films) {
+  const [a, b] = films.map((film) => film.frames), same = (f) => JSON.stringify([a[f].player, a[f].set]) === JSON.stringify([b[f].player, b[f].set]);
+  let f = 0;
+  while (f < a.length && f < b.length && same(f)) f++;
+  return f === a.length && f === b.length ? null : f;
+}
+
+// How long each step lasts: long for every blow, longer for the first and the last one, and longest for the moment
+// in which the two bots part, because it explains all the rest.
 class NightClock {
-  constructor(films) {
+  constructor(films, differ) {
     const n = Math.max(...films.map((f) => f.count)), cost = new Float32Array(n).fill(QUICK);
     const slow = (from, to, seconds) => { for (let f = Math.max(0, from); f < Math.min(n, to); f++) cost[f] = Math.max(cost[f], seconds); };
     slow(0, BEGINNING, 0.16);
@@ -18,6 +27,10 @@ class NightClock {
     }
     // Ease between fast and slow.
     const soft = cost.map((_, f) => { let sum = 0, w = 0; for (let k = -3; k <= 3; k++) if (cost[f + k]) { sum += cost[f + k]; w++; } return sum / w; });
+    if (differ !== null) {
+      for (let f = Math.max(0, differ - 1); f < Math.min(n, differ + 4); f++) soft[f] = 0.7;
+      if (differ + 4 < n) soft[differ + 4] = 1.5;
+    }
     this.count = n; this.at = new Float64Array(n + 1);
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + soft[f];
     this.length = this.at[n] + LAST_LOOK;
@@ -45,13 +58,16 @@ function openSide(films) {
   return ways.sort((a, b) => b.worth - a.worth)[0];
 }
 
+const blocks = (n) => `${n} ${n === 1 ? "block" : "blocks"}`;
+
 class Night {
   constructor({ name, ending }, film, clock, way) {
     this.film = film; this.way = way; this.ground = film.frames[0].player.pos[1];
     const canvas = make("canvas", { role: "img", ariaLabel: `${name}: ${ending}` });
     this.hearts = make("span", { className: "hearts" }, ...Array.from({ length: 10 }, () => make("i")));
+    this.deep = make("p", { className: "deep" });
     this.end = make("p", { className: "end", hidden: true, textContent: ending[0].toUpperCase() + ending.slice(1) }); this.now = make("p", { className: "now" });
-    this.box = make("article", { className: "night" }, make("h2", {}, name, this.hearts), make("div", { className: "picture" }, canvas, this.end), this.now);
+    this.box = make("article", { className: "night" }, make("h2", {}, name, this.hearts), make("div", { className: "picture" }, canvas, this.deep, this.end), this.now);
     this.canvas = canvas; this.clock = clock;
   }
 
@@ -63,7 +79,8 @@ class Night {
     this.player = new Runner(film, { canvas: this.canvas, clock: this.clock });
     this.player.renderer.setQuality({ ...this.player.renderer.quality, shadow: 1024, shadowEvery: 2 });
     this.player.manual = {};
-    this.player.manualView = (keeper) => this.view(keeper);
+    // The light follows the bot, and only one of the two holes is open to the sky. So both get the same.
+    this.player.manualView = (keeper) => { this.player.sky = 0.15; return this.view(keeper); };
     this.blows = film.events.filter((e) => e.kind === "hurt");
   }
 
@@ -76,45 +93,49 @@ class Night {
     return { eye, target, fov: 0.85, shot: "cut", free: true, slice: { axis, side, at: Math.floor(keeper.pos[axis]) } };
   }
 
-  show(frame) {
+  show(frame, second) {
     const { film } = this, f = Math.min(film.count - 1, frame), { health, act } = film.frames[f].player, over = frame >= film.count - 1;
     [...this.hearts.children].forEach((i, k) => { i.className = health >= k * 2 + 2 ? "full" : health > k * 2 ? "half" : ""; });
     this.hearts.title = `Health ${health} of 20`;
-    const blow = this.blows.findLast((e) => e.frame <= f), fresh = blow && f - blow.frame < 4 && frame < film.count + 3;
+    const blow = this.blows.findLast((e) => e.frame <= f), fresh = blow && second - this.clock.second(blow.frame) < 1.3;
     this.box.classList.toggle("struck", Boolean(fresh));
-    const deep = Math.round(this.ground - film.frames[f].player.pos[1]), where = deep > 0 ? `${deep} ${deep === 1 ? "block" : "blocks"} deep` : "";
-    const does = act === "mine" ? "digs" : act === "place" ? "closes the hole" : act === "move" ? "walks" : "waits";
-    this.now.textContent = over ? `${where ? `${where}. ` : ""}${["Never struck", "Struck once"][this.blows.length] ?? `Struck ${this.blows.length} times`}` : fresh ? `${where || "On the ground"}: struck by a ${blow.name}, health ${health}` : [where, does].filter(Boolean).join(", ");
-    this.now.textContent = this.now.textContent.replace(/^./, (c) => c.toUpperCase());
+    const deep = this.depth(f);
+    this.deep.textContent = deep > 0 ? `${blocks(deep)} deep` : "On the ground";
+    const does = act === "mine" ? "Digs" : act === "place" ? "Closes the hole" : act === "move" ? "Walks" : "Waits";
+    this.now.textContent = fresh ? `Struck by a ${blow.name}, health ${health}` : over ? this.struck() : does;
     this.end.hidden = !over;
   }
+
+  depth(f) { return Math.round(this.ground - this.film.frames[f].player.pos[1]); }
+  struck() { return ["Never struck", "Struck once"][this.blows.length] ?? `Struck ${this.blows.length} times`; }
 }
 
 async function twoNights() {
   const { title, said, nights: told } = JSON.parse($("facts-data").textContent), films = [];
   document.title = $("title").textContent = title; $("said").textContent = said;
   for (let n = 0; n < told.length; n++) films.push(await unpackFilm($(`film-${n}`).textContent));
-  const clock = new NightClock(films), way = openSide(films), nights = films.map((film, n) => new Night(told[n], film, clock, way));
+  const differ = firstDifference(films), clock = new NightClock(films, differ), way = openSide(films), nights = films.map((film, n) => new Night(told[n], film, clock, way));
   $("nights").replaceChildren(...nights.map((n) => n.box));
   const first = Math.min(...films.flatMap((film) => film.events.filter((e) => e.kind === "hurt").map((e) => e.frame)), BEGINNING + 60);
   for (const night of nights) { night.nearAt = clock.second(first); night.begin(); }
 
-  let differ = 0;
-  const [a, b] = films.map((film) => film.frames), same = (f) => JSON.stringify([a[f].player, a[f].set]) === JSON.stringify([b[f].player, b[f].set]);
-  while (differ < a.length && differ < b.length && same(differ)) differ++;
-  const last = Math.max(a.length, b.length);
-  $("alike").textContent = differ === last && a.length === b.length ? "Both bots do exactly the same, all night." : `Both do exactly the same until step ${a[Math.max(0, differ - 1)].step}. The first difference comes in step ${(a[differ] ?? b[differ]).step}.`;
+  // Everything that this sentence says is read from the two films.
+  const [one, two] = nights, end = (night) => night.depth(night.film.count - 1), deeper = end(two) - end(one);
+  $("alike").textContent = differ === null ? "Both bots do exactly the same, all night." : [
+    `Both do exactly the same until step ${films[0].frames[Math.max(0, differ - 1)].step}.`,
+    `In "${told[1].name}" the bot ends ${deeper ? `${blocks(Math.abs(deeper))} ${deeper > 0 ? "deeper" : "less deep"}` : "equally deep"} and is ${two.struck().toLowerCase()}. In "${told[0].name}" it is ${one.struck().toLowerCase()}.`,
+  ].join(" ");
 
   const along = (second) => { const part = second / clock.length; return `calc(${part * 100}% + ${8 - part * 16}px)`; };
   const mark = (frame, className, title) => { const i = make("i", { className, title }); i.style.left = along(clock.second(frame)); $("marks").append(i); };
   films.forEach((film, n) => { for (const e of film.events) if (e.kind === "hurt") mark(e.frame, "", `${told[n].name}: struck`); mark(film.count - 1, "end-mark", `${told[n].name}: ${told[n].ending}`); });
 
-  const speeds = [1, 2, 4], film = films[a.length >= b.length ? 0 : 1];
+  const speeds = [1, 2, 4], film = films[films[0].count >= films[1].count ? 0 : 1];
   let second = 0, playing = false, speed = 1, turn = 0;
   const show = () => {
     const frame = Math.floor(clock.frame(second));
     // The first night to end stays on its last picture while the other goes on.
-    for (const night of nights) night.show(frame);
+    for (const night of nights) night.show(frame, second);
     $("step").textContent = `Step ${film.frames[frame].step}`;
     if (document.activeElement !== $("scrub") || playing) $("scrub").value = (second / clock.length) * 1000;
   };
