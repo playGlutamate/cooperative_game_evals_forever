@@ -24,7 +24,8 @@ Steps 2 to 4 and 7 start the game, and 4 and 7 reach a model's server. If your s
 4. **Playtest.** `playtester fun --yes`. It takes about 10 minutes and can be silent for some of them: run it in the background, or with
    a time limit of 30 minutes. Success: a line that starts with `Improvements:`. If a step fails, do what `Fix:` says and run the same
    command again. It goes on where it stopped and pays for nothing twice.
-   For 30 minutes of play: `playtester fun --length long --yes`, with a yes of its own.
+   For a larger goal and up to 30 minutes of play: `playtester fun --length long --yes`, with a yes of its own. A player that has seen
+   enough stops earlier.
 5. **Tell the person.** Read `improvements.json` in the folder that the last lines name, and `taste.json` beside it. Say what the
    player enjoyed and what bothered it, in its own words, then the improvements as a numbered list. Give the path of
    `report.html`. **Let the person choose** what to change.

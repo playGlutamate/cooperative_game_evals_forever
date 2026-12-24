@@ -632,7 +632,16 @@ class Session:
             self._reflections.ask(why, self.actions)
         if not self._reflections.why:
             return reply
-        return dataclasses.replace(reply, text=f"{reply.text}\n{self._reflections.question}")
+        return dataclasses.replace(reply, text=f"{reply.text}\n{self._clock}\n{self._reflections.question}")
+
+    @property
+    def _clock(self) -> str:
+        """A model cannot feel time: one went home after 5 of its 30 minutes, sure that they were over."""
+        minutes = (time.monotonic() - self._began) / 60
+        return (
+            f"[tester] So far: {self.actions} of {self.limits.actions} actions, and {minutes:.0f} of "
+            f"{self.limits.minutes:g} minutes."
+        )
 
     def _reflection_missed(self) -> None:
         if self._reflections.why:

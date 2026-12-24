@@ -48,7 +48,11 @@ def test_it_asks_every_few_actions_until_there_is_an_answer(tmp_path: Path) -> N
     s = _tasting(tmp_path, goal="Find the key")
     assert "Your goal in this session: Find the key" in s.prompt and "Think out loud" in s.prompt
     assert REFLECT not in s.call("listen", {}).text
-    assert "clarity: What are you trying to do" in s.call("listen", {}).text
+    asked = s.call("listen", {}).text
+    assert "clarity: What are you trying to do" in asked
+    assert (
+        f"[tester] So far: 2 of {s.limits.actions} actions, and 0 of {s.limits.minutes:g} minutes." in asked
+    )
     before = s.actions
     assert "clarity:" in s.call("listen", {}).text  # still open
     answer = {"thoughts": "The dripping told me nothing.", "criteria": ["feedback", "clarity", "nonsense"]}
