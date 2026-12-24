@@ -3,7 +3,25 @@
 from __future__ import annotations
 
 import importlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    # The same names as in _OFFERED, so that editors and type checkers know them.
+    from playtester.adapters.python.playtester_adapter import Refused as Refused
+    from playtester.game import Action as Action
+    from playtester.game import Game as Game
+    from playtester.game import GameCrashed as GameCrashed
+    from playtester.game import GameError as GameError
+    from playtester.game import GameHung as GameHung
+    from playtester.game import GameInfo as GameInfo
+    from playtester.game import GameNotStarted as GameNotStarted
+    from playtester.game import Observation as Observation
+    from playtester.game import ProtocolError as ProtocolError
+    from playtester.game import Status as Status
+    from playtester.game import UnknownAction as UnknownAction
+    from playtester.games import open_game as open_game
+    from playtester.settings import Settings as Settings
+    from playtester.settings import load_settings as load_settings
 
 __version__ = "0.1.0.dev0"
 
@@ -23,7 +41,7 @@ _OFFERED: dict[str, str] = {
     ),
 }
 
-__all__ = ["__version__"]
+__all__ = ["__version__"]  # `import *` loads nothing else; `dir(playtester)` shows all names
 
 
 def __getattr__(name: str) -> Any:

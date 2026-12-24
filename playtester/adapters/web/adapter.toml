@@ -1,0 +1,11 @@
+title = "a web game"
+# Many games in other engines have a page somewhere too.
+fallback = true
+order = 60
+
+[[detect]]
+file = "index.html"
+
+[[detect]]
+file = "package.json"
+contains = '"(phaser|pixi\.js|three|@babylonjs/core|kaboom|kaplay|excalibur|melonjs|playcanvas|littlejsengine)"\s*:'

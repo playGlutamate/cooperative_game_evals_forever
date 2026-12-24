@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from playtester import messages
+from playtester.containers import Box
 from playtester.controls import tidy_arguments
 from playtester.game import (
     Action,
@@ -22,7 +23,6 @@ from playtester.game import (
     Status,
     UnknownAction,
 )
-from playtester.launch import Box
 from playtester.wire import BadMessage, ConnectionLost, Link, NoAnswer
 
 QUIT_PATIENCE = 5.0
@@ -40,7 +40,18 @@ Start = Callable[[], Running]
 
 
 class ProtocolGame(Game):
-    def __init__(self, start: Start, *, answer_seconds: float = 60, seed: int | None = None) -> None:
+    """`name` and `about` replace what the game says about itself."""
+
+    def __init__(
+        self,
+        start: Start,
+        *,
+        answer_seconds: float = 60,
+        seed: int | None = None,
+        name: str = "",
+        about: str = "",
+    ) -> None:
+        self._name, self._about = name, about
         self._start = start
         self._seconds = answer_seconds
         self._default_seed = seed
@@ -58,7 +69,8 @@ class ProtocolGame(Game):
             self._end(running)
             raise ProtocolError("The game's hello is not right: " + "; ".join(faults) + ".")
         self._running = running
-        self._info = messages.read_hello(running.link.hello)
+        info = messages.read_hello(running.link.hello)
+        self._info = dataclasses.replace(info, name=self._name or info.name, about=self._about or info.about)
         self._known = {action.name: action for action in self._info.actions}
         self._now: dict[str | None, tuple[Action, ...]] = {}
         self._status = Status.PLAYING
@@ -190,12 +202,10 @@ class ProtocolGame(Game):
         if running and running.box:
             # a crashing program closes its connection a moment before it ends
             code = running.box.wait(3) if kind is GameCrashed else running.box.exit_code
-        if kind is GameCrashed and running and running.box:
-            message += (
-                f", with exit code {code}."
-                if code is not None
-                else ": it closed the connection, but still runs."
-            )
+        if running and running.box and running.box.reason:
+            message = message.rstrip(".") + f": {running.box.reason}."
+        elif kind is GameCrashed and running and running.box:
+            message += f", with exit code {code}." if code is not None else ". It closed the connection."
         elif kind is GameCrashed and not message.endswith("."):
             message += "."
         log = self._log()

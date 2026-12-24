@@ -34,7 +34,7 @@ class GameSettings:
     name: str = ""
     engine: str = ""
     about: str = ""
-    """What a new player should know. Used if the game does not say it itself."""
+    """What a new player should know. Replaces what the game says itself, like `name`."""
     command: str | tuple[str, ...] = ()
     url: str = ""
     """A page: an address, or a file such as "dist/index.html". With `command`, that is the page's server."""
@@ -100,8 +100,12 @@ class ContainerSettings:
 
     use: Literal["auto", "docker", "podman", "none"] = "none"
     image: str = ""
+    """base, screen, browser, or any image that you have. Empty: the one that fits."""
     dockerfile: str = ""
     packages: tuple[str, ...] = ()
+    """Debian packages that the game needs."""
+    mounts: tuple[str, ...] = ()
+    """More files or folders that the container can read, such as an engine."""
     memory: str = "4g"
     cpus: float = 2
     seconds: float = 3600

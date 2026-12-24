@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from types import TracebackType
 from typing import Any, Self
@@ -21,6 +21,9 @@ class Status(StrEnum):
     WON = "won"
     LOST = "lost"
     OVER = "over"
+
+    def __repr__(self) -> str:
+        return repr(self.value)
 
 
 @dataclass(frozen=True)
@@ -46,7 +49,7 @@ class GameInfo:
     real_time: bool = False
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class Observation:
     """An answer of the game.
 
@@ -68,6 +71,21 @@ class Observation:
     actions: tuple[Action, ...] | None = None
     """What works from now on, if this answer changed it. `Game.actions()` always knows the current list."""
 
+    def __repr__(self) -> str:
+        """Only what is there, and no bytes: this is what a failed test prints."""
+        shown = []
+        for one in fields(self):
+            value = getattr(self, one.name)
+            if one.name == "status" or value != one.default:
+                if one.name == "screenshot":
+                    value = _outline(value)
+                elif one.name == "frames":
+                    value = f"({', '.join(map(_outline, value))})"
+                else:
+                    value = repr(value)
+                shown.append(f"{one.name}={value}")
+        return f"Observation({', '.join(shown)})"
+
     @property
     def media_type(self) -> str:
         """The type of the screenshot: image/png or image/jpeg."""
@@ -76,6 +94,11 @@ class Observation:
     @property
     def ended(self) -> bool:
         return self.status is not Status.PLAYING
+
+
+def _outline(picture: bytes) -> str:
+    kind = media_type(picture).removeprefix("image/").upper()
+    return f"<{kind}, {max(1, round(len(picture) / 1024))} KB>"
 
 
 def media_type(picture: bytes) -> str:
