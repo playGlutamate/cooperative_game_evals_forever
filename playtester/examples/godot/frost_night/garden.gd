@@ -115,6 +115,11 @@ func _is_warm(bed: Vector2i) -> bool:
 	return fires.any(func(fire: Vector2i) -> bool: return maxi(absi(fire.x - bed.x), absi(fire.y - bed.y)) <= 1)
 
 
+func _warning() -> String:
+	var left := (3 - hour % 4) if hour > 0 else 0
+	return "The ice moves in this hour." if left == 0 else "Quiet for %d more hour%s, then the ice moves." % [left, "" if left == 1 else "s"]
+
+
 func describe() -> String:
 	var rows := PackedStringArray()
 	for y in SIZE:
@@ -123,7 +128,7 @@ func describe() -> String:
 			var bed := Vector2i(x, y)
 			row += "@" if bed == you else "F" if bed in fires else "*" if bed in flowers else "#" if bed in frost else "."
 		rows.append(row)
-	return "%d hours until sunrise. %d flowers live, %d are needed. Fires left: %d.\n%s\n@ you%s, * flower, F fire, # ice, . bare earth" % [
+	return _warning() + "\n%d hours until sunrise. %d flowers live, %d are needed. Fires left: %d.\n%s\n@ you%s, * flower, F fire, # ice, . bare earth" % [
 		HOURS - hour, flowers.size(), NEEDED, carried, "\n".join(rows), " (on a flower)" if you in flowers else ""]
 
 
@@ -151,7 +156,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 720), Color("101a2b").lerp(Color("5b4a5e"), float(hour) / HOURS))
 	draw_string(font, Vector2(40, 45), "%d hours until sunrise" % (HOURS - hour), HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
 	draw_string(font, Vector2(40, 75), "Flowers: %d of %d needed    Fires left: %d" % [flowers.size(), NEEDED, carried])
-	draw_string(font, Vector2(40, 102), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd9a0"))
+	draw_string(font, Vector2(40, 102), "%s %s" % [message, "" if over else _warning()], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd9a0"))
 	for x in SIZE:
 		for y in SIZE:
 			var bed := Vector2i(x, y)
