@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
+from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
 
@@ -387,8 +388,10 @@ class _Stage:
 
     def prepare(self, settings: Settings) -> Settings:
         """Builds a game once, however often it is played."""
+        from playtester.agents.run import check_ready
         from playtester.games import prepare
 
+        check_ready(settings)
         if not settings.game.prepare:
             return settings
         key = (settings.folder, settings.game.prepare)
@@ -510,8 +513,9 @@ class Schedule:
     def results(self) -> list[Result]:
         """Waits until all are done. Ctrl+C closes all games before it goes on as usual."""
         try:
-            while wait(self._futures, timeout=0.2).not_done:
-                pass
+            with closes_games_on_sigterm():
+                while wait(self._futures, timeout=0.2).not_done:
+                    pass
         except BaseException:
             self.stop()
             wait(self._futures, timeout=STOP_SEC)

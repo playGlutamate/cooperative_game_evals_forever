@@ -182,6 +182,7 @@ namespace UnityEngine
             Application.Hear(message.ToString(), trace, type);
         }
 
+        public static bool developerConsoleVisible { get; set; }
         public static void Log(object message) { Say(message, "", LogType.Log); }
         public static void LogWarning(object message) { Say(message, "", LogType.Warning); }
         public static void LogError(object message) { Say(message, "", LogType.Error); }

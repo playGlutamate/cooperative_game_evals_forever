@@ -31,10 +31,12 @@ from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
 from playtester.agents.session import FEELINGS, FEELINGS_EVERY, FINISH_TOOL, Limits, Session
 from playtester.commands.run import WAYS
+from playtester.errors import PlaytesterError
 from playtester.game import Game, GameError, GameInfo
 
 if TYPE_CHECKING:
     from playtester.report.build import Report
+    from playtester.settings import Settings
 
 MODES = ("single", "multi", "co-op")
 SCALE = re.compile(r"[a-z][a-z_]{1,30}")
@@ -451,6 +453,16 @@ def open_with(source: Any) -> Callable[[], Game]:
     return lambda: open_game(source)
 
 
+def check_ready(settings: Settings) -> None:
+    """Stops at once if something is missing that `doctor` knows of, instead of waiting for a game in vain."""
+    from playtester.checks import Place, repository
+
+    for need in repository.needs(Place(settings.root, settings)):
+        if not need.ok and not need.optional:
+            detail = f": {need.detail}" if need.detail else ""
+            raise PlaytesterError(f"Missing: {need.name}{detail}", need.fix)
+
+
 def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
     """What was said on the command line, then playtester.toml, then our own defaults."""
     price = own_price(list(agent_settings.price)) if agent_settings.price else None
@@ -493,6 +505,7 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
+        check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
         return play(plan, open_with(settings), say=lambda _: None)
@@ -530,6 +543,7 @@ def command(args: argparse.Namespace) -> int:
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
+    check_ready(settings)
     plan = plan_from(settings.agent, settings.root, given)
     if plan.seed is None:
         plan.seed = settings.game.seed
