@@ -62,23 +62,36 @@ won 29, so the choice of the best round flattered it. Before any training the fo
 other manners: it stays near, protects the person, leaves the firsts to them for 40 steps, and never wakes the worm unasked. In the fight it
 strikes and the person holds the root, unless they want it the other way round.
 
-How much it helps, in 100 worlds (seeds 23000 to 23099) that were not used for anything before, with scripted people beside it:
+How much it helps, in 100 worlds (seeds 23000 to 23099), with scripted people beside it:
 
 | Wins of 100 | Alone, in a world for one | With the bot, which strikes | With the bot, which holds the root |
 |---|---|---|---|
-| Skilful: our bot's plan, no mistakes, dodges the worm | 93 | 75 | 36 |
-| Ordinary: a quarter of the steps wasted, does not dodge | 1 | 61 | 6 |
-| Clumsy: half of the steps wasted, does not dodge | 0 | 25 | 0 |
+| Skilful: our bot's plan, no mistakes, dodges the worm | 93 | 67 | 34 |
+| Ordinary: a quarter of the steps wasted, does not dodge | 1 | 63 | 5 |
+| Clumsy: half of the steps wasted, does not dodge | 0 | 22 | 0 |
 
 So it helps those who need it. A world for two is harder, as one fall ends the game for both, and somebody who plays without mistakes does
-better alone. The clumsy person reaches 1.1 milestones alone and 5.9 with the bot. These people are scripts, and real ones have not been
+better alone. The clumsy person reaches 1.1 milestones alone and 6.1 with the bot. These people are scripts, and real ones have not been
 measured. `evaluate_partner.py` plays this again, and `training/pair/partner.json` has what ended the lost games.
-
-The figures above were played before the bot had its shelter for the first night.
 
 **The first night.** Some 100 steps before dusk the bot calls "Night comes. Follow me down!", digs a stair to a small room, and closes it
 behind you both until the morning. If you do not come, it stays at your side as a guard, and it leads the way again if you set out late.
-"Go on" after the call ends this. The code is `shelter.py`, and `evaluate_first_night.py` counts who lives through that night.
+"Go on" after the call ends this. The code is `shelter.py`.
+
+Who lived through that night, in 100 worlds that were not used while it was written (seeds 24300 to 24399), with scripted beginners who
+only walk:
+
+| Lived, of 100 | Without the shelter | With it |
+|---|---|---|
+| Walks to the bot when it calls | 22, as it did not call | 100 |
+| The same, but sets out only after dusk | 22, as it did not call | 100 |
+| Stands still, whatever the bot says | 22 | 79 |
+| Walks after the bot all day | 92 | 99 |
+
+`evaluate_first_night.py` plays this again, and `training/pair/first_night.json` has the details.
+
+The shelter does not decide the whole game. Wins with the bot striking, in the 100 worlds above and 100 others (seeds 24100 to 24199):
+skilful 140 of 200 without the shelter and 136 with it, ordinary 126 and 123, clumsy 48 and 53. All of that may be chance.
 
 **Spoiler:** this folder holds a solution to the tasks that ask for a bot. No agent's container contains it, except
 for the damaged copy in [Fix the bot](../derived_tasks/fix_the_bot) and the single bot in

@@ -22,7 +22,7 @@ from partner import Partner  # noqa: E402
 from shelter import CALLS  # noqa: E402
 from train import Game  # noqa: E402
 
-SEEDS = range(23900, 24000)  # not used while writing the shelter
+SEEDS = range(24300, 24400)  # not used while writing the shelter
 DUSK = 0.75
 LIMIT = 1200  # steps, long after the first dawn
 BEGINNERS = {
