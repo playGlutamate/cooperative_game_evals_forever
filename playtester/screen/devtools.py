@@ -22,6 +22,9 @@ from typing import Any, NoReturn
 
 from .tree import end_tree
 
+if sys.platform == "win32":
+    from ..programs import hold
+
 Json = dict[str, Any]
 
 # The packages of Google and Microsoft come first: they bring the permission for their sandbox, which Ubuntu
@@ -124,6 +127,8 @@ class _WebSocket:
         self.process = subprocess.Popen(
             [*command, "--remote-debugging-port=0"], stdin=subprocess.DEVNULL, stdout=log, stderr=log
         )
+        if sys.platform == "win32":
+            hold(self.process)
         note, end = profile / "DevToolsActivePort", time.monotonic() + 30
         while not (note.exists() and len(note.read_text().splitlines()) == 2):
             if self.process.poll() is not None or time.monotonic() > end:
@@ -334,15 +339,16 @@ class Browser:
             # Asked to close, it takes many seconds on a busy machine, and its helpers go on using the
             # profile. There is nothing to save, so all of them end at once.
             end_tree(process)
-        elif not politely:
-            process.kill()
-        elif not self.gone:
-            try:
-                self.tell("Browser.close")
-                process.wait(5)
-            except (BrowserGone, subprocess.TimeoutExpired):
+        else:
+            if not politely:
                 process.kill()
-        process.wait()
+            elif not self.gone:
+                try:
+                    self.tell("Browser.close")
+                    process.wait(5)
+                except (BrowserGone, subprocess.TimeoutExpired):
+                    process.kill()
+            process.wait()
         self._line.close()
         for _ in range(5):  # helpers of the browser may write for a moment longer
             shutil.rmtree(self._profile, ignore_errors=True)

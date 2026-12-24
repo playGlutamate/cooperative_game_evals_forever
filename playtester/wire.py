@@ -303,7 +303,10 @@ class Listener:
     def _greet(self, raw: socket.socket) -> None:
         self._silent.add(raw)
         try:
-            self._arrived.put(Connection(raw, self.token, self._hello_seconds))
+            connection = Connection(raw, self.token, self._hello_seconds)
+            # Before anybody can have it: `close` ends the silent ones, and this one is in use from here on.
+            self._silent.discard(raw)
+            self._arrived.put(connection)
         except BadMessage as error:
             self.turned_away.append(str(error))
         except NoAnswer:

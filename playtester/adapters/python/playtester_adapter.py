@@ -61,6 +61,8 @@ class Host:
         can = [name for name in ("reset", "screenshot", "state") if callable(getattr(game, name, None))]
         if callable(getattr(game, "act_together", None)):
             can.append("together")
+        if getattr(game, "replay", None) is True:
+            can.append("replay")
         if "reset" in can and inspect.signature(game.reset).parameters:
             can.append("seed")
         hello = {

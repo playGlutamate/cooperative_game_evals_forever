@@ -27,7 +27,7 @@ jobs:
         with:
           enable-cache: false
           version: "0.11.32"
-      - run: uv build playtester --out-dir dist
+      - run: uv build --out-dir dist
       - name: Only a finished version goes to PyPI
         if: inputs.where == 'pypi'
         run: |

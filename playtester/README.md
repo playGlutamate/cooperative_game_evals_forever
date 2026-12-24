@@ -29,7 +29,7 @@ for result in results:
 In the folder of your game:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 playtester init
 playtester doctor
 playtester run --agent random
@@ -37,6 +37,9 @@ playtester run --agent claude-haiku-5-5
 ```
 
 The package is called `cooperative-game-evals-forever`, and its command `playtester`. It is not on PyPI yet, so this gives its address. `pip install` takes the same words.
+
+If the installation says `does not appear to be a Python project`, the address is an old one: delete `#subdirectory=playtester` from it, also
+in the `AGENTS.md` and the workflow that `playtester init` wrote into your game.
 
 - **`init`** finds out how your game is made, writes `playtester.toml`, copies a small adapter if your engine needs one, and says what
   is left for you to do. It shows every change to your files and asks first.
@@ -87,6 +90,9 @@ You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"
 
 *Two players of Claude Haiku 5.5 in a small co-op game made with three.js, each in a browser of its own. It took half a minute and about
 two cents. Both noticed a real fault: the counter goes from 2 of 3 straight to "You both win!".*
+
+If your game promises that the same seed and the same actions always give the same game, `playtester run --replay` plays them once more
+without a model and says `confirmed`, or at which action it differs. [How a game promises that](adapters/plain/README.md#the-rule-replay).
 
 ## Which games
 

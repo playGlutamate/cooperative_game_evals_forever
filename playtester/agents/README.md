@@ -71,7 +71,10 @@ playtester run --agent script:.playtester/runs/<run>/bugs/1.txt
 If the same players have played the game before, the report begins with what has changed since then. `playtester report OLD NEW` compares
 any two runs. With one or two players a difference can be chance.
 
-`run` ends with 0 if the playtest was made, 1 if the game crashed or hung, and 2 if there was no playtest.
+`run` ends with 0 if the playtest was made, 1 if the game crashed or hung or a replay differs, and 2 if there was no playtest.
+
+With `--replay`, or `replay = true` under `[agent]`, the report also says whether the same actions give the same game again. It is off by
+default, and only for games that [promise it](../adapters/plain/README.md#the-rule-replay).
 
 ## Your own agent plays
 
@@ -85,7 +88,7 @@ gemini mcp add playtester playtester mcp
 
 Cursor and others take this in their own settings file: `{"mcpServers": {"playtester": {"command": "playtester", "args": ["mcp"]}}}`
 
-Then say: *"Playtest my game and tell me what confused you."* This needs `pip install "cooperative-game-evals-forever[mcp] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`. Such an agent uses its own plan,
+Then say: *"Playtest my game and tell me what confused you."* This needs `pip install "cooperative-game-evals-forever[mcp] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"`. Such an agent uses its own plan,
 which we cannot see or limit, and it could have read your code, so the report says that.
 
 ## Servers that speak OpenAI's API

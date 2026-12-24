@@ -11,6 +11,9 @@ import sys
 import time
 from pathlib import Path
 
+if sys.platform == "win32":
+    from ..programs import end_all
+
 
 def _parents() -> dict[int, int]:
     """Each process and the one that started it."""
@@ -48,8 +51,7 @@ def _lives(pid: int) -> bool:
 
 def end_tree(process: subprocess.Popen[bytes], seconds: float = 5) -> None:
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
-        process.wait()
+        end_all(process)
         return
     family = _family(process.pid)
     for how, patience in ((signal.SIGTERM, seconds), (signal.SIGKILL, 2.0)):

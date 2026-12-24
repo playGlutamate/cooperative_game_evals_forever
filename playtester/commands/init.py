@@ -1,5 +1,5 @@
-"""`playtester init` is in playtester.setup."""
+"""`playtester init` is in playtester.initialise."""
 
-from playtester.setup import add_command as add_command
+from playtester.initialise import add_command as add_command
 
 ORDER = 10

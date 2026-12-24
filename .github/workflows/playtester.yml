@@ -6,6 +6,7 @@ on:
     paths: &paths
       - playtester/**
       - tests/playtester/**
+      - pyproject.toml
       - .github/try_playtester_wheel.py
       - .github/workflows/playtester.yml
   pull_request:
@@ -29,7 +30,7 @@ jobs:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv build playtester --out-dir dist
+      - run: uv build --out-dir dist
       - run: uv run --no-project --python ${{ matrix.python }} .github/try_playtester_wheel.py dist --extra all
       # The tests use the installed wheel's Python and the package from this folder.
       - run: uv run --no-project --python ${{ matrix.python }} --with pytest --with pytest-xdist --with pillow pytest -n auto tests/playtester --confcutdir tests/playtester

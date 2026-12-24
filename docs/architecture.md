@@ -10,14 +10,37 @@ A **rollout** is one recorded attempt at a task. A **benchmark** is a named list
 | Path | Holds | Changes |
 |---|---|---|
 | `playtest_environments/<shard>/<user>/<game>/` | A game, its tasks and their rollouts | By its owner |
-| `interfaces/` | Data types and base classes that everything shares | Rarely, with a schema version bump |
-| `core/` | Everything behind `core.cli`: runner, containers, replays, checks | Rarely |
+| `playtester/` | The engine: how a game is played, by whom and where. It also works alone, in anybody's own repository | Often |
+| `core/` | What evals add, behind `core.cli`: tasks, hidden graders, records, the gallery | Rarely |
+| `interfaces/` | Data types and base classes that games, tasks and records share. Tasks copy files from here | Rarely, with a schema version bump |
 | `taxonomy/taxonomy.toml` | The capabilities a task may claim to measure | By pull request |
 | `benchmarks/*.toml` | Lists of tasks | By pull request |
 
 `<shard>` is the first two letters of the GitHub name in lowercase, so no folder grows with the whole community.
 
-Inside a game's folder:
+## One engine, two uses
+
+A **playtest** asks what a game is like to play. An **eval** asks whether a model can solve a task. Both use the same engine,
+`playtester/`:
+
+- **One interface for games**, `playtester.Game`. A game in the gallery is a `GameEnvironment`, and the engine opens it as it is.
+- **The containers**, in `playtester/containers/`, and **the loops that talk to a model**, in `playtester/agents/`.
+- **Replay**, which is optional. A game may promise that the same seed and actions always give the same game. With the rule
+  `--replay`, a playtest checks that.
+
+`core/` imports `playtester/`, never the reverse, and a test holds that.
+
+One rule differs:
+
+| | Where the game runs | Who judges |
+|---|---|---|
+| An eval | Always in Docker, with the same limits for everyone | A grader in a fresh container. If a game was played, it replays the moves |
+| A playtest | Where the game is. In a container only if you ask, with `--container` | Nobody grades it: you get a report |
+
+The package that people install holds only `playtester/`. Tasks, graders, records and `core.cli` need a checkout of this
+repository.
+
+## Inside a game's folder
 
 | Path | Holds |
 |---|---|
@@ -36,8 +59,8 @@ A **harness** is what runs the model. New rollouts name their harness; the first
 
 | Harness | Runs | Isolated |
 |---|---|---|
-| `claude-agent-sdk` | Claude models, in `core/agent.py` | Yes: only the task's tools. Built-in tools, settings and plugins are off |
-| `openai-chat` | Any OpenAI-compatible server, in `core/openai_agent.py` | Yes: it sends only the task's tools and refuses any other name |
+| `claude-agent-sdk` | Claude models, in `playtester/agents/claude.py` | Yes: only the task's tools. Built-in tools, settings and plugins are off |
+| `openai-chat` | Any OpenAI-compatible server, in `playtester/agents/openai.py` | Yes: it sends only the task's tools and refuses any other name |
 | `outside-<agent>` | Your own agent over MCP, in `core/outside.py` | **No.** It has its own shell and internet, so its results have a table of their own |
 
 `core/harness.py` says what a new one must do, and [Choosing a model](models.md) how to use them.

@@ -131,8 +131,9 @@ class Engine:
     def function(self, name: str) -> Callable[..., Any] | None:
         """What this engine says in Python, if it says it."""
         module = importlib.import_module(f"playtester.adapters.{self.name}")
-        found: Callable[..., Any] | None = getattr(module, name, None)
-        return found
+        found = getattr(module, name, None)
+        # A file of that name, once it was imported, is an attribute of the package as well.
+        return found if callable(found) else None
 
     def find(self, folder: Path) -> Path | None:
         """The game that is in exactly this folder."""
