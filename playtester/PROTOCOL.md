@@ -52,8 +52,10 @@ first time: the tester waits 120 seconds unless `playtester.toml` says otherwise
 - `about` is what a player reads before the first move: the goal and the controls. An agent sees it.
 - An action's `name` has 1 to 64 letters, digits, `_` or `-`. Its `arguments` are a JSON Schema of type `object`; an action without
   arguments leaves them out.
-- `can` lists what this running game is able to do: `reset`, `seed`, `screenshot`, `frames`, `state` and `together`. It is decided at the start, not
+- `can` lists what this running game is able to do: `reset`, `seed`, `screenshot`, `frames`, `state`, `together` and `replay`. It is decided at the start, not
   when the game is built: without a display, for example, there is no `screenshot`. What is not in the list is never asked for.
+- `replay` is a promise: the same seed and the same actions, in a fresh game, give the same text, events, status, state and time.
+  Whoever turns on the rule `replay` for a playtest has that checked. Leave it out if chance or a clock decides anything.
 - A game without `reset` is no mistake. The tester then ends the program and starts it again. If such a game has `seed` in `can`, it
   takes the seed from the environment variable `PLAYTESTER_SEED` when it starts.
 

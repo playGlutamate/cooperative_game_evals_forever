@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playtester.containers.engine import Engine
+from playtester.containers.engine import PLAIN_BUILDS, Engine
 from playtester.containers.errors import ContainerError
 
 FOLDER = Path(__file__).parent / "images"
@@ -41,7 +41,7 @@ def say_on_stderr(line: str) -> None:
 
 def _build_environment(engine: Engine) -> tuple[list[str], dict[str, str]]:
     """What a build needs to reach the internet behind a proxy. Nothing of it stays in the image."""
-    env = {**os.environ, "BUILDX_NO_DEFAULT_ATTESTATIONS": "1", "DOCKER_BUILDKIT": "1"}
+    env = {**os.environ, **PLAIN_BUILDS, "DOCKER_BUILDKIT": "1"}
     proxy = env.get("https_proxy") or env.get("HTTPS_PROXY")
     if not proxy:
         return [], env

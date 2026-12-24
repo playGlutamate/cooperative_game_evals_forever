@@ -8,7 +8,7 @@ text that says the wrong thing.
 """
 
 NAME = "cooperative-game-evals-forever"
-ADDRESS = "git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+ADDRESS = "git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 
 
 def package(extra: str = "") -> str:

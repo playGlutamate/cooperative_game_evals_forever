@@ -3,7 +3,7 @@
 Your game needs no change. In its folder:
 
 ```bash
-uv tool install "cooperative-game-evals-forever @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 playtester init
 playtester doctor
 ```

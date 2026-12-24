@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import contextlib
 import os
+import posixpath
 import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -29,9 +31,12 @@ from playtester.containers.box import (
     Limits,
     container_options,
 )
-from playtester.containers.engine import KEPT_OUTPUT, Drain, Engine, find_engine, run_bounded
+from playtester.containers.engine import KEPT_OUTPUT, Drain, Engine, Output, find_engine, run_bounded
 from playtester.containers.errors import ContainerError
 from playtester.containers.images import ensure_image, say_on_stderr
+
+if sys.platform == "win32":
+    from playtester.programs import end_all
 
 FOLDER = "/workspace"
 OUTPUT_LIMIT = 16_000
@@ -95,17 +100,79 @@ class Workspace(ABC):
     def close(self) -> None: ...
 
 
-class ContainerWorkspace(Workspace):
+class ContainerShell(Workspace):
+    """A shell in a container that runs already. Whoever made it chose its image, its limits and its user."""
+
     isolated = True
-    folder = FOLDER
+    most_files: int | None = files.MOST_FILES
+    """How many files may come out at once. None for any number."""
+
+    def __init__(self, engine: Engine, name: str, folder: str, *, owner: int) -> None:
+        self._engine = engine
+        self._name = name
+        self.folder = folder
+        self._owner = owner
+
+    def _exec(self, command: Sequence[str], seconds: float, keep: int = KEPT_OUTPUT) -> Output | None:
+        """None if it did not end in time. That is up to the agent, unless the engine is in trouble."""
+        try:
+            return run_bounded([self._engine.name, "exec", self._name, *command], seconds, keep)
+        except TimeoutError:
+            self._engine.require()
+            return None
+
+    def _bash(self, command: str, seconds: int) -> tuple[int, str]:
+        # The time limit is enforced inside too, so that nothing is left behind.
+        done = self._exec(["timeout", "-k", "5", str(seconds), "bash", "-lc", command], seconds + 30)
+        if done is None:
+            return TIMED_OUT, "The command did not end in time."
+        return done.returncode, shorten(done.stdout + done.stderr, done.dropped)
+
+    def read(self, path: str, most_bytes: int = 4 * 1024 * 1024) -> bytes:
+        # A pipe or a device may never end, so only ordinary files count.
+        script = 'test -f "$1" && exec timeout 20 head -c "$2" -- "$1"'
+        done = self._exec(
+            ["sh", "-c", script, "read", path.replace("\0", ""), str(most_bytes)], 30, keep=most_bytes
+        )
+        if done is None or done.returncode != 0:
+            raise FileNotFoundError(path)
+        return done.stdout
+
+    def _whole(self, path: str) -> str:
+        return posixpath.join(self.folder, path.replace("\0", ""))
+
+    def copy_in(self, source: Path, target: str) -> None:
+        write = files.pack(source.resolve(), self._whole(target).strip("/"), self._owner)
+        files.copy_in([self._engine.name, "cp", "-a", "-", f"{self._name}:/"], write, COPY_SECONDS)
+
+    def copy_out(self, source: str, target: Path, most_bytes: int = files.MOST_BYTES) -> bool:
+        whole = self._whole(source)
+        # Podman would follow a link here, though never out of the container.
+        link = self._exec(["test", "-L", whole], 30)
+        if link is None or link.returncode == 0:
+            return False
+        command = [self._engine.name, "cp", f"{self._name}:{whole}", "-"]
+        if files.copy_out(
+            command, target, most_bytes=most_bytes, seconds=COPY_SECONDS, most_files=self.most_files
+        ):
+            return True
+        self._engine.require()
+        return False
+
+    def close(self) -> None:
+        subprocess.run([self._engine.name, "rm", "-f", self._name], capture_output=True)
+
+
+class ContainerWorkspace(ContainerShell):
+    """A copy of a folder, and an ordinary user who may change it. It ends when this program does."""
 
     def __init__(self, engine: Engine, image: str, limits: Limits) -> None:
+        name = f"playtester-workspace-{uuid.uuid4().hex[:12]}"
+        super().__init__(engine, name, FOLDER, owner=PLAYER)
         self.notice = (
             WITH_NETWORK if limits.network else IN_CONTAINER.replace("The game", "The agent's shell")
         )
-        self._engine = engine
-        self._name = f"playtester-workspace-{uuid.uuid4().hex[:12]}"
-        options = [*container_options(limits, engine), "--user", f"{PLAYER}:{PLAYER}", "--name", self._name]
+        options = [*container_options(limits, engine), "--user", f"{PLAYER}:{PLAYER}", "--name", name]
         options += ["-e", f"HOME={HOME}", "-w", FOLDER, "--init", "--entrypoint", "sh"]
         engine.run("create", *options, image, "-c", WAIT)
         self._holder: subprocess.Popen[bytes] | None = None
@@ -115,8 +182,8 @@ class ContainerWorkspace(Workspace):
     def start(self, source: Path | None) -> None:
         try:
             with tempfile.TemporaryDirectory(prefix="playtester-empty-") as empty:
-                for place, inside in ((source or Path(empty), FOLDER), (Path(empty), HOME)):
-                    self._put(place, inside)
+                self.copy_in(source or Path(empty), FOLDER)
+                self.copy_in(Path(empty), HOME)
             self._holder = subprocess.Popen(
                 [self._engine.name, "start", "-a", "-i", self._name],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -137,50 +204,9 @@ class ContainerWorkspace(Workspace):
             threading.Event().wait(0.05)
         raise ContainerError("the workspace did not start", "the image needs `sh` and `bash`")
 
-    def _exec(self, command: Sequence[str], seconds: float) -> list[str]:
-        """The time limit is enforced inside too, so that nothing is left behind."""
-        limit = ["timeout", "-k", "5", f"{seconds:g}"]
-        return [self._engine.name, "exec", self._name, *limit, *command]
-
-    def _bash(self, command: str, seconds: int) -> tuple[int, str]:
-        try:
-            done = run_bounded(self._exec(["bash", "-lc", command], seconds), seconds + 30)
-        except TimeoutError:
-            find_engine(self._engine.name)
-            return TIMED_OUT, "The command did not end in time."
-        return done.returncode, shorten(done.stdout + done.stderr, done.dropped)
-
-    def read(self, path: str, most_bytes: int = 4 * 1024 * 1024) -> bytes:
-        # A pipe or a device may never end, so only ordinary files count.
-        script = 'test -f "$1" && exec head -c "$2" -- "$1"'
-        command = self._exec(["sh", "-c", script, "read", path.replace("\0", ""), str(most_bytes)], 20)
-        try:
-            done = run_bounded(command, 30, keep=most_bytes)
-        except TimeoutError:
-            raise FileNotFoundError(path) from None
-        if done.returncode != 0:
-            raise FileNotFoundError(path)
-        return done.stdout
-
-    def _put(self, source: Path, target: str) -> None:
-        write = files.pack(source, target.strip("/"), PLAYER)
-        files.copy_in([self._engine.name, "cp", "-a", "-", f"{self._name}:/"], write, COPY_SECONDS)
-
-    def copy_in(self, source: Path, target: str) -> None:
-        self._put(source.resolve(), os.path.join(FOLDER, target))
-
-    def copy_out(self, source: str, target: Path, most_bytes: int = files.MOST_BYTES) -> bool:
-        whole = os.path.join(FOLDER, source).replace("\0", "")
-        # Podman would follow a link here, though never out of the container.
-        with contextlib.suppress(TimeoutError):
-            if run_bounded(self._exec(["test", "-L", whole], 20), 30).returncode == 0:
-                return False
-        command = [self._engine.name, "cp", f"{self._name}:{whole}", "-"]
-        return files.copy_out(command, target, most_bytes=most_bytes, seconds=COPY_SECONDS)
-
     def close(self) -> None:
         self._clock.cancel()
-        self._engine.remove(self._name)
+        super().close()
         if self._holder is not None:
             with contextlib.suppress(OSError):
                 self._holder.communicate(timeout=10)
@@ -219,8 +245,8 @@ class LocalWorkspace(Workspace):
         except subprocess.TimeoutExpired:
             late = True
         # What the command left running in the background ends with it.
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        if sys.platform == "win32":
+            end_all(process)
         else:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
@@ -283,6 +309,31 @@ def open_workspace(
     return workspace
 
 
+def judge(
+    engine: Engine,
+    image: str,
+    options: Sequence[str],
+    submission: Path,
+    output: Path,
+    *,
+    seconds: float,
+    prefix: str = "playtester-judge",
+) -> None:
+    """Run an image's own program as the grader, in a fresh container that the agent never touched.
+
+    `/submission` is read-only. The results that it leaves in `/verdict` are copied out rather than shared,
+    because on Linux a shared folder would fill with files owned by root. `options` hold its limits. Raises
+    ContainerError if the program fails: a grader that breaks says nothing about the work.
+    """
+    name = f"{prefix}-{uuid.uuid4().hex[:10]}"
+    try:
+        shown = ["-v", f"{submission}:/submission:ro", "-v", "/verdict"]
+        engine.run("run", "--name", name, *options, *shown, image, timeout=seconds)
+        engine.run("cp", f"{name}:/verdict/.", str(output))
+    finally:
+        engine.remove(name, "-v")
+
+
 def grade(
     command: Sequence[str],
     submission: Path,
@@ -328,4 +379,4 @@ def shell_line(words: Sequence[str]) -> str:
     return shlex.join(words)
 
 
-__all__ = ["Workspace", "grade", "open_workspace"]
+__all__ = ["ContainerShell", "Workspace", "grade", "judge", "open_workspace"]

@@ -31,7 +31,8 @@ def add_command(commands: Commands) -> None:
         "run", help="have an agent play your game, and write a report",
         description="Has an agent play your game, and writes a report. Who can play:\n  " + WAYS,
         epilog="Without flags, everything comes from playtester.toml. "
-        "Ends with 0 if the playtest was made, 1 if the game crashed or hung, 2 if it could not be made.",
+        "Ends with 0 if the playtest was made, 1 if the game crashed or hung, or if "
+        "a replay differs, 2 if it could not be made.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     add = parser.add_argument
@@ -41,6 +42,9 @@ def add_command(commands: Commands) -> None:
         help="multi: several players in one game, each for themselves. co-op: with one goal")  # fmt: skip
     add("--player", action="append", metavar="KIND", help=f"what the player is like: {', '.join(KINDS)}, "
         "or your own .md or .txt file. Repeat it for several players")  # fmt: skip
+    add("--feelings-when", choices=("during", "after"),
+        help="ask an AI player how it feels while it plays (during), or only once it is done, so that "
+        "nothing interrupts it on its way to the goal (after)")  # fmt: skip
     add("--ask", metavar="QUESTION", help="what you want to know. The report answers it first")
     add("--max-actions", type=int, metavar="N", help="for each player (60)")
     add("--max-minutes", type=float, metavar="N", help="for each player (15)")
@@ -52,6 +56,8 @@ def add_command(commands: Commands) -> None:
     )
     add("--effort", metavar="LEVEL", help="how hard the model thinks, if it can choose: low, medium, high")
     add("--seed", type=int, metavar="N", help="the same game again, if the game can do that")
+    add("--replay", action="store_true", default=None, help="play all actions again afterwards, without a "
+        "model, and say whether the game came out the same. For games that promise it")  # fmt: skip
     add("--parallel", type=int, metavar="N", help="how many play at the same time (4)")
     add("--out", metavar="FOLDER", help="where the report goes, instead of .playtester/runs/")
     add("--container", action="store_true", help="run the game in a container")

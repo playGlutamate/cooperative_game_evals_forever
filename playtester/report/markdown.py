@@ -6,7 +6,7 @@ import re
 
 from playtester.agents.interface import JsonObject
 from playtester.agents.prices import money
-from playtester.report.build import HAVE_OPINIONS, count
+from playtester.report.build import HAVE_OPINIONS, count, replay_in_words
 
 SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~])")
 ENDINGS = {"gave_up": "gave up", "saw_enough": "saw enough", "out_of_actions": "ran out of actions"}
@@ -99,6 +99,9 @@ def who_played(data: JsonObject) -> str:
     )
 
 
+REPLAY = "The same actions were played again in a fresh game, without a model. Pictures were not compared."
+
+
 def markdown(data: JsonObject) -> str:
     game = " ".join(x for x in (data["game"]["name"], data["game"]["version"]) if x) or "The game"
     out = [f"## Playtest of {safe(game)}", "", f"**{data['headline']}**", "", safe(who_played(data)), ""]
@@ -106,6 +109,8 @@ def markdown(data: JsonObject) -> str:
         out += ["This run was stopped before its end.", ""]
     if data["players_saw_state"]:
         out += ["The players could also read the game's hidden `state`, which a person cannot.", ""]
+    if data.get("replay"):
+        out += [f"**Replay {safe(replay_in_words(data['replay']))}.** {REPLAY}", ""]
     out += _since(data)
     if data["question"]:
         out += [f"### You asked: {safe(data['question'])}", ""]
@@ -180,6 +185,9 @@ def _feelings(data: JsonObject) -> list[str]:
            "about themselves. Use it to find moments worth a look and to compare runs, not as a measure of "
            "fun: we found no study that shows that a model's score agrees with what people "
            "feel.", ""]  # fmt: skip
+    if data["feelings_when"] == "after":
+        out += ["The players were asked only after they had played, so these are memories. Nothing "
+                "interrupted them on the way to the goal.", ""]  # fmt: skip
     out += ["| Player | Feeling | From start to end | Mean |", "|---|---|---|---|"]
     for p in data["players"]:
         said = [f for f in data["feelings"] if f["player"] == p["id"]]

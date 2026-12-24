@@ -29,6 +29,9 @@ from playtester.containers.files import copy_in, everybody_can_read, pack
 from playtester.containers.images import OURS, ensure_image, say_on_stderr
 from playtester.programs import startable
 
+if sys.platform == "win32":
+    from playtester.programs import end_all
+
 Isolation = Literal["auto", "docker", "podman", "none"]
 
 PACKAGE = Path(__file__).parents[1]
@@ -290,14 +293,14 @@ def _watch_over(processes: Sequence[subprocess.Popen[bytes]]) -> subprocess.Pope
 
 def _end_group(process: subprocess.Popen[bytes]) -> None:
     """The program and its children, also when the program itself has ended already."""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
-    else:
-        for how in (signal.SIGTERM, signal.SIGKILL):
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(process.pid, how)
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                process.wait(2)
+    if sys.platform == "win32":
+        end_all(process)
+        return
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, how)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(2)
     process.wait()
 
 
@@ -423,7 +426,7 @@ class ContainerBox(Box):
             with contextlib.suppress(subprocess.TimeoutExpired):
                 process.wait(3)
         if process is None or process.poll() is None or self._engine_keeps_it():
-            self._engine.remove(self._name)
+            self._engine.remove(self._name, "-v")
         if process is not None:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 process.wait(5)

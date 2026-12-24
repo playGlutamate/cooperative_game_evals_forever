@@ -12,10 +12,10 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from playtester.agents import personas
-from playtester.agents.confirm import MOST_FAILURES, Confirmer
+from playtester.agents.confirm import MOST_FAILURES, Confirmer, Replays
 from playtester.agents.interface import JsonObject, Player, PlayerError, UsageError
 from playtester.agents.personas import Persona
 from playtester.agents.prices import (
@@ -29,7 +29,15 @@ from playtester.agents.prices import (
 )
 from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
-from playtester.agents.session import FEELINGS, FEELINGS_EVERY, FINISH_TOOL, Limits, Session
+from playtester.agents.session import (
+    DURING,
+    FEELINGS,
+    FEELINGS_EVERY,
+    FEELINGS_WHEN,
+    FINISH_TOOL,
+    Limits,
+    Session,
+)
 from playtester.commands.run import WAYS
 from playtester.errors import PlaytesterError
 from playtester.game import Game, GameError, GameInfo
@@ -53,6 +61,7 @@ class Plan:
     mode: str = "single"
     feelings: Sequence[str] = FEELINGS
     feelings_every: int = FEELINGS_EVERY
+    feelings_when: str = DURING
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
@@ -61,6 +70,7 @@ class Plan:
     ask: str = ""
     seed: int | None = None
     show_state: bool = False
+    replay: bool = False  # the rule: everything is played again afterwards, and must come out the same
     parallel: int = 4
     out: Path | None = None
     root: Path = field(default_factory=Path)
@@ -80,6 +90,10 @@ class Plan:
             raise UsageError("a run needs at least one player")
         if self.mode not in MODES:
             raise UsageError(f"there is no mode {self.mode!r}", f"choose one of: {', '.join(MODES)}")
+        if self.feelings_when not in FEELINGS_WHEN:
+            raise UsageError(
+                f"feelings_when cannot be {self.feelings_when!r}", f"choose: {' or '.join(FEELINGS_WHEN)}"
+            )
         for name in self.feelings:
             if not SCALE.fullmatch(name) or name in FINISH_TOOL.schema["properties"]:
                 raise UsageError(
@@ -202,11 +216,13 @@ def _paid(players: Sequence[Player]) -> list[Player]:
 def play(
     plan: Plan, open_game: Callable[[], Game], *, say: Say = print, agree: Agree | None = None,
     open_seats: OpenSeats | None = None,
+    replays: Replays | None = None,
 ) -> Report:  # fmt: skip
     """Plays and reports. `agree` is asked before money is spent; without it, nothing is asked.
 
     Every player gets a game of its own. With `open_seats`, all of them share one: it gets the number of
     players, and returns a `Game` for each seat, which shows and does what that seat can.
+    With the rule `replay`, `replays` has opened these games: see `play_source`, which does that.
     Raises PlaytesterError only if there was no playtest at all.
     """
     plan.check()
@@ -249,11 +265,14 @@ def play(
         session = Session(
             _always(shared[number - 1]) if shared else opener.open, recorder, name, persona, limits, seed,
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
-            feelings_every=plan.feelings_every, shared=bool(shared),
+            feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
     interrupted = _all_play(seats, len(seats) if shared else min(plan.parallel, len(seats)), say)
+    if replays is not None and not interrupted:
+        # before a crash is tried again, which is no part of the play
+        play_again(replays, recorder, say)
     if not interrupted and not shared:
         # What several players did together cannot be repeated by one of them.
         confirm([s.session for s in seats], opener.open, seed if can_seed else None, recorder, folder, say)
@@ -275,7 +294,7 @@ def _always(game: Game) -> Callable[[], Game]:
 def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid: bool) -> None:
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
-        feelings=list(plan.feelings),
+        feelings=list(plan.feelings), feelings_when=plan.feelings_when,
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -413,6 +432,13 @@ def _one_plays(seated: Seated, room: threading.Semaphore, say: Say) -> None:
             say(f"{name}  {session.over}, after {session.actions} actions")
 
 
+def play_again(replays: Replays, recorder: Recorder, say: Say) -> None:
+    say("Playing the same actions again, without a model...")
+    found = replays.check()
+    recorder.write("replay", **found.to_json())
+    say(f"Replay: {found}")
+
+
 def confirm(
     sessions: list[Session],
     open_game: Callable[[], Game],
@@ -491,7 +517,11 @@ def play_source(
 ) -> Report:
     """`play` for whatever `open_game` takes, in the mode of the plan."""
     if plan.mode == "single":
-        return play(plan, open_with(source, watch), say=say, agree=agree)
+        opener = open_with(source, watch)
+        replays = Replays(opener) if plan.replay else None
+        return play(plan, replays.open if replays else opener, say=say, agree=agree, replays=replays)
+    from playtester.games import open_game
+    from playtester.settings import Settings
     from playtester.together import open_seats
 
     plan.check()
@@ -499,13 +529,30 @@ def play_source(
     # One agent alone counts for every seat that the game has.
     count = max(len(agents), len(plan.players))
     watch([])
-    seats = open_seats(
-        source, count if count > 1 else None, "multi" if plan.mode == "multi" else "co-op", notice=say
-    )
+    seated = count if count > 1 else None
+    mode: Literal["multi", "co-op"] = "multi" if plan.mode == "multi" else "co-op"
+    replays = None
+    if plan.replay:
+        if isinstance(source, Settings) and source.game.server:
+            raise UsageError(
+                "a game with a server of its own cannot be replayed: the server goes on by its own clock",
+                "leave the rule `replay` out",
+            )
+        from playtester.together import share
+
+        replays = Replays(lambda: open_game(source))
+        shared = replays.open()
+        try:
+            seats = share(shared, seated, mode)
+        except BaseException:
+            shared.close()
+            raise
+    else:
+        seats = open_seats(source, seated, mode, notice=say)
     watch(seats)
     if count == 1:
         plan = dataclasses.replace(plan, agents=agents * len(seats))
-    return play(plan, lambda: seats[0], say=say, agree=agree, open_seats=lambda _: seats)
+    return play(plan, lambda: seats[0], say=say, agree=agree, open_seats=lambda _: seats, replays=replays)
 
 
 def check_ready(settings: Settings) -> None:
@@ -532,7 +579,9 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "ask": agent_settings.ask,
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,
+        "feelings_when": agent_settings.feelings_when,
         "show_state": agent_settings.show_state,
+        "replay": agent_settings.replay,
         "parallel": agent_settings.parallel,
     }
     return Plan(**{**from_file, **{k: v for k, v in given.items() if v is not None}}, root=root)
@@ -545,12 +594,14 @@ def run(
     price: tuple[float, float] | None = None, effort: str | None = None, ask: str | None = None,
     seed: int | None = None, parallel: int | None = None, out: str | Path | None = None,
     feelings: Sequence[str] | None = None, feelings_every: int | None = None,
+    feelings_when: str | None = None, replay: bool | None = None,
 ) -> Report:  # fmt: skip
     """Has an agent play the game of playtester.toml, or `game`, and returns the report.
 
     `game` is what `open_game` takes: the path of a playtester.toml, or an object with reset, act and
     observe. With several players, give a function that makes such an object, so that each gets its own.
     With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
+    With `replay`, all actions are played again afterwards and must give the same game: see report.replay.
     """
     from playtester.settings import AgentSettings, load_settings
 
@@ -562,6 +613,7 @@ def run(
         "max_minutes": max_minutes, "max_cost": max_cost, "price": own_price(list(price)) if price else None,
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
         "feelings": tuple(feelings) if feelings else None, "feelings_every": feelings_every,
+        "feelings_when": feelings_when, "replay": replay,
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
@@ -602,6 +654,7 @@ def command(args: argparse.Namespace) -> int:
         "players": tuple(args.player) if args.player else None,
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
+        "feelings_when": args.feelings_when, "replay": args.replay,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)
@@ -618,4 +671,4 @@ def command(args: argparse.Namespace) -> int:
     report = play_source(plan, settings, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
-    return 1 if report.crashed else 0
+    return 1 if report.crashed or report.differs else 0

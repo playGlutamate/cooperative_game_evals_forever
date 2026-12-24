@@ -84,11 +84,11 @@ class Duo extends Player {
 
   // The worm's health while the fight lasts, and a line whenever both reached for the root at once.
   #fight(f) {
-    const { film } = this, [wake, end] = film.fight, health = f >= end ? 0 : this.worm[f] ?? this.wormFull, open = film.frames[f].shell === "open";
+    const { film } = this, [wake, end] = film.fight, health = f >= end ? 0 : this.worm[f] ?? this.wormFull, open = f < end && film.frames[f].shell === "open";
     $("worm").classList.toggle("on", f >= wake && this.second < this.timeline.second(end) + 2);
     $("worm").classList.toggle("open", open);
     $("worm").style.setProperty("--left", `${(health / this.wormFull) * 100}%`);
-    $("worm").firstElementChild.textContent = `The Gnaw: ${health} of ${this.wormFull}${open ? ". Shell open" : ""}`;
+    $("worm").firstElementChild.textContent = `${this.wormName ?? "The Gnaw"}: ${health} of ${this.wormFull}${open && !this.wormName ? ". Shell open" : ""}`;
     const count = film.grabs.findLastIndex((g) => g <= f) + 1, since = this.second - this.timeline.second(film.grabs[count - 1] ?? 0);
     $("grab").classList.toggle("on", count > 0 && since < 1.5);
     if (count > 0) $("grab").textContent = `Both grab the root at once, and both are thrown off${count > 1 ? `: ${count} times now` : ""}`;

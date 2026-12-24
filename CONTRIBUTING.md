@@ -38,6 +38,28 @@ uv run python -m core.cli check <your task>    # needs Docker
 No Docker? Open the pull request anyway and say so. The same checks run there.
 If `probe` says that another game cannot be loaded, that game needs a setup step of its own. Yours is fine.
 
+## Change the engine
+
+Playtests and evals share one engine, `playtester/`. [Architecture](docs/architecture.md#one-engine-two-uses) says what is where.
+
+| You want to change | Go to |
+|---|---|
+| How containers start, or how files go in and come out | `playtester/containers/` |
+| How a model is asked and answered | `playtester/agents/`: `loop.py`, `claude.py` and `openai.py` |
+| The limits and images of a task's containers | `core/containers.py` |
+| What an eval asks of a model loop, such as its turns and its record | `core/harness.py` |
+
+Never import `core`, `interfaces` or a game in `playtester/`: people install it without them.
+
+A change for playtests must not change what a task gets, or old and new results can no longer be compared. These tests pin it.
+If one fails, change the code, not the test:
+
+| Test | Pins |
+|---|---|
+| `tests/test_what_an_eval_sends.py` | Every word that a model is sent, and how it is started |
+| `tests/test_what_docker_is_told.py` | The commands that Docker gets: limits, shell and grader |
+| `tests/test_what_a_task_collects.py` | Which files come out of a workspace. Needs Docker |
+
 ## Rules
 
 - Only submit games, art and sound that you have the right to share. State the license of your art.

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from playtester.agents.confirm import Replayed
 from playtester.agents.interface import JsonObject
 from playtester.agents.scripted import lines_of
 from playtester.agents.session import AGAIN, LOOK
@@ -66,6 +67,17 @@ class Report:
         """The best that a player reached: `won`, `lost`, `over` or `playing`."""
         reached = {o["status"] for p in self.data["players"] for o in p["outcomes"]}
         return next((s for s in ("won", "lost", "over") if s in reached), "playing")
+
+    @property
+    def replay(self) -> str:
+        """What came of the rule `replay`: `confirmed`, `differs at action 7: state` or `not checked: why`.
+        Empty without the rule."""
+        return replay_in_words(self.data.get("replay"))
+
+    @property
+    def differs(self) -> bool:
+        """The game promised to be the same again, and was not. Only the rule `replay` finds that out."""
+        return bool(self.data.get("replay")) and self.data["replay"]["result"] == "differs"
 
     @property
     def actions(self) -> int:
@@ -124,6 +136,14 @@ def same_topic(a: JsonObject, b: JsonObject) -> bool:
     return common >= 4 and common >= 0.5 * min(len(all_a), len(all_b))
 
 
+def _replay(line: JsonObject) -> JsonObject:
+    return {name: line[name] for name in ("result", "actions", "action", "fields", "why")}
+
+
+def replay_in_words(found: JsonObject | None) -> str:
+    return "" if found is None else str(Replayed(**{**found, "fields": tuple(found["fields"])}))
+
+
 def build(folder: Path) -> JsonObject:
     lines = list(lines_of(folder))
     run = next((line for line in lines if line["type"] == "run"), {})
@@ -156,7 +176,9 @@ def build(folder: Path) -> JsonObject:
             {"player": p["id"], "text": p["review"]["answer"]} for p in players if p["review"].get("answer")
         ],
         "mode": run.get("mode", "single"),
+        "replay": next((_replay(line) for line in lines if line["type"] == "replay"), None),
         "scales": scales,
+        "feelings_when": run.get("feelings_when") or "during",
         "feelings": _feelings(by_player),
         "felt": {scale: _mean([p["felt"].get(scale) for p in players]) for scale in scales},
         "players": players,

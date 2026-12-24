@@ -56,8 +56,8 @@ Until then, every page and every message installs from GitHub's address, because
 somebody else. That address goes on working. To change all of it to the short name, on Linux or in Git Bash:
 
 ```bash
-grep -rl "#subdirectory=playtester" playtester --include=*.md --include=*.yml |
-  xargs perl -pi -e 's| @ git\+https://[^"]*#subdirectory=playtester||g'
+grep -rlF " @ git+https://" playtester --include=*.md --include=*.yml |
+  xargs perl -pi -e 's| @ git\+https://[^"]*||g'
 perl -pi -e 's|^ADDRESS = .*|ADDRESS = ""|' playtester/install.py
 uv run pytest tests/playtester/test_texts.py
 ```

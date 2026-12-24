@@ -1,8 +1,9 @@
-"""What every way of running a model shares.
+"""How a model attempts a task, and what is written down of it.
 
-A harness is an async function `run_agent` with the shape of `AgentLoop`. It gives the model the prompt and
-the task's tools and nothing else, passes each tool call to `handler`, and fills in `run` as it goes. It
-raises `InfraError` when the attempt could not be made, and returns when the model stops or is out of turns.
+The loops that talk to a model are in playtester/agents, for playtests and evals alike. `load` returns one of
+them with the shape of `AgentLoop`. It gives the model the prompt and the task's tools and nothing else,
+passes each tool call to `handler`, and fills in `run` as it goes. It raises `InfraError` when the attempt
+could not be made, and returns when the model stops or is out of turns.
 """
 
 from __future__ import annotations
@@ -11,21 +12,19 @@ import base64
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from importlib import import_module
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
 from core.errors import InfraError
 from core.models import OPENAI_HARNESS
-from interfaces import CLAUDE_HARNESS, AgentUsage, ImageContent, ToolResult, ToolSpec
+from interfaces import CLAUDE_HARNESS, AgentUsage, ImageContent, TextContent, ToolResult, ToolSpec
 from interfaces.serialization import JsonObject, content_hash
+from playtester.agents.interface import PlayerError, Tool, UsageError
+from playtester.agents.loop import Answer, Image, Partner, Request, Used
 
 SYSTEM_PROMPT = (
     "You are an autonomous agent attempting a task. Nobody is watching, so never ask questions. "
     "Act only through the tools you are given, and keep going until the task is finished."
 )
-# Imported only when used, so that one harness does not need the other's packages.
-MODULES = {CLAUDE_HARNESS: "core.agent", OPENAI_HARNESS: "core.openai_agent"}
-
 JSON_TYPES: dict[str, type | tuple[type, ...]] = {
     "string": str,
     "integer": int,
@@ -63,9 +62,83 @@ class AgentLoop(Protocol):
 
 
 def load(harness: str) -> AgentLoop:
-    if harness not in MODULES:
+    """The loops are those of playtester. Each needs its own packages, so only one is loaded."""
+    if harness == CLAUDE_HARNESS:
+        from playtester.agents.claude import converse
+    elif harness == OPENAI_HARNESS:
+        from playtester.agents.openai import converse
+    else:
         raise InfraError(f"there is no harness called {harness!r} here")
-    return cast(AgentLoop, import_module(MODULES[harness]).run_agent)
+
+    async def run_agent(
+        run: AgentRun, *, model: str, effort: str | None, prompt: str, tools: list[ToolSpec],
+        handler: Handler, max_turns: int,
+    ) -> None:  # fmt: skip
+        run.transcript.append({"role": "user", "text": prompt})
+        offered = [Tool(t.name, t.description, t.input_schema) for t in tools]
+        request = Request(model, SYSTEM_PROMPT, prompt, offered, effort or "", max_turns=max_turns)
+        # Claude's calls are checked by the SDK. The other loop passes on whatever the model asks for.
+        partner = Eval(run, tools, handler, checks=harness == OPENAI_HARNESS)
+        try:
+            await converse(request, partner)
+        except (PlayerError, UsageError) as error:
+            raise InfraError(f"{error.message}. {error.fix}" if error.fix else error.message) from error
+
+    return run_agent
+
+
+def as_answer(result: ToolResult) -> Answer:
+    return Answer(
+        tuple(
+            Image(c.data_base64, c.mime_type) if isinstance(c, ImageContent) else c.text
+            for c in result.content
+        ),
+        result.is_error,
+    )
+
+
+class Eval(Partner):
+    """Adds nothing: the model gets the prompt and the tools, and not a word more.
+
+    tests/test_what_an_eval_sends.py pins that.
+    """
+
+    def __init__(self, run: AgentRun, tools: list[ToolSpec], handler: Handler, *, checks: bool) -> None:
+        self.run, self.tools, self.handler, self.checks = run, tools, handler, checks
+
+    async def call(self, tool: str, arguments: JsonObject) -> Answer:
+        if self.checks and (problem := refusal(self.tools, tool, arguments)):
+            return self._refuse(tool, arguments, problem)
+        return as_answer(await call_tool(self.run, self.handler, tool, arguments))
+
+    def malformed(self, tool: str, problem: str) -> Answer:
+        return self._refuse(tool, {}, refusal(self.tools, tool, None) or problem)
+
+    def _refuse(self, tool: str, arguments: JsonObject, problem: str) -> Answer:
+        self.run.tool_calls += 1
+        refused = ToolResult((TextContent(f"Nothing was done: {problem}."),), is_error=True)
+        note_result(self.run, tool, arguments, refused)
+        return as_answer(refused)
+
+    def said(self, text: str) -> None:
+        self.run.final_message = text
+        self.run.transcript.append({"role": "assistant", "text": text})
+
+    def called(self, tool: str, arguments: JsonObject) -> None:
+        self.run.transcript.append({"role": "assistant", "tool": tool, "arguments": arguments})
+
+    def used(self, used: Used) -> None:
+        self.run.turns += 1
+        self.run.input_tokens += used.input
+        self.run.output_tokens += used.output
+
+    def settled(self, turns: int, used: Used, cost: float | None) -> None:
+        self.run.turns, self.run.input_tokens, self.run.output_tokens = turns, used.input, used.output
+
+    def stopped(self, why: str) -> None:
+        if why == "memory":
+            note = "Stopped: the model's context is full."
+            self.run.transcript.append({"role": "harness", "text": note})
 
 
 def describe_content(result: ToolResult) -> list[JsonObject]:

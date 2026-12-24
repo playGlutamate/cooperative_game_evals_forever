@@ -24,26 +24,44 @@ public static class Playtester
         set => Autoload?.Set("settle", value);
     }
 
-    public static void Action(string name, string description, Callable function, Dictionary arguments = null) =>
-        Autoload?.Call("action", name, description, function, arguments ?? new Dictionary());
+    /// <summary>With several players, the function gets the name of the one who acts first, and `only` may list those who
+    /// have this action.</summary>
+    public static void Action(string name, string description, Callable function, Dictionary arguments = null, params string[] only) =>
+        Autoload?.Call("action", name, description, function, arguments ?? new Dictionary(), Names(only));
+
+    /// <summary>For a game for several. Call it in the first scene.</summary>
+    public static void Players(params string[] names) => Autoload?.Call("players", Names(names));
+
+    /// <summary>The same for a game on one keyboard: for each player, a list of their actions in the Input Map.</summary>
+    public static void Players(Dictionary inputs) => Autoload?.Call("players", inputs);
+
+    /// <summary>Only for a game with turns: a function that returns the name of the one who may act now.</summary>
+    public static void Turn(Callable function) => Autoload?.Call("turn", function);
+
+    public static bool Pictures
+    {
+        set => Autoload?.Set("pictures", value);
+    }
+
+    private static Godot.Collections.Array Names(string[] names) => new Godot.Collections.Array(System.Array.ConvertAll(names, n => (Variant)n));
 
     public static void RemoveAction(string name) => Autoload?.Call("remove_action", name);
 
-    public static void Controls(params string[] names) => Autoload?.Call("controls", new Godot.Collections.Array(System.Array.ConvertAll(names, n => (Variant)n)));
+    public static void Controls(params string[] names) => Autoload?.Call("controls", Names(names));
 
     public static void Describe(Callable function) => Autoload?.Call("describe", function);
 
     public static void State(Callable function) => Autoload?.Call("state", function);
 
-    public static void Event(string text) => Autoload?.Call("event", text);
+    public static void Event(string text, string player = "") => Autoload?.Call("event", text, player);
 
     public static void OnReset(Callable function) => Autoload?.Call("on_reset", function);
 
-    public static void Won(string text = "") => Autoload?.Call("won", text);
+    public static void Won(string text = "", string player = "") => Autoload?.Call("won", text, player);
 
-    public static void Lost(string text = "") => Autoload?.Call("lost", text);
+    public static void Lost(string text = "", string player = "") => Autoload?.Call("lost", text, player);
 
-    public static void Over(string text = "") => Autoload?.Call("over", text);
+    public static void Over(string text = "", string player = "") => Autoload?.Call("over", text, player);
 
     /// <summary>Return this from an action's function: `return Playtester.Refuse("There is a wall.");`</summary>
     public static Variant Refuse(string reason) => Autoload?.Call("refuse", reason) ?? default;

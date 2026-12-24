@@ -8,7 +8,7 @@ changes in the game that you ship.
 You need Godot 4.3 or later. In the folder with your `project.godot`:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 playtester init
 playtester doctor
 ```
@@ -72,6 +72,38 @@ An action belongs to the node that offered it. When a menu is freed, its actions
 **C#:** the same calls with capital letters, such as `Playtester.Action("plant", "Plant a seed", Callable.From(Plant))`. `init` adds them
 to a C# project. You need the .NET version of Godot.
 
+## Several players
+
+One agent plays each of them. Name the players in the first scene. On one keyboard, also say which actions of your Input Map are whose:
+
+```gdscript
+Playtester.players({"red": ["red_left", "red_right"], "blue": ["blue_left", "blue_right"]})
+```
+
+Then `playtester run --mode co-op`, or `--mode multi` if they play against each other. All begin their actions at the same moment, and
+time passes once.
+
+With actions of your own, a list of names is enough. Your functions then get the name of the player first:
+
+```gdscript
+Playtester.players(["red", "blue"])
+Playtester.turn(func(): return whose_turn)                    # only for a game with turns
+Playtester.describe(func(who): return "Your cards: %s" % [cards[who]])
+Playtester.action("play_card", "Play a card", play_card, {"number": TYPE_INT})
+
+func play_card(who, number):
+    ...
+    Playtester.event("Your card was beaten.", other)          # only that player hears it
+    Playtester.won("You have no cards left.", who)
+    Playtester.lost("", other)
+```
+
+- A fifth argument of `action` lists the players who have it: `Playtester.action("heal", "Heal a friend", heal, {}, ["blue"])`.
+- All players get the same picture. If the screen shows what only one of them may know, write `Playtester.pictures = false`.
+- There is one keyboard and one mouse. Do not let two players use the same key.
+- **A server with a program for each player is not tried with Godot.** Each program stands still while its agent thinks, and Godot's
+  network drops whoever is silent for too long. `playtester/examples/godot/carry_the_egg` shows the way that works.
+
 ## Good to know
 
 - **Your saved games are safe.** Each playtest gets an empty `user://`, like a new player. Set `PLAYTESTER_KEEP_SAVES=1` to use yours.
@@ -89,7 +121,7 @@ to a C# project. You need the .NET version of Godot.
 
 Paste this:
 
-> Set up `playtester` for this Godot game. Run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes` and `playtester doctor`, and
+> Set up `playtester` for this Godot game. Run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"`, `playtester init --yes` and `playtester doctor`, and
 > fix what `doctor` names until its first line is `ready`. Then read `addons/playtester/playtester.gd` and offer this game's own actions,
 > its goal and its end with the calls described there, in 10 to 30 lines. Offer only what a player can do and tell only what a player
 > can know. Run `playtester doctor` again, then `playtester run --agent random`, and show me the report. Ask me before you run

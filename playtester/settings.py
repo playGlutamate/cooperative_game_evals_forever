@@ -100,7 +100,14 @@ class AgentSettings:
     """Asked from 0 to 1 during the session. The first two are always there, and you can add your own."""
     feelings_every: int = 5
     """Actions between two questions."""
+    feelings_when: Literal["during", "after"] = "during"
+    """after: a player hears of feelings only once its play is over, so that nothing interrupts it."""
     show_state: bool = False
+    replay: bool = False
+    """A rule: all actions are played again afterwards and must give the same game.
+
+    For games that promise it.
+    """
     parallel: int = 4
 
 

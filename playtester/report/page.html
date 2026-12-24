@@ -264,6 +264,11 @@ function card(f) {
 document.title = "Playtest of " + (R.game.name || "the game");
 $("game").textContent = "Playtest of " + [R.game.name, R.game.version].filter(Boolean).join(" ") + (R.began ? ", " + R.began.slice(0, 10) : "");
 $("headline").textContent = R.headline;
+if (R.replay) {
+  const { result, action, fields, why } = R.replay;
+  const more = result === "differs" ? (action ? ` at action ${action}` : " at the start") + `: ${fields.join(", ")}` : why && `: ${why}`;
+  $("headline").after(el("p", { class: "about" }, `Replay ${result}${more}. The same actions were played again in a fresh game, without a model. Pictures were not compared.`));
+}
 $("about").textContent = WHOLE.about + (R.complete ? "" : " This run was stopped before its end.") + (R.players_saw_state ? " The players could also read the game's hidden state, which a person cannot." : "");
 const list = $("findings");
 function section(title, hint, findings) {
@@ -356,7 +361,8 @@ if (R.feelings.length) {
   const felt = R.players.filter(p => R.feelings.some(f => f.player === p.id));
   const all = felt.length > 1 ? " Mean of all players: " + R.scales.map(s => s + " " + R.felt[s].toFixed(2)).join(", ") + "." : "";
   $("felt").append(el("h2", {}, "How it felt", el("small", {}, "from 0, none at all, to 1, as much as can be")),
-    el("p", { class: "about" }, "What the AI players said about themselves during the session. Use it to find moments worth a look and to compare runs, not as a measure of fun: we found no study that shows that a model's score agrees with what people feel." + all),
+    el("p", { class: "about" }, "What the AI players said about themselves during the session. Use it to find moments worth a look and to compare runs, not as a measure of fun: we found no study that shows that a model's score agrees with what people feel."
+      + (R.feelings_when === "after" ? " They were asked only after they had played, so these are memories. Nothing interrupted them on the way to the goal." : "") + all),
     el("div", { class: "felt" }));
   felt.forEach(chart);
 }

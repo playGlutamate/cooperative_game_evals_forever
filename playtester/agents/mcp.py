@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from playtester.agents import personas
+from playtester.agents.confirm import Replays
 from playtester.agents.interface import JsonObject, Reply, Tool, UsageError
 from playtester.agents.record import Recorder
 from playtester.agents.run import (
@@ -27,21 +28,24 @@ from playtester.agents.run import (
     make_folder,
     open_with,
     plan_from,
+    play_again,
     write_end,
     write_player,
     write_run,
 )
 from playtester.agents.session import (
     AGAIN,
+    DURING,
     FEEL,
     FINISH_TOOL,
     LOOK,
+    LOOK_BACK,
     NOTE_TOOL,
     OTHER,
     Limits,
     Session,
     feel_tool,
-    finish_tool,
+    own_tools,
     wrong_arguments,
 )
 from playtester.errors import PlaytesterError
@@ -150,13 +154,14 @@ class Table:
     session: Session | None = None
     _starting: threading.Thread | None = None
     _problem: PlaytesterError | None = None
+    _replays: Replays | None = None
     _asked: JsonObject = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def tools(self) -> list[Tool]:
-        scales = self.plan.feelings
-        feel = [feel_tool(scales)] if scales else []
-        return [_start_tool(), act_tool(scales), LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *feel, finish_tool(scales)]
+        scales, when = self.plan.feelings, self.plan.feelings_when
+        act = act_tool(scales if when == DURING else ())
+        return [_start_tool(), act, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *own_tools(scales, when)]
 
     def call(self, name: str, arguments: JsonObject) -> Reply:
         """Never raises for anything that the agent, the game or the settings do."""
@@ -179,7 +184,8 @@ class Table:
                             return self._watch(felt)
                     return self._act(self.session, arguments["actions"])
                 reply = self.session.call(name, arguments)
-                return self._end() if name == FINISH_TOOL.name and self.session.over else self._watch(reply)
+                last = name in (FINISH_TOOL.name, LOOK_BACK)
+                return self._end() if last and self.session.over else self._watch(reply)
             except PlaytesterError as error:
                 fix = f"\nHow to fix it: {error.fix}" if error.fix else ""
                 return Reply(f"{error.message}{fix}", is_error=True)
@@ -221,7 +227,8 @@ class Table:
         try:
             if self.settings is not None:
                 check_ready(self.settings)
-            game = self.open_game()
+            self._replays = Replays(self.open_game) if plan.replay else None
+            game = self._replays.open() if self._replays is not None else self.open_game()
             recorder = Recorder(make_folder(plan))
             write_run(recorder, plan, game.info, seed, paid=False)
             limits = Limits(plan.max_actions, plan.max_minutes)
@@ -235,6 +242,9 @@ class Table:
                 seed,
                 plan.ask,
                 plan.show_state,
+                feelings=tuple(plan.feelings),
+                feelings_every=plan.feelings_every,
+                feelings_when=plan.feelings_when,
             )
             write_player(recorder, session.player, persona, Outside(self.agent))
             session.start()
@@ -304,6 +314,8 @@ class Table:
         write_end(session)
         folder = session.recorder.folder
         seed = session.seed if can_seed else None
+        if self._replays is not None:
+            play_again(self._replays, session.recorder, lambda _: None)
         confirm([session], self.open_game, seed, session.recorder, folder, lambda _: None)
         session.recorder.write("done", interrupted=False)
         report = write_report(folder)

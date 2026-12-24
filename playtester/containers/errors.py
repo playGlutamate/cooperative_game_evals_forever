@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from playtester.errors import PlaytesterError
+from playtester.errors import InfraError
 
 
-class ContainerError(PlaytesterError):
+class ContainerError(InfraError):
     """The container could not be made or used. The game itself is not to blame."""
 
 
