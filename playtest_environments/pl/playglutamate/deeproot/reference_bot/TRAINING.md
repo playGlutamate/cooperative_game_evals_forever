@@ -52,6 +52,8 @@ training of the fight. So a plan learned from nothing can come close to ours, bu
   minutes the first five reached between 6.5 and 7.3 of the 9 on average. Their first wins came after 3½ to 7 minutes.
 - **It goes up and down.** Seed 13 won 20 of 24 check worlds after round 24, 7 after round 26 and 21 after round 28. A round compares plans in 5
   worlds, and that is not many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
+- **A bot can starve.** Once its stock of food was full, it counts as full, and the bot seldom looks for food again. We know of this fault. In a
+  trial with the five saved bots, a repair won 15 more of 2,000 games and lost none. We have not trained with it, so it is not in here.
 - `--rounds 8` is over in three to five minutes, and shows most of the way. By then the first five had won between 0 and 15 of the 24 check worlds.
 
 [`training/whole_game.json`](training/whole_game.json) has every round of the first five, and the numbers of the bots tested. It has nothing of seed 33. To see one
