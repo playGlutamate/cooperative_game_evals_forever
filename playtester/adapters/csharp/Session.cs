@@ -98,6 +98,9 @@ namespace Playtester
         /// <summary>True when the tester has gone. The engine has been told to quit.</summary>
         public bool Ended { get { return ended; } }
 
+        /// <summary>The last picture that was taken, or null.</summary>
+        public Picture Seen { get { return seen; } }
+
         /// <summary>A frame has been drawn, in which this much game time passed.</summary>
         public void FrameDone(double seconds)
         {

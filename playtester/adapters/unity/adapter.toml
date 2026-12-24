@@ -1,0 +1,14 @@
+title = "Unity"
+order = 20
+next = [
+  "Optional, for better reports: name your game's actions. Packages/com.playglutamate.playtester/README.md shows how",
+  "Close the Unity editor for `doctor` and `run`: they build the game, which takes minutes the first time. Or play in the open editor: `playtester play --listen`, then the menu Playtester > Connect and Play",
+]
+
+[[detect]]
+file = "ProjectSettings/ProjectVersion.txt"
+root = ".."
+
+[[copy]]
+from = "package"
+to = "Packages/com.playglutamate.playtester"
