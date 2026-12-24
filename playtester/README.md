@@ -205,6 +205,7 @@ history = "history"            # from this folder: history/<playtest>/<run>.json
 [gates]                        # for every playtest of the plan
 plays = 2                      # look at the newest 2 plays
 wins = 1                       # at least one of them was won
+current = true                 # they were played after the last change of the game
 without = ["crash", "stuck"]   # findings that none of them may have
 at_least = { enjoyment = 0.5 } # the mean of these plays
 at_most = { confusion = 0.4 }
@@ -223,6 +224,10 @@ playtester schedule plan.toml     # plays, and keeps the results
 playtester ready plan.toml        # plays nothing: ready or not, and every reason. Ends with 0 only if all are ready
 ```
 
+- **Only what changed**: `playtester schedule plan.toml --changed` skips every run that already has a whole result for this version of the
+  game, by the same players. So the same command also goes on after a stop, and pays for nothing twice. A version is all files in the
+  game's folder. If a playtest needs less, or more, say so: `watch = ["games/lamps/level_1", "shared/*.js", "!*.md"]`. This works from
+  `cron` or a coding agent, without GitHub Actions.
 - `clarity` and the other [criteria](taste/criteria.py) come from the judge, so run `playtester judge <run>` first. It brings the file
   up to date.
 - What is not known never passes. A run that broke off does not count, and neither does one by another player than the plan names, such

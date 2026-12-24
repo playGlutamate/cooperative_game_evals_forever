@@ -5,6 +5,7 @@
     [gates]                        # for every playtest of the plan
     plays = 2                      # look at the newest 2 plays
     wins = 1                       # at least one of them was won
+    current = true                 # they were played after the last change of the game
     without = ["crash", "stuck"]   # findings that none of them may have
     at_least = { enjoyment = 0.5, clarity = 0.6 }
     at_most = { confusion = 0.4 }
@@ -38,6 +39,8 @@ class Gates:
     plays: int = 1
     """How many plays are looked at, always the newest. With fewer, the game is not ready."""
     wins: int = 0
+    current: bool = False
+    """Only plays of the game as it is now count: see playtester/changes.py."""
     without: tuple[str, ...] = ("crash", "hang", "no_start")
     """Kinds of finding, as in report.json."""
     at_least: Mapping[str, float] = field(default_factory=dict)
@@ -84,6 +87,10 @@ def read_gates(*tables: Mapping[str, Any]) -> Gates:
                     if not isinstance(value, int) or isinstance(value, bool) or value < low:
                         raise GatesError(f"gates: `{key}` must be a whole number from {low}, not {value!r}.")
                     made[key] = value
+                case "current":
+                    if not isinstance(value, bool):
+                        raise GatesError(f"gates: `current` must be true or false, not {value!r}.")
+                    made[key] = value
                 case "without":
                     kinds = (*MEASURED, *SAID)
                     if not isinstance(value, list | tuple) or any(one not in kinds for one in value):
@@ -106,7 +113,7 @@ def read_gates(*tables: Mapping[str, Any]) -> Gates:
 
 def _missing(gates: Gates, plays: list[Kept]) -> Iterable[str]:
     if len(plays) < gates.plays:
-        yield f"{len(plays)} of {gates.plays} plays"
+        yield f"{len(plays)} of {gates.plays} plays{' of this version' if gates.current else ''}"
     if not plays:
         return
     won = sum(one.status == "won" for one in plays)
@@ -136,13 +143,16 @@ def ready(playtests: Iterable[Playtest], history: str | Path, *, folder: str | P
     Only whole plays count, and only by the agents that the playtest names: other players feel other things.
     Nothing is played.
     """
-    from playtester.scheduler import seats_of
+    from playtester.scheduler import seats_of, version_now
 
     out = []
     for one in playtests:
         gates = read_gates(one.gates)
         name, seats, error = seats_of(one, Path(folder))
         kept = [k for k in read(Path(folder) / history, name) if k.whole and k.agents in seats]
+        if gates.current and not error:
+            now = version_now(one, Path(folder), Path(folder) / history)
+            kept = [k for k in kept if now and k.version == now]
         plays = kept[-gates.plays :]
         missing = (f"It cannot be played: {error}",) if error else tuple(_missing(gates, plays))
         out.append(Readiness(name, missing, tuple(plays)))

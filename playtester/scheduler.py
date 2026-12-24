@@ -32,10 +32,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args, overload
 
 from playtester.agents.record import label
+from playtester.changes import Versions
 from playtester.ending import closes_games_on_sigterm
 from playtester.errors import PlaytesterError
 from playtester.gates import GatesError, read_gates
-from playtester.history import keep
+from playtester.history import Kept, keep, read
 from playtester.settings import AgentSettings, GameSettings, Settings, load_settings
 
 if TYPE_CHECKING:
@@ -92,6 +93,9 @@ class _Words:
     name: str = ""
     labels: Mapping[str, str] = field(default_factory=dict)
     """Words of your own, such as a build or a level. They stay with a result that is kept."""
+    watch: Sequence[str] | str = ()
+    """The files that this playtest depends on, instead of the game's whole folder: see
+    playtester/changes.py."""
     gates: Mapping[str, Any] = field(default_factory=dict)
     """What must be true of its results before it counts as ready: see playtester/gates.py."""
 
@@ -119,10 +123,14 @@ class Result:
     report: Report | None = None
     error: str = ""
     seconds: float = 0.0
+    kept: Kept | None = None
+    """With `only_changed`: the earlier result that still stands. Nothing was played now."""
 
     @property
     def ok(self) -> bool:
         """The playtest was made to its end, and the game stood it: no crash, and no replay that differs."""
+        if self.kept is not None:
+            return not any(one["kind"] in ("crash", "hang") for one in self.kept.findings)
         report = self.report
         return (
             report is not None
@@ -154,7 +162,10 @@ class Result:
     @property
     def status(self) -> str:
         """won, lost, over or playing: the best that a player reached. `failed` without a playtest,
-        and `not begun` if the schedule was stopped before its turn."""
+        and `not begun` if the schedule was stopped before its turn. `unchanged` if an earlier result
+        stands, which is then in `kept`."""
+        if self.kept is not None:
+            return "unchanged"
         if self.report is None:
             return "not begun" if self.error == NOT_BEGUN else "failed"
         return self.report.status
@@ -191,6 +202,8 @@ class Result:
     def __str__(self) -> str:
         who = " + ".join(self.agents) or "nobody"
         start = f"{self.name}  [{self.mode}, {who}]"
+        if self.kept is not None:
+            return f"{start}  unchanged since {self.kept.began[:10]}, not played again: {self.kept.status}"
         if self.report is None:
             return f"{start}  {self.error if self.error == NOT_BEGUN else f'FAILED: {self.error}'}"
         means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
@@ -222,6 +235,8 @@ class _Job:
     source: Any
     plan: Plan | None = None
     error: str = ""
+    version: str = ""
+    kept: Kept | None = None
 
     @property
     def paid(self) -> bool:
@@ -345,10 +360,54 @@ def _jobs(playtest: Playtest, folder: Path) -> list[_Job]:
         ]
 
 
+def version_of(playtest: Playtest, settings: Settings | None, folder: Path, versions: Versions,
+               history: Path) -> str:  # fmt: skip
+    """The files and the settings that a player can notice. Empty for an object in Python."""
+    if settings is None:
+        return ""
+    ours = ("name", "game", "agents", "runs", "seed", "max_cost", "labels", "watch", "gates")
+    words = {one.name: getattr(playtest, one.name) for one in dataclasses.fields(playtest)}
+    asked = dataclasses.asdict(settings.agent)
+    words = {
+        **{key: value for key, value in words.items() if key not in ours},
+        "game": settings.game.python,
+        "agent": {key: value for key, value in asked.items() if key not in ("model", "max_cost")},
+    }
+    return versions.of(_tuple(playtest.watch), settings.root, [history], words)
+
+
+def _all_jobs(
+    playtests: Iterable[Playtest], folder: Path, history: Path | None, *, only_changed: bool
+) -> list[_Job]:
+    """All runs. With a history, each knows its version, and with `only_changed` the result that it has."""
+    versions = Versions(folder)
+    out: list[_Job] = []
+    for one in playtests:
+        jobs = _jobs(one, folder)
+        if history is None or jobs[0].error:
+            out += jobs
+            continue
+        version = version_of(one, jobs[0].settings, folder, versions, history)
+        there = read(history, jobs[0].name) if only_changed and version else []
+        there = [kept for kept in there if kept.whole and kept.version == version]
+        for job in jobs:
+            seed = job.plan.seed if job.plan is not None else None
+            fits = [k for k in there if k.agents == job.agents and (seed is None or k.seed == seed)]
+            if fits:
+                there.remove(fits[0])
+            out.append(dataclasses.replace(job, version=version, kept=fits[0] if fits else None))
+    return out
+
+
 def seats_of(playtest: Playtest, folder: Path) -> tuple[str, set[tuple[str, ...]], str]:
     """Its name, who sits together in each of its runs, and why it cannot be played, if it cannot."""
     jobs = _jobs(playtest, folder)
     return jobs[0].name, {job.agents for job in jobs}, jobs[0].error
+
+
+def version_now(playtest: Playtest, folder: Path, history: Path) -> str:
+    """Of the game as it is on the disk. Empty if nobody can tell."""
+    return _all_jobs([playtest], folder, history, only_changed=False)[0].version
 
 
 def _check(playtests: Sequence[Playtest], parallel: int, max_cost: float) -> None:
@@ -492,6 +551,8 @@ def _play(job: _Job, stage: _Stage, plan: Plan) -> Report:
 
 
 def _run(job: _Job, stage: _Stage) -> Result:
+    if job.kept is not None:
+        return job.result(kept=job.kept)
     if job.error or job.plan is None:
         return job.result(error=job.error)
     began = time.monotonic()
@@ -535,6 +596,7 @@ def _keep(job: _Job, result: Result, history: Path) -> None:
         agents=job.agents,
         root=settings.root if settings is not None else Path(),
         labels=job.playtest.labels,
+        version=job.version,
         container=(box.dockerfile or box.image or "the one that fits") if box and boxed else "",
         seconds=result.seconds,
     )
@@ -624,6 +686,7 @@ def schedule(
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
     history: str | Path | None = None,
+    only_changed: bool = False,
     wait: Literal[True] = True,
 ) -> list[Result]: ...
 
@@ -638,6 +701,7 @@ def schedule(
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
     history: str | Path | None = None,
+    only_changed: bool = False,
     wait: Literal[False],
 ) -> Schedule: ...
 
@@ -651,6 +715,7 @@ def schedule(
     say: Callable[[str], None] | None = None,
     folder: str | Path = ".",
     history: str | Path | None = None,
+    only_changed: bool = False,
     wait: bool = True,
 ) -> list[Result] | Schedule:
     """Plays all of them, at most `parallel` at the same time, and returns when the last one is done.
@@ -659,12 +724,15 @@ def schedule(
     `max_cost` is the most that all of them together may spend, in dollars. `on_done` gets each result as
     soon as it is there, one at a time. `say` gets a line for every step. Paths start at `folder`, and so do
     the reports of games without a folder. In the folder `history`, a small file stays of each result: see
-    playtester/history.py. With `wait=False` it returns a `Schedule` at once.
+    playtester/history.py. With `only_changed`, a run that has a whole result there, of this version of the
+    game and by the same agents, is not played again. With `wait=False` it returns a `Schedule` at once.
     """
     playtests = list(playtests)
     _check(playtests, parallel, max_cost)
-    jobs = [job for one in playtests for job in _jobs(one, Path(folder))]
     kept = Path(folder) / history if history is not None else None
+    if only_changed and kept is None:
+        raise ScheduleError("Only a schedule with a `history` knows what has changed.", "Name its folder.")
+    jobs = _all_jobs(playtests, Path(folder), kept, only_changed=only_changed)
     if kept is not None:
         _check_names(jobs)
     running = Schedule(jobs, _Stage(_Pot(max_cost), say or (lambda line: None), kept), parallel, on_done)
@@ -683,7 +751,7 @@ def _nearest(word: str, words: Iterable[str]) -> str:
 
 
 def _fits(value: Any, default: Any, name: str) -> bool:
-    if name in ("agents", "players", "feelings"):
+    if name in ("agents", "players", "feelings", "watch"):
         return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
     if name == "gates":
         return isinstance(value, dict)
@@ -728,10 +796,16 @@ def read_plan(file: Path) -> tuple[list[Playtest], dict[str, Any]]:
             table["gates"] = dataclasses.asdict(read_gates(shared, table.get("gates", {})))
         except GatesError as error:
             raise ScheduleError(f"{where}: {error.message}", error.fix) from error
+        # A plan is no part of the game. What a player notices of it is compared by itself.
+        watch = _tuple(table.get("watch", ()))
+        table["watch"] = (*watch, f"!{file.name}")
     return [Playtest(**table) for table in tables], {key: values[key] for key in TOP if key in values}
 
 
-def most_cost(playtests: Sequence[Playtest], max_cost: float, folder: Path) -> float:
-    """The most dollars that a schedule can spend."""
-    jobs = [job for one in playtests for job in _jobs(one, folder)]
-    return min(max_cost, sum(job.plan.max_cost for job in jobs if job.paid and job.plan is not None))
+def most_cost(
+    playtests: Sequence[Playtest], max_cost: float, folder: Path, history: Path | None = None
+) -> float:
+    """The most dollars that a schedule can spend. With a history, only for what has changed since."""
+    jobs = _all_jobs(playtests, folder, history, only_changed=history is not None)
+    to_play = [job.plan for job in jobs if job.paid and job.plan is not None and job.kept is None]
+    return min(max_cost, sum(plan.max_cost for plan in to_play))

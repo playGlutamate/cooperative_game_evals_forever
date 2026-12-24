@@ -45,6 +45,8 @@ class Kept:
     seed: int | None
     commit: str
     """Of the game. It ends in `+` if there were changes that nobody had committed."""
+    version: str = ""
+    """Of the files that the playtest depends on: see playtester/changes.py. Empty if nobody knows."""
     labels: Mapping[str, str]
     """The maker's own words, such as a build or a level. Kept as they are."""
     container: str
@@ -109,6 +111,7 @@ def _kept(data: Mapping[str, Any], about: Mapping[str, Any], root: Path) -> Kept
         agents=tuple(about["agents"]),
         seed=data["seed"],
         commit=about["commit"],
+        version=about["version"],
         labels=about["labels"],
         container=about["container"],
         whole=data["complete"] and not any(p["problem"] for p in data["players"]),
@@ -147,6 +150,7 @@ def keep(
     agents: tuple[str, ...],
     root: Path,
     labels: Mapping[str, str],
+    version: str = "",
     container: str = "",
     seconds: float = 0.0,
 ) -> Path:
@@ -156,7 +160,7 @@ def keep(
     path = history / label(name) / f"{label(report.path.name)}.json"
     about = {
         "file": str(path.resolve()), "root": str(root.resolve()), "name": name, "agents": agents,
-        "labels": dict(labels),
+        "labels": dict(labels), "version": version,
         "commit": commit_of(root, history), "container": container, "seconds": seconds,
     }  # fmt: skip
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -187,7 +191,7 @@ def read(history: Path, name: str) -> list[Kept]:
             value = json.loads(path.read_text(encoding="utf-8"))
             if value["schema"] != SCHEMA:
                 raise ValueError(f"it is in the shape {value['schema']}, not {SCHEMA}")
-            one = Kept(**{key: value[key] for key in names})
+            one = Kept(**{key: value[key] for key in names if key in value})
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise PlaytesterError(
                 f"{path} cannot be read: {error!r}.", "Restore it, or delete it."
