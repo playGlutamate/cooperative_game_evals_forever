@@ -93,9 +93,9 @@ import playtester
 
 def test_the_first_level_can_be_won():
     with playtester.open_game() as game:         # reads playtester.toml
-        game.reset(seed=7)
+        seen = game.reset(seed=7)
         for direction in ["up", "up", "right"]:
-            seen = game.act("move", direction=direction)
+            seen = game.act("move", {"direction": direction})
         assert seen.status == "won"
 
 def test_random_buttons_do_not_crash_it():
