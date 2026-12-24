@@ -84,6 +84,25 @@ def make(name: str) -> None:
     print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
 
 
+def make_worm() -> None:
+    """The clip beside "Try it": one real training, cropped to its title and the two worms."""
+    pictures: list[Image.Image] = []
+    times: list[int] = []
+    with Image.open(MEDIA / "teach_a_worm.webp") as recording:
+        for number in range(getattr(recording, "n_frames", 1)):
+            recording.seek(number)
+            frame = recording.convert("RGB")
+            time = int(recording.info["duration"])
+            if number % 2:
+                times[-1] += time
+                continue
+            pictures.append(frame.crop((0, 0, 800, 316)).resize((600, 237), Image.Resampling.LANCZOS))
+            times.append(time)
+    out = MEDIA / "games" / "teach_a_worm.webp"
+    pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=times, quality=35, method=6)
+    print(f"{out.relative_to(MEDIA.parents[1])}  {out.stat().st_size // 1024} KB")
+
+
 def make_empty() -> None:
     """The free place at the end of the wall, as wide as two tiles and the gap between them."""
     width, height, scale = 967, HEIGHT + STRIP, 3
@@ -116,3 +135,4 @@ if __name__ == "__main__":
         make(chosen)
     if not sys.argv[1:]:
         make_empty()
+        make_worm()
