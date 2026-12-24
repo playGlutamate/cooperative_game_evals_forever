@@ -148,6 +148,9 @@ class Partner(Agreeing):
         for c in (spot - Y, *(spot - Y + s for s in SIDES)):  # never dig away what the person stands on
             self.avoid[c] = observation["step"] + 1
         act = super().act(observation)
+        if self.shelter.leads_out(act):
+            self.path = []
+            act = self.say("near", self.beside()) or act
         self.sentence = self.tell(act)
         args = act.get("args", {})
         if act["name"] == "place" and args.get("block") in ("workbench", "furnace"):
@@ -184,8 +187,10 @@ class Partner(Agreeing):
             return super().plan()
         flat, deep = self.gap()
         ready = self.armed()
+        cutting = self.free and self.o["galls_left"] == 1  # it was sent to the last gall, however far
         if flat > (LEASH if ready else LONG_LEASH) or deep > (DEPTH if ready else LONG_DEPTH):
             self.coming = True
+        self.coming = self.coming and not cutting
         if self.coming:
             if flat > CLOSE or deep > CLOSE:
                 return self.say("near", self.beside())

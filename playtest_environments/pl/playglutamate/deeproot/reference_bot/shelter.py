@@ -17,6 +17,7 @@ CALL = 0.62  # the time of day at which it calls: about a hundred steps before d
 NIGHTFALL = 0.70  # from now on it does not wait below for somebody who stands still
 LATEST = 0.8  # it does not begin after this
 DAWN, NOON = 0.27, 0.5
+SEAL = 14  # below this lies the Rootworld, where the bot cannot go without armour
 DOWN = 5  # steps of the stair. A husk strikes through two blocks of earth
 LENGTH = DOWN + 2  # the stair and the room. The bot stands at the end, the person before it
 DOOR = 4  # the step that is closed: a husk before it cannot reach the person
@@ -127,6 +128,29 @@ class Shelter:
         if self.phase:
             self.phase = "over"
 
+    # --- Without a shelter ------------------------------------------------------------------------------
+
+    def outside(self) -> bool:
+        """Night, no shelter, no armour: the surface is no place for the bot."""
+        bot = self.bot
+        light = DAWN <= bot.o["day"] < NIGHTFALL
+        return not light and self.phase in ("", "over") and not bot.armed() and bot.order != "stay"
+
+    def go_below(self) -> Act | None:
+        """To a person who has dug in already, for the night."""
+        if not self.outside() or not self.under_the_sky(self.bot.me) or self.under_the_sky(cell(*self.spot)):
+            return None
+        return self.bot.beside() if self.spot[1] >= SEAL else None
+
+    def leads_out(self, act: Act) -> bool:
+        """Whether the bot, safe below, is about to go up into the night for something that can wait."""
+        bot = self.bot
+        if act["name"] != "move" or bot.goal_name == "person" or bot.o["food"] <= bot.p["hunt_at"]:
+            return False
+        if not self.outside() or self.under_the_sky(bot.me):
+            return False
+        return any(self.under_the_sky(c) for c in bot.path)
+
     # --- One step ---------------------------------------------------------------------------------------
 
     def plan(self) -> Act | None:
@@ -136,7 +160,7 @@ class Shelter:
         if not self.phase:
             pick = bot.count("wood_pick") + bot.count("stone_pick")
             if not CALL <= day < LATEST or not pick or self.spot[1] < SURFACE - 2 or bot.order == "stay":
-                return None
+                return self.go_below()
             self.phase, self.began = "come", bot.step
         if self.phase != "over" and self.phase != "shut" and "first_night" in bot.o["milestones"]:
             self.phase = "over"
@@ -146,7 +170,7 @@ class Shelter:
                 return bot.beside()
             if not self.under_the_sky(cell(*self.spot)):  # digging already: ask again later
                 self.phase = ""
-                return None
+                return self.go_below()
             self.place = cell(*self.spot)
             self.phase = "dig" if self.find_site() else "guard"
         if self.phase in ("dig", "wait", "guard") and self.has_left():
@@ -163,7 +187,7 @@ class Shelter:
             return self.until_morning()
         if self.phase == "guard":
             return self.guard()
-        return None
+        return self.go_below()
 
     def dig(self) -> Act | None:
         bot = self.bot
