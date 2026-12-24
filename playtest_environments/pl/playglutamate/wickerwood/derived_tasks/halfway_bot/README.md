@@ -58,6 +58,10 @@ with a network could prepare for them. The workspace has none.
 
 ```bash
 uv run python -m core.cli run halfway_bot --model claude-haiku-5-5
+uv run python -m core.cli replay halfway_bot
 ```
+
+The second command opens the attempt: all hundred walks of the bot that was handed in beside those of the bot that it was given,
+each as a light where it ended. The best walk plays when you pick it.
 
 **Spoiler:** `task/solution/` and `baselines/` hold bots that do it.
