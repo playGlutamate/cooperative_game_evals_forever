@@ -76,6 +76,9 @@ class Partner:
     def called(self, tool: str, arguments: JsonObject) -> None:
         """The model asked for this. `call` or `malformed` comes next."""
 
+    def answered(self, model: str) -> None:
+        """The server says that this model gave the answer. It comes after the usage, before the next turn."""
+
     def used(self, used: Used) -> None:
         """The model has given one whole answer. From the loop for OpenAI's API."""
 

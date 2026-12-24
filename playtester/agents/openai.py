@@ -328,6 +328,8 @@ async def converse(request: Request, partner: Partner) -> None:
         usage = reply.get("usage") or {}
         put_in, out = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
         partner.used(Used(put_in, out, written=len(f"{text or ''}{json.dumps(calls)}")))
+        if isinstance(name := reply.get("model"), str) and name:
+            partner.answered(name)
         # OpenAI itself keeps this back. Others send it, under one of two names.
         thought = message.get("reasoning_content") or message.get("reasoning")
         if isinstance(thought, str):

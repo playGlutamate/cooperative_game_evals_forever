@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
 from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import (
@@ -75,6 +76,7 @@ class Reading(Partner):
     tool: Tool
     take: Callable[[JsonObject], str | None]  # returns what was wrong, or None
     price: Price | None = None
+    answering: Answering = field(default_factory=lambda: Answering(""))
     done: bool = False
     reminded: bool = False
     why: str = ""
@@ -107,6 +109,9 @@ class Reading(Partner):
             return None
         self.reminded = True
         return f"Call the tool `{self.tool.name}` now."
+
+    def answered(self, model: str) -> None:
+        self.answering.heard(model)
 
     def used(self, used: Used) -> None:
         if self.price:
@@ -515,11 +520,12 @@ async def _judge(
     marks = [Marks(part) for part in parts(trajectory.entries)]
     each = max_cost / (len(marks) + 1)
     room = asyncio.Semaphore(TOGETHER)
+    answering = Answering(name)
 
     async def ask(
         tool: Tool, take: Callable[[JsonObject], str | None], prompt: str, seen: Sequence[Image] = ()
     ) -> float:
-        partner = Reading(tool, take, price)
+        partner = Reading(tool, take, price, answering)
         request = Request(
             name, SYSTEM, prompt, (tool,), effort, seen, max_turns=MOST_TURNS, max_cost=each, name="judge",
             folder="playtester-judge-", client="playtester",
@@ -558,7 +564,7 @@ async def _judge(
     last = await ask(tool, judgement.take, prompt, [images[s.frame] for s in shots])
     taste = Taste(
         trajectory.run, trajectory.game, trajectory.model, model, judgement.summary, moments,
-        judgement.verdicts, sum(m.dropped for m in marks), shots,
+        judgement.verdicts, sum(m.dropped for m in marks), tuple(answering.by), shots,
         len(trajectory.shots), judgement.observations,
     )  # fmt: skip
     return taste, sum(costs) + last
@@ -595,6 +601,7 @@ def load_taste(run_folder: Path) -> Taste | None:
         )
         shots = tuple(Shot(**s) for s in data.pop("pictures", ()))
         observed = tuple(Observed(**o) for o in data.pop("observations", ()))
+        data["answered_by"] = tuple(data.get("answered_by", ()))
         return Taste(**data, moments=moments, verdicts=verdicts, pictures=shots, observations=observed)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise PlaytesterError(f"{path} cannot be read: {error}", "make it again: playtester judge") from None

@@ -70,6 +70,7 @@ class Taste:
     moments: tuple[Moment, ...]
     verdicts: tuple[Verdict, ...]
     dropped: int = 0  # moments whose quote was not in the transcript
+    answered_by: tuple[str, ...] = ()  # the models that judged, as their server names them. Empty: not known
     pictures: tuple[Shot, ...] = ()  # that the judge has seen, in the order of the session
     pictures_taken: int = 0  # how many there were to choose from
     observations: tuple[Observed, ...] = ()

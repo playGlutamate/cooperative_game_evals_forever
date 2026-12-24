@@ -246,6 +246,7 @@ def _player(player: str, mine: list[JsonObject]) -> JsonObject:
         "persona": first["persona"],
         "title": first["title"],
         "agent": first["agent"],
+        "answered_by": list(dict.fromkeys(line["model"] for line in mine if line["type"] == "model")),
         "kind": first["kind"],
         "ended": end.get("reason") or "the record breaks off here",
         "problem": end.get("problem"),
