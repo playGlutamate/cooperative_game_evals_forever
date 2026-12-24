@@ -42,6 +42,23 @@ def test_the_wheel_is_small(wheel: Path) -> None:
     assert wheel.stat().st_size < MOST_BYTES
 
 
+def test_the_page_on_pypi_is_right_outside_the_repository(wheel: Path) -> None:
+    """A published page can never be corrected, only followed by another version."""
+    files = zipfile.ZipFile(wheel)
+    [metadata] = [name for name in files.namelist() if name.endswith(".dist-info/METADATA")]
+    page = files.read(metadata).decode("utf-8")
+    links = re.findall(r'\]\(([^)\s]+)\)|src="([^"]+)"', page)
+    assert len(links) > 10
+    assert [link for pair in links for link in pair if link and not link.startswith(("https://", "#"))] == []
+    ours = (
+        r"https://(?:github\.com|raw\.githubusercontent\.com)/playGlutamate/\w+/(?:blob/)?main/([^)\"#\s]+)"
+    )
+    assert [path for path in re.findall(ours, page) if not (REPO / path).is_file()] == []
+    assert f'uv tool install "{NAME}[claude]"' in page
+    assert "git+https" not in page
+    assert "not on PyPI" not in page
+
+
 def test_the_package_never_needs_the_rest_of_the_repository() -> None:
     guilty = [f for f in PACKAGE.rglob("*.py") if FOREIGN.search(f.read_text(encoding="utf-8"))]
     assert guilty == []

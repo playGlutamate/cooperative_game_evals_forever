@@ -52,7 +52,7 @@ environment name `testpypi`, and make a second environment `testpypi` in 3, with
 
 ## After the first time: the short name on all pages
 
-Until then, every page and every message installs from GitHub's address, because a name that nobody has uploaded yet could be taken by
+The page on PyPI has the short name from the start: `pyproject.toml` puts it there when the package is built. Until the first upload, every other page and every message installs from GitHub's address, because a name that nobody has uploaded yet could be taken by
 somebody else. That address goes on working. To change all of it to the short name, on Linux or in Git Bash:
 
 ```bash
