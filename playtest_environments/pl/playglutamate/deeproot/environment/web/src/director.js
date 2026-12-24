@@ -43,6 +43,12 @@ class Timeline {
         for (let f = from; f < to && spent < 4.5; f++) cost[f] *= 4.5 / spent;
       }
     }
+    // A page that explains a fight wants it slower, and time to read at certain steps.
+    if (film.told) {
+      const { from, to, slower, steps, read } = film.told;
+      for (let f = Math.max(0, from); f < Math.min(n, to); f++) cost[f] = Math.max(cost[f], 1 / PACE) * slower;
+      for (const f of steps) if (f < n) cost[f] += read;
+    }
     this.at = new Float64Array(n + 1);
     this.at[0] = INTRO;
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];

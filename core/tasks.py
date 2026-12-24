@@ -183,3 +183,19 @@ def benchmark_tasks(name: str) -> list[Task]:
     data = _read_toml(REPO / "benchmarks" / f"{name}.toml")
     found = all_tasks()
     return [find_task(entry, found) for entry in data["tasks"]]
+
+
+def ladder_step(task: Task, by: int) -> Task | None:
+    """The task so many steps above this one in `benchmarks/ladder.toml`, or below it. None at both ends."""
+    file = REPO / "benchmarks" / "ladder.toml"
+    steps = _read_toml(file)["tasks"] if file.is_file() else []
+    if task.id not in steps:
+        return None
+    at = steps.index(task.id) + by
+    return find_task(steps[at]) if 0 <= at < len(steps) else None
+
+
+def benchmark_words(name: str) -> tuple[str, str]:
+    """The title and the description."""
+    data = _read_toml(REPO / "benchmarks" / f"{name}.toml")
+    return str(data["title"]), str(data["description"])
