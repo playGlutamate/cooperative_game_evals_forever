@@ -32,7 +32,7 @@ No recipe is given to it. It finds out by trying, and from what the game says wh
 ### What to expect
 
 We fixed the rules first: which random seeds, 30 rounds each, one test each, all reported. The test worlds are the same 200 every time, and no
-training used them. The trainer before this one trained with four of the seeds too, to compare:
+training used them. The trainer before this one trained with five of the seeds too, to compare. Another agent trained with seed 33, on another machine:
 
 | `--seed` | Won of 200 | The trainer before, won of 200 |
 |---|---|---|
@@ -41,19 +41,20 @@ training used them. The trainer before this one trained with four of the seeds t
 | 12 | 144 | 71 |
 | 13 | 154 | 163 |
 | 14 | 187 | 68 |
+| 33 | 164 | not tried |
 
-**So expect a bot that wins about seven to nine games in ten**, going by five trainings. Chance in the training decides, and a worse one can come.
+**So expect a bot that wins about seven to nine games in ten**, going by six trainings. Chance in the training decides, and a worse one can come.
 
 On the same worlds, bots with a plan written by hand win 50 before training, 111 with a fight written by hand and 188 after a long
 training of the fight. So a plan learned from nothing can come close to ours, but often does not.
 
-- **It takes 14 to 19 minutes on four cores**, with the test. The five took 17, 17, 14, 19 and 16 minutes. Most milestones come early: after five
-  minutes they reached between 6.5 and 7.3 of the 9 on average. Their first wins came after 3½ to 7 minutes.
+- **It takes 14 to 19 minutes on four cores**, with the test. The six took 17, 17, 14, 19, 16 and 19 minutes. Most milestones come early: after five
+  minutes the first five reached between 6.5 and 7.3 of the 9 on average. Their first wins came after 3½ to 7 minutes.
 - **It goes up and down.** Seed 13 won 20 of 24 check worlds after round 24, 7 after round 26 and 21 after round 28. A round compares plans in 5
   worlds, and that is not many. The bot of the last round is tested, not the best one, because picking the best of several tests flatters.
-- `--rounds 8` is over in three to five minutes, and shows most of the way. By then the five had won between 0 and 15 of the 24 check worlds.
+- `--rounds 8` is over in three to five minutes, and shows most of the way. By then the first five had won between 0 and 15 of the 24 check worlds.
 
-[`training/whole_game.json`](training/whole_game.json) has every round of the five, and the numbers of the bots tested. To see one
+[`training/whole_game.json`](training/whole_game.json) has every round of the first five, and the numbers of the bots tested. It has nothing of seed 33. To see one
 play: `run.py --checkpoint` with its `numbers` in a file.
 
 **The trainer before.** When a wish did not work out, its bot looked at all its stocks again. Now it looks only at those that the game said were

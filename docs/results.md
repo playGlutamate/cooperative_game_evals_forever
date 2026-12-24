@@ -129,7 +129,7 @@ uv run python -m core.cli train deeproot
 
 *Recorded lives from one real training on seed 0, with an earlier version of the trainer, all in world 4242, which was chosen before any bot had played it. Each life is cut, and the
 bright part of the bar is what you see of it. On 200 worlds that it never trained on, this bot won none after 8 rounds and four minutes, and 157
-after 30 rounds. With other seeds that version won only 61, 68 or 71. Today's trainer won 148, 165, 144, 154 and 187 in the five trainings that
+after 30 rounds. With other seeds that version won only 61, 68 or 71. Today's trainer won 148, 165, 144, 154, 187 and 164 in the six trainings that
 we did with it. They go up and down on the way ([what to expect](../playtest_environments/pl/playglutamate/deeproot/reference_bot/TRAINING.md#what-to-expect)).*
 
 These are programs, not models. The rules are in the [game's README](../playtest_environments/pl/playglutamate/deeproot/environment/README.md).
