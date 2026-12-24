@@ -11,7 +11,7 @@ from playtester.agents.interface import Picture
 
 MOST_PIXELS = 1280  # longest side that a player gets. A larger one costs more and is shrunk by servers anyway
 THUMB = 32
-FEW_COLOURS = 256
+FEW_COLOURS = 64
 SAME = 1.5  # mean difference of two thumbnails, of 255, that still counts as the same picture
 
 # How the three kinds of colour blindness see red, green and blue (Machado, Oliveira and Fernandes 2009,
