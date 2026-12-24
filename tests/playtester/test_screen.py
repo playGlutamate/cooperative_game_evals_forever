@@ -272,17 +272,22 @@ def seen(body):
 
 
 @needs_browser
-def test_a_page_stands_still_between_two_actions(page):
+@pytest.mark.parametrize("step", [1, 2, 3])
+def test_a_page_stands_still_between_two_actions(page, monkeypatch, step):
+    """A slow machine gets fewer pictures for each second of the game: 60, 30 or 20. The clock stays right."""
     game, body = page
+    monkeypatch.setattr(body, "_measure", lambda cost: None)
+    monkeypatch.setattr(body, "_step", step)
     before, picture = seen(body), body.shot()
     time.sleep(1)
     assert body.shot().changed(picture) == 0
     assert "The picture moves by itself." in act(game, "wait", seconds=1)["text"]
     after = seen(body)
-    assert after["frames"] - before["frames"] in range(65, 68)  # one second, and 0.1 to see whether it moves
+    # One second, and 0.1 to see whether it moves.
+    assert abs(after["frames"] - before["frames"] - 66 / step) <= 1
     assert after["timers"] - before["timers"] in range(10, 13)
-    assert 1090 <= after["now"] - before["now"] <= 1130
-    assert 1090 <= after["wall"] - before["wall"] <= 1130
+    for clock in ("now", "wall"):
+        assert 1090 <= after[clock] - before[clock] <= 1160
 
 
 @needs_browser
@@ -412,3 +417,13 @@ def test_the_example_in_the_description_of_do_is_accepted() -> None:
     [do] = [one for one in offered((1280, 720), gamepad=False) if one["name"] == "do"]
     steps = json.loads(re.search(r"\[\{.*\}\]", do["description"])[0])
     assert argument_fault(do["arguments"], {"steps": steps}, "do") is None
+
+
+def test_a_slow_machine_gets_fewer_pictures_for_the_same_time():
+    body = Page("game.html")
+    for _ in range(30):
+        body._measure(0.2)
+    assert body.measures()["frames_per_second"] == 20
+    for _ in range(30):
+        body._measure(0.01)
+    assert body.measures()["frames_per_second"] == 60

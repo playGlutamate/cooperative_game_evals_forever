@@ -712,6 +712,8 @@ def test_a_slow_start_does_not_block_the_agent(tmp_path: Path) -> None:
     table = Table(Plan("mcp", root=tmp_path), slow, wait=0.05)
     assert "still starting" in table.call("start_playtest", {}).text
     ready.set()
-    table.wait = 10
+    # The start ends while the agent thinks, before it asks again.
+    table._starting.join(10)
     assert "The game's actions" in table.call("start_playtest", {}).text
+    assert "running already" in table.call("start_playtest", {}).text
     table.close()
