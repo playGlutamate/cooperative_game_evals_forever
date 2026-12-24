@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 Mode = Literal["single", "multi", "co-op"]
 MODES: tuple[Mode, ...] = get_args(Mode)
 # These players use no model, so they cost nothing.
-FREE_AGENTS = ("random", "script:", "replay:")
+FREE_AGENTS = ("random", "idle", "script:", "replay:")
 IN_PYTHON = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_][\w.]*")
 ALL = "all"
 RULES = ("taste", "replay")  # true, false, or as in playtester.toml
@@ -256,8 +256,6 @@ def _source(game: Any, folder: Path) -> tuple[Settings | None, Any]:
             settings = load_settings(path)
     else:
         return None, game
-    # Two folders may both have a module `playtester_game`.
-    settings = as_program(settings)
     return settings, settings
 
 
@@ -319,7 +317,9 @@ def _jobs_of(playtest: Playtest, folder: Path) -> list[_Job]:
         goal, goal_name = playtest.goal, ""
         if settings is not None and goal:
             settings, goal, goal_name = settings.for_goal(goal)
-            source = settings
+        if settings is not None:
+            # Two folders may both have a module `playtester_game`.
+            settings = source = as_program(settings)
         if playtest.container:
             if settings is None:
                 raise ScheduleError("A Python object cannot run in a container.", "Give its folder instead.")

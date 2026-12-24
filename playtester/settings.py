@@ -112,6 +112,8 @@ class AgentSettings:
     reflect_every: int = 8
     """With taste: actions between two questions."""
     show_state: bool = False
+    pictures: bool = True
+    """false: no picture is taken, for a player that needs none. That is much quicker in some games."""
     replay: bool = False
     """A rule: all actions are played again afterwards and must give the same game.
 
@@ -164,6 +166,18 @@ class GoalSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class CheckSettings:
+    """`[check]`: what `playtester check` plays."""
+
+    solution: str = ""
+    """A file of actions that wins the whole game."""
+    idle: str = ""
+    """A file of actions that must not win. Empty: the player `idle`, who only waits."""
+    env: Mapping[str, str] = field(default_factory=dict)
+    """Added to the game's `env` while a solution is played, for a game that then has to be more exact."""
+
+
+@dataclass(frozen=True, slots=True)
 class NamedGoal:
     """`[goals.<name>]`: a part of the game to play, with a start and limits of its own if it needs them."""
 
@@ -180,6 +194,10 @@ class NamedGoal:
     """Instead of the one under [game], for a part that is started in another way."""
     seed: int | None = None
     taste: bool | None = None
+    solution: str = ""
+    """A file of actions that wins this part, for `playtester check`."""
+    idle: str = ""
+    """A file of actions that must not win it. Empty: as under [check]."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +211,7 @@ class Settings:
     container: ContainerSettings = field(default_factory=ContainerSettings)
     goals: GoalSettings = field(default_factory=GoalSettings)
     named_goals: Mapping[str, NamedGoal] = field(default_factory=dict)
+    check: CheckSettings = field(default_factory=CheckSettings)
 
     @property
     def folder(self) -> Path:
@@ -218,7 +237,8 @@ class Settings:
         agent = dataclasses.replace(self.agent, **said("max_actions", "max_minutes", "max_cost", "taste"))
         start = said("command", "url", "python", "seed")
         game = dataclasses.replace(self.game, env={**self.game.env, **goal.env}, **start)
-        return dataclasses.replace(self, agent=agent, game=game), goal.text, words
+        check = dataclasses.replace(self.check, solution=goal.solution, idle=goal.idle or self.check.idle)
+        return dataclasses.replace(self, agent=agent, game=game, check=check), goal.text, words
 
 
 SECTIONS: Mapping[str, type] = {
@@ -228,6 +248,7 @@ SECTIONS: Mapping[str, type] = {
     "judge": JudgeSettings,
     "container": ContainerSettings,
     "goals": GoalSettings,
+    "check": CheckSettings,
 }
 
 
@@ -286,6 +307,7 @@ def read_settings(text: str, path: Path) -> Settings:
         goals=reader.section(
             "goals", GoalSettings, {"goals": {k: v for k, v in goals.items() if k not in named}}
         ),
+        check=reader.section("check", CheckSettings, document),
         named_goals={
             name: reader.section(f"goals.{name}", NamedGoal, {f"goals.{name}": goals[name]}) for name in named
         },

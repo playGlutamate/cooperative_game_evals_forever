@@ -266,6 +266,7 @@ class Session:
     question: str = ""
     show_state: bool = False
     pictures: bool = True  # whether this player can see pictures at all
+    take_pictures: bool = True  # whether the game is asked for them, for the player or for the report
     feelings: tuple[str, ...] = FEELINGS
     feelings_every: int = FEELINGS_EVERY
     feelings_when: str = DURING
@@ -550,6 +551,8 @@ class Session:
     # How it works
 
     def _can(self, what: str) -> bool:
+        if what == "screenshot" and not self.take_pictures:
+            return False
         return self.game is not None and what in self.game.info.can
 
     def _seed(self) -> int | None:

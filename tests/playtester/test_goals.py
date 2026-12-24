@@ -83,6 +83,7 @@ def test_a_schedule_plays_every_goal_from_one_folder(tower: Path) -> None:
     assert results[0].path and first_text(results[0].path) == "Floor 40"
     every = schedule([Playtest(tower, goal="all", name="T")])
     assert [(r.name, r.error) for r in every] == [("T, top", ""), ("T, cellar", "")]
+    assert [first_text(r.path) for r in every if r.path] == ["Floor 40", "Floor -5"]
     (wrong,) = schedule([Playtest(tower, goal="tpo")])
     assert "Did you mean `top`?" in wrong.error
 

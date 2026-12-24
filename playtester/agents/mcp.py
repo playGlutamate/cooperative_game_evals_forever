@@ -246,6 +246,7 @@ class Table:
                 feelings=tuple(plan.feelings),
                 feelings_every=plan.feelings_every,
                 feelings_when=plan.feelings_when,
+                take_pictures=plan.pictures,
                 taste=plan.taste,
                 reflect_every=plan.reflect_every,
                 guarded=True,

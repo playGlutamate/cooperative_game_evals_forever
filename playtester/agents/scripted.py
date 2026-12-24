@@ -210,6 +210,29 @@ class ScriptedPlayer:
         session.end("the moves are done")
 
 
+@dataclass(slots=True)
+class IdlePlayer:
+    """Only waits: with the game's action `wait` if it has one, and otherwise by doing nothing at all.
+
+    A goal that it reaches is no goal.
+    """
+
+    name: str = "idle"
+    kind: str = "script"
+
+    def play(self, session: Session) -> None:
+        while not (session.over or session.closing) and session.status == "playing":
+            wait = next((tool for tool in session.possible if tool.name == "wait"), None)
+            if wait is None:
+                break
+            arguments = invent(wait.schema, random.Random(0)) or {}
+            if seconds := (wait.schema.get("properties") or {}).get("seconds"):
+                arguments["seconds"] = max(seconds.get("minimum", 0), min(seconds.get("maximum", 1), 1))
+            if session.call(wait.name, arguments).is_error:
+                break
+        session.end((session.closing or "it only waited").rstrip("."))
+
+
 def script(path: Path) -> ScriptedPlayer:
     try:
         text = path.read_text(encoding="utf-8-sig")

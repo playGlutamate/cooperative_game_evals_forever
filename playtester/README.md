@@ -229,6 +229,27 @@ def test_random_buttons_do_not_crash_it():
     assert not report.crashed
 ```
 
+## Can it be won, and not by doing nothing?
+
+A goal that nobody can reach, or that everybody reaches, says nothing about the player. So give each goal a file with the actions that
+win it, one on each line, such as `move direction=up`:
+
+```toml
+[game]
+command = "./build/night"
+
+[check]
+env = { EXACT = "1" }    # optional: only while a solution is played
+
+[goals.first_night]
+text = "Live through the first night."
+solution = "solutions/first_night.txt"
+```
+
+`playtester check` plays every solution, which must win, and then a player who only waits, who must not. It needs no model, takes no
+pictures and ends with 1 if something is wrong, so it can guard your repository. `solution` under `[check]` is for the whole game, and
+`idle = "wait.txt"` waits in your own way.
+
 ## In a container
 
 `playtester run --container` keeps the game apart from your machine: it has no network, and sees only your game's folder. It has a screen
