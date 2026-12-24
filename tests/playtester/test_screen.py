@@ -39,7 +39,7 @@ def act(game, name, **arguments):
     [
         ("press", {"keys": ["hyperspace"]}, "no key 'hyperspace'"),
         ("press", {"keys": []}, "needs `keys`"),
-        ("press", {"keys": ["a"], "seconds": 61}, "from 0 to 60"),
+        ("press", {"keys": ["a"], "seconds": 11}, "from 0 to 10"),
         ("press", {"key": "a"}, "does not know `key`"),
         ("click", {"x": 640, "y": 10}, "from 0 to 639"),
         ("click", {"x": 1, "y": 1, "button": "fourth"}, "must be one of left, right, middle"),
@@ -279,10 +279,27 @@ def test_keys_mouse_and_gamepad_reach_a_page(page):
     assert 9 <= seen(body)["repeats"] <= 11  # as a keyboard does: after half a second, twenty times a second
     act(game, "type_text", text="Hi, é!")
     assert seen(body)["text"].endswith("Hi, é!")
-    act(game, "look", right=-2000)  # further than the page is wide
-    assert seen(body)["moved"] == -2000
+    act(game, "look", right=-1000)  # further than the page is wide
+    assert seen(body)["moved"] == -1000
     act(game, "gamepad", buttons=["a"], left=[0, 1])
     assert (seen(body)["pad"], seen(body)["stick"]) == (1, -1)
+
+
+@needs_browser
+def test_a_page_that_catches_the_mouse_can_be_turned_around():
+    server = FileServer(HERE)
+    body = Page(f"{server.address}/screen_page.html?lock", folder=HERE, size=SIZE)
+    game = ScreenGame(body, size=SIZE)
+    try:
+        game.start()
+        act(game, "click", x=300, y=100)
+        assert seen(body)["locked"]
+        before = seen(body)["moved"]
+        act(game, "look", right=1000, down=100)
+        assert seen(body)["moved"] - before == 1000
+    finally:
+        body.close()
+        server.close()
 
 
 @needs_browser
