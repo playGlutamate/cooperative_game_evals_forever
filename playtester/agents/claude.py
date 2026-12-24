@@ -36,6 +36,7 @@ async def converse(request: Request, partner: Partner) -> None:
             SdkMcpTool,
             SystemMessage,
             TextBlock,
+            ThinkingBlock,
             ToolUseBlock,
             create_sdk_mcp_server,
             query,
@@ -72,6 +73,8 @@ async def converse(request: Request, partner: Partner) -> None:
             cwd=empty,
             env=dict(ENVIRONMENT),
         )
+        if request.thoughts:  # Otherwise nothing is said about it, as for an eval.
+            options.thinking = {"type": "adaptive", "display": "summarized"}
         prompt = _messages(request.prompt, more) if partner.talks_back else request.prompt
         try:
             async for message in query(prompt=prompt, options=options):
@@ -83,6 +86,8 @@ async def converse(request: Request, partner: Partner) -> None:
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             partner.said(block.text)
+                        elif isinstance(block, ThinkingBlock):
+                            partner.thought(block.thinking)
                         elif isinstance(block, ToolUseBlock):
                             partner.called(block.name.removeprefix(prefix), block.input)
                     if message.usage:

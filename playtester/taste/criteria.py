@@ -1,7 +1,7 @@
 """What we ask about the taste of a game: the player while it plays, and the judge when it reads the session.
 
-The questions are open and take a bad answer as gladly as a good one. An answer is what a model says about itself: it is
-not a measure of fun.
+The questions are open and take a bad answer as gladly as a good one. An answer is what a model says about
+itself: it is not a measure of fun.
 """
 
 from __future__ import annotations
@@ -22,57 +22,59 @@ CRITERIA: tuple[Criterion, ...] = (
         "clarity",
         "Clear goal",
         "What are you trying to do right now, and what in the game told you so, or left you guessing?",
-        "High: the player names its next aim and points to what showed it. Low: it guesses at the goal or the rules, "
-        "tries things only to learn what counts, or finds out late that it had misunderstood.",
+        "High: the player names its next aim and points to what showed it. Low: it guesses at the goal or"
+        " the rules, tries things only to learn what counts, or finds out late that it had misunderstood.",
     ),
     Criterion(
         "control",
         "Feeling of control",
         "When you last acted, did the game do what you meant? Say what you expected and what happened.",
-        "High: results match intentions, and a miss is the player's own. Low: actions are ignored, surprise it for no "
-        "reason it can find, or need many tries for one simple intention.",
+        "High: results match intentions, and a miss is the player's own. Low: actions are ignored, "
+        "surprise it for no reason it can find, or need many tries for one simple intention.",
     ),
     Criterion(
         "feedback",
         "Answers to actions",
-        "What did the game show or tell you after your last few actions, and what did you have to work out alone?",
-        "High: the player can tell from the game itself what an action did, and why it failed. Low: silent failures, "
-        "or changes that it notices late or only by comparing.",
+        "What did the game show or tell you after your last few actions, and what did you have to work "
+        "out alone?",
+        "High: the player can tell from the game itself what an action did, and why it failed. Low: "
+        "silent failures, or changes that it notices late or only by comparing.",
     ),
     Criterion(
         "challenge",
         "Fair challenge",
         "Where was it hard or easy just now, and was that the game's design or something else in the way?",
-        "High: trouble that the player understands, learns from and gets past. Low: a routine without a decision, a "
-        "loss it could not see coming, or trouble with the controls instead of the game.",
+        "High: trouble that the player understands, learns from and gets past. Low: a routine without a "
+        "decision, a loss it could not see coming, or trouble with the controls instead of the game.",
     ),
     Criterion(
         "curiosity",
         "Curiosity",
         "Is there anything here you want to find out? If there is, name it. If not, say when that stopped.",
-        "High: the player asks its own questions about the world and leaves the straight way to answer them. Low: it "
-        "only carries out steps. Words without a thing it wants to know count for little.",
+        "High: the player asks its own questions about the world and leaves the straight way to answer "
+        "them. Low: it only carries out steps. Words without a thing it wants to know count for little.",
     ),
     Criterion(
         "pacing",
         "Variety and pace",
         "Compare the last few minutes with the ones before: what changed, and what did you only repeat?",
-        "High: new situations, choices or places arrive while the old ones are still fresh. Low: long stretches of "
-        "the same action, waiting, or so much at once that the player loses track.",
+        "High: new situations, choices or places arrive while the old ones are still fresh. Low: long "
+        "stretches of the same action, waiting, or so much at once that the player loses track.",
     ),
     Criterion(
         "delight",
         "Delight and surprise",
         "Which moment since you last reflected stands out, for better or worse? If none does, say so.",
-        "High: a particular moment that the player did not expect and describes in its own words. Low: nothing stands "
-        "out, or only general praise that would fit any game.",
+        "High: a particular moment that the player did not expect and describes in its own words. Low: "
+        "nothing stands out, or only general praise that would fit any game.",
     ),
     Criterion(
         "replay",
         "Wish to go on",
-        "If you could stop here with nothing lost, would you go on? What would you do next, or what puts you off?",
-        "High: the player has a plan of its own for more, or for another try. Low: it goes on only because it was "
-        "told to, or is glad to be done.",
+        "If you could stop here with nothing lost, would you go on? What would you do next, or what puts "
+        "you off?",
+        "High: the player has a plan of its own for more, or for another try. Low: it goes on only "
+        "because it was told to, or is glad to be done.",
     ),
 )
 

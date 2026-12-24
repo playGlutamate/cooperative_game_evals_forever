@@ -46,6 +46,14 @@ def add_command(commands: Commands) -> None:
     add("--feelings-when", choices=("during", "after"),
         help="ask an AI player how it feels while it plays (during), or only once it is done, so that "
         "nothing interrupts it on its way to the goal (after)")  # fmt: skip
+    add(
+        "--taste",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="an AI player also reflects aloud on what the game is like to play, while it goes for the goal",
+    )
+    add("--reflect-every", type=int, metavar="N", help="with --taste: actions between two questions (8)")
+    add("--goal", metavar="TEXT", help="what the player goes for, instead of what the game asks for")
     add("--ask", metavar="QUESTION", help="what you want to know. The report answers it first")
     add("--max-actions", type=int, metavar="N", help="for each player (60)")
     add("--max-minutes", type=float, metavar="N", help="for each player (15)")
