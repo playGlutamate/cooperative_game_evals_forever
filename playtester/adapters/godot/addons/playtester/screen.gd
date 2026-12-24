@@ -60,6 +60,7 @@ func picture() -> String:
 
 func _prepare(image: Image, size: Vector2) -> void:
 	if _root().use_hdr_2d:
+		image.convert(Image.FORMAT_RGBAH)
 		image.linear_to_srgb()
 	image.convert(Image.FORMAT_RGB8)
 	if Vector2(image.get_size()) != size:

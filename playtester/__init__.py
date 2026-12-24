@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from playtester.report.build import Report as Report
     from playtester.scheduler import Playtest as Playtest
     from playtester.scheduler import Result as Result
+    from playtester.scheduler import Schedule as Schedule
     from playtester.scheduler import schedule as schedule
     from playtester.settings import Settings as Settings
     from playtester.settings import load_settings as load_settings
@@ -38,7 +39,7 @@ _OFFERED: dict[str, str] = {
     "Report": "playtester.report.build",
     "run": "playtester.agents.run",
     # Not in a module called `schedule`: that would take the place of the function.
-    **dict.fromkeys(("Playtest", "Result", "schedule"), "playtester.scheduler"),
+    **dict.fromkeys(("Playtest", "Result", "Schedule", "schedule"), "playtester.scheduler"),
     "Settings": "playtester.settings",
     "load_settings": "playtester.settings",
     **dict.fromkeys(

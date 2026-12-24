@@ -170,3 +170,27 @@ def test_nothing_happens_when_nobody_tests(tmp_path) -> None:
         check=True,
     )
     assert done.stdout.splitlines()[-1] == "False pygame.time"
+
+
+def test_two_players_press_keys_in_the_same_frame(open_pygame, tmp_path) -> None:
+    """Both boats have to follow the next fish together, or the net tears."""
+    shutil.copy(STARFALL.with_name("two_boats.py"), tmp_path)
+    game = open_pygame("python3 two_boats.py")
+    assert game.info.players == ("red", "blue") and "together" in game.info.can
+    seen = game.reset(seed=1)
+    assert seen.text.startswith("Your boat is at y=120, blue's at y=200.")
+    both = game.act_together({"red": ("up", {}), "blue": ("up", {})})
+    assert both["red"].time == both["blue"].time == pytest.approx(0.37, abs=0.05)
+    assert "blue's at y=1" in both["red"].text and "red's at y=" in both["blue"].text
+    while seen.status == "playing":
+        red, blue = (float(y) for y in re.findall(r"at y=(\d+)", seen.text))
+        fish = [(float(x), float(y)) for x, y in re.findall(r"x=(\d+) y=(\d+)", seen.text)]
+        away = min(fish)[1] - (red + blue) / 2 if fish else 0
+        move = "rest" if abs(away) < 25 else "up" if away < 0 else "down"
+        seen = game.act_together({"red": (move, {}), "blue": (move, {})})["red"]
+    assert seen.status == "won"
+    game.reset(seed=1)
+    for _ in range(4):
+        seen = game.act("down", player="blue")
+    assert seen.status == game.observe(player="red").status == "lost"
+    assert not game.act("up", player="red").ok
