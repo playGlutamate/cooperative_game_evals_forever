@@ -162,6 +162,7 @@ class _Method:
             hints = {}
         self.hints = {one: hints.get(one, parameter.annotation) for one, parameter in self.parameters.items()}
         self.takes_player = "player" in self.parameters
+        self.needs_player = self.takes_player and self.parameters["player"].default is inspect.Parameter.empty
         lines = inspect.cleandoc(call.__doc__ or "").split("\n\n")
         self.description = " ".join(lines[0].split())
         self.schema = self._describe()
@@ -237,6 +238,12 @@ class PlainGame:
             )
         several = any(method.takes_player for method in self._methods.values())
         players = self._read(("players",)) if several else None
+        for name, method in self._methods.items():
+            if method.needs_player and not players:
+                raise PlaytesterError(
+                    f"`{name}` of {self.name} wants a `player`, but {self.name} does not say who plays",
+                    'Add one line to the class: players = (0, 1), or the names: players = ("red", "blue").',
+                )
         self._players = {str(getattr(one, "name", one)): one for one in players or ()}
         self.players = tuple(self._players)
         self._view = next((name for name in VIEWS if self._can_call(name)), None)

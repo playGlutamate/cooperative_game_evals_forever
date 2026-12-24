@@ -251,3 +251,28 @@ def test_a_class_whose_players_act_at_once() -> None:
         assert "together" in game.info.can and [action.name for action in game.actions()] == ["pull"]
         seen = game.act_together({"left": ("pull", {"strength": 2}), "right": ("pull", {"strength": 5})})
         assert {one.text for one in seen.values()} == {"The rope is at 3"}
+
+
+class Seats:
+    def __init__(self) -> None:
+        self.stones, self.turn = 3, 0
+
+    def take(self, player: int, stones: int = 1) -> None:
+        self.stones -= stones
+        self.turn = 1 - player
+
+    def __str__(self) -> str:
+        return f"{self.stones} stones"
+
+
+def test_players_with_numbers_and_a_class_that_does_not_name_them() -> None:
+    with pytest.raises(PlaytesterError, match="wants a `player`") as error:
+        playtester.open_game(Seats)
+    assert "players = (0, 1)" in error.value.fix
+
+    class Named(Seats):
+        players = (0, 1)
+
+    with playtester.open_game(Named) as game:
+        assert game.info.players == ("0", "1") and game.reset().turn == ("0",)
+        assert game.act("take", {"stones": 2}, player="0").turn == ("1",)
