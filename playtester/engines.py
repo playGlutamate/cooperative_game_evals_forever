@@ -29,7 +29,7 @@ They use the standard library only:
     def environment(settings: Settings) -> dict[str, str]   # added to a [game] command
     def contain(settings: Settings) -> Settings                     # what [container] needs for that
     OWN_SCREEN = True                                               # if start() finds a screen by itself
-    def by_hand(settings: Settings) -> tuple[list[Path], str]           # only a person can start it
+    def by_hand(settings: Settings) -> tuple[list[Path], str]           # where to put the address, what to say
     def needs(root: Path) -> list[Need]                             # for `playtester doctor`
 """
 

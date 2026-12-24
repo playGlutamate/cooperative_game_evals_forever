@@ -8,7 +8,7 @@ game, so this works with every engine. All you need is a web page, or a build fo
 In the folder of your game, with the address of the page, an HTML file, or the program:
 
 ```bash
-uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
+uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init --screen index.html                   # or http://localhost:8000, or ./build/MoonGarden.x86_64
 playtester doctor
 ```
@@ -39,6 +39,7 @@ A model needs seconds for each move. So time in the game passes only during an a
 half a second is half a second in the game, however fast or slow your machine is.
 
 - **A web page** has its clock held: `requestAnimationFrame`, timers, `Date`, `performance.now()`, CSS animations and sound all wait.
+  Each second of the game gets 60 pictures, or down to 20 on a slow machine. The length of the second stays the same.
 - **A program** is stopped between two actions, and a small library takes the pauses out of its clock, so it never notices them. If
   your machine draws under 30 pictures a second, the clock is also slowed down, so that the game still plays as it should.
 - After an action, a game that was at rest goes on until the picture is still, for at most one second. A game that never rests gets
@@ -86,7 +87,7 @@ macOS, Windows, ARM.
 Paste this:
 
 > Set up `playtester` for this game without changing its code. Find or make a web build or a Linux build. Run
-> `uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes --screen <the page, address or program>` and `playtester doctor`, and fix
+> `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`, `playtester init --yes --screen <the page, address or program>` and `playtester doctor`, and fix
 > what `doctor` names until its first line is `ready`. Write `about` in `playtester.toml`: the goal and the controls, only what a player
 > is told. Check with `playtester play "wait 1" --pictures shots` that the picture shows the game. Then run
 > `playtester run --agent random` and show me the report. Ask me before you run `playtester run`: that uses my plan or credits.

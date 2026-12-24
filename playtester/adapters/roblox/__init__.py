@@ -125,6 +125,6 @@ def needs(root: Path) -> list[Need]:
 
 
 def by_hand(settings: Settings) -> tuple[list[Path], str]:
-    """Only a person can start a Roblox game. Where the address goes, and what the person must do."""
+    """For `by_hand = true`: where Rojo finds the address, and what the person must do."""
     folder = settings.folder / FOLDER
     return ([folder / CONNECT] if folder.is_dir() else []), WORDS

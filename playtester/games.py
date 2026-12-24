@@ -34,11 +34,15 @@ OWN_FOLDER = ".playtester"
 Notice = Callable[[str], None]
 
 
+def silent(text: str) -> None:
+    """For a caller who does not ask for news."""
+
+
 def open_game(
     source: Settings | str | Path | object | None = None,
     *,
     listen: bool = False,
-    notice: Notice = lambda text: None,
+    notice: Notice = silent,
     beside: Box | None = None,
 ) -> Game:
     """Start a game and wait until it can be played.
@@ -53,6 +57,7 @@ def open_game(
     if not isinstance(source, Settings):
         return ProtocolGame(_start_object(source))
     game = source.game
+    listen = listen or game.by_hand
     if game.server and beside is None and not listen:
         from playtester.together import open_seats
 
@@ -69,11 +74,11 @@ def start_of(
     settings: Settings,
     *,
     listen: bool = False,
-    notice: Notice = lambda text: None,
+    notice: Notice = silent,
     beside: Box | None = None,
 ) -> Start:
     """What starts this game each time that it is called. Runs `prepare` now."""
-    if listen or _only_by_hand(settings):
+    if listen or settings.game.by_hand:
         return _start_by_hand(settings, notice)
     if settings.game.how == "python":
         return _start_object(find_object(settings))
@@ -346,6 +351,7 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
 def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStarted:
     code = box.exit_code
     log = box.log()
+    screen = settings.game.how == "screen"
     if listener.turned_away:
         return GameNotStarted(
             f"The game connected, but {listener.turned_away[-1]}.",
@@ -357,11 +363,8 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
         return GameNotStarted(
             f"The game ended with exit code {code} before it connected.",
             box.hint
-            or (
-                "Its last lines say why."
-                if settings.game.how == "screen"
-                else "Its last lines say why. If it ran well, the adapter is not on: see its README.md."
-            ),
+            or "Its last lines say why."
+            + ("" if screen else " If it ran well, the adapter is not switched on: see its README.md."),
             log=log,
             exit_code=code,
         )
@@ -372,21 +375,8 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     )
 
 
-def _by_hand(settings: Settings) -> Callable[[Settings], tuple[list[Path], str]] | None:
-    """The engine's own way for a game that a person starts: more files for the address, and what to do."""
-    if settings.game.engine not in {engine.name for engine in engines.engines()}:
-        return None
-    return engines.engine(settings.game.engine).function("by_hand")
-
-
-def _only_by_hand(settings: Settings) -> bool:
-    """Whether nothing else can start this game, as in Roblox Studio."""
-    game = settings.game
-    return game.how == "adapter" and not game.command and _by_hand(settings) is not None
-
-
 def _write_secret(file: Path, text: str) -> None:
-    """Whole or not at all, because another program may be watching. Only this person may read it."""
+    """Only this person may read it, and whoever watches the file never sees half of it."""
     part = file.with_name(f".{file.name}.part")
     part.unlink(missing_ok=True)
     with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as out:
@@ -398,9 +388,11 @@ def _start_by_hand(settings: Settings, notice: Notice) -> Start:
     def start(seed: int | None = None) -> Running:
         files = [own_folder(settings.root) / "connect.json"]
         words = "Now start your game and connect it to playtester. The adapter's README.md says how."
-        if ask := _by_hand(settings):
-            more, words = ask(settings)
-            files += more
+        if settings.game.engine in {engine.name for engine in engines.engines()}:
+            ask = engines.engine(settings.game.engine).function("by_hand")
+            if ask is not None:
+                more, words = ask(settings)
+                files += more
         with Listener() as listener:
             where = {"address": listener.address, "token": listener.token}
             try:
@@ -409,6 +401,9 @@ def _start_by_hand(settings: Settings, notice: Notice) -> Start:
                 for key, value in where.items():
                     words = words.replace(f"{{{key}}}", value)
                 notice(words)
+                if notice is silent:
+                    # whoever waits for a person must say so, also where nobody asked for news
+                    print(words, file=sys.stderr, flush=True)
                 connection = listener.wait(LISTEN_SECONDS)
             finally:
                 for file in files:

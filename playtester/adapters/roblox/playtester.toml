@@ -1,5 +1,6 @@
 [game]
 name = "{name}"
 engine = "roblox"
-# There is no command: a person presses Play in Roblox Studio when playtester says so.
+# A person presses Play in Roblox Studio when playtester says so.
+by_hand = true
 # For several players, set play.players in Playtester/Playtest.server.luau too, and start a local server with as many in Studio.

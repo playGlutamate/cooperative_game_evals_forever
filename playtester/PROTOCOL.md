@@ -20,8 +20,9 @@ A page in a browser has no environment variables. It gets one query parameter in
 `?playtester=ws://127.0.0.1:41873/<token>`.
 
 Launchers and editors sometimes drop environment variables, so an adapter may take the same two values from its command line as well.
-A game that a person started by hand in an editor finds them in a file: while `playtester play --listen` waits, there is a
-`.playtester/connect.json` in the game's repository, `{"address": "127.0.0.1:41873", "token": "..."}`. An adapter reads that file only
+A game that a person started by hand in an editor finds them in a file: while `playtester play --listen` waits, or any command with `by_hand = true` under `[game]`, there is a
+`.playtester/connect.json` in the game's repository, `{"address": "127.0.0.1:41873", "token": "..."}`. For a WebSocket, the two make
+`ws://<address>/<token>`. An adapter reads that file only
 when the person asks for it, in a menu for example, and never in a build that ships.
 
 Every message is one JSON object in UTF-8 without a byte order mark. Over TCP, each ends with a newline and holds none inside; a

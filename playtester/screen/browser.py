@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ..controls import BUTTONS
+from ..programs import startable
 from .body import Body, CannotStart, Ended, Pad
 from .devtools import Browser, BrowserGone, DevtoolsError, browsers
 from .files import FileServer
@@ -190,7 +191,9 @@ class Page(Body):
             return
         self._stop_server()
         try:
-            self._server = subprocess.Popen(self._server_command, cwd=self._folder, stdin=subprocess.DEVNULL)
+            self._server = subprocess.Popen(
+                startable(self._server_command), cwd=self._folder, stdin=subprocess.DEVNULL
+            )
         except OSError as error:
             raise CannotStart(f"The page's server cannot be started: {error}") from error
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))

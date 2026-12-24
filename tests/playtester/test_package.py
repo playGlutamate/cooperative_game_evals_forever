@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import playtester
+from playtester.install import NAME
 
 REPO = Path(__file__).parents[2]
 PACKAGE = REPO / "playtester"
@@ -51,7 +52,9 @@ def test_the_repository_installs_what_the_extras_need() -> None:
     extras = _project(PACKAGE)["optional-dependencies"]
     needed = {need for name, needs in extras.items() if name != "all" for need in needs}
     assert set(_project(REPO)["optional-dependencies"]["playtester"]) == needed
-    assert extras["all"] == [f"playtester[{','.join(name for name in extras if name != 'all')}]"]
+    others = ",".join(name for name in extras if name != "all")
+    assert extras["all"] == [f"{NAME}[{others}]"]
+    assert _project(PACKAGE)["name"] == NAME
 
 
 def test_type_checkers_know_every_name_that_the_package_offers() -> None:
