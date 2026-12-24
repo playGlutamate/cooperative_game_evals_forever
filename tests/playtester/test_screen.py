@@ -417,3 +417,13 @@ def test_the_example_in_the_description_of_do_is_accepted() -> None:
     [do] = [one for one in offered((1280, 720), gamepad=False) if one["name"] == "do"]
     steps = json.loads(re.search(r"\[\{.*\}\]", do["description"])[0])
     assert argument_fault(do["arguments"], {"steps": steps}, "do") is None
+
+
+def test_a_slow_machine_gets_fewer_pictures_for_the_same_time():
+    body = Page("game.html")
+    for _ in range(30):
+        body._measure(0.2)
+    assert body.measures()["frames_per_second"] == 20
+    for _ in range(30):
+        body._measure(0.01)
+    assert body.measures()["frames_per_second"] == 60

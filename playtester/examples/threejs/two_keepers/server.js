@@ -1,14 +1,14 @@
 // The one who knows the truth. It acts only when a player has moved, so it can wait as long as the players do.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const KINDS = { ".html": "text/html", ".js": "text/javascript" };
 const http = createServer((request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+  const path = posix.normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
   const file = path.startsWith("/three/") ? join(here, "node_modules/three/build", path.slice(7)) : join(here, path === "/" ? "index.html" : path);
   if (!file.startsWith(here) || !KINDS[extname(file)] || !existsSync(file)) return response.writeHead(404).end();
   response.writeHead(200, { "Content-Type": KINDS[extname(file)] });

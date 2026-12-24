@@ -58,10 +58,12 @@ class _Socket:
         if left <= 0:
             raise NoAnswer
         try:
-            self._raw.settimeout(left)
+            # Look up at least once a second: not every system wakes a thread whose connection another thread
+            # has closed. The next look then finds it closed.
+            self._raw.settimeout(min(left, 1.0))
             data = self._raw.recv(1 << 18)
         except TimeoutError:
-            raise NoAnswer from None
+            return
         except OSError:
             raise ConnectionLost from None
         if not data:
