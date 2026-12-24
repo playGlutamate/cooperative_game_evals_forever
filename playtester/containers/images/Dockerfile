@@ -33,9 +33,16 @@ COPY --from=clock /usr/local/lib/playtester/ /usr/local/lib/playtester/
 # Chromium without windows, for games on a web page. It draws WebGL in software.
 FROM docker.io/chromedp/headless-shell:stable@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0 AS chromium
 
+# Most web games have a server or a build that wants Node.
+FROM docker.io/library/node:22-bookworm-slim AS node
+
 FROM base AS browser
 RUN --mount=type=secret,id=ca,mode=0444 playtester-packages \
     libnss3 libexpat1 fonts-liberation fonts-noto-color-emoji
 COPY --from=chromium --chmod=755 /headless-shell/ /opt/chromium/
 COPY --chmod=755 chromium.sh /usr/local/bin/chromium
+COPY --from=node /usr/local/bin/node /usr/local/bin/
+COPY --from=node /usr/local/lib/node_modules/npm/ /usr/local/lib/node_modules/npm/
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 ENV PLAYTESTER_BROWSER=/usr/local/bin/chromium
