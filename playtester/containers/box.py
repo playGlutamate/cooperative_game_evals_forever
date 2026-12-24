@@ -94,6 +94,8 @@ class Box(ABC):
 
     isolated: bool
     """Whether a container holds the program."""
+    where: str
+    """`on this machine`, or `in a container (docker)`."""
     notice: str
     """What is and what is not protected, in plain words. Show it to the person when `isolated` is False."""
 
@@ -174,6 +176,7 @@ class LocalBox(Box):
     """The program directly on this machine."""
 
     isolated = False
+    where = "on this machine"
     notice = NOT_ISOLATED
 
     def __init__(
@@ -256,9 +259,10 @@ class ContainerBox(Box):
     ) -> None:  # fmt: skip
         super().__init__()
         self.notice = WITH_NETWORK if limits.network else IN_CONTAINER
+        self.where = f"in a container ({engine.name})"
         self._engine = engine
         self._memory = limits.memory
-        self._name = f"playtester-{uuid.uuid4().hex[:12]}"
+        self.name = self._name = f"playtester-{uuid.uuid4().hex[:12]}"
         self._answers: deque[dict[str, Any]] = deque()
         self._answered = threading.Condition()
         self._gone = threading.Event()
@@ -287,8 +291,10 @@ class ContainerBox(Box):
 
     def _start(self, command: Sequence[str]) -> None:
         self._process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            # Podman leaves a file `oom` where it was started, when a game has used too much memory.
+            cwd=tempfile.gettempdir(),
+        )  # fmt: skip
         process = self._process
         assert process.stdin is not None and process.stdout is not None and process.stderr is not None
         self._link = relay.Link(
@@ -463,7 +469,7 @@ def address_port(address: str) -> int:
     return port
 
 
-def container_options(limits: Limits, engine: Engine) -> list[str]:
+def container_options(limits: Limits, engine: Engine, beside: Box | None = None) -> list[str]:
     """What every container of ours gets: limits, no rights, no network, and nothing left behind."""
     options = [
         "-i", "--rm", "--label", f"{LABEL}=box", "--log-driver", "none",
@@ -471,7 +477,10 @@ def container_options(limits: Limits, engine: Engine) -> list[str]:
         "--cpus", f"{min(limits.cpus, engine.cpus):g}",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     ]  # fmt: skip
-    if not limits.network:
+    if isinstance(beside, ContainerBox):
+        # The same closed loopback: they reach each other, and still nothing else.
+        options += ["--network", f"container:{beside.name}"]
+    elif not limits.network:
         options += ["--network", "none"]
     if engine.name == "podman":
         # Fedora and its relatives would else close every mounted folder to the container.
@@ -490,6 +499,7 @@ def open_box(
     dockerfile: Path | None = None,
     packages: Sequence[str] = (),
     mounts: Sequence[Path] = (),
+    beside: Box | None = None,
     screen: str = "1280x720",
     writable: bool = False,
     limits: Limits | None = None,
@@ -504,6 +514,8 @@ def open_box(
     `writable` it gets a copy that it can change and that is thrown away. `mounts` are more files or folders
     to show; use their paths on this machine in `command`. A program that `command` names with its whole path,
     such as an engine's own, is shown by itself, and so is one that is the whole value of a variable in `env`.
+
+    `beside` is another box, such as the game's server: on 127.0.0.1 both reach each other.
 
     `isolation="none"` starts the program directly on this machine; show `notice` to the person then.
     `screen` is the size of a virtual screen, or empty for none.
@@ -544,7 +556,7 @@ def open_box(
         if not whole.exists():
             raise ContainerError(f"there is no {path}", "correct `mounts` under [container]")
         places[whole] = f"/mnt/{i}/{whole.name}"
-    options = container_options(limits, engine)
+    options = container_options(limits, engine, beside)
     options += ["--user", f"{PLAYER}:{PLAYER}", "--shm-size", "512m"]
     if platform:
         options += ["--platform", platform]
@@ -573,7 +585,7 @@ def open_box(
             "XDG_RUNTIME_DIR": "/tmp/runtime", "PYTHONPATH": LIBRARY, **seen,
         },
         "ports": ports,
-        "screen": screen if image.startswith(("playtester/screen", "playtester/own")) else "",
+        "screen": screen,
     }  # fmt: skip
     return ContainerBox(engine, image, options, plan, limits, {p: p for p in ports}, files)
 

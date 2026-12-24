@@ -307,7 +307,9 @@ def _start(plan: dict[str, Any], link: Link) -> int:
         os.makedirs(env[name], mode=0o700, exist_ok=True)
     for port in plan["ports"]:
         link.listen(port, port)
-    if plan["screen"]:
+    if plan["screen"] and shutil.which("Xvfb") is None:
+        link.send(LOG, 0, b"playtester: this image has no Xvfb, so the game has no screen\n")
+    elif plan["screen"]:
         found, _ = start_screen(plan["screen"], env)
         env = {**env, **found, **plan["env"]}
     command: Sequence[str] = plan["command"]
