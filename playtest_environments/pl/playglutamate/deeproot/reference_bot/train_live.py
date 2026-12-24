@@ -39,6 +39,7 @@ from deeproot.__main__ import write_film  # noqa: E402
 from deeproot.blocks import MILESTONES  # noqa: E402
 from deeproot.engine import MAX_STEPS, Game  # noqa: E402
 from deeproot.film import Recorder  # noqa: E402
+from moments import Watch  # noqa: E402
 from train import (  # noqa: E402
     CURVE_SEEDS,
     FIGHT,
@@ -89,9 +90,11 @@ def bot_for(numbers: Numbers | None) -> Bot:
     return Wisher(numbers) if numbers and "wish.log" in numbers else Bot(numbers)
 
 
-def moves(numbers: Numbers, seed: int) -> Iterator[Game]:
-    """A whole game, step by step."""
+def moves(numbers: Numbers, seed: int, watch: Watch | None = None) -> Iterator[Game]:
+    """A whole game, step by step. `watch` also sees it before the first step."""
     game, bot = Game(seed), bot_for(numbers)
+    if watch:
+        watch(game)
     before, progress = None, 0
     while game.status == "playing" and game.step_count - progress <= STUCK:
         action = bot.act(game.observe())
@@ -101,13 +104,21 @@ def moves(numbers: Numbers, seed: int) -> Iterator[Game]:
         if now != before:
             before, progress = now, game.step_count
         yield game
+        if watch and watch(game):
+            return
+
+
+def checked(job: tuple[Numbers, int], watch: Watch | None = None) -> Line:
+    """A whole game of the bot as it is."""
+    for game in moves(*job, watch):  # noqa: B007 - the last one counts
+        pass
+    return {"won": game.status == "won", "milestones": list(game.milestones)}
 
 
 def played(job: tuple[Numbers, int]) -> tuple[bool, int]:
     """Won, milestones."""
-    for game in moves(*job):  # noqa: B007 - the last one counts
-        pass
-    return game.status == "won", len(game.milestones)
+    game = checked(job)
+    return game["won"], len(game["milestones"])
 
 
 def ignore_ctrl_c() -> None:
@@ -178,7 +189,7 @@ def film(job: tuple[Numbers, Path]) -> Line:
         "file": f"{path.parent.name}/{path.name}",
         "seed": FILM_SEED,
         "won": game.status == "won",
-        "milestones": len(game.milestones),
+        "milestones": list(game.milestones),
         "steps": game.step_count,
     }
 
@@ -275,17 +286,27 @@ class Trainer:
         path = self.t.folder / "films" / f"{self.t.round:03}.json"
         shown = self.pool.apply_async(film, ((self.t.numbers, path),))
         seeds = CURVE_SEEDS[: self.s.checks]
-        results = self.all(played, [(self.t.numbers, seed) for seed in seeds])
+        jobs = [(self.t.numbers, seed) for seed in seeds]
+        games = self.all(checked, jobs)
+        filmed = shown.get(timeout=24 * 3600)
+        self.first_times([*zip(jobs, games, strict=True), ((self.t.numbers, FILM_SEED), filmed)])
+        reached = [len(game["milestones"]) for game in games]
         return {
             "check": {
                 "seeds": [seeds[0], seeds[-1]],
                 "games": len(seeds),
-                "wins": sum(won for won, _ in results),
-                "mean_milestones": round(statistics.fmean(n for _, n in results), 3),
-                "reached": [sum(n > i for _, n in results) for i in range(len(MILESTONES))],
+                "wins": sum(game["won"] for game in games),
+                "mean_milestones": round(statistics.fmean(reached), 3),
+                "reached": [sum(n > i for n in reached) for i in range(len(MILESTONES))],
             },
-            "film": shown.get(timeout=24 * 3600) | {"of": self.shown},
+            "film": filmed | {"milestones": len(filmed["milestones"]), "of": self.shown},
         }
+
+    def first_times(self, lives: Sequence[tuple[tuple[Numbers, int], Line]]) -> None:
+        """What `checked` was asked, and what it gave: `moments.py` looks there for milestones that are new.
+
+        Not in this training. Its plan is written by hand, and reaches most of them before any training.
+        """
 
     def openings(self) -> tuple[list[int], list[bytes]]:
         """Fights for this round only: worlds in which the bot, as it is now, wakes the worm."""
@@ -365,6 +386,10 @@ class Trainer:
             "spread": {name: round(value, 4) for name, value in t.spread.items()},
         }
         self.finish(line | self.look())
+
+    def spent(self) -> float:
+        """Seconds of training so far, without the pauses."""
+        return round(time.perf_counter() - self.started, 1)
 
     def finish(self, line: Line) -> None:
         self.t.seconds = time.perf_counter() - self.started

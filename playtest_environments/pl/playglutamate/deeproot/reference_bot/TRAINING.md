@@ -80,6 +80,20 @@ The same `--seed` gives the same training on any number of cores. `--rounds 12` 
 that brought 178 wins instead of 169 and took ten minutes in all. It is one run, and chance alone can do as much. `--new`
 starts again and keeps the old folder beside the new one.
 
+## What the page shows
+
+![Round 12: over a hundred lights move through an island seen from the side, and most go out before the Rootworld](../../../../../docs/media/deeproot_live_map.jpg)
+
+Every new plan of a round is a light in the same world. It moves as that life went, and goes out where it ended. The best then go their ways once
+more in gold, while they play in other worlds. When a life reaches a milestone for the first time, a scene from that very life plays:
+
+![The keeper stands among the sparks of the worm, under the words: the first whole life that beats the worm](../../../../../docs/media/deeproot_live_worm.jpg)
+
+![The tree in full bloom, under the words: the first bloom](../../../../../docs/media/deeproot_live_bloom.jpg)
+
+*From one real training on seed 0, whose recorded lines were fed to the page once more to take the pictures. Its first win came in round
+15, after 7 minutes, in one of the worlds that the bot is checked on.*
+
 ## The folder
 
 `runs/deeproot-training/`, or `runs/deeproot-training-fight/`, holds it all:
@@ -121,6 +135,15 @@ played again. So all lines that you see are valid. If the file gets shorter or i
 | `score` | What training goes by. Do not compare scores between the two stages, which count differently |
 | `damage` | The share of the worm's health that it took away, on average |
 | `reached` | Only for whole games: in how many of them it reached each of the nine milestones |
+| `life` | Only for the first life of a new plan, which all new plans of a round live in one world. `seed`: the world. `path`: where it was after every `every` steps, as whole blocks [east, up, south]. `end`, `steps`, `by`: where and when it ended, and what killed it, or null. `had`: the milestones it reached, 0 for the first |
+
+**`first`**, once for each milestone, when a whole life reaches it for the first time. The fight rounds do not count, because they begin in the
+middle of a life:
+
+| Field | |
+|---|---|
+| `name`, `round`, `member`, `seconds` | Which milestone, in whose life, and when. `member` is null if it was the bot of the round, in a check world or in its film |
+| `seed`, `step`, `film` | The world, the step in which it happened, and the film of that very life: played once more with the same plan and the same chance, up to 60 steps later |
 
 **`round`**, one for each round. Round 0 is the bot before training:
 
