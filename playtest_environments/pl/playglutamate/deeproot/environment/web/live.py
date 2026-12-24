@@ -95,13 +95,14 @@ class Session:
         return self.recorder.film()["frames"][-1] | {"mining": self._mining(), "done": done}
 
     def wait(self, steps: int) -> list[dict[str, Any]]:
-        """Lets time pass, and stops at the step in which something happens."""
+        """Lets time pass, and stops at the step in which something happens, or the bot beside you speaks."""
         frames: list[dict[str, Any]] = []
         health = self.game.players[0].health
         while self.game.status == "playing" and len(frames) < steps:
             frames.append(self.step("wait", {}))
             happened = {event["kind"] for event in frames[-1].get("events", ())}
-            if self.game.players[0].health < health or happened & NEWS:
+            called = self.partner is not None and "said" in frames[-1]["players"][1]
+            if self.game.players[0].health < health or happened & NEWS or called:
                 break
         return frames
 

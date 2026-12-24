@@ -152,7 +152,7 @@ def test_the_way_to_the_stone_pick_is_told_one_thing_at_a_time(play):
         """,
         has={"log": 1, "plank": 10},
     )
-    assert "Now stone: 0 of 4. It lies under the soil. Hold X to dig down." in told[1]
+    assert "Stone: 0 of 4. It lies under the soil. Hold X to dig down." in told[1]
 
 
 def test_a_tool_is_named_in_words(play):
