@@ -195,10 +195,10 @@ class Page(Body):
             self._server = None
 
     def _wait_for_picture(self) -> None:
-        """Until the page has shown something and stands still for a second, or has moved for three."""
+        """Until the page has shown something and stands still for most of a second, or has moved for two."""
         blank_until = time.monotonic() + min(20.0, self._start_seconds / 4)
         last, still, seen = self.quick_shot(), 0, 0
-        while seen < 15 and still < 5:
+        while seen < 8 and still < 4:
             time.sleep(0.2)
             self._check()
             now = self.quick_shot()
