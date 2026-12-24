@@ -6,14 +6,19 @@ const PACE = 7; // frames a second when every step is shown
 const CUT_SECONDS = 88; // about how long the short version runs
 const INTRO = 5; // seconds of flying in before the first step
 const WAIT = 3; // the most seconds for a keeper that stands still while nothing happens
+const REEL = 40, REEL_INTRO = 2.6, REEL_HOLD = 5; // the same for a film of moments: all of it, the start, and the end
 const HOLD = 7; // seconds on the last picture, for the bloom
 
 class Timeline {
   // `cut` true: the short version. False: every step at a steady pace.
-  constructor(film, cut) {
+  // `moments`: only these stretches of frames, one after the other. Between them the film is cut.
+  constructor(film, cut, moments = null) {
     this.film = film;
     const n = film.count, cost = new Float32Array(n).fill(1 / PACE);
-    if (cut) {
+    if (moments) {
+      const all = moments.reduce((sum, [from, to]) => sum + to + 1 - from, 0), each = clamp((REEL - REEL_INTRO - REEL_HOLD) / all, 1 / 16, 1 / 6);
+      cost.fill(0); for (const [from, to] of moments) cost.fill(each, from, to + 1);
+    } else if (cut) {
       const interest = new Float32Array(n).fill(0.02);
       const lift = (from, to, value) => { for (let f = Math.max(0, Math.floor(from)); f < Math.min(n, to); f++) interest[f] = Math.max(interest[f], value); };
       lift(0, 20, 0.7); lift(n - 30, n, 0.8);
@@ -52,9 +57,10 @@ class Timeline {
       for (const f of steps) if (f < n) cost[f] += read;
     }
     this.at = new Float64Array(n + 1);
-    this.at[0] = INTRO;
+    this.at[0] = moments ? REEL_INTRO : INTRO;
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];
-    this.length = this.at[n] + HOLD;
+    this.length = this.at[n] + (moments ? REEL_HOLD : HOLD);
+    this.scenes = moments?.map(([from, to]) => [this.at[from], this.at[to + 1]]);
     this.shared = film.partner ? this.#meetings() : [];
   }
 
@@ -99,11 +105,11 @@ class Timeline {
     if (second <= at[0]) return 0;
     let lo = 0, hi = n;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] <= second) lo = mid; else hi = mid; }
-    return Math.min(n - 1, lo + clamp((second - at[lo]) / (at[lo + 1] - at[lo])));
+    return Math.min(n - 1, lo + clamp((second - at[lo]) / (at[lo + 1] - at[lo] || 1)));
   }
 
   second(frame) { return this.at[clamp(Math.floor(frame), 0, this.film.count)]; }
-  rate(second) { return (this.frame(second + 0.25) - this.frame(second - 0.25)) * 2; }
+  rate(second) { return this.scenes ? PACE : (this.frame(second + 0.25) - this.frame(second - 0.25)) * 2; }
 }
 
 class Director {
@@ -154,20 +160,20 @@ class Director {
     if (film.bloomFrame === Infinity) anchors.push({ from: timeline.at[film.count] - 0.3, to: timeline.length, kind: "wide" });
     anchors.push({ from: 0, to: INTRO + 0.5, kind: "opening" });
     anchors.sort((a, b) => a.from - b.from);
-    const shots = [];
+    const shots = timeline.scenes ? this.#scenes() : [];
     let at = 0;
     const fill = (from, to) => {
       const parts = Math.max(1, Math.round((to - from) / (timeline.frame((from + to) / 2) > film.fight[0] && timeline.frame((from + to) / 2) < film.fight[1] ? 3.5 : 6)));
       for (let i = 0; i < parts; i++) shots.push({ from: mix(from, to, i / parts), to: mix(from, to, (i + 1) / parts), kind: null });
     };
-    for (const a of anchors) {
+    for (const a of timeline.scenes ? [] : anchors) {
       const from = Math.max(at, a.from);
       if (a.to - from < 1.5) { if (shots.length) at = shots.at(-1).to = Math.max(at, a.to); continue; }
       if (from - at > 2.4) fill(at, from); else if (shots.length) shots.at(-1).to = from;
       shots.push({ ...a, from: shots.length ? from : 0 });
       at = a.to;
     }
-    if (timeline.length - at > 0.2) fill(at, timeline.length);
+    if (!timeline.scenes && timeline.length - at > 0.2) fill(at, timeline.length);
     // A change between one picture and two is always a cut.
     for (const edge of timeline.shared.flat()) {
       const i = shots.findIndex((s) => edge > s.from && edge < s.to), shot = shots[i];
@@ -188,6 +194,17 @@ class Director {
       last = shot.turn;
     }
     this.shots = shots.flatMap((shot) => this.#halve(shot));
+  }
+
+  // A film of moments: each has a shot of its own, or two if it is long. Cuts are where the film is cut.
+  #scenes() {
+    const { film, timeline } = this, { scenes, length } = timeline, end = film.bloomFrame < Infinity ? timeline.second(film.bloomFrame) : timeline.at.at(-1), shots = [{ from: 0, to: scenes[0][0] + 0.2, kind: "opening" }];
+    for (const [from, to] of scenes) {
+      const a = Math.max(from, shots.at(-1).to), b = Math.min(to, end), parts = Math.max(1, Math.round((b - a) / 4));
+      if (b - a > 0.3) for (let i = 0; i < parts; i++) shots.push({ from: mix(a, b, i / parts), to: mix(a, b, (i + 1) / parts), kind: null });
+    }
+    shots.push({ from: shots.at(-1).to, to: length, kind: film.bloomFrame < Infinity ? "bloom" : null });
+    return shots;
   }
 
   #buried(f) {

@@ -14,6 +14,11 @@
   <p id="state" role="status"></p>
 </header>
 <main id="main">
+  <section id="ending" hidden>
+    <div><h2 id="ending-title"></h2><p id="ending-note"></p><button id="ending-again" type="button">Play it again</button><button id="ending-clip" type="button">Save as a clip</button></div>
+    <article id="ending-best"></article>
+    <div id="ending-others"></div>
+  </section>
   <article id="now" aria-label="The newest film"><p id="film-wait">The first film comes as soon as the bot has played before any training.</p></article>
   <article id="map" aria-label="Every life of this round" hidden>
     <div class="picture"><canvas id="swarm" role="img"></canvas><ol id="tally" aria-label="How many lives of this round got how far"></ol></div>
@@ -61,6 +66,7 @@
 <script src="src/crowd.js"></script>
 <script src="src/swarm.js"></script>
 <script src="src/firsts.js"></script>
+<script src="src/ending.js"></script>
 <script src="src/training.js"></script>
 </body>
 </html>

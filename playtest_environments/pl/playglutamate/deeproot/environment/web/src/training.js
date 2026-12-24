@@ -42,6 +42,30 @@ function progress({ last, test }) {
   return { games, of, can: names(true), not: names(false), rounds: last.round < ENOUGH ? ENOUGH : last.round + 10 };
 }
 
+// One film on the page: its picture, what the bot does and has reached, and its name.
+class FilmView {
+  constructor(film, { name, clock, bot, small = false }) {
+    const canvas = make("canvas", { role: "img", ariaLabel: `The bot's run: ${name}` }), { status, steps } = film.json.result;
+    const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] }))), end = make("p", { className: "end", hidden: true }), deed = make("p", { className: "deed" }), now = make("small");
+    end.append(make("strong", { textContent: status === "won" ? "The tree blooms" : film.events.some((e) => e.kind === "death" && e.by === "time") ? "The time is up" : status === "lost" ? "The keeper falls" : "The run stops here" }), `${film.reached} of 9 milestones in ${steps.toLocaleString("en")} steps`);
+    const player = new Runner(film, { canvas, clock }), { gl } = player.renderer, card = gl.getExtension("WEBGL_debug_renderer_info");
+    FilmView.soft ??= options.has("soft") || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
+    player.renderer.setQuality(FilmView.soft ? { scale: small ? 0.75 : 0.6, shadow: 512, shadowEvery: 6 } : { scale: 1, shadow: 1024, shadowEvery: 2 });
+    Object.assign(this, { name, film, player, canvas, bot, pips, deed, end, now, nodes: [make("div", { className: "picture" }, canvas, pips, deed, end), make("h2", {}, name, now)] });
+  }
+
+  // The words for a moment of the clock.
+  tell(second) {
+    const { film, player, pips, deed, end, now } = this, frame = Math.floor(player.clock.frame(second)), reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1);
+    [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
+    const text = last ? `${titleOf(last.name)[0]}, ${reached.length} of 9` : "";
+    if (now.textContent !== text) now.textContent = text;
+    end.hidden = frame < film.count - 1;
+    const words = end.hidden && second > player.clock.at[0] / 2 ? player.doing(second) : ""; // not over the flight to the island
+    if (deed.textContent !== words) deed.textContent = words;
+  }
+}
+
 class Films {
   constructor(get, changed) {
     this.get = get; this.changed = changed; this.films = new Map(); this.playing = true; this.second = 0; this.turn = 0; this.views = [];
@@ -82,7 +106,7 @@ class Films {
     const before = this.views;
     this.views = numbers.map((n, i) => {
       const old = before.find((v) => v.number === n && v.film === films[i]);
-      if (!old) return this.#view(n, films[i]);
+      if (!old) return Object.assign(new FilmView(films[i], { name: n === this.rounds[0].round ? "Before training" : `After round ${n}`, clock: this.clock }), { number: n });
       old.player.clock = this.clock; old.player.direct();
       return old;
     });
@@ -94,36 +118,13 @@ class Films {
     this.changed();
   }
 
-  #view(number, film) {
-    const name = number === this.rounds[0].round ? "Before training" : `After round ${number}`, canvas = make("canvas", { role: "img", ariaLabel: `The bot's run: ${name.toLowerCase()}` });
-    const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] }))), end = make("p", { className: "end", hidden: true }), deed = make("p", { className: "deed" }), now = make("small");
-    const nodes = [make("div", { className: "picture" }, canvas, pips, deed, end), make("h2", {}, name, now)];
-    const { status, steps } = film.json.result;
-    end.append(make("strong", { textContent: status === "won" ? "The tree blooms" : status === "lost" ? "The keeper falls" : "The run stops here" }), `${film.reached} of 9 milestones in ${steps.toLocaleString("en")} steps`);
-    const player = new Runner(film, { canvas, clock: this.clock }), { gl } = player.renderer, card = gl.getExtension("WEBGL_debug_renderer_info");
-    this.soft ??= options.has("soft") || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
-    player.renderer.setQuality(this.soft ? { scale: 0.6, shadow: 512, shadowEvery: 6 } : { scale: 1, shadow: 1024, shadowEvery: 2 });
-    return { number, film, player, nodes, pips, deed, end, now };
-  }
-
   seek(second) {
     this.second = clamp(second, 0, this.clock.length);
     for (const { player } of this.views) { player.seek(this.second, 0.3); player.draw(); }
     this.words();
   }
 
-  words() {
-    const { frame } = this;
-    for (const { film, player, pips, deed, end, now } of this.views) {
-      const reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1);
-      [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
-      const text = last ? `${titleOf(last.name)[0]}, ${reached.length} of 9` : "";
-      if (now.textContent !== text) now.textContent = text;
-      end.hidden = frame < film.count - 1;
-      const words = end.hidden && this.second > INTRO / 2 ? player.doing(this.second) : ""; // not over the flight to the island
-      if (deed.textContent !== words) deed.textContent = words;
-    }
-  }
+  words() { for (const view of this.views) view.tell(this.second); }
 
   // One picture is drawn at a time. The newest run gets two of three.
   tick(dt) {
@@ -137,9 +138,9 @@ class Films {
     for (const { player } of this.views) { player.second = this.second; player.advance(Math.min(0.25, dt)); }
     view.since = Math.min(0.5, (view.since ?? 0) + dt); view.player.draw(view.since * (this.views.length > 1 ? 1.5 : 1)); view.since = 0;
     // Without a graphics card the drawing itself is the cost, and only waiting for it tells how much.
-    if (this.soft) { const { gl } = view.player.renderer; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+    if (FilmView.soft) { const { gl } = view.player.renderer; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
     this.words();
-    return (performance.now() - began) * (this.soft ? navigator.hardwareConcurrency || 4 : 1);
+    return (performance.now() - began) * (FilmView.soft ? navigator.hardwareConcurrency || 4 : 1);
   }
 }
 
@@ -147,16 +148,17 @@ class Page {
   constructor(get) {
     this.story = new Story(); this.crowd = new Crowd($("crowd"), matchMedia("(prefers-reduced-motion: reduce)").matches && !options.has("motion"));
     this.films = new Films(get, () => this.curve());
+    this.ending = new Ending(get, this.films.calm);
     this.calm = this.crowd.calm; this.swarm = new Swarm($("swarm"), this.crowd.tiles, this.calm); this.firsts = new Firsts(get, this.crowd.tiles, this.calm);
     $("tally").replaceChildren(...NINE.map((name) => { const icon = make("canvas"); drawIcon(icon, SIGNS[name], this.crowd.tiles); return make("li", { title: titleOf(name)[0] }, icon, make("i"), make("b")); }));
     drawLogo($("logo"));
-    $("play").addEventListener("click", () => { this.films.playing = !this.films.playing; if (this.films.playing && this.films.clock && this.films.second >= this.films.clock.length) this.films.seek(0); this.button(); });
-    $("newest").addEventListener("click", () => { this.films.picked = undefined; this.films.show(); this.curve(); });
+    $("play").addEventListener("click", () => { if (this.ending.shown) { this.ending.playing = !this.ending.playing; if (this.ending.playing && this.ending.second >= this.ending.clock.length) this.ending.seek(0); this.button(); return; } this.films.playing = !this.films.playing; if (this.films.playing && this.films.clock && this.films.second >= this.films.clock.length) this.films.seek(0); this.button(); });
+    $("newest").addEventListener("click", () => { this.films.picked = undefined; if (this.ending.away) this.ending.back(); else this.films.show(); this.curve(); this.button(); });
     new ResizeObserver(() => this.curve()).observe($("chart"));
     this.button();
   }
 
-  button() { $("play").textContent = this.films.playing ? "Pause films" : "Play films"; }
+  button() { const words = (this.ending.shown ? this.ending : this.films).playing ? "Pause films" : "Play films"; if ($("play").textContent !== words) $("play").textContent = words; }
 
   // `at_once`: the page was opened in the middle, so what is long past does not run in again.
   take(lines, at_once = false) {
@@ -175,6 +177,7 @@ class Page {
       this.swarm.rest = Boolean(story.test || story.stopped);
     }
     this.arrange(); this.firsts.next();
+    if (!story.test) this.ending.hide(true); else if (story.rounds.some((r) => r.plan)) this.ending.show(story.rounds, story.firsts); // a bot that learns the whole game
     if (story.rounds.length) this.films.offer(story.rounds);
     this.plan(); this.words(); this.curve(); crowd.draw(); this.swarm.draw(); this.count(); // when nothing moves, nobody else counts
   }
@@ -209,7 +212,7 @@ class Page {
     const { swarm, story } = this;
     if (!this.films.alone || $("swarm").hidden) return;
     const done = swarm.lives.filter((l) => swarm.over(l)), now = this.tally(done), before = this.tallied, most = Math.max(20, swarm.lives.length);
-    const key = `${swarm.round} ${done.length} ${now} ${swarm.kept.size > 0} ${story.last?.round}`; if (this.counted === key) return; this.counted = key;
+    const key = `${swarm.round} ${done.length} ${now} ${swarm.kept.size > 0} ${story.last?.round} ${Boolean(story.test)}`; if (this.counted === key) return; this.counted = key;
     [...$("tally").children].forEach((li, i) => { li.classList.toggle("none", !now[i]); li.children[1].style.width = `${(now[i] / most) * 100}%`; li.children[1].style.setProperty("--before", before ? `${(before[i] / most) * 100}%` : "0"); li.children[2].textContent = now[i] || ""; });
     const ends = Map.groupBy(done, (l) => ENDS[endOf(l)]?.[0] ?? endOf(l)), top = [...ends].sort((a, b) => b[1].length - a[1].length).slice(0, 4);
     $("map-title").textContent = `Round ${swarm.round}: ${several(swarm.lives.length, "life").replace("lifes", "lives")} in world ${swarm.seed}`;
@@ -280,7 +283,7 @@ class Page {
   // The line at the top right: is anything still happening?
   when(age = this.age ?? 0, gone = this.gone) {
     Object.assign(this, { age, gone });
-    $("slow").hidden = !this.films.soft || this.over;
+    $("slow").hidden = !FilmView.soft || this.over;
     const { start, last, test, stopped } = this.story, state = $("state"), minutes = Math.floor((test ?? last)?.seconds / 60), spent = last ? `${minutes ? `${minutes} min ` : ""}${Math.round((test ?? last).seconds % 60)} s of training` : "";
     const says = test ? "Finished" : stopped ? "Stopped" : this.given ? "Recorded" : gone ? "The trainer has stopped. This is the last it told" : age > QUIET ? `No news for ${several(Math.round(age / 60), "minute")}` : start ? "Training now" : "";
     state.textContent = [says, spent].filter(Boolean).join(", "); state.classList.toggle("live", says === "Training now");
@@ -306,7 +309,7 @@ class Page {
       svg.append(shape("circle", { class: `dot${r.round ? "" : " zero"}${r.round === shown ? " shown" : ""}`, cx: x(r.round), cy: y(value(r)), r: r.round === shown ? 7 : 5 }));
       if (this.given && !this.given[r.round]) continue;
       const hit = shape("rect", { class: "hit", x: x(r.round) - Math.max(6, gap / 2), y: 0, width: Math.max(12, gap), height: high - bottom, tabindex: 0, role: "button", "aria-label": `${words}. Show its film` }, shape("title", {}, `${words}. Click for its film`));
-      const pick = () => { this.films.pick(r.round); this.curve(); };
+      const pick = () => { if (this.ending.shown) this.ending.hide(); this.films.pick(r.round); this.curve(); this.button(); };
       hit.addEventListener("click", pick); hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       svg.append(hit);
     }
@@ -319,7 +322,7 @@ class Page {
     const focus = [...box.querySelectorAll(".hit")].indexOf(document.activeElement);
     box.replaceChildren(svg);
     if (focus >= 0) box.querySelectorAll(".hit")[focus]?.focus();
-    $("newest").hidden = this.films.picked === undefined;
+    $("newest").hidden = this.films.picked === undefined; $("newest").textContent = this.ending.away ? "Back to the best life" : "Back to the newest round";
     const goOn = this.story.stopped && this.story.further;
     $("test").hidden = !test && !goOn;
     if (goOn) $("test").replaceChildren(make("div", { className: "lesson" }, make("p", { textContent: "To go on from the last finished round:" }), make("code", { textContent: goOn })));
@@ -348,7 +351,7 @@ class Page {
       if (!mapAt || gone > 0.048) { mapAt = now; if (this.swarm.busy && !$("swarm").hidden && this.films.alone) { const began = performance.now(); this.swarm.advance(Math.min(0.2, gone)); this.swarm.draw(); this.count(); this.cost = (this.cost ?? 0) + (performance.now() - began) * 0.1; } }
       if (past < wait) return;
       before = now;
-      const scene = Boolean(this.firsts.scene), spent = scene ? this.firsts.tick(Math.min(2, past / 1000)) : this.films.tick(Math.min(2, past / 1000)); this.firsts.soft = this.films.soft;
+      const scene = Boolean(this.firsts.scene), spent = scene ? this.firsts.tick(Math.min(2, past / 1000)) : this.ending.shown ? this.ending.tick(Math.min(2, past / 1000), FilmView.soft) : this.films.tick(Math.min(2, past / 1000)); this.firsts.soft = FilmView.soft;
       // At most 30 pictures a second, and never more than its share of the processor.
       this.cost = this.cost === undefined ? spent : this.cost * 0.9 + spent * 0.1;
       wait = Math.max(32, this.cost / (this.over ? FREE : scene ? SCENE : BUDGET)) - 4;

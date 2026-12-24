@@ -54,7 +54,7 @@ def test_the_page_needs_no_other_file(film, pack):
     page = load("film_page").build_page(pack(json.dumps(film).encode()))
     assert not re.search(r"<script[^>]*\ssrc=|<link\b|https?://", page)
     # Those of the pages that show several runs.
-    others = {"several.js", "learn.js", "crowd.js", "swarm.js", "firsts.js", "training.js"}
+    others = {"several.js", "learn.js", "crowd.js", "swarm.js", "ending.js", "firsts.js", "training.js"}
     assert page.count("<script>") == len({p.name for p in (WEB / "src").glob("*.js")} - others)
     assert "Content-Security-Policy" in page
 
