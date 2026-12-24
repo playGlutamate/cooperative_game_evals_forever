@@ -17,8 +17,8 @@ uv add --dev playtester    # or: pip install playtester
 uv run playtester doctor
 ```
 
-**A game with a window**, such as one made with Pygame, can be played as it is, by its picture, keys and mouse:
+A game made with Pygame needs none of this: see [its own page](../pygame/README.md).
 
-```bash
-playtester init --screen "python main.py"
-```
+**A program in Python that has a loop of its own** can speak to `playtester` from inside. Copy
+[`playtester_adapter.py`](playtester_adapter.py), make the same kind of object, and call `serve(game)` where the game would begin.
+Then `playtester.toml` holds the program's `command`.
