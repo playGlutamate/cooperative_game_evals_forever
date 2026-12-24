@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlsplit
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from core import cards, doctor, films, picks, play, records, replay, tasks
+from core import cards, doctor, films, ladder, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
 from core.first_look import first_look
 from core.listing import Facts, facts, starters
@@ -53,6 +53,8 @@ LEAD = ("perihelion", "carrot_count_sheep_level_1")
 POSTER = (800, 500)
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
+LADDER_PAGE = HERE.parent / "ladder_page"
+LADDER_FILES = {"/ladder.css": "text/css; charset=utf-8", "/ladder.js": "text/javascript; charset=utf-8"}
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -516,6 +518,7 @@ class Gallery:
         self.last_tile = ""  # What follows the games on the first screen
         self.source = ""  # On a published site: where the repository's files can be read
         self.attempts: dict[str, PostedRollout] = {}
+        self.own: dict[str, Path] = {}  # the reader's attempts that the ladder shows, by run
         self.picks: dict[str, picks.Pick] = {}
         self.first: frozenset[str] | None = None
         try:
@@ -671,8 +674,32 @@ class Handler(BaseHTTPRequestHandler):
             self._send(HTTPStatus.OK, "text/html; charset=utf-8", self.server.gallery.html().encode())
         elif path in STATIC:
             self._send(HTTPStatus.OK, STATIC[path], (HERE / path[1:]).read_bytes())
+        elif path == "/ladder":
+            self._ladder()
+        elif path in LADDER_FILES:
+            self._send(HTTPStatus.OK, LADDER_FILES[path], (LADDER_PAGE / path[1:]).read_bytes())
         else:
             self._find(path)
+
+    def _ladder(self) -> None:
+        self.server.gallery = shown = Gallery()
+        told = ladder.told(shown.catalog)
+        shown.own = {}
+        for step in told["steps"]:
+            step["picture"] = f"/picture/{step['id']}"
+        for one in ladder.own_attempts([shown.tasks[step["id"]] for step in told["steps"]]).values():
+            shown.own |= {own.record.run_id: own.folder for own in one if own.watchable}
+        for step in told["steps"]:
+            for own in step["own"]:
+                own["href"] = f"/own/{own['run']}" if own["run"] in shown.own else ""
+        told["watch"] = "/watch/playglutamate/deeproot"
+        facts = json.dumps(told).replace("<", "\\u003c")
+        page = (LADDER_PAGE / "ladder.html").read_text(encoding="utf-8")
+        self._send(
+            HTTPStatus.OK,
+            "text/html; charset=utf-8",
+            page.replace('id="told">', f'id="told">{facts}').encode(),
+        )
 
     def _find(self, path: str) -> None:
         """Names are only ever looked up among what the page shows, never used as a path."""
@@ -693,6 +720,8 @@ class Handler(BaseHTTPRequestHandler):
             self._page(game.player.pair_page)
         elif what == "attempt" and attempt:
             self._page(lambda: replay.replay_page(attempt.path))
+        elif what == "own" and name in shown.own:
+            self._page(lambda: replay.replay_page(shown.own[name]))
         elif what == "moment" and attempt and (pick := shown.picks.get(name)):
             self._picture(pick.picture(attempt))
         elif what == "card" and attempt and attempt.record.has_replay:
@@ -779,6 +808,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def cmd_gallery(args: argparse.Namespace) -> bool:
+    return serve(args)
+
+
+def serve(args: argparse.Namespace, first: str = "") -> bool:
+    """`first` is the page to open, without its slash."""
     try:
         server = Server(args.port)
     except (OSError, OverflowError) as error:
@@ -795,7 +829,7 @@ def cmd_gallery(args: argparse.Namespace) -> bool:
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, stop)
     with server:
-        url = f"http://{HOST}:{server.server_port}/"
+        url = f"http://{HOST}:{server.server_port}/{first}"
         print(f"{url}  (Ctrl+C stops it, and every game started from it)", flush=True)
         if not args.no_open:
             webbrowser.open(url)
