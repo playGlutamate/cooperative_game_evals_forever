@@ -3,11 +3,12 @@ import { BEAT } from "../../timeline.js";
 import { inOut, lerp, out, ramp } from "../../lib/ease.js";
 import { MARK } from "../timeline.js";
 import { footage } from "../footage.js";
-import { COLOR, card, fade, say, type } from "../look.js";
+import { COLOR, card, fade, say, small, type } from "../look.js";
 
 const SENT = MARK.send - 7.5;
-// The first words of the prompt in docs/is-it-fun.md.
+// The first words of the prompt in docs/is-it-fun.md. The film says that it goes on, and where it stands.
 const PROMPT = ["Find out whether", "my game is fun."];
+const SHOWN = [PROMPT[0], `${PROMPT[1]} …`];
 const STEPS = ["Reads your game", "Sets a goal to play for", "Sends in the players"];
 
 export default {
@@ -31,8 +32,9 @@ export default {
       const scale = lerp(1, 0.62, go);
       layer.translate(960, lerp(580, 236, go));
       layer.scale(scale, scale);
-      card(layer, -760, -230, 1520, 460, null, { radius: 40, fill: "rgba(16, 18, 27, 0.94)", edge: go > 0 ? COLOR.gold : COLOR.edge });
-      type(layer, t, PROMPT, { x: -680, y: -34, size: 150, from: 0.3, to: 3.3, until: SENT });
+      card(layer, -760, -270, 1520, 540, null, { radius: 40, fill: "rgba(16, 18, 27, 0.94)", edge: go > 0 ? COLOR.gold : COLOR.edge });
+      type(layer, t, SHOWN, { x: -680, y: -84, size: 150, from: 0.3, to: 3.3, until: SENT });
+      small(layer, t - 0.5, "Full prompt: docs/is-it-fun.md", { x: -680, y: 220, size: 64 });
     });
     STEPS.forEach((text, i) => {
       const s = t - SENT - 0.35 - i * BEAT;
