@@ -107,6 +107,11 @@ class Result:
         return self.report is not None and not self.crashed and not self.problems
 
     @property
+    def errors(self) -> list[str]:
+        """What went wrong in the game itself, each kind once. In a test: `assert not result.errors`."""
+        return self.report.errors if self.report is not None else []
+
+    @property
     def problems(self) -> list[str]:
         """Why a player could not play on, such as a login that ended. That is not the game's fault."""
         players = self.report.data.get("players", ()) if self.report is not None else ()
@@ -153,6 +158,8 @@ class Result:
         means = {"enjoyment": self.enjoyment, "confusion": self.confusion}
         felt = [f"{name} {value:.2f}" for name, value in means.items() if value is not None]
         words = ["CRASHED" if self.crashed else self.status, f"{self.report.actions} actions", *felt]
+        if count := len(self.errors):
+            words.append(f"{count} kind{'s' * (count > 1)} of error in the game")
         cut = f"  CUT SHORT: {'; '.join(self.problems)}" if self.problems else ""
         return f"{start}  {', '.join(words)}  {self.path}{cut}"
 

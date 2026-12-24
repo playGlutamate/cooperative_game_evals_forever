@@ -101,6 +101,20 @@ class Body(ABC):
         """For the maker: how fast the game draws, for example."""
         return {}
 
+    # ---- what a game says itself, if it wants to: only a web page can ----
+
+    def about(self) -> dict[str, Any]:
+        """name, about, controls and actions. Empty for a game that says nothing."""
+        return {}
+
+    def look(self) -> dict[str, Any]:
+        """What the game adds to the picture: text, status, events, state and problems."""
+        return {}
+
+    def act(self, name: str, arguments: dict[str, Any]) -> dict[str, str]:
+        """One of the game's own actions. The answer has `refused` or `problem` if it was not done."""
+        raise NotImplementedError
+
     # ---- hands ----
 
     @abstractmethod

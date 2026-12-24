@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 PACKAGE = "com.playglutamate.playtester"
 BUILDS = Path(".playtester/build")
 INPUT = "Playtester.Input"
+OLDEST_INPUT_SYSTEM = (1, 3)
 SOURCES = ("Assets", "Packages", "ProjectSettings")
 BUILD_SECONDS = 3600
 READS_INPUT = re.compile(r"(?<![\w.])Input\s*\.\s*(Get(Key|Axis|Button|Mouse)|mouse|anyKey|inputString)")
@@ -52,6 +53,16 @@ def name(root: Path) -> str | None:
 def version(root: Path) -> str | None:
     match = re.search(r"m_EditorVersion:\s*(\S+)", _read(root / "ProjectSettings/ProjectVersion.txt"))
     return match[1] if match else None
+
+
+def _old_input_system(root: Path) -> str | None:
+    """The version of the Input System, if it is older than our part for it."""
+    try:
+        used = json.loads(_read(root / "Packages/manifest.json"))["dependencies"]["com.unity.inputsystem"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    match = re.match(r"(\d+)\.(\d+)", str(used))  # it may also be a path or an address
+    return str(used) if match and (int(match[1]), int(match[2])) < OLDEST_INPUT_SYSTEM else None
 
 
 def _scripts(folder: Path) -> Iterator[Path]:
@@ -114,7 +125,10 @@ def needs(root: Path) -> list[Need]:
     found, wanted = editor(root), version(root)
     fix = f"install Unity {wanted} with Unity Hub, or name the program in the variable UNITY_EDITOR"
     missing = [change.path.name for change in changes(root)]
+    old = _old_input_system(root)
+    update = "update Input System in the Package Manager. Until then the agent's keys do not reach it"
     return [
+        *([Need("Input System 1.3 or newer", ok=False, detail=old, fix=update)] if old else []),
         Need(
             f"Unity {wanted or ''}".strip(), found is not None, str(found or ""), fix, optional=_built(root)
         ),

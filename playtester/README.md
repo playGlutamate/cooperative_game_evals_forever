@@ -52,7 +52,7 @@ The last line names the report. Open it, or type `playtester report`.
 - **Every action and every picture**, to step through.
 
 The curve is a model's word about itself. It is no measurement, and no person felt it. Use it to find the moments worth a look, and to
-compare one version of your game with the next: `playtester report OLD NEW`.
+compare one version of your game with the next: `playtester report OLD NEW`. [More about players and reports](agents/README.md).
 
 In Python, `result.feelings` is a list with one entry for each time that an agent said how it felt:
 
@@ -71,7 +71,7 @@ You can add scales of your own: `feelings = ["enjoyment", "confusion", "tension"
 
 ## Which games
 
-| Your game | What you do for one player | For several players |
+| Your game | For one player | For several players |
 |---|---|---|
 | **three.js, or any web page** | Nothing. It needs Chrome, Edge or Chromium on your machine | Say how your server starts, see below. Each player gets a browser of its own |
 | **Python** | Nothing for a class with ordinary methods, a [Pygame](adapters/pygame/README.md) file, a Gymnasium environment, or a game with `print` and `input` | Give the class `players`, and its methods an argument `player` |

@@ -16,12 +16,15 @@ from typing import Any
 from playtester.agents.interface import JsonObject
 from playtester.agents.scripted import lines_of
 from playtester.agents.session import AGAIN, LOOK
+from playtester.controls import STANDARD_ACTIONS
 
 SCHEMA = "playtester-report/1"
 QUIET = 12  # actions without anything new, before we call it a finding
 TRIED = 3  # times that an action must have been tried before we say that it does nothing
 HAVE_OPINIONS = ("model", "outside")
 AGAIN_FIELDS = ("tries", "happened", "shortened", "file", "seed")
+# Controls that every engine offers. That a game does not use the mouse wheel is no news.
+GENERIC = frozenset({*STANDARD_ACTIONS, "wait", "input", "look", "do", "talk"})
 TROUBLE, FUN, BUG, IDEA = "confusing", "fun", "bug", "idea"
 FAMILY = {"confusing": TROUBLE, "stuck": TROUBLE, "fun": FUN, "bug": BUG, "idea": IDEA}
 NUMBERS = re.compile(r"0x[0-9a-fA-F]+|\d+")
@@ -49,6 +52,11 @@ class Report:
     def crashed(self) -> bool:
         """The game crashed or stopped answering at least once."""
         return any(f["kind"] in ("crash", "hang") for f in self.data["findings"])
+
+    @property
+    def errors(self) -> list[str]:
+        """What went wrong in the game itself: crashes, hangs and errors of its code, each kind once."""
+        return [f["title"] for f in self.data["findings"] if f["kind"] in ("crash", "hang", "problem")]
 
     @property
     def status(self) -> str:
@@ -333,7 +341,7 @@ def _idle_actions(by_player: dict[str, list[JsonObject]]) -> Iterator[JsonObject
         before = None
         for step in _steps(mine):
             action = step["action"]
-            if action not in ("start", LOOK, AGAIN, "wait"):
+            if action not in ("start", LOOK, AGAIN) and action not in GENERIC:
                 tried[action] += 1
                 moments.setdefault(action, {}).setdefault(player, _moment(mine, player, step["step"]))
                 if step["place"] != before or step["events"]:
