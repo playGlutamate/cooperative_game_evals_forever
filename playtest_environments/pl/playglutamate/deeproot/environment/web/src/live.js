@@ -4,6 +4,7 @@
 
 const PACE_LIVE = 0.15; // seconds that one step takes to show
 const PACE_WAITING = 0.03, WAITED = 10; // the same while time passes, and how many steps are asked for at once
+const ORDERED = 0.3; // seconds for all the steps of one order of a program, see `playtest.js`
 const EYES = 1; // the game measures reach from this height above the feet
 const FINGERS = matchMedia("(pointer: coarse)").matches;
 const DUSK = 360, DAWN = 760, DAY = 800; // steps from the start of a day; the game begins with one
@@ -342,7 +343,7 @@ class Live extends Player {
       const { frames, news } = await this.#ask(path, body);
       for (const { mining, done, ...frame } of frames) {
         if (this.film.partner) this.company.hear(frame, this.film.frames.at(-1).player);
-        this.film.push(frame, mining); this.timeline.add(this.second, path === "/api/wait" ? PACE_WAITING : PACE_LIVE);
+        this.film.push(frame, mining); this.timeline.add(this.second, path === "/api/order" ? ORDERED / frames.length : path === "/api/wait" ? PACE_WAITING : PACE_LIVE);
         if (!done) this.pause = 0.25;
         this.#after(frame);
       }
@@ -355,6 +356,10 @@ class Live extends Player {
     }
     this.busy = false;
   }
+
+  // For a program that plays through this page as a person does, see `playtest.js`: a request, and what is at a place in the picture.
+  ask(path, body) { this.help.hidden = true; return this.#act(path, body); }
+  at(x, y) { return this.#pick({ clientX: x, clientY: y }); }
 
   // What a step changes for the next one.
   #after({ player, events = [], set = [] }) {
