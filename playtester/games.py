@@ -73,7 +73,7 @@ def start_of(
     beside: Box | None = None,
 ) -> Start:
     """What starts this game each time that it is called. Runs `prepare` now."""
-    if listen:
+    if listen or _only_by_hand(settings):
         return _start_by_hand(settings, notice)
     if settings.game.how == "python":
         return _start_object(find_object(settings))
@@ -372,21 +372,47 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     )
 
 
+def _by_hand(settings: Settings) -> Callable[[Settings], tuple[list[Path], str]] | None:
+    """The engine's own way for a game that a person starts: more files for the address, and what to do."""
+    if settings.game.engine not in {engine.name for engine in engines.engines()}:
+        return None
+    return engines.engine(settings.game.engine).function("by_hand")
+
+
+def _only_by_hand(settings: Settings) -> bool:
+    """Whether nothing else can start this game, as in Roblox Studio."""
+    game = settings.game
+    return game.how == "adapter" and not game.command and _by_hand(settings) is not None
+
+
+def _write_secret(file: Path, text: str) -> None:
+    """Whole or not at all, because another program may be watching. Only this person may read it."""
+    part = file.with_name(f".{file.name}.part")
+    part.unlink(missing_ok=True)
+    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as out:
+        out.write(text)
+    part.replace(file)
+
+
 def _start_by_hand(settings: Settings, notice: Notice) -> Start:
     def start(seed: int | None = None) -> Running:
-        file = own_folder(settings.root) / "connect.json"
+        files = [own_folder(settings.root) / "connect.json"]
+        words = "Now start your game and connect it to playtester. The adapter's README.md says how."
+        if ask := _by_hand(settings):
+            more, words = ask(settings)
+            files += more
         with Listener() as listener:
-            file.unlink(missing_ok=True)
-            # only this person may read the token
-            with os.fdopen(
-                os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8"
-            ) as out:
-                json.dump({"address": listener.address, "token": listener.token}, out)
+            where = {"address": listener.address, "token": listener.token}
             try:
-                notice("Now start your game and connect it to playtester. The adapter's README.md says how.")
+                for file in files:
+                    _write_secret(file, json.dumps(where))
+                for key, value in where.items():
+                    words = words.replace(f"{{{key}}}", value)
+                notice(words)
                 connection = listener.wait(LISTEN_SECONDS)
             finally:
-                file.unlink(missing_ok=True)
+                for file in files:
+                    file.unlink(missing_ok=True)
             if connection is None:
                 why = f" A program connected, but {listener.turned_away[-1]}." if listener.turned_away else ""
                 raise GameNotStarted(f"No game connected within {LISTEN_SECONDS // 60} minutes.{why}")
