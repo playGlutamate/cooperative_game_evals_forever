@@ -35,7 +35,10 @@ def _numbers(data: JsonObject) -> JsonObject:
     acted = sum(p["actions"] for p in players)
     return {
         "players": len(players),
-        "won": len(wins),
+        # A game that never says who won has no number here. 0 would be a claim.
+        "won": len(wins)
+        if any(o["status"] in ("won", "lost") for p in players for o in p["outcomes"])
+        else None,
         "gave_up": sum(p["review"].get("ending") == "gave_up" for p in players),
         "actions_to_win": median(wins) if wins else None,
         "refused_share": round(sum(p["refused"] for p in players) / acted, 3) if acted else None,
