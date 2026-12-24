@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from playtester.agents import personas
+from playtester.agents.answering import refuse_others
 from playtester.agents.confirm import MOST_FAILURES, Confirmer, Replays
 from playtester.agents.interface import JsonObject, Player, PlayerError, UsageError
 from playtester.agents.personas import Persona
@@ -67,11 +68,13 @@ class Plan:
     taste: bool = False  # the player also reflects aloud on the criteria of taste/criteria.py
     reflect_every: int = REFLECT_EVERY
     goal: str = ""  # what the player goes for. Empty: what the game asks for
+    goal_name: str = ""  # in playtester.toml, if it has one there
     max_actions: int = 60
     max_minutes: float = 15.0
     max_cost: float = 1.0
     price: Price | None = None
     effort: str = ""
+    allowed: Sequence[str] = ()  # the only models that may play. Empty: everybody
     ask: str = ""
     seed: int | None = None
     show_state: bool = False
@@ -105,6 +108,8 @@ class Plan:
                 raise UsageError(
                     f"{name!r} cannot be a feeling", "use one word in small letters, such as tension"
                 )
+        for agent, _ in self.lineup():
+            refuse_others(agent, self.allowed, "agent")
         # The first two are always there, so that any two reports can be compared.
         self.feelings = tuple(dict.fromkeys((*FEELINGS, *self.feelings)))
 
@@ -120,7 +125,10 @@ class Plan:
         return list(zip(agents * (count // len(agents)), players * (count // len(players)), strict=True))
 
 
-def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None, root: Path) -> Player:
+def seat(
+    typed: str, *, seed: int, rude: bool, effort: str, price: Price | None, root: Path,
+    allowed: Sequence[str] = (),
+) -> Player:  # fmt: skip
     """The player behind a name such as `random` or `claude-haiku-5-5`."""
     prefix, colon, rest = typed.partition(":")
     if not typed:
@@ -136,7 +144,7 @@ def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None,
     if colon and rest and prefix == "openai":
         from playtester.agents.openai import OpenAIPlayer
 
-        player = OpenAIPlayer(rest, effort, price)
+        player = OpenAIPlayer(rest, effort, price, allowed=allowed)
         if player.price is None:
             raise UsageError(
                 f"we do not know what {rest} costs, so no limit on money could be kept",
@@ -148,7 +156,7 @@ def seat(typed: str, *, seed: int, rude: bool, effort: str, price: Price | None,
     if (prefix == "claude" and colon and rest) or CLAUDE_FAMILY.match(typed):
         from playtester.agents.claude import ClaudePlayer
 
-        return ClaudePlayer(name, effort)
+        return ClaudePlayer(name, effort, allowed=allowed)
     raise UsageError(
         f"there is no player {typed!r}. You can choose:\n  {WAYS}", f"perhaps: --agent openai:{typed}"
     )
@@ -210,7 +218,15 @@ def _people(plan: Plan, seed: int) -> tuple[list[Persona], list[Player]]:
         people.append(persona)
         rude = persona.name == "breaker"
         players.append(
-            seat(agent, seed=seed + number, rude=rude, effort=plan.effort, price=plan.price, root=plan.root)
+            seat(
+                agent,
+                seed=seed + number,
+                rude=rude,
+                effort=plan.effort,
+                price=plan.price,
+                root=plan.root,
+                allowed=plan.allowed,
+            )
         )
     return people, players
 
@@ -275,7 +291,7 @@ def play(
             plan.ask, plan.show_state, feelings=tuple(plan.feelings) if thinks else (),
             feelings_every=plan.feelings_every, feelings_when=plan.feelings_when, shared=bool(shared),
             taste=plan.taste and thinks, reflect_every=plan.reflect_every, goal=plan.goal,
-            stopping=stopping,
+            stopping=stopping, guarded=thinks,
         )  # fmt: skip
         seats.append(Seated(name, persona, player, session))
         write_player(recorder, name, persona, player, plan.effort)
@@ -312,6 +328,7 @@ def write_run(recorder: Recorder, plan: Plan, info: GameInfo, seed: int, *, paid
     recorder.write(
         "run", run=recorder.folder.name, began=now(), seed=seed, question=plan.ask, mode=plan.mode,
         feelings=list(plan.feelings), feelings_when=plan.feelings_when, taste=plan.taste, goal=plan.goal,
+        goal_name=plan.goal_name,
         show_state=plan.show_state, actions=[a.name for a in info.actions], can=sorted(info.can),
         game={"name": info.name, "version": info.version, "engine": info.engine, "about": info.about},
         limits={"actions": plan.max_actions, "minutes": plan.max_minutes,
@@ -629,6 +646,7 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "max_cost": agent_settings.max_cost,
         "price": price,
         "effort": agent_settings.effort,
+        "allowed": agent_settings.allowed,
         "ask": agent_settings.ask,
         "feelings": agent_settings.feelings,
         "feelings_every": agent_settings.feelings_every,
@@ -640,6 +658,16 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
         "parallel": agent_settings.parallel,
     }
     return Plan(**{**from_file, **{k: v for k, v in given.items() if v is not None}}, root=root)
+
+
+def _for_goal(settings: Settings, goal: str | None) -> tuple[Settings, str, str]:
+    """`Settings.for_goal`, also for a game in Python: only a program of its own has an environment."""
+    chosen, text, name = settings.for_goal(goal or "")
+    if chosen.game.env != settings.game.env and chosen.game.how == "python":
+        from playtester.scheduler import as_program
+
+        chosen = as_program(chosen)
+    return chosen, text, name
 
 
 def run(
@@ -658,7 +686,8 @@ def run(
     observe. With several players, give a function that makes such an object, so that each gets its own.
     With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
     With `taste`, the player also reflects aloud on what the game is like to play, about every
-    `reflect_every` actions. `goal` is what it goes for.
+    `reflect_every` actions. `goal` is what it goes for, or the name of a goal in
+    playtester.toml.
     With `replay`, all actions are played again afterwards and must give the same game: see report.replay.
     """
     from playtester.settings import AgentSettings, load_settings
@@ -676,6 +705,7 @@ def run(
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
+        settings, given["goal"], given["goal_name"] = _for_goal(settings, goal)
         check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
@@ -703,7 +733,7 @@ def _agree(args: argparse.Namespace) -> Agree:
 def command(args: argparse.Namespace) -> int:
     from playtester.settings import load_settings
 
-    settings = load_settings(args.settings)
+    settings, goal, goal_name = _for_goal(load_settings(args.settings), args.goal)
     if args.container:
         settings = dataclasses.replace(
             settings, container=dataclasses.replace(settings.container, use="auto")
@@ -714,7 +744,7 @@ def command(args: argparse.Namespace) -> int:
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "feelings_when": args.feelings_when, "replay": args.replay,
-        "taste": args.taste, "reflect_every": args.reflect_every, "goal": args.goal,
+        "taste": args.taste, "reflect_every": args.reflect_every, "goal": goal, "goal_name": goal_name,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
     check_ready(settings)

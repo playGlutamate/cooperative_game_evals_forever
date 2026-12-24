@@ -46,6 +46,36 @@ and `improvements.json` say the same of the judge and of the feedback agent. An 
 date or `[1m]` behind the name is the same model. Servers that speak OpenAI's API name their models as they like, so there the
 name is only written down.
 
+## Only some models
+
+A game can say which models may play it, and which may judge it and suggest changes:
+
+```toml
+[agent]
+model = "claude-sonnet-5-6"
+allowed = ["claude-sonnet-5-6", "claude-opus-5-6"]
+
+[judge]
+model = "claude-opus-5-6"
+allowed = ["claude-opus-5-6"]
+```
+
+Everybody else is refused before the game starts and before anything is paid, whether the name comes from a flag, a plan, Python or our
+own defaults. No flag goes round it: whoever may change the file changes the list. Without `allowed`, everybody may. `random`,
+`script:` and `replay:` use no model, so they always may.
+
+The list also holds for who really answers. An answer from a model that is not on it stops the step, and one from a server that does
+not name its model does not count. An agent that plays over `playtester mcp` brings a model that we cannot see, so the list does
+not cover it.
+
+## Your email address stays out of it
+
+Claude Code tells its model the email address of the account it runs on, and we found no switch against that. A game that asks for a name
+or an address could get yours. So a player with a model cannot type an address into the game that the game has not shown: the
+action is refused before it reaches the game, and the player is asked to make one up at `example.com`. In what it says, thinks and
+writes, such an address becomes `[an email address]`. This does not see an address that is typed letter by letter or spelled out in
+words, so look through a report before you pass it on.
+
 ## How it feels
 
 During the session each AI player says how much it enjoys the game and how confused it is, from 0 to 1: at the start, about every five

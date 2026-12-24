@@ -112,6 +112,8 @@ def markdown(data: JsonObject) -> str:
         out += ["The players could also read the game's hidden `state`, which a person cannot.", ""]
     if data.get("replay"):
         out += [f"**Replay {safe(replay_in_words(data['replay']))}.** {REPLAY}", ""]
+    if (goal := data.get("goal") or {}).get("name"):
+        out += [f"The goal `{safe(goal['name'])}`: {safe(goal['text'])}", ""]
     out += _since(data)
     if data["question"]:
         out += [f"### You asked: {safe(data['question'])}", ""]

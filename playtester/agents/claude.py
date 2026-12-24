@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -167,6 +167,7 @@ class ClaudePlayer:
     model: str
     effort: str = ""
     kind: str = "model"
+    allowed: Sequence[str] = ()  # the models whose answers count. Empty: all
 
     @property
     def name(self) -> str:
@@ -178,4 +179,4 @@ class ClaudePlayer:
 
     def play(self, session: Session) -> None:
         # As in every playtest so far, or old and new ones could not be compared.
-        play_with(converse, session, self.model, self.effort, self.price, shown=False)
+        play_with(converse, session, self.model, self.effort, self.price, self.allowed, shown=False)
