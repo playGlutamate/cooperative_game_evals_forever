@@ -182,6 +182,9 @@ window.obey = async (most) => {
     }],
   ];
 
+  // On a strange island the words are others: `obey_island.js`.
+  RULES.unshift(...(window.islandRules?.({ live, act, press, goal, bag, dice, digDown, toward, mine, wander, tunnel, look, pos, climb }) ?? []));
+
   const told = () => live.film.milestones.map((m) => ({ name: m.name, step: live.film.frames[m.frame].step }));
   let idle = 0, before = "", since = 0;
   for (let k = 0; k < 6; k++) await pump();

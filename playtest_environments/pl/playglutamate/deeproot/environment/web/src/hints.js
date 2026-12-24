@@ -195,7 +195,7 @@ class Guide {
     const [cell] = this.own(station, WORK.packing);
     if (cell) { this.surface = cell[1] > 24; this.mark(null, "", cell); return `Go back to the ${station} and ${what}.${this.live.inHole ? ` ${KEY.up} puts a block under your feet, and lifts you out of a hole.` : ""}`; }
     if (station === "workbench") return this.#wood(6, "a new workbench") || "Craft a workbench.";
-    return this.#stones(10, "a new furnace") || this.#at("workbench", "craft a furnace") || "Craft a furnace.";
+    return this.stones(10, "a new furnace") || this.#at("workbench", "craft a furnace") || "Craft a furnace.";
   }
   #craft(item) { const { station } = this.recipe(item), what = `craft ${item === "iron_boots" ? "" : /^[aeiou]/.test(item) ? "an " : "a "}${words(item)}`; return this.#at(station, what) || `C${what.slice(1)}.`; }
 
@@ -216,7 +216,7 @@ class Guide {
 
   // What is still missing of so many stones. The way back up to the workbench takes blocks, too, and a shaft yields no more
   // than it costs, so the rest has to come out of its walls.
-  #stones(needed, what) {
+  stones(needed, what) {
     const [x, y, z] = this.here, [bench] = this.has("workbench") ? [] : this.own("workbench", 40), climb = bench ? Math.max(0, bench[1] - y) : 0;
     const spare = Object.entries(this.bag).reduce((sum, [name, n]) => sum + (this.live.rules.placeable.includes(name) && !DEAR.includes(name) && name !== "stone" ? n : 0), 0), stone = this.has("stone"), all = needed + Math.max(0, climb - spare);
     if (stone >= all) return "";
@@ -230,14 +230,14 @@ class Guide {
     if (!this.has("wood_pick")) return this.#wood(4, "a wood pick") || this.#craft("wood_pick");
     // More wood while the trees are near: for the handles, for cooking, and for a bench down there.
     if (!this.under && !this.has("stone") && this.has("plank") < WORK.logs) { const more = this.#wood(WORK.logs, "all the tools to come"); if (more) return more; }
-    return this.#stones(4, "the pick") || this.#wood(2, "a stone pick") || this.#craft("stone_pick");
+    return this.stones(4, "the pick") || this.#wood(2, "a stone pick") || this.#craft("stone_pick");
   }
 
   // Bare hands need fourteen blows for a husk, and a sword of stone four.
   #stoneAge() {
     const sword = this.has("stone_sword") || this.has("iron_sword"), built = this.has("furnace") || this.#made("furnace");
     if (sword && built) return "";
-    const stones = this.#stones((sword ? 0 : 3) + (built ? 0 : 10), sword ? "a furnace" : built ? "a sword" : "a sword, a furnace");
+    const stones = this.stones((sword ? 0 : 3) + (built ? 0 : 10), sword ? "a furnace" : built ? "a sword" : "a sword, a furnace");
     return stones || (sword ? "" : this.#wood(1, "a sword") || this.#craft("stone_sword")) || this.#craft("furnace");
   }
 

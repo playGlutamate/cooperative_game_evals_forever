@@ -5,6 +5,8 @@
 const WIDE = matchMedia("(min-width: 861px)"); // room for the notebook beside the game. Else it is under the workbench
 const EARLIEST = 256, LATEST = 440; // the steps of a day between which dusk comes, on every island
 const IRON_THINGS = ["iron_sword", "iron_plate", "iron_helm", "iron_boots", "iron_pick"];
+const WOOD = 10; // logs to take along before the digging begins
+const LARDER = 4; // pieces of food to carry
 const NEWS_LASTS = 14; // steps for which something new stays marked
 const REPEAT = { after: 380, every: 90 }; // milliseconds, for a finger that stays on + or −
 
@@ -21,20 +23,45 @@ class IslandGuide extends Guide {
     const now = this.frame.step % DAY, open = !this.under && !this.armoured;
     // As in the normal game: while the worm circles, there is time for others and for a bite.
     const worm = (this.frame.mobs ?? []).find((m) => m.kind === "gnaw")?.act, busy = worm === "charge" || worm === "stunned" ? this.fight() : (worm && this.food(true, true)) || this.upon() || this.fight();
-    const first = busy || this.food(this.night) || (open && this.shelter(now)) || this.rest();
+    const first = busy || this.dawn(now) || this.food(this.night) || (open && this.shelter(now)) || this.rest() || this.taste();
     if (first) return first;
     const work = this.work(next);
-    if (!this.night || this.armoured) return work;
-    if (this.surface) { this.mark(null); return `Dawn comes in ${(DAWN - now + DAY) % DAY} steps. Down here husks do not reach you: ${this.wait}.`; }
-    return `It is night above, so stay below. ${work}`;
+    if (this.armoured || !(this.night || this.evening(now))) return work;
+    // Nobody is sent up for wood now, only to dig in again.
+    const below = this.surface && this.meanwhile(); if (below) return below;
+    if (this.surface) { this.mark(null); return `${this.night ? "It is night" : "Night can come any time now"}, and what you need is above. The morning is ${(DAWN - now + DAY) % DAY} steps away. Down here husks do not reach you: ${this.wait}.`; }
+    return this.night ? `It is night above, so stay below. ${work}` : work;
   }
 
+  // Husks burn in the sun, but not at once.
+  dawn(now) {
+    if (now < DAWN || !this.under || this.armoured || this.frame.player.food === 0) return "";
+    return `The sun is up and burns the husks. Give it ${DAY - now} more steps before you climb out: ${this.wait}.`;
+  }
+
+  // What is above has to wait for the morning. Stone and ore are needed anyway.
+  meanwhile() {
+    this.surface = false; this.mark(null);
+    const stone = this.has("wood_pick") || this.has("stone_pick") ? this.quarry(22) : "";
+    if (stone) return `What you need next is above, and it is no time to go there. Meanwhile, ${lower(stone)}`;
+    const ore = this.has("stone_pick") && ["iron_ore", "coal"].find((name) => this.has(name) < 12);
+    if (ore) { this.mark([ore === "coal" ? "coal_ore" : ore]); return `What you need next is above, and it is no time to go there. Meanwhile, ${plain(ore)}: ${this.has(ore)} of 12. ${this.live.aim ? "Dig towards the mark." : this.dig(ore)}`; }
+    this.surface = true;
+    return "";
+  }
+
+  // Where to look for ore that nothing shows yet.
+  dig(name) { const color = name === "coal" ? "black" : "orange"; return this.here[1] > WORK.level ? `Look for ${color} specks in the stone, and dig down with ${KEY.dig}.` : `Dig sideways, and look for ${color} specks in the stone.`; }
+
+  evening(now) { return now < DAWN && now >= (this.day === null ? EARLIEST : this.day) - 25; }
+
   shelter(now) {
-    const dig = `dig yourself in with ${KEY.dig}, three blocks deep`;
+    const dig = `dig yourself in with ${KEY.dig}, four blocks deep`; // on a slope, husks strike into a pit of three
     if (this.night) return `It is night. Husks hunt you in the open: ${dig}. Dawn comes in ${(DAWN - now + DAY) % DAY} steps.`;
     if (now >= DAWN) return "";
-    if (this.day !== null) return now >= this.day - 60 ? `Night falls in about ${Math.max(1, this.day - now)} steps. By then, ${dig}. Husks cannot reach you there.` : "";
-    return now >= EARLIEST - 45 ? `Night can fall any time from step ${EARLIEST} on, and nobody knows when it does here. So ${dig}. Husks cannot reach you there.` : "";
+    if (this.evening(now)) { const take = this.pack(); if (take) return take; }
+    if (this.day !== null) return this.evening(now) ? `Night falls in about ${Math.max(1, this.day - now)} steps. By then, ${dig}. Husks cannot reach you there.` : "";
+    return this.evening(now) ? `Night can fall any time from step ${EARLIEST} on, and nobody knows when it does here. So ${dig}. Husks cannot reach you there.` : "";
   }
 
   food(night, busy = false) {
@@ -51,11 +78,33 @@ class IslandGuide extends Guide {
     return `${hungry} ${this.under ? `Climb out with ${KEY.up}, then ${listed(ways, "or")}` : listed(ways, "or").replace(/^./, (c) => c.toUpperCase())}.`;
   }
 
+  // A taste of what nobody knows, while a wound can still heal.
+  taste() {
+    const { food, health } = this.frame.player, unknown = this.live.rules.food.find((name) => this.has(name) && !this.k.foods[name]);
+    return unknown && food <= 17 && health > 12 ? `Find out whether ${words(unknown)} is good to eat here, while you are well. The wrong food costs 4 health. Try it: ${FINGERS ? "the button Eat" : "E"}.` : "";
+  }
+
+  // Before the long search for ore, by day: whatever there is to eat nearby.
+  larder() {
+    const { foods } = this.k, pieces = this.live.rules.food.reduce((sum, name) => sum + (foods[name]?.ill ? 0 : this.has(name)), 0);
+    if (pieces >= LARDER || this.here[1] < 24) return "";
+    const berries = !foods.berry?.ill && this.known("berry_bush"), prey = !foods.meat?.ill && (this.frame.mobs ?? []).some((m) => m.kind === "puffling" && Math.hypot(m.pos[0] - this.here[0], m.pos[2] - this.here[2]) < 12);
+    if (!berries && !prey) return "";
+    this.surface = true; this.mark(berries ? ["berry_bush"] : null, prey ? "puffling" : "");
+    return `Take food with you: ${pieces} of ${LARDER} pieces. ${listed([berries && "pick a bush with red berries", prey && `strike a puffling${FINGERS ? "" : " with F"} for its meat`].filter(Boolean), "or").replace(/^./, (c) => c.toUpperCase())}.`;
+  }
+
   work(next) {
     if (this.has("heartseed") || this.here[1] < SEAL) return this.below(next);
     if (next === "wood") { this.logs(); return "Press and hold on a tree trunk to cut it."; }
+    const more = this.fetching(); if (more) return more;
     if (!this.has("wood_pick") && !this.has("stone_pick")) return this.make("wood_pick");
-    const left = ["stone_pick", "stone_sword", ...IRON_THINGS].filter((item) => !this.has(item) && !this.recipe(item).worn && !(item === "stone_sword" && this.has("iron_sword")));
+    // Below there are no trees, and almost everything can take wood.
+    if (!this.under && !this.has("stone") && !this.has("stone_pick") && this.has("log") < WOOD) { this.logs(); return `Take wood with you, as almost anything can need it: log, ${this.has("log")} of ${WOOD}. Cut a tree.`; }
+    if (!this.under && !this.has("stone_pick") && this.frame.step % DAY < EARLIEST - 70) { const food = this.larder(); if (food) return food; }
+    // The workbench comes along, so that nobody has to climb for every try.
+    if (!this.under && !this.has("stone_pick")) { const take = this.pack(); if (take) return take; }
+    const left = ["stone_pick", "stone_sword", "furnace", ...IRON_THINGS].filter((item) => !this.has(item) && !(item === "furnace" && this.k.items.furnace.made) && !this.recipe(item).worn && !(item === "stone_sword" && this.has("iron_sword")));
     if (left.length) return this.make(left[0]);
     return `Dig down with ${KEY.dig}, through the dark rock: your iron pick cuts it. The worm lives below.`;
   }
@@ -71,10 +120,41 @@ class IslandGuide extends Guide {
     return { need: Object.fromEntries([...need].map((name) => [name, 1])), sure: false };
   }
 
+  // Fetches enough for the try and for what comes after it, and not one piece at a time.
+  plenty(name, n, item) {
+    if (name === "stone") return this.has("stone_pick") && !this.has("furnace") && !this.k.items.furnace.made ? 22 : Math.max(n, 8);
+    // Smelting for several things at once saves the way, above all if the fuel grows on trees.
+    const things = Math.min(3, IRON_THINGS.filter((one) => !this.has(one) && !this.recipe(one).worn).length);
+    if (item === "ingot" && this.k.items.ingot.made) return name === "iron_ore" ? 7 * things : n * Math.max(4, Math.min(7 * things, this.has("iron_ore") + 2));
+    if (item === "ingot") return name === "iron_ore" ? 8 : n * 8;
+    // Climbing takes earth, too.
+    return name === "iron_ore" ? Math.max(n, 7 * things) : name === "dirt" ? n + 4 : n;
+  }
+  fetching() {
+    const { fetch } = this;
+    if (!fetch || fetch.film !== this.live.film) return "";
+    const { name, n, item, deep } = fetch, text = name === "stone" ? this.quarry(n) : this.has(name) < n ? this.gather(name, n, item, deep) : "";
+    if (!text) this.fetch = null;
+    return text;
+  }
+
+  // Not down to where the dark rock begins: below it nobody lives without armour.
+  quarry(n) {
+    const [x, y, z] = this.here, have = this.has("stone");
+    if (have >= n) return "";
+    const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => [0, 1].some((up) => this.name(x + a, y + up, z + b) === "stone"));
+    if (wall) return `Stone: ${have} of ${n}. ${KEY.hold} the stone walls beside you.`;
+    return `Stone: ${have} of ${n}. ${y > WORK.level ? `${this.under ? "" : "It lies under the soil. "}Hold ${KEY.dig} to dig down.` : "Dig sideways."}`;
+  }
+
   make(item, deep = 0) {
     const { need, sure } = this.wanted(item), { station, near } = this.recipe(item), { made, tries, parts } = this.k.items[item], thing = article(item);
     const lacks = Object.entries(need).find(([name, n]) => this.has(name) < n);
-    if (lacks && deep < 7) return this.gather(...lacks, item, deep);
+    if (lacks && deep < 7) {
+      const [name, n] = lacks;
+      if (["stone", "log", "plank", "dirt", "coal", "iron_ore"].includes(name)) { this.fetch = { film: this.live.film, name, n: this.plenty(name, n, item), item, deep }; const text = this.fetching(); if (text) return text; }
+      return this.gather(name, n, item, deep);
+    }
     if (station && !near) {
       if (this.has(station)) return this.putDown(station);
       const [cell] = this.own(station, WORK.packing);
@@ -85,22 +165,26 @@ class IslandGuide extends Guide {
     if (made) return `${this.open} and make ${thing}: ${amounts(need)}, as it worked before.`;
     if (sure) return `Now it is known what goes into ${thing}. ${amounts(need).replace(/^./, (c) => c.toUpperCase())} is enough for sure. ${this.open}.`;
     const mains = TOLD.mains[item], open = Object.entries(parts).filter(([, p]) => p.is === "open").map(([name]) => name), rest = open.filter((name) => !mains.includes(name)).map(plain);
-    if (tries) return `Something is still missing from ${thing}. ${this.open} and try again: it could be ${listed(open.map(plain), "or")}.`;
+    if (tries) return `Something is still missing from ${thing}. ${this.open} and try again: it could be ${listed(open.map(plain), "or")}. Leave in what fits, and add one of each that you have.`;
     const could = `${mains.length > 1 ? "Either" : "It takes"} ${listed(mains.map(plain), "or")}${mains.length > 1 ? " goes in" : ""}${rest.length ? `, and perhaps ${listed(rest, "or")}` : ""}.`;
-    return `You need ${thing}, and nobody knows what it takes here. ${could} ${this.open} and try: what goes in wrongly is lost, but the answer tells you more.`;
+    return `You need ${thing}, and nobody knows what it takes here. ${could} ${this.open} and try one of each that you have: it is lost if it is wrong, but the answer tells you more.`;
   }
 
   gather(name, n, item, deep) {
     const have = this.has(name), goal = `For ${article(item)}: ${plain(name)}, ${have} of ${n}.`, [, y] = this.here;
     if (name === "log") { this.logs(); return `${goal} ${this.under ? `Climb out with ${KEY.up}, and cut` : "Cut"} a tree.`; }
     if (name === "plank") return this.make("plank", deep + 1);
-    if (name === "dirt") return `${goal} Dig up some earth.`;
+    if (name === "dirt") {
+      this.mark(["dirt", "grass"]);
+      if (this.live.aim) return `${goal} Dig up the earth at the mark.`;
+      this.surface = true; return `${goal} ${this.under && y < 24 ? `Climb out with ${KEY.up}, and dig` : "Dig"} up some earth.`;
+    }
     if (name === "stone") return `${goal} It lies under the soil. Hold ${KEY.dig} to dig down.`;
-    if (name === "ingot") { const ore = this.has("iron_ore"); if (have + ore >= n) return this.make("ingot", deep + 1); return this.gather("iron_ore", n - have, item, deep + 1); }
+    if (name === "ingot") { const ore = this.has("iron_ore"); if (have + ore >= n) return this.make("ingot", deep + 1); this.fetch = { film: this.live.film, name: "iron_ore", n: this.plenty("iron_ore", n - have, item), item, deep: deep + 1 }; return this.gather("iron_ore", this.fetch.n, item, deep + 1); }
     if (name === "meat") { this.mark(null, "puffling"); return `${goal} Strike a puffling.`; }
-    const take = this.pack("furnace"); if (take) return take;
+    const first = this.larder() || this.pack("furnace"); if (first) return first;
     this.mark([name === "coal" ? "coal_ore" : name]);
-    return `${goal} ${this.live.aim ? "Dig towards the mark." : y > WORK.level ? `Look for ${name === "coal" ? "black" : "orange"} specks in the stone, and dig down with ${KEY.dig}.` : `Dig sideways, and look for ${name === "coal" ? "black" : "orange"} specks in the stone.`}`;
+    return `${goal} ${this.live.aim ? "Dig towards the mark." : this.dig(name)}`;
   }
 }
 
