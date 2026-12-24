@@ -1,0 +1,37 @@
+/* The notebook beside a life on a strange island. */
+:root { --side: clamp(340px, 34vw, 500px); }
+#beside header p { overflow-wrap: anywhere; }
+#beside .goals { display: none; }
+#notebook { flex: 1; min-height: 0; position: relative; padding: 0 14px 20px; overflow-y: auto; scrollbar-width: thin; }
+#beside #notebook h2 { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 -14px; padding: 10px 18px 6px; background: #16122b; }
+#notebook h2 button { min-height: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+#notebook .sum { margin: 0 4px 8px; font-size: 13px; opacity: .85; font-variant-numeric: tabular-nums; }
+#notebook ul { margin: 0; padding: 0; list-style: none; }
+#notebook canvas { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+.recipes li { display: grid; grid-template-columns: 128px 1fr; align-items: center; gap: 2px 8px; padding: 3px 6px; border: 2px solid transparent; border-radius: 8px; }
+.recipes li + li { border-top-color: #fff1; }
+.recipes button { display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 0; border: 0; background: none; color: inherit; font-size: 13px; text-align: left; }
+.recipes button:disabled { cursor: default; opacity: 1; }
+.recipes button:not(:disabled):hover b { text-decoration: underline; }
+.recipes .unknown button { opacity: .55; }
+.recipes .made button b { color: var(--leaf); }
+.recipes div { display: flex; flex-wrap: wrap; gap: 4px; }
+.recipes span { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 6px 1px 3px; border-radius: 6px; background: #ffffff0f; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.recipes .open { opacity: .5; font-weight: 400; }
+.recipes .yes { background: #ffcf7026; color: var(--gold); }
+.recipes .made .yes, .recipes .exact { background: #9fdc6a2b; color: var(--leaf); }
+.recipes .no { position: relative; padding: 1px 3px; background: none; opacity: .38; filter: grayscale(1); }
+.recipes .no::after { content: ""; position: absolute; inset: 50% 0 auto; height: 2px; background: #ff8c8c; transform: rotate(-38deg); }
+#notebook li.now { border-color: var(--gold); background: #ffcf7014; }
+#notebook em { grid-column: 1 / -1; margin-left: 27px; font-size: 12px; font-style: normal; opacity: .9; }
+#notebook em.right { color: var(--leaf); } #notebook em.over { color: var(--gold); } #notebook em.never { color: #ffab91; }
+#notebook .others { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #fff2; }
+.others li { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 0 7px; padding: 4px 6px; border: 2px solid transparent; border-radius: 8px; font-size: 12px; }
+.others b { font-size: 13px; } .others span, #notebook .others em { grid-column: 2; margin: 0; }
+#beside .games { flex: none; max-height: 24vh; border-top: 1px solid #fff2; }
+#found-out { position: fixed; z-index: 3; top: 84px; left: 50%; max-width: min(620px, calc(100% - 40px)); margin: 0; padding: 9px 16px; border-radius: 10px; background: #0d0b1ae0; border: 2px solid var(--gold); font-size: 17px; font-weight: 700; text-align: center; text-wrap: balance; opacity: 0; transform: translate(-50%, -8px); transition: opacity .3s, transform .3s; pointer-events: none; }
+#found-out.on { opacity: 1; transform: translate(-50%, 0); }
+#found-out.good { color: var(--leaf); border-color: var(--leaf); } #found-out.bad { color: #ffc3b3; border-color: #ff8c8c; }
+.notes #where + button, .notes #where + button + button { display: none; }
+@media (max-width: 860px) { #found-out { top: 64px; font-size: 14px; padding: 6px 12px; } #beside .games { display: none; } #notebook .fine { padding-bottom: 20px; } }
+@media (prefers-reduced-motion: reduce) { #found-out { transition: none; } }

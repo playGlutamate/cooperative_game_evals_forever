@@ -1,0 +1,18 @@
+schema = "cge-task/1"
+id = "playglutamate/deeproot/strange_island"
+version = "1.0.0"
+title = "Write a bot that finds out the rules of every island while it plays"
+kind = "workspace"
+capabilities = ["learning_on_a_budget", "long_horizon_bot_building"]
+
+[agent]
+players = 1
+max_turns = 250
+timeout_sec = 9000
+
+[workspace]
+workdir = "/workspace"
+artifacts = ["/workspace/bot"]
+
+[verifier]
+timeout_sec = 2700
