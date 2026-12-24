@@ -138,7 +138,7 @@ def test_mouse_and_keyboard(play: Open):
     assert game.act("input", {"actions": ["fire", "unbound"]}).state["fires"] == 1
     refused = game.act("click", {"x": 9999, "y": 1})
     assert not refused.ok
-    assert "outside the picture" in (refused.error or "")
+    assert "799" in (refused.error or "")
 
 
 @needs_godot
@@ -151,6 +151,9 @@ def test_the_makers_own_actions(play: Open):
     assert seen.text == "You have jumped 0 times."
     assert list(game.act("slide").events) == ["arrived at 400"]
     assert game.act("wall").error == "There is a wall."
+    odd = game.act("odd")
+    assert odd.events[0].split() == ["one", "two", "\\v", '"ä"', "🌱", "end"]
+    assert (odd.state or {})["odd"] == ["inf", "nan", "(1, 2)", {"3": "three"}]
     broken = game.act("break")
     if game.info.engine >= "godot 4.5":
         assert "main.gd:" in broken.problems[0]

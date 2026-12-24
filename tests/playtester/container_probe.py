@@ -83,7 +83,11 @@ def loud() -> None:
 def child() -> None:
     """Leaves a child in the background that does not want to go."""
     subprocess.Popen(
-        [sys.executable, "-c", "import signal,time; signal.signal(15, signal.SIG_IGN); time.sleep(300.125)"]
+        [
+            sys.executable,
+            "-c",
+            f"import signal,time; signal.signal(15, signal.SIG_IGN); time.sleep({sys.argv[2]})",
+        ]
     )
     print("child started", flush=True)
     time.sleep(300)

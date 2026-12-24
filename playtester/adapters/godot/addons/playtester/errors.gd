@@ -12,13 +12,17 @@ func _log_error(function: String, file: String, line: int, code: String, rationa
 		error_type: int, script_backtraces: Array) -> void:
 	if error_type == ERROR_TYPE_WARNING:
 		return
-	var place := "%s:%d" % [file, line]
+	var place := "" if "GodotSharp" in file else "%s:%d in %s: " % [file, line, function]
+	# Name the game's own line, not ours that called it. Errors in C# name theirs in the text.
 	for trace in script_backtraces:
-		if trace.get_frame_count() > 0:
-			place = "%s:%d" % [trace.get_frame_file(0), trace.get_frame_line(0)]
-			function = trace.get_frame_function(0)
+		for i in trace.get_frame_count():
+			if not trace.get_frame_file(i).begins_with("res://addons/playtester/"):
+				place = "%s:%d in %s: " % [trace.get_frame_file(i), trace.get_frame_line(i), trace.get_frame_function(i)]
+				break
+			place = ""
+		if place != "":
 			break
-	keep.call("%s in %s: %s" % [place, function, rationale if rationale != "" else code])
+	keep.call(place + (rationale if rationale != "" else code))
 """
 
 var _mutex := Mutex.new()

@@ -4,7 +4,7 @@ extends RefCounted
 ## Names and arguments are those of the protocol, the same ones in every engine.
 
 const HOLD := 0.1
-const LONGEST := 30.0
+const LONGEST := 10.0
 
 const KEYS := {
 	"up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "space": KEY_SPACE, "enter": KEY_ENTER,
@@ -22,9 +22,13 @@ const PAD := {
 	"dpad_down": JOY_BUTTON_DPAD_DOWN, "dpad_left": JOY_BUTTON_DPAD_LEFT, "dpad_right": JOY_BUTTON_DPAD_RIGHT,
 }
 const TRIGGERS := {"lt": JOY_AXIS_TRIGGER_LEFT, "rt": JOY_AXIS_TRIGGER_RIGHT}
-const SECONDS := {"type": "number", "minimum": 0.02, "maximum": LONGEST, "description": "How long it is held, in game time. 0.1 if left out"}
+const SECONDS := {"type": "number", "minimum": 0.02, "maximum": LONGEST, "default": HOLD, "description": "How long it is held, in game time"}
 const NUMBER := {"type": "number"}
+const NOTCHES := {"type": "integer", "minimum": -20, "maximum": 20, "default": 0}
 
+# Their `maximum` is the size of the picture.
+var _across := {"type": "number", "minimum": 0}
+var _downward := {"type": "number", "minimum": 0}
 var _playtester: Node
 var _inputs := {}
 var _fitting: Array[String] = []
@@ -43,6 +47,10 @@ func _init(playtester: Node) -> void:
 
 func list(wanted: Variant) -> Array:
 	var all := []
+	# The picture may change its size with the window.
+	var size: Vector2 = _playtester._screen.picture_size()
+	for axis: Array in [[_across, size.x], [_downward, size.y]]:
+		axis[0]["maximum"] = int(axis[1]) - 1
 	var names: Array = _fitting if wanted == null else wanted
 	for name in names:
 		if name == "look" and wanted == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -82,24 +90,24 @@ func _look_at_the_game() -> void:
 		"keys": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "Such as a, 1, up, space, enter, escape, shift"},
 		"seconds": SECONDS,
 	}, ["keys"])
-	var place := {"x": NUMBER, "y": NUMBER}
-	var button := {"type": "string", "enum": MOUSE.keys()}
+	var place := {"x": _across, "y": _downward}
+	var button := {"type": "string", "enum": MOUSE.keys(), "default": "left"}
 	_offer("click", "Click at a place, in pixels of the last picture from its top left corner.", place.merged({
-		"button": button, "double": {"type": "boolean"}, "seconds": SECONDS}), ["x", "y"])
+		"button": button, "double": {"type": "boolean", "default": false}, "seconds": SECONDS}), ["x", "y"])
 	if mentions.call("mouse_position|InputEventMouse|mouse_entered|_make_custom_tooltip|tooltip_text"):
 		_offer("move_mouse", "Move the mouse to a place, in pixels of the last picture.", place, ["x", "y"])
 	if mentions.call("(?i)drag|InputEventMouseMotion|is_mouse_button_pressed|H?V?Slider|ScrollBar"):
 		_offer("drag", "Press the mouse at one place, move it to another and let go there.", place.merged({
-			"to_x": NUMBER, "to_y": NUMBER, "button": button, "seconds": SECONDS}), ["x", "y", "to_x", "to_y"])
+			"to_x": _across, "to_y": _downward, "button": button, "seconds": SECONDS}), ["x", "y", "to_x", "to_y"])
 	if mentions.call("WHEEL|ScrollContainer|ItemList|\"Tree\"|InputEventPanGesture|WheelUp"):
 		_offer("scroll", "Turn the mouse wheel at a place. `down` and `right` are notches, negative for up and left.",
-			place.merged({"down": NUMBER, "right": NUMBER}), ["x", "y"])
+			place.merged({"down": NOTCHES, "right": NOTCHES}), ["x", "y"])
 	if mentions.call("LineEdit|TextEdit|CodeEdit|\\.unicode|\\.Unicode"):
 		_offer("type_text", "Type text into the field that has the focus. Click on the field first.", {"text": {"type": "string"}}, ["text"])
 	if mentions.call("MOUSE_MODE_CAPTURED|MouseModeEnum\\.Captured|mouse_mode = 2"):
 		_offer("look", "Turn the view, as with a mouse that is moved by that many pixels.", {
-			"right": {"type": "number", "description": "Negative turns left"},
-			"down": {"type": "number", "description": "Negative turns up"}}, ["right", "down"])
+			"right": {"type": "number", "minimum": -2000, "maximum": 2000, "description": "Negative turns left"},
+			"down": {"type": "number", "minimum": -2000, "maximum": 2000, "description": "Negative turns up"}}, ["right", "down"])
 	var stick := {"type": "array", "items": NUMBER, "minItems": 2, "maxItems": 2, "description": "[x, y] from -1 to 1, where up is +1"}
 	_offer("gamepad", "Hold buttons and sticks of a gamepad, then let go.", {
 		"buttons": {"type": "array", "items": {"type": "string", "enum": PAD.keys() + TRIGGERS.keys()}},
@@ -177,6 +185,10 @@ func act(name: String, arguments: Dictionary) -> String:
 	for needed: String in _descriptions[name].arguments.required:
 		if not arguments.has(needed):
 			return "%s needs the argument %s." % [name, needed]
+	for given_name: String in arguments:
+		var rule: Dictionary = _descriptions[name].arguments.properties.get(given_name, {})
+		if rule.get("type") == "string" and rule.has("enum") and arguments[given_name] not in rule.enum:
+			return "%s must be one of: %s." % [given_name, ", ".join(rule.enum)]
 	for number: String in ["seconds", "x", "y", "to_x", "to_y", "down", "right"]:
 		if arguments.has(number) and not (arguments[number] is float or arguments[number] is int) and name != "gamepad":
 			return "%s must be a number." % number

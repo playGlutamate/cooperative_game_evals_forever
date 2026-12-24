@@ -37,7 +37,10 @@ class Lantern:
                 "required": ["direction"],
             },
         },
-        {"name": "listen", "description": "Hear how far the key or the door is. Costs three drops of oil"},
+        {
+            "name": "listen",
+            "description": "Hear how far away the key or the door is, and where. Costs three drops of oil",
+        },
     )
 
     def __init__(self) -> None:
@@ -69,7 +72,13 @@ class Lantern:
             self.oil -= 3
             goal, sound = (self.door, "The wind at the door") if self.has_key else (self.key, "The key's hum")
             far = abs(goal[0] - self.me[0]) + abs(goal[1] - self.me[1])
-            self.news.append(f"{sound} is {far} steps away, as the crow flies.")
+            across, down = goal[0] - self.me[0], goal[1] - self.me[1]
+            sides = [
+                ("right" if across > 0 else "left", abs(across)),
+                ("down" if down > 0 else "up", abs(down)),
+            ]
+            where = max(sides, key=lambda side: side[1])[0]
+            self.news.append(f"{sound} is {far} steps away, mostly {where}.")
         else:
             dx, dy = STEPS[arguments["direction"]]
             there = (self.me[0] + dx, self.me[1] + dy)
@@ -96,6 +105,8 @@ class Lantern:
         text = "\n".join([*rows, f"Oil: {max(self.oil, 0)}. Key: {'yes' if self.has_key else 'no'}."])
         if status == "playing":
             text += "\n@ you, # rock, k key, D door, . floor, ? dark"
+            if self.me == self.door:
+                text += "\nYou stand on the locked door."
         else:
             text += "\n" + ends[status]
         return {"text": text, "status": status, "events": self.news}

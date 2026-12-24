@@ -13,7 +13,7 @@ import dataclasses
 import json
 import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +22,7 @@ from playtester.agents.interface import JsonObject, Reply, Tool, UsageError
 from playtester.agents.record import Recorder
 from playtester.agents.run import (
     Plan,
+    check_ready,
     confirm,
     make_folder,
     open_with,
@@ -32,12 +33,15 @@ from playtester.agents.run import (
 )
 from playtester.agents.session import (
     AGAIN,
+    FEEL,
     FINISH_TOOL,
     LOOK,
     NOTE_TOOL,
     OTHER,
     Limits,
     Session,
+    feel_tool,
+    finish_tool,
     wrong_arguments,
 )
 from playtester.errors import PlaytesterError
@@ -45,6 +49,8 @@ from playtester.game import Game
 
 if TYPE_CHECKING:
     from mcp.server.lowlevel import Server
+
+    from playtester.settings import Settings
 
 START, ACT = "start_playtest", "act"
 MOST_AT_ONCE = 10
@@ -81,6 +87,18 @@ def _start_tool() -> Tool:
             },
         },
     )
+
+
+def act_tool(scales: Sequence[str]) -> Tool:
+    feel = feel_tool(scales).schema
+    more = {
+        "feel": {
+            **feel,
+            "description": "How it feels right now, before these actions. Saves a call of `feel`",
+        }
+    }
+    schema = {**ACT_TOOL.schema, "properties": {**ACT_TOOL.schema["properties"], **(more if scales else {})}}
+    return Tool(ACT, ACT_TOOL.description, schema)
 
 
 ACT_TOOL = Tool(
@@ -127,6 +145,7 @@ class Table:
     open_game: Callable[[], Game]
     agent: str = "mcp"
     wait: float = WAIT_SEC
+    settings: Settings | None = None
     session: Session | None = None
     _starting: threading.Thread | None = None
     _problem: PlaytesterError | None = None
@@ -134,7 +153,9 @@ class Table:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def tools(self) -> list[Tool]:
-        return [_start_tool(), ACT_TOOL, LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, FINISH_TOOL]
+        scales = self.plan.feelings
+        feel = [feel_tool(scales)] if scales else []
+        return [_start_tool(), act_tool(scales), LOOK_TOOL, AGAIN_TOOL, NOTE_TOOL, *feel, finish_tool(scales)]
 
     def call(self, name: str, arguments: JsonObject) -> Reply:
         """Never raises for anything that the agent, the game or the settings do."""
@@ -151,6 +172,10 @@ class Table:
                 if self.session is None:
                     raise UsageError(f"no playtest is running. Call {START} first")
                 if name == ACT:
+                    if arguments.get("feel"):
+                        felt = self.session.call(FEEL, arguments["feel"])
+                        if felt.is_error:
+                            return self._watch(felt)
                     return self._act(self.session, arguments["actions"])
                 reply = self.session.call(name, arguments)
                 return self._end() if name == FINISH_TOOL.name and self.session.over else self._watch(reply)
@@ -192,6 +217,8 @@ class Table:
         seed = int(seed) if seed is not None else int.from_bytes(os.urandom(3), "big")
         game = None
         try:
+            if self.settings is not None:
+                check_ready(self.settings)
             game = self.open_game()
             recorder = Recorder(make_folder(plan))
             write_run(recorder, plan, game.info, seed, paid=False)
@@ -369,5 +396,5 @@ def command(args: argparse.Namespace) -> int:
     given = {"max_actions": args.max_actions, "max_minutes": args.max_minutes}
     plan = plan_from(settings.agent, settings.root, given)
     plan.seed = settings.game.seed
-    asyncio.run(_serve(Table(plan, open_with(settings))))
+    asyncio.run(_serve(Table(plan, open_with(settings), settings=settings)))
     return 0

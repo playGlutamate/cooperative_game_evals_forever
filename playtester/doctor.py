@@ -65,9 +65,11 @@ def _simplest(actions: tuple[Action, ...]) -> tuple[str, dict[str, object]] | No
 
 
 def _play_a_little(game: Game) -> Need:
-    game.reset()
-    seen = game.observe(screenshot="screenshot" in game.info.can)
-    actions = game.actions()
+    first = game.reset()
+    # in a game for several, whoever may begin
+    player = next(iter(first.turn or game.info.players), None)
+    seen = game.observe(player=player, screenshot="screenshot" in game.info.can)
+    actions = game.actions(player)
     if not actions:
         fix = "name at least one action, as the adapter's README.md shows"
         return Need(GAME, ok=False, detail=f"{game.info.name} starts, but offers no action", fix=fix)
@@ -77,7 +79,7 @@ def _play_a_little(game: Game) -> Need:
     trial = _simplest(actions)
     if trial is None:
         return Need(GAME, ok=True, detail=f"{game.info.name} starts, and offers {len(actions)} actions")
-    game.act(*trial)  # A refusal is an answer too.
+    game.act(*trial, player=player)  # A refusal is an answer too.
     return Need(GAME, ok=True, detail=f"{game.info.name} starts, and answers to `{trial[0]}`")
 
 

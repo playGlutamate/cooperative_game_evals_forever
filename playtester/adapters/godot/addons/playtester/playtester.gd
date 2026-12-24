@@ -37,6 +37,7 @@ var _fast := false
 
 var _stream: StreamPeerTCP
 var _received := PackedByteArray()
+var _control_characters := RegEx.create_from_string("[\\x{01}-\\x{08}\\x{0B}-\\x{1F}]")
 var _pending: Variant = null
 var _leaving := false
 
@@ -55,10 +56,12 @@ var _ending := ""
 
 var _time := 0.0
 var _at_rest := false
+var _scene: Node
 var _told := ""
 var _step_started := 0
 var _skip_drawing := false
-var _slow_frames := 0
+var _slowness := 0
+var _late := 0
 var _film: Array = []
 var _film_every := 0
 var _film_count := 0
@@ -203,6 +206,7 @@ func _play() -> void:
 	await _run_frames(3)
 	_controls = load(FOLDER + "controls.gd").new(self)
 	_screen = load(FOLDER + "screen.gd").new(self)
+	await _let_it_appear()
 	_say_hello()
 
 	while true:
@@ -367,6 +371,7 @@ func _start_again(chosen_seed: Variant) -> void:
 	await _call_and_wait(_reset, arguments)
 	_at_rest = false
 	await _come_to_rest()
+	await _let_it_appear()
 	_time = 0.0
 	# The tester goes back to the list of the hello, so tell it what is true now.
 	_told = ""
@@ -497,6 +502,8 @@ func run_seconds(seconds: float) -> void:
 ## A turn-based game stands still until somebody acts. Then the agent should see the move finished and not halfway: so if
 ## nothing moved before the action, wait until nothing moves again. In a game that never rests, only `settle` passes.
 func _come_to_rest() -> void:
+	if get_tree().current_scene != _scene:
+		await _let_it_appear()
 	var step := maxi(2, roundi(0.05 * _fps))
 	if not _screen.can_draw():
 		await _run_frames(maxi(2, roundi(settle * _fps)))
@@ -516,6 +523,26 @@ func _come_to_rest() -> void:
 			return
 		last = now
 	_at_rest = false
+
+
+## Many games fade in, or slide their menu in. A player does not count that as the start, and the agent should not meet
+## half a menu. So a new scene first ends the animations that end by themselves, for three seconds at most.
+func _let_it_appear() -> void:
+	_scene = get_tree().current_scene
+	for i in 30:
+		if not _is_appearing() and not (_screen.can_draw() and _screen.is_empty()):
+			return
+		await run_seconds(0.1)
+
+
+func _is_appearing() -> bool:
+	for tween in get_tree().get_processed_tweens():
+		if tween.is_running() and tween.get_loops_left() >= 0:
+			return true
+	for player: AnimationPlayer in get_tree().root.find_children("*", "AnimationPlayer", true, false):
+		if player.is_playing() and player.get_animation(player.current_animation).loop_mode == Animation.LOOP_NONE:
+			return true
+	return false
 
 
 ## Ends right after a frame was drawn, so what the agent sees is what is true. The game then stands still because
@@ -552,10 +579,26 @@ func _keep_pace() -> void:
 	var spent := Time.get_ticks_usec() - _step_started
 	if spent < step and not _fast:
 		OS.delay_usec(step - spent)
-	_slow_frames = _slow_frames + 1 if spent > 2 * step else maxi(0, _slow_frames - 1)
-	if _slow_frames > 20:
-		_skip_drawing = true
+	# One long frame is a level that loads. Many are a machine that cannot keep up.
+	_late += clampi(spent - step, 0, 4 * step)
+	if _late > 400_000 and _slowness < 2:
+		_late = 0
+		_slowness += 1
+		_draw_less()
 	_step_started = Time.get_ticks_usec()
+
+
+## Without a graphics card, 3D takes a tenth of a second or more for each frame. Draw it coarser first. If that is not
+## enough, draw only the frames that somebody will see.
+func _draw_less() -> void:
+	var root := get_tree().root
+	if _slowness == 1 and root.get_camera_3d() != null:
+		root.scaling_3d_scale = minf(root.scaling_3d_scale, 0.5)
+		root.msaa_3d = Viewport.MSAA_DISABLED
+		root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	else:
+		_slowness = 2
+		_skip_drawing = true
 
 
 func _keep_picture() -> void:
@@ -607,11 +650,11 @@ func _read_line() -> String:
 		if searched > LARGEST_MESSAGE:
 			return ""
 		_stream.poll()
+		if _stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			return ""
 		var waiting := _stream.get_available_bytes()
 		if waiting > 0:
 			_received.append_array(_stream.get_data(waiting)[1])
-		elif _stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
-			return ""
 		else:
 			OS.delay_msec(1)
 			if Time.get_ticks_msec() - looked_at > 100:
@@ -636,7 +679,23 @@ func _hide_pause(seconds: float) -> void:
 
 
 func _send(message: Dictionary) -> void:
-	_stream.put_data((JSON.stringify(message) + "\n").to_utf8_buffer())
+	_stream.put_data((JSON.stringify(_clean(message), "", false) + "\n").to_utf8_buffer())
+
+
+## Godot writes some control characters, and numbers such as INF, in a way that is no JSON.
+func _clean(value: Variant) -> Variant:
+	if value is Dictionary:
+		var clean := {}
+		for key: Variant in value:
+			clean[_clean(str(key))] = value[key] if key in ["screenshot", "frames"] else _clean(value[key])
+		return clean
+	if value is Array:
+		return value.map(_clean)
+	if value is String or value is StringName:
+		return _control_characters.sub(value, " ", true)
+	if value is float and not is_finite(value):
+		return str(value)
+	return value
 
 
 func _quit(why: String) -> void:

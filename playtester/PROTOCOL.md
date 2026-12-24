@@ -51,9 +51,10 @@ first time: the tester waits 120 seconds unless `playtester.toml` says otherwise
 - `about` is what a player reads before the first move: the goal and the controls. An agent sees it.
 - An action's `name` has 1 to 64 letters, digits, `_` or `-`. Its `arguments` are a JSON Schema of type `object`; an action without
   arguments leaves them out.
-- `can` lists what this running game is able to do: `reset`, `seed`, `screenshot`, `frames` and `state`. It is decided at the start, not
+- `can` lists what this running game is able to do: `reset`, `seed`, `screenshot`, `frames`, `state` and `together`. It is decided at the start, not
   when the game is built: without a display, for example, there is no `screenshot`. What is not in the list is never asked for.
-- A game without `reset` is no mistake. The tester then ends the program and starts it again.
+- A game without `reset` is no mistake. The tester then ends the program and starts it again. If such a game has `seed` in `can`, it
+  takes the seed from the environment variable `PLAYTESTER_SEED` when it starts.
 
 If the tester cannot accept the hello, it sends `{"op": "refused", "error": "<why>"}` and closes. An adapter does well to log it.
 
@@ -108,7 +109,18 @@ says otherwise; after that the tester reports that the game hangs, and ends it. 
 
 **Several players.** `hello` holds `"players": ["red", "blue"]`. Then `act` and `observe` always hold `"player": "red"`, and the answer
 is what that player sees; `reset` answers for the first one. An observation may hold `"turn": ["blue"]`, the players who may act now.
-Without it, all of them may.
+Without it, all of them may; the act of anybody else is refused. Each player has a `status` of their own: `won` for one can be
+`lost` for another.
+
+**Players who act at the same time.** If `can` has `together`, the tester may send one `act` for several players:
+
+```json
+{"id": 5, "op": "act", "together": {"red": {"name": "move", "arguments": {"direction": "up"}}, "blue": {"name": "jump"}}}
+```
+
+The game begins all of them at the same moment and lets time pass once, until the longest is done. The answer holds an observation,
+or a refusal, for each of these players: `{"id": 5, "ok": true, "players": {"red": {"ok": true, "status": "playing"}, "blue": {...}}}`.
+Who is left out does nothing meanwhile. Without `together`, the tester sends one `act` after the other.
 
 **Actions that change**, in a menu, a shop or a fight. An observation may hold `actions`: the complete list of what works now. Each
 entry is the name of an action that the game has described before, or a whole description like those in `hello`. The list counts until

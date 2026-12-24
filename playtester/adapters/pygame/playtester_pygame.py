@@ -23,6 +23,16 @@ To tell the player more than the picture shows, put this before your main loop. 
             ],
             controls=False,  # only your actions, no raw keys and mouse
         )
+
+Several players at one keyboard have names, and each has actions of its own. They can act at the same moment:
+
+    playtester_pygame.connect(
+        players={
+            "red": {"actions": [{"name": "jump", "press": ["w"]}], "observe": lambda: "You are at the left."},
+            "blue": {"actions": [{"name": "jump", "press": ["up"]}], "observe": lambda: "You are at the
+            right."},
+        },
+    )
 """
 
 from __future__ import annotations
@@ -181,6 +191,7 @@ class _Act:
         self.end = begin
         self.settle = SETTLE_FRAMES
         self.frames: list[str] = []
+        self.refused: dict[str, str] = {}
 
     def at(self, seconds: float, step: Callable[[], None]) -> None:
         self.steps.append((self.begin + seconds, step))
@@ -204,7 +215,7 @@ class _Bridge:
         self._drawn = 0
         self._waits = False
         self._over = False
-        self._status = "playing"
+        self._status: dict[str | None, str] = {}
         self._act: _Act | None = None
         self._held: set[int] = set()
         self._buttons: set[int] = set()
@@ -225,8 +236,9 @@ class _Bridge:
         self.options |= options
         own = self.options.get("actions") or []
         self._actions = {action["name"]: action for action in own}
-        if self.options.get("controls", True):
+        if self.options.get("controls", True) and not self.options.get("players"):
             self._actions = {action["name"]: action for action in CONTROLS} | self._actions
+        self._players: dict[str, dict[str, Any]] = self.options.get("players") or {}
 
     # What the game sees instead of Pygame
 
@@ -342,7 +354,10 @@ class _Bridge:
                 if not self._act_is_done(self._act):
                     return
                 act, self._act = self._act, None
-                self._answer(act.request, frames=act.frames)
+                if "together" in act.request:
+                    self._answer_all(act)
+                else:
+                    self._answer(act.request, frames=act.frames)
             request = self.tester.receive()
             if request is None:
                 self._leave()
@@ -370,15 +385,19 @@ class _Bridge:
     def _take(self, request: dict[str, Any]) -> None:
         try:
             match request.get("op"):
+                case "act" if "together" in request:
+                    self._begin_together(request)
                 case "act":
-                    self._begin(request)
+                    act = _Act(request, self.now)
+                    self._plan(act, request, request.get("player"))
+                    self._begin(act)
                 case "observe":
                     self._answer(request)
                 case "reset" if self.options.get("reset"):
                     self._over = False
                     self._release_all()
                     self._reset(self.options["reset"], request.get("seed"))
-                    self._status = "playing"
+                    self._status.clear()
                     self._start = self.now
                     self._act = _Act(request, self.now)
                 case "quit":
@@ -398,13 +417,33 @@ class _Bridge:
             random.seed(int(seed or 0))
             reset()
 
-    def _begin(self, request: dict[str, Any]) -> None:
-        action = self._actions.get(str(request.get("name")))
+    def _begin(self, act: _Act) -> None:
+        act.steps.sort(key=lambda step: step[0])
+        self._act = act
+        while act.steps and act.steps[0][0] <= self.now + ROUNDING:
+            act.steps.pop(0)[1]()
+
+    def _begin_together(self, request: dict[str, Any]) -> None:
+        """Everybody's keys go down in the same frame."""
+        act = _Act(request, self.now)
+        for player, move in request["together"].items():
+            try:
+                self._plan(act, move, player)
+            except Refused as refusal:
+                act.refused[player] = str(refusal)
+        self._begin(act)
+
+    def _offered(self, player: str | None) -> dict[str, dict[str, Any]]:
+        own = self._players.get(player or "", {}).get("actions") or ()
+        return self._actions | {action["name"]: action for action in own}
+
+    def _plan(self, act: _Act, request: dict[str, Any], player: str | None) -> None:
+        """Adds what a player does to an act, or refuses it."""
+        actions = self._offered(player)
+        action = actions.get(str(request.get("name")))
         if action is None:
-            raise Refused(
-                f"There is no action {request.get('name')}. The actions are: {', '.join(self._actions)}."
-            )
-        if self._over or self._status != "playing":
+            raise Refused(f"There is no action {request.get('name')}. The actions are: {', '.join(actions)}.")
+        if self._over or self._status.get(player, "playing") != "playing":
             raise Refused("The game has ended.")
         given = request.get("arguments") or {}
         schema = action.get("arguments") or {}
@@ -415,7 +454,6 @@ class _Bridge:
             choices = schema.get("properties", {}).get(name, {}).get("enum")
             if choices and value not in choices:
                 raise Refused(f"{name} must be one of: {', '.join(map(str, choices))}.")
-        act = _Act(request, self.now)
         if "do" in action:
             action["do"](given)
             act.at(action.get("seconds", 0), lambda: None)
@@ -426,10 +464,6 @@ class _Bridge:
             self._control(act, action["name"], given, seconds)
         else:
             raise ValueError(f"the action {action['name']} has neither `press` nor `do`")
-        act.steps.sort(key=lambda step: step[0])
-        self._act = act
-        while act.steps and act.steps[0][0] <= self.now + ROUNDING:
-            act.steps.pop(0)[1]()
 
     def _control(self, act: _Act, name: str, given: dict[str, Any], seconds: float) -> None:
         button = BUTTONS[given.get("button", "left")]
@@ -468,6 +502,8 @@ class _Bridge:
 
     def _press(self, act: _Act, names: Sequence[str], seconds: float) -> None:
         keys = [self._key(name) for name in names]
+        # also without a key: that is a pause
+        act.at(seconds, lambda: None)
         for key in keys:
             act.at(0, partial(self._key_event, key, down=True))
         for key in reversed(keys):
@@ -541,36 +577,57 @@ class _Bridge:
     # Answers
 
     def _hello(self) -> dict[str, Any]:
-        can = [name for name in ("reset", "state") if self.options.get(name)]
-        if "reset" in can:
-            can.append("seed")
+        can = ["seed", *(name for name in ("reset", "state") if self.options.get(name))]
         if self._picture() is not None:
             can += ["screenshot", "frames"]
         title = self.pygame.display.get_caption()[0]
-        known = ("name", "description", "arguments")
-        return {
+        everybody = dict(self._actions)
+        for player in self._players:
+            everybody = self._offered(player) | everybody
+        if self._players:
+            can.append("together")
+        hello = {
             "op": "hello",
             "protocol": PROTOCOL,
             "token": os.environ.get("PLAYTESTER_TOKEN", ""),
             "game": self.options.get("name") or title or "A Pygame game",
             "engine": f"pygame {self.pygame.version.ver}",
             "about": self.options.get("about") or "",
-            "actions": [
-                {key: action[key] for key in known if key in action} for action in self._actions.values()
-            ],
+            "actions": self._described(everybody),
             "can": can,
         }
+        return {**hello, "players": list(self._players)} if self._players else hello
 
-    def _look(self) -> dict[str, Any]:
-        observe = self.options.get("observe")
+    @staticmethod
+    def _described(actions: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        known = ("name", "description", "arguments")
+        return [{key: action[key] for key in known if key in action} for action in actions.values()]
+
+    def _look(self, player: str | None) -> dict[str, Any]:
+        observe = self._players.get(player or "", {}).get("observe") or self.options.get("observe")
         seen = observe() if observe else {}
         return {"text": seen} if isinstance(seen, str) else dict(seen)
 
     def _answer(self, request: dict[str, Any], frames: Sequence[str] = ()) -> None:
-        answer: dict[str, Any] = {"id": request.get("id"), "ok": True, "status": "playing"}
+        player = request.get("player") or next(iter(self._players), None)
+        self.tester.send({"id": request.get("id"), **self._observation(request, player, frames)})
+
+    def _answer_all(self, act: _Act) -> None:
+        answers = {
+            player: {"ok": False, "error": act.refused[player]}
+            if player in act.refused
+            else self._observation(act.request, player, act.frames)
+            for player in act.request["together"]
+        }
+        self.tester.send({"id": act.request.get("id"), "ok": True, "players": answers})
+
+    def _observation(
+        self, request: dict[str, Any], player: str | None, frames: Sequence[str]
+    ) -> dict[str, Any]:
+        answer: dict[str, Any] = {"ok": True, "status": "playing"}
         try:
-            answer |= self._look()
-            self._status = answer["status"]
+            answer |= self._look(player)
+            self._status[player] = answer["status"]
             if self.options.get("state"):
                 answer["state"] = self.options["state"]()
         except Exception as error:  # noqa: BLE001 - whatever the game's own code raises is a finding
@@ -580,7 +637,10 @@ class _Bridge:
             answer["frames"] = list(frames)
         if request.get("screenshot") and (picture := self._picture()):
             answer["screenshot"] = picture
-        self.tester.send(answer)
+        if self._players:
+            # the hello can hold only one list for all
+            answer["actions"] = self._described(self._offered(player))
+        return answer
 
     def _picture(self) -> str | None:
         pygame = self.pygame

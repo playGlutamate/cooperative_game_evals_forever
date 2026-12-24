@@ -15,14 +15,43 @@ namespace Playtester
 
         internal readonly List<GameAction> Actions = new List<GameAction>();
         internal readonly VirtualInput Input = new VirtualInput();
-        internal readonly Timeline Timeline;
+        internal Timeline Timeline; // the hands of the player who acts
         internal Action<int?> ResetGame;
         internal bool TakesSeed;
         internal Func<bool> ResetDone;
-        readonly List<string> events = new List<string>();
+        readonly Dictionary<string, List<string>> events = new Dictionary<string, List<string>>();
         readonly List<string> problems = new List<string>();
 
-        public Playtest() { Timeline = new Timeline(Input); }
+        public Playtest() { Players(); }
+
+        internal string[] Seats;
+
+        /// <summary>
+        /// For a game with several players on one screen: their names. Each is played by an agent of its own. Then
+        /// `said.Player` in an action says who acts, and TextFor, StatusFor and AvailableFor say what each one knows.
+        /// </summary>
+        public void Players(params string[] names)
+        {
+            Seats = names.Length == 0 ? new[] { "" } : names;
+            events.Clear();
+            foreach (string name in Seats) events.Add(name, new List<string>());
+            Timeline = new Timeline(Input);
+        }
+
+        /// <summary>Who may act now, in a game with turns. Without it, everybody may, and those who act together act at once.</summary>
+        public Func<IEnumerable<string>> Turn { get; set; }
+
+        /// <summary>What one player can know now. Without it, Text counts for all.</summary>
+        public Func<string, string> TextFor { get; set; }
+
+        /// <summary>How the game stands for one player: won for one can be lost for another. Without it, Status counts for all.</summary>
+        public Func<string, GameStatus> StatusFor { get; set; }
+
+        /// <summary>Which actions work now for one player. Without it, Available counts for all.</summary>
+        public Func<string, IEnumerable<string>> AvailableFor { get; set; }
+
+        /// <summary>False if the screen shows what only one of the players may know. Then nobody gets pictures.</summary>
+        public bool Pictures { get; set; } = true;
 
         /// <summary>The game's name. Without it, the name of the program.</summary>
         public string Game { get; set; }
@@ -74,6 +103,12 @@ namespace Playtester
             return Action(name, description, _ => Press(seconds, keys));
         }
 
+        /// <summary>The same for several players on one keyboard: the function says which keys belong to whom.</summary>
+        public GameAction Keys(string name, string description, double seconds, Func<string, string[]> keysOf)
+        {
+            return Action(name, description, said => Press(seconds, keysOf(said.Player)));
+        }
+
         /// <summary>Call this in an action to hold keys down for some seconds of game time.</summary>
         public void Press(double seconds, params string[] keys) { Timeline.Press(keys, seconds); }
 
@@ -93,10 +128,17 @@ namespace Playtester
             TakesSeed = true;
         }
 
-        /// <summary>Tells the player what just happened, in one short sentence.</summary>
+        /// <summary>Tells every player what just happened, in one short sentence.</summary>
         public void Event(string sentence)
         {
-            lock (events) events.Add(sentence);
+            foreach (string name in Seats) EventFor(name, sentence);
+        }
+
+        /// <summary>Tells one player only.</summary>
+        public void EventFor(string player, string sentence)
+        {
+            List<string> list = events[player];
+            lock (list) list.Add(sentence);
         }
 
         /// <summary>Puts an error into the report. The agent does not see it. May be called from any thread.</summary>
@@ -111,9 +153,21 @@ namespace Playtester
             }
         }
 
+        /// <summary>
+        /// For a game with a server and one program for each player: this program's player, such as "red". Null otherwise. The
+        /// game can use it to join with that name by itself.
+        /// </summary>
+        public static string PlayerName { get { return Environment.GetEnvironmentVariable("PLAYTESTER_PLAYER"); } }
+
+        /// <summary>The number of that player: 1, 2 and so on. 0 otherwise.</summary>
+        public static int Seat
+        {
+            get { return int.TryParse(Environment.GetEnvironmentVariable("PLAYTESTER_SEAT"), out int number) ? number : 0; }
+        }
+
         public static CannotDoException CannotDo(string sentence) { return new CannotDoException(sentence); }
 
-        internal List<string> TakeEvents() { return Take(events); }
+        internal List<string> TakeEvents(string player) { return Take(events[player]); }
         internal List<string> TakeProblems() { return Take(problems); }
 
         static List<string> Take(List<string> list)

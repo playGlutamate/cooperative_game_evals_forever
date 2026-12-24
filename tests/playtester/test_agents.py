@@ -21,6 +21,7 @@ from playtester.agents.run import Plan, play
 from playtester.agents.scripted import invent, lines_of, parse_moves
 from playtester.agents.session import AGAIN, FINISH, LOOK, NOTE, Limits, Session
 from playtester.commands.run import KINDS
+from playtester.errors import PlaytesterError
 from playtester.examples.lantern import Lantern
 from playtester.games import open_game
 from playtester.settings import read_settings
@@ -52,6 +53,7 @@ class Crashy(Lantern):
 serve(Crashy())
 """
 REVIEW = {"ending": "gave_up", "summary": "Dark.", "fun": "The dark.", "confusing": "The dark."}
+LAST = {**REVIEW, "enjoyment": 0.5, "confusion": 0.25}
 
 
 def lantern():
@@ -114,7 +116,7 @@ def test_actions_end_at_the_limit_and_the_review_is_still_possible(tmp_path: Pat
     refused = s.call("listen", {})
     assert refused.is_error and FINISH in refused.text and s.actions == 2
     assert not s.call(NOTE, {"kind": "fun", "about": "x", "text": "y"}).is_error
-    s.call(FINISH, REVIEW)
+    s.call(FINISH, LAST)
     assert s.over == "finished" and s.call(LOOK, {}).is_error
 
 
@@ -164,6 +166,52 @@ def test_a_players_strange_words_do_not_break_the_record(tmp_path: Path) -> None
     assert kinds(tmp_path).count("note") == 1
 
 
+def test_a_player_is_asked_how_it_feels_at_no_cost(tmp_path: Path) -> None:
+    s = session(tmp_path, feelings=("enjoyment", "confusion", "tension"), feelings_every=2)
+    good = {"enjoyment": 0.7, "confusion": 0.2, "tension": 1, "note": "Dark!"}
+    assert "`feel` now" in s.prompt and "tension" in s.prompt
+    assert not s.call("feel", good).is_error and s.actions == 0
+    assert "How does it feel" not in s.call("listen", {}).text
+    assert "How does it feel" in s.call("listen", {}).text
+    wrong = s.call("feel", {**good, "enjoyment": 7})
+    assert wrong.is_error and "from 0 to 1" in wrong.text
+    # It was asked, plays on, and is asked anew: the first question stays without an answer.
+    s.call("listen", {})
+    assert "How does it feel" in s.call("listen", {}).text
+    s.call(FINISH, {**LAST, "tension": 0})
+    lines = list(lines_of(tmp_path))
+    assert [(x["why"], x["values"]["enjoyment"]) for x in lines if x["type"] == "feel"] == [
+        ("start", 0.7),
+        ("end", 0.5),
+    ]
+    assert [x["type"] for x in lines if x["type"].startswith("feel_")] == ["feel_wrong", "feel_missed"]
+
+
+def test_losing_is_a_moment_to_ask(tmp_path: Path) -> None:
+    s = session(tmp_path, feelings_every=99)
+    s.call("feel", {"enjoyment": 0.5, "confusion": 0.5})
+    last = [s.call("listen", {}).text for _ in range(10)][-1]
+    assert "YOU LOST" in last and "How does it feel" in last
+
+
+def test_seats_of_one_game_have_a_session_each(tmp_path: Path) -> None:
+    """The shared game itself is somebody else's part: here every seat just has a lantern."""
+
+    def seats(count: int):
+        games = [open_game(Lantern) for _ in range(count)]
+        for game, name in zip(games, ("red", "blue"), strict=True):
+            game.seat = name
+        return games
+
+    plan = Plan("", agents=("random", "random"), mode="co-op", max_actions=5, seed=1, root=tmp_path)
+    report = play(plan, lantern, say=lambda _: None, open_seats=seats)
+    assert [p["id"] for p in report.data["players"]] == ["red", "blue"]
+    assert report.data["mode"] == "co-op" and report.feelings == []
+    assert "None of the 2 players won" in report.headline
+    with pytest.raises(UsageError, match="3 seats and 2"):
+        Plan("", agents=("random",) * 3, players=("breaker", "impatient")).lineup()
+
+
 def test_a_wall_is_no_error_of_the_tool(tmp_path: Path) -> None:
     s = session(tmp_path)
     replies = [s.call("move", {"direction": d}) for d in ("up", "left") * 4]
@@ -178,7 +226,7 @@ def test_a_review_in_one_heap_is_sorted_into_its_fields(tmp_path: Path) -> None:
         'It is <b>dark</b>.</confusing> <parameter name="goal">The key.</goal> <rules>Seen: oil < 9.</rules> '
         "<play_again>3</play_again> <answer>Yes.</answer>"
     )
-    assert not s.call(FINISH, {**REVIEW, "confusing": heap}).is_error
+    assert not s.call(FINISH, {**LAST, "confusing": heap}).is_error
     assert s.review == {
         **REVIEW, "confusing": "It is <b>dark</b>.", "goal": "The key.", "rules": "Seen: oil < 9.",
         "play_again": 3, "answer": "Yes.",
@@ -342,6 +390,26 @@ def test_what_dice_invent_fits_the_schema() -> None:
         )
 
 
+def test_dice_do_not_wait_for_long() -> None:
+    dice = random.Random(1)
+    place = {"type": "integer", "format": "screen-x"}
+    rules = {"seconds": {"type": "number", "maximum": 30}, "x": place, "y": {**place, "format": "screen-y"}}
+    made = [invent({"type": "object", "properties": rules}, dice, (64, 48)) for _ in range(200)]
+    waits = [m["seconds"] for m in made if "seconds" in m]
+    assert waits and 0.1 <= min(waits) and max(waits) <= 2
+    assert all({"x", "y"} <= set(m) for m in made)
+
+
+def test_a_missing_adapter_is_said_at_once(tmp_path: Path) -> None:
+    (tmp_path / "project.godot").write_text(
+        'config_version=5\n[application]\nconfig/name="G"\n', encoding="utf-8"
+    )
+    (tmp_path / "playtester.toml").write_text('[game]\nengine = "godot"\n', encoding="utf-8")
+    with pytest.raises(PlaytesterError, match="not in place") as error:
+        playtester.run(agent="random", game=tmp_path)
+    assert error.value.fix == "playtester init"
+
+
 def test_moves_can_be_written_by_hand() -> None:
     text = '# a comment\nmove direction=up\nwait seconds=0.5\n{"name": "listen"}\n'
     assert parse_moves(text, "x") == [
@@ -415,7 +483,7 @@ def serve(monkeypatch: pytest.MonkeyPatch, model: FakeModel) -> None:
 GOOD = (
     says("I look around.", call("move", direction="left"), call("listen")),
     says("", call(NOTE, kind="fun", about="the dark", text="I like it.")),
-    says("", call(FINISH, **REVIEW, answer="Yes")),
+    says("", call(FINISH, **LAST, answer="Yes")),
 )
 
 
@@ -535,7 +603,7 @@ def test_claude_gets_the_game_and_nothing_else(tmp_path: Path, monkeypatch: pyte
             for _ in range(2):  # one turn can come in two parts
                 yield sdk.AssistantMessage(content=blocks, model="m", usage=usage, message_id="m1")
             if len(seen["prompts"]) == 2:
-                await playing.call_in_thread(FINISH, REVIEW)
+                await playing.call_in_thread(FINISH, LAST)
             yield sdk.ResultMessage(
                 subtype="success", duration_ms=1, duration_api_ms=1, is_error=False, num_turns=1,
                 usage={"output_tokens": 300}, session_id="s", total_cost_usd=0.01 * len(seen["prompts"]),
@@ -590,7 +658,7 @@ def test_an_outside_agent_plays_over_mcp(tmp_path: Path) -> None:
             replies.append(
                 await client.call_tool("act", {"actions": [{"name": "listen"}] + [{"name": "sing"}] * 5})
             )
-            replies.append(await client.call_tool(FINISH, {**REVIEW, "answer": "Very"}))
+            replies.append(await client.call_tool(FINISH, {**LAST, "answer": "Very"}))
             return replies
 
     early, start, act, end = asyncio.run(asyncio.wait_for(talk(), 60))

@@ -30,11 +30,18 @@ class Tape:
         self.out = Recorder(self.folder)
         game = {"name": "Tape", "version": "1", "engine": "", "about": ""}
         self.out.write(
-            "run", run=name, began="2026-12-24T00:00:00Z", seed=seed, question="", game=game, limits={}
+            "run",
+            run=name,
+            began="2026-12-24T00:00:00Z",
+            seed=seed,
+            question="",
+            game=game,
+            limits={},
+            feelings=["enjoyment", "confusion"],
         )
 
-    def player(self, name: str, kind: str = "model", persona: str = "first-timer") -> None:
-        self.out.write("player", name, persona=persona, title="T", agent="m", kind=kind)
+    def player(self, name: str, kind: str = "model", agent: str = "m") -> None:
+        self.out.write("player", name, persona="first-timer", title="T", agent=agent, kind=kind)
         self.step(name, 0, "start", "a room")
 
     def step(self, name: str, number: int, action: str, text: str, **more) -> None:
@@ -43,6 +50,10 @@ class Tape:
             "frame": None, "arguments": {}, **more,
         }  # fmt: skip
         self.out.write("step", name, step=number, action=action, text=text, place=text, **line)
+
+    def feel(self, name: str, step: int, enjoyment: float, confusion: float, note: str = "") -> None:
+        values = {"enjoyment": enjoyment, "confusion": confusion}
+        self.out.write("feel", name, step=step, time=step * 2.0, why="asked", values=values, note=note)
 
     def note(self, name: str, step: int, kind: str, about: str, text: str) -> None:
         self.out.write("note", name, step=step, kind=kind, about=about, text=text)
@@ -73,6 +84,35 @@ def test_players_agree_only_if_they_speak_of_the_same_thing(tmp_path: Path) -> N
     report = tape.report()
     assert found(report) == [("confusing", "said", 2), ("fun", "said", 1)]
     assert "2 of 3 players" in (report.path / "report.md").read_text(encoding="utf-8")
+
+
+def test_feelings_are_kept_one_by_one_and_never_made_up(tmp_path: Path) -> None:
+    tape = Tape(tmp_path)
+    for name, kind in (("1-a", "model"), ("2-b", "model"), ("3-c", "random")):
+        tape.player(name, kind)
+    tape.feel("1-a", 0, 0.5, 0.0, "New.")
+    tape.feel("1-a", 5, 0.9, 0.2, "The jump clicked.")
+    tape.feel("1-a", 10, 0.1, 0.8, "Lost.")
+    tape.out.write("feel_missed", "1-a", step=15, why="asked")
+    tape.feel("2-b", 0, 0.2, 0.0)
+    report = tape.report()
+    assert report.feelings[1] == {
+        "player": "1-a", "action": 5, "time": 10.0, "enjoyment": 0.9, "confusion": 0.2,
+        "note": "The jump clicked.",
+    }  # fmt: skip
+    assert [p["felt"].get("enjoyment") for p in report.data["players"]] == [0.5, 0.2, None]
+    assert report.enjoyment == 0.35 and report.data["players"][0]["feelings_missed"] == 1
+    text = (report.path / "report.md").read_text(encoding="utf-8")
+    assert "| 1-a | enjoyment | ▅▇▂ | 0.50 |" in text
+    assert "Best moment of 1-a: enjoyment 0.9 at action 5: The jump clicked." in text
+    assert "3-c | enjoyment" not in text
+
+
+def test_without_a_model_there_are_no_feelings(tmp_path: Path) -> None:
+    tape = Tape(tmp_path)
+    tape.player("1-a", "random")
+    report = tape.report()
+    assert report.feelings == [] and report.enjoyment is None and report.confusion is None
 
 
 def test_words_decide_what_is_the_same() -> None:
@@ -187,6 +227,7 @@ def test_report_json_has_the_shape_that_we_promise(tmp_path: Path) -> None:
     crash = {"action": "go", "arguments": {}, "message": "gone", "log": "", "exit_code": 1, "steps": []}
     tape.out.write("crash", "1-a", step=1, **crash)
     tape.note("1-a", 1, "idea", "a map", "Would help.")
+    tape.feel("1-a", 1, 0.5, 0.5)
     tape.end("1-a", 1, ending="gave_up", summary="s", fun="f", confusing="c", play_again=2)
     tape.report()
     made = json.loads((tape.folder / "report.json").read_text(encoding="utf-8"))
@@ -237,6 +278,28 @@ def test_before_and_after(tmp_path: Path) -> None:
     assert "| Actions until the win (median) | – | 7 |" in text
     assert "chance" in text and "seeds were different" in text
     assert "--agent script:.playtester/runs/old/bugs/1.txt --seed 2" in text
+
+
+def test_a_report_begins_with_what_changed_since_the_last_run(tmp_path: Path) -> None:
+    def run(name: str, enjoyment: float, agent: str = "m") -> Report:
+        tape = Tape(tmp_path / "runs", name)
+        tape.player("1-a", agent=agent)
+        tape.feel("1-a", 0, enjoyment, 0.5)
+        if enjoyment < 0.5:
+            tape.note("1-a", 1, "confusing", "the locked door", "What opens it?")
+        tape.end("1-a", 9, ending="saw_enough", summary="s", fun="f", confusing="c")
+        return tape.report()
+
+    assert run("1", 0.2).data["since_last"] is None
+    assert run("2", 0.4, agent="somebody else").data["since_last"] is None
+    third = run("3", 0.8)
+    assert third.data["since_last"]["run"] == "1"
+    text = (third.path / "report.md").read_text(encoding="utf-8")
+    assert (
+        "Enjoyment, 0 to 1 (mean): 0.2 → 0.8" in text
+        and "Not seen again: The locked door (confusing)" in text
+    )
+    assert text.index("Since the last run") < text.index("How it felt")
 
 
 def test_the_command(

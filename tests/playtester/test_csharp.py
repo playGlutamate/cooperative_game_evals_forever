@@ -324,3 +324,61 @@ def test_a_tester_that_does_not_accept_the_game(start):
     game.socket.sendall(b'{"op": "refused", "error": "wrong token"}\n')
     assert game.process.wait(10) == 0
     assert "wrong token" in game.process.stderr.read()
+
+
+def moves(**each):
+    return {who: {"name": name} for who, name in each.items()}
+
+
+def test_two_players_act_at_the_same_moment(start):
+    game = start("duo")
+    assert game.hello["players"] == ["red", "blue"]
+    assert "together" in game.hello["can"]
+    before = game.ask("observe", player="red")
+    both = game.ask("act", together=moves(red="run", blue="run"), screenshot=True)
+    red, blue = both["players"]["red"], both["players"]["blue"]
+    assert red["text"] == blue["text"].replace("blue", "red") == "You are red at 50."
+    assert red["time"] - before["time"] == pytest.approx(0.52, abs=0.03), "time passed once, not twice"
+    assert picture(blue["screenshot"]).size == (1280, 720)
+    longer = game.ask("act", together=moves(red="rest", blue="run"))["players"]
+    assert longer["blue"]["time"] - red["time"] == pytest.approx(1, abs=0.03), "until the longest is done"
+    assert (longer["red"]["status"], longer["blue"]["status"]) == ("lost", "won")
+
+
+def test_two_players_with_the_same_key(start):
+    game = start("duo")
+    seen = game.ask("act", together=moves(red="both", blue="both"))["players"]["red"]
+    assert seen["state"]["jumps"] == 1
+    assert game.ask("act", player="red", name="both", arguments={})["state"]["jumps"] == 2, "it was released"
+
+
+def test_one_who_cannot_does_not_stop_the_other(start):
+    game = start("duo")
+    each = game.ask("act", together=moves(red="run", blue="paint"))["players"]
+    assert each["red"]["ok"] and each["blue"] == {"ok": False, "error": "paint does not work now."}
+    clock = game.ask("observe", player="red")["state"]["clock"]
+    nobody = game.ask("act", together=moves(red="fly", blue="paint"))
+    assert nobody["ok"] and not nobody["players"]["red"]["ok"]
+    assert game.ask("observe", player="red")["state"]["clock"] == clock
+    assert game.ask("act", together=moves(green="run"))["ok"] is False
+    assert game.ask("act", together={})["ok"] is False
+
+
+def test_each_player_is_told_what_is_theirs(start):
+    game = start("duo")
+    assert "events" not in game.ask("act", player="red", name="paint", arguments={})
+    assert game.ask("observe", player="blue")["events"] == ["red paints"]
+    assert "events" not in game.ask("observe", player="blue")
+    assert "red, blue" in game.ask("observe")["error"]
+    assert game.ask("observe", player="green")["ok"] is False
+
+
+def test_turns(start):
+    game = start("turns")
+    assert "together" not in game.hello["can"]
+    assert game.ask("observe", player="blue")["turn"] == ["red"]
+    assert game.ask("act", player="blue", name="move")["error"] == "It is not your turn."
+    moved = game.ask("act", player="red", name="move")
+    assert (moved["text"], moved["turn"]) == ("You are red at 10.", ["blue"])
+    assert game.ask("act", player="blue", name="move")["turn"] == ["red"]
+    assert game.ask("act", together=moves(red="move"))["ok"] is False

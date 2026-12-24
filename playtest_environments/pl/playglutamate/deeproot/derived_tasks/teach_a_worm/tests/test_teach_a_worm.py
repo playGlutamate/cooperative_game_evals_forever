@@ -262,7 +262,8 @@ def test_the_page_follows_a_training_and_a_changed_file(crawl_page, solution, tm
 
 def test_the_page_needs_nothing_from_outside(crawl_page):
     page = crawl_page.page()
-    assert "<script src" not in page and "<link" not in page and "class Burrow" in page
+    assert "<script src" not in page and "<link" not in page
+    assert "class Burrow" in page and "Clip.record" in page
     assert "connect-src 'self'" in page
 
 
