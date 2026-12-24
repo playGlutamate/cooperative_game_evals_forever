@@ -14,12 +14,14 @@ uv run python -m core.cli train grow_a_carrot
 ```
 
 No Docker, key or account. A page opens, and after a minute the first carrot grows. Then they stand side by side, one for each stage of
-the training. **Click one: all of them are bitten at the same place.** @TIME@ When you stop it with Ctrl+C, the same command goes on
+the training. **Click one: all of them are bitten at the same place.** All 45 rounds took
+34 minutes on one core here. After about 20 minutes the first ones healed. When you stop it with Ctrl+C, the same command goes on
 later.
 
 ![Six carrots grow side by side from one cell and are bitten. The first is a cloud that spreads, the second a blur. The later ones close the hole, and the last ones get their face back](../../../../../../docs/media/grow_a_carrot.webp)
 
-@CAPTION@
+*One real training with the default seed: the nets after rounds 1, 4, 11, 20, 32 and 45, at minutes 1, 3, 8, 15, 24 and 34. All six carrots live
+the same life, and the film shows their first 200 steps.*
 
 ## The task
 
@@ -39,17 +41,39 @@ best oval in one colour 0.0364, and a carrot in the right colours without a face
 
 [`train.py`](training/train.py) trains for an hour on one core. It practises on fields that keep what became of them, so that a net
 learns to stay, and bites some of them, so that it learns to heal. We chose the marks from 60 other carrots and only then ran the
-grader. These are all the hours that we trained for it, of the 40 hidden carrots:
+grader. These are the trainings
+with the final picture, rule and marks, and how many of the 40 hidden carrots were right. Each took an hour, except one:
 
-@TABLE@
+| Training | Grown, 32 needed | Stayed, 32 needed | Healed, 16 needed | Passes |
+|---|---|---|---|---|
+| `train.py`, seed 5, **the solution** | 39 | 39 | 35 | yes |
+| `train.py`, seed 6 | 39 | 32 | 12 | **no** |
+| `train.py`, seed 7 | 38 | 40 | 37 | yes |
+| Its earlier version, seeds 1 to 4 | 39, 39, 40, 39 | 39, 39, 40, 40 | 32, 28, 32, 27 | yes, all four |
+| The training with the page, 34 minutes | 40 | 40 | 33 | yes |
+| The earlier version, `--without bites` | 39 | 39 | 1 | no |
+| The earlier version, `--without pool` | 40 | 1 | 1 | no |
+
+The earlier version bit two fields of eight instead of four, and had no very small steps at the end.
+
+So an hour is usually enough, not always. We fixed the marks before seeds 6 and 7 were done, and left them. `look.py` shows an agent the same
+shortfall, and there is a second hour.
 
 A net that never practised staying grows wild, and one that was never bitten does not heal. So each of the three looks asks for
 something of its own. Counting is fairer than an average: after a large cut, a few carrots of a good net grow wild, and their errors
 are a hundred times larger than the others.
 
-@CURVE@
+How the training with the page got there, on the 60 other carrots:
 
-What we do not know: all these trainings use one method, by one author, who knew the article below. They ran beside the task's
+| Minutes | 15 | 19 | 23 | 26 | 30 | 34 |
+|---|---|---|---|---|---|---|
+| Grown | 0 | 2 | 37 | 58 | 54 | 58 |
+| Stayed | 0 | 58 | 58 | 60 | 60 | 60 |
+| Healed | 0 | 20 | 43 | 49 | 48 | 44 |
+
+For a quarter of an hour no carrot is right, although the errors fall all the time. That is why `look.py` prints the errors too.
+
+What we do not know: all these trainings use one method, by one author, who knew the article below. They ran outside the task's
 container. In it, with its limits, we only ran the first three minutes, which went as fast. **No model has attempted the task yet.**
 
 ## Sit in the agent's place

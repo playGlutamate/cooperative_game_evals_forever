@@ -132,7 +132,10 @@ function chosen() {
 }
 
 function curve() {
-  const svg = by("curve").querySelector("svg"), top = 0.05, left = 52, wide = 830, high = 190;
+  by("curve").hidden = false;
+  const svg = by("curve").querySelector("svg"), top = 0.05, left = 52, high = 190;
+  const wide = (svg.clientWidth && svg.clientWidth < 600 ? 420 : 900) - 70; // so that a phone can show the words
+  svg.setAttribute("viewBox", `0 0 ${wide + 70} 240`);
   const x = (n) => left + (wide * n) / Math.max(1, rounds[0].rounds - 1), y = (v) => 14 + high * (1 - Math.min(1, v / top));
   const points = rounds.map((r, n) => `${x(n).toFixed(1)},${y(r.healed).toFixed(1)}`).join(" ");
   const lines = [0, 0.01, 0.02, 0.03, 0.04, 0.05].map(
@@ -144,7 +147,6 @@ function curve() {
     `<polyline points="${points}" fill="none" stroke="#d9641c" stroke-width="4" stroke-linejoin="round"/>` +
     `<circle cx="${x(end)}" cy="${y(rounds[end].healed)}" r="7" fill="#d9641c"/>` +
     `<text x="${left}" y="232">Round 1</text><text x="${left + wide}" y="232" text-anchor="end">Round ${rounds[0].rounds}</text>`;
-  by("curve").hidden = false;
 }
 
 async function news() {
