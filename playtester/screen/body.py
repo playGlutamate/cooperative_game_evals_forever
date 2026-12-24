@@ -101,6 +101,20 @@ class Body(ABC):
         """For the maker: how fast the game draws, for example."""
         return {}
 
+    # ---- the game's own voice. A web page may have one, see page.js ----
+
+    def look(self) -> dict[str, Any]:
+        """What the game says about itself now: text, status, events, state, actions, controls and about."""
+        return {}
+
+    def act(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Begin one of the game's own actions: {"done": bool, "refused": str}."""
+        return {"done": True, "refused": f"There is no action {name}."}
+
+    def progress(self) -> dict[str, Any]:
+        """How that action stands."""
+        return {"done": True}
+
     # ---- hands ----
 
     @abstractmethod

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import queue
 import subprocess
 import threading
@@ -29,6 +30,7 @@ _ANSWER = 30.0  # seconds that a page may need for one small piece of work befor
 _HANGS = f"The page hangs: it has not answered for {_ANSWER:g} seconds. An endless loop?"
 _REPEAT_AFTER, _REPEAT_EVERY = 0.5, 0.05  # seconds, as a keyboard does when a key is held
 _CONTROLS = 'window[Symbol.for("playtester")]'
+_VOICE = 'window[Symbol.for("playtester.page")]'
 _MODIFIERS = {"alt": 1, "ctrl": 2, "shift": 8, "right_alt": 1, "right_ctrl": 2, "right_shift": 8}
 _BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
 _MOST_PROBLEMS = 50
@@ -37,6 +39,11 @@ _MOST_PROBLEMS = 50
 @cache
 def _clock_script() -> str:
     return Path(__file__).with_name("clock.js").read_text(encoding="utf-8")
+
+
+@cache
+def _voice_script() -> str:
+    return Path(__file__).with_name("page.js").read_text(encoding="utf-8")
 
 
 class Page(Body):
@@ -117,6 +124,7 @@ class Page(Body):
         self._ask("Emulation.setFocusEmulationEnabled", {"enabled": True})
         if self._stops:
             self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _clock_script()})
+        self._ask("Page.addScriptToEvaluateOnNewDocument", {"source": _voice_script()})
         self._loaded.clear()
         began = time.monotonic()
         failure = self._ask("Page.navigate", {"url": url}, seconds=self._start_seconds).get("errorText")
@@ -419,6 +427,25 @@ class Page(Body):
 
     def problems(self) -> list[str]:
         return _emptied(self._problems)
+
+    # ---- the page's own voice ----
+
+    def _voice(self, code: str) -> Json:
+        what = {"expression": f"{_VOICE}?.{code}", "awaitPromise": True, "returnByValue": True}
+        try:
+            value = self._guarded("Runtime.evaluate", what).get("result", {}).get("value")
+        except DevtoolsError:
+            return {}  # The page is moving on to another one.
+        return value if isinstance(value, dict) else {}
+
+    def look(self) -> Json:
+        return self._voice("look()")
+
+    def act(self, name: str, arguments: Json) -> Json:
+        return self._voice(f"act({json.dumps(name)}, {json.dumps(arguments)})") or {"done": True}
+
+    def progress(self) -> Json:
+        return self._voice("progress()") or {"done": True}
 
     # ---- hands ----
 

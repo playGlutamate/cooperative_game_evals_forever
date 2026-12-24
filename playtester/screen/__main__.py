@@ -198,8 +198,10 @@ def main(arguments: list[str] | None = None) -> int:
                 "token": os.environ.get("PLAYTESTER_TOKEN", ""),
                 "game": args.name or _guess_name(args),
                 "engine": body.engine,
-                "about": "\n\n".join(filter(None, [args.about, _ABOUT if stopped else _ABOUT_RUNNING])),
-                "actions": game.actions(),
+                "about": "\n\n".join(
+                    filter(None, [args.about or game.about, _ABOUT if stopped else _ABOUT_RUNNING])
+                ),
+                "actions": game.hello_actions(),
                 "can": ["reset", "screenshot", "state", "frames"],
                 "real_time": not stopped,
             }
