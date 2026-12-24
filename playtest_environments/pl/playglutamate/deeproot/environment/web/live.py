@@ -159,7 +159,9 @@ class Session:
             phase = "fight"
         elif galls == 1:
             phase = "lair"
-        return {"doing": self.partner.sentence, "phase": phase}
+        shelter = self.partner.shelter
+        night = {"phase": shelter.phase, "way": [[c & 63, c >> 12, c >> 6 & 63] for c in shelter.stair()]}
+        return {"doing": self.partner.sentence, "phase": phase, "shelter": night}
 
     def everything(self) -> dict[str, Any]:
         rules = {"reach": REACH, "strike": STRIKE, "placeable": list(PLACEABLE), "food": list(FOOD)}

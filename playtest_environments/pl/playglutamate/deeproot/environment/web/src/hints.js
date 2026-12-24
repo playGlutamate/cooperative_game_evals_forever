@@ -42,6 +42,7 @@ class Guide {
     const worm = (this.frame.mobs ?? []).find((m) => m.kind === "gnaw")?.act, meal = worm === "circle" && this.#food(true, true); // while it circles there is time for others, and for a bite
     const upon = meal || (worm === "charge" || worm === "stunned" ? this.#fight() : this.#upon() || this.#fight()); if (upon) return upon;
     const hungry = this.#food(night); if (hungry) return hungry;
+    const led = this.#led(); if (led) return led;
     if (open && now >= DUSK - 60 && now < DAWN && !this.armoured) return this.#shelter(now);
     const rest = this.#rest(); if (rest) return rest;
     this.surface = false;
@@ -78,6 +79,19 @@ class Guide {
     if (pos[1] < SEAL) { this.mark(["glowcap"]); return "You are hungry, and wounds do not heal. Pick a glowcap, a mushroom that shines: it can be eaten."; }
     this.mark(["berry_bush"], "puffling");
     return `You are hungry, and wounds do not heal. ${this.under ? `Climb out with ${KEY.up}, then pick` : "Pick"} a bush with red berries, or strike a puffling${FINGERS ? "" : " with F"} for its meat.`;
+  }
+
+  // With the bot beside you, its plan for the night is the plan. Alone again only if it is far away.
+  #led() {
+    const { shelter: { phase, way } = {} } = this.live.news.partner ?? {};
+    if (!phase || phase === "over") return "";
+    const here = this.here, bot = this.live.film.partner.frames.at(-1).player.pos, inside = way.findLastIndex((c) => String(c) === String(here)), rest = "let time pass";
+    if (phase === "come") return "The bot comes to take you in for the night. Stay where you are.";
+    if (phase === "guard") return Math.hypot(...sub3(bot, here)) < 10 ? `The bot guards you here through the night. Stay beside it, and ${rest}.` : "";
+    if (phase === "shut") return `You are safe in here with the bot. L${rest.slice(1)} until the morning.`;
+    this.mark(null, "", inside < 0 ? way[0] : way.at(-2));
+    if (inside >= way.length - 2) return `This is the shelter. L${rest.slice(1)}: the bot closes it behind you.`;
+    return `Night comes, and the bot ${phase === "dig" ? "digs a shelter for you both" : "waits for you in the shelter"}. ${inside < 0 ? "Go in after it: the mark shows the way in" : "Go on down the stair, to the bot"}.`;
   }
 
   // Husks reach nobody who stands three blocks down, even without a lid: 37 of 40 worlds, against 3 of 20 in the open.
