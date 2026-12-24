@@ -22,6 +22,7 @@ from .devtools import Browser, BrowserGone, DevtoolsError, find_browser
 from .files import FileServer
 from .keys import KEYS
 from .picture import JPEG_QUALITY, PngPicture
+from .tree import end_tree
 
 Json = dict[str, Any]
 
@@ -192,12 +193,7 @@ class Page(Body):
 
     def _stop_server(self) -> None:
         if self._server is not None:
-            self._server.terminate()
-            try:
-                self._server.wait(5)
-            except subprocess.TimeoutExpired:
-                self._server.kill()
-                self._server.wait()
+            end_tree(self._server)
             self._server = None
 
     def _wait_for_picture(self) -> None:
