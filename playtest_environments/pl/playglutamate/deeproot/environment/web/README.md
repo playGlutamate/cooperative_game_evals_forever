@@ -180,6 +180,44 @@ A run is one JSON file, so the player needs no rules and no world generation:
 }
 ```
 
+## How far the hints lead
+
+```bash
+uv run python obey.py --seeds 1-10          # needs Node with Playwright, some minutes
+uv run python obey.py --seeds 3 --log       # every hint of one game
+uv run python obey.py --together            # with the bot beside it
+```
+
+A script plays the real page and does what the hint says, word for word. It walks around things and turns to look for
+what it does not see, keeps out of the glowing ember and strikes back when told. It knows no recipe and not where things lie. Ten worlds, 9001 to
+9010, were set aside before the hints were mended with others. The same script played them on the page before and after:
+
+| Reached in ten worlds | Before | After |
+|---|---|---|
+| Stone tools | 10 | 10 |
+| First night | 9 | 10 |
+| First ingot | 8 | 10 |
+| Iron armour | 0 | 10 |
+| The Rootworld | 0 | 10 |
+| The worm dead, and the tree in bloom | 0 | 10 |
+
+Ten of ten was luck, too: of the next twenty worlds, 9011 to 9030, it won 14 and lost six to the worm. The old hints stopped
+at "Craft an iron helm, plate and boots", and the script does not work out for itself what that takes. A person would. So
+this measures the hints, and not how a person fares.
+
+With the bot beside it, in the worlds 9101 to 9110, also set aside beforehand:
+
+| Reached in ten worlds, together | Before | After |
+|---|---|---|
+| Stone tools | 10 | 10 |
+| First night | 7 | 8 |
+| First ingot | 7 | 8 |
+| Iron armour for both | 4 | 7 |
+| The Rootworld | 4 | 7 |
+| The worm dead, and the tree in bloom | 0 | 5 |
+
+Of twenty more, 9111 to 9130, it won 14 together. For two the game is harder: one fall ends it for both.
+
 ## Files
 
 - `synthetic_film.py`: writes the scripted film. Its `"synthetic": true` puts a badge on the page, which stays visible.
@@ -188,8 +226,9 @@ A run is one JSON file, so the player needs no rules and no world generation:
 - `recorded_runs.py`: plays the recorded runs of seed 4242 again, for `learn_page.py` and `pair_page.py`.
 - `src/film.js` reads films, `world.js` holds blocks, light and meshes, `shaders.js` and `renderer.js` draw,
   `actors.js` poses bodies, `particles.js`, `director.js` plans cuts and cameras, `player.js` plays films, `duo.js` films with two keepers, `live.js` live
-  games, and `start.js` picks one.
+  games, `hints.js` says in them what to do next, and `start.js` picks one.
 - `live.py`: the server for live games.
+- `obey.py`: plays live games by doing what the hints say, see below.
 - `src/art.js`: every texture, drawn by code. A block name it does not know gets a look derived from the name.
 
 No libraries and no image files. Code and the art it draws are Apache-2.0.
