@@ -91,11 +91,14 @@ class Firsts:
                 line["seconds"] = self.trainer.spent()
                 film = self.trainer.pool.apply_async(scene, ((live, job, name, path),))
                 self.filming.append((line, film))
-        self.tell()
 
-    def tell(self, *, all_of_them: bool = False) -> None:
-        """Writes the lines whose films are done, in the order in which the lives were lived."""
-        while self.filming and (all_of_them or self.filming[0][1].ready()):
+    def tell(self) -> None:
+        """Waits for the films and writes their lines, in the order in which the lives were looked at.
+
+        Call it at a fixed place of a round, and before the `round` line: then a training that was stopped
+        and goes on writes the same lines as an unbroken one.
+        """
+        while self.filming:
             line, film = self.filming.pop(0)
             if more := film.get(timeout=24 * 3600):
                 self.trainer.t.add(line | more)

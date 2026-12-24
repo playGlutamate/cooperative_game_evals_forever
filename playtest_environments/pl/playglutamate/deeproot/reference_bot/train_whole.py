@@ -319,13 +319,14 @@ class WholeTrainer(Trainer):
         # The best of them, and the old ones, now play the same other worlds, with fixed plans.
         best = [*range(old), *sorted(first, key=lambda i: -first[i])[: s.again]]
         measured = self.pool.imap(life, [(plans[i], seed, limit, stall) for i in best for seed in seeds[1:]])
+        firsts.tell()  # the helpers make these films before they play on, so nobody waits for long
         games: dict[int, list[Line]] = {}
         for i in best:
             games[i] = [measured.next(timeout=24 * 3600) for _ in seeds[1:]]
             t.add(self.head(number, "whole game", i) | summary(games[i]))
             for seed, game in zip(seeds[1:], games[i], strict=True):
                 firsts.look(life, (plans[i], seed, limit, stall), game, number, i)
-        firsts.tell(all_of_them=True)
+        firsts.tell()
         scores = first | {i: float(summary(games[i])["score"]) for i in best}
         kept: list[int] = []
         families: list[list[str]] = []
