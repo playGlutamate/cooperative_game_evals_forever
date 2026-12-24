@@ -265,7 +265,10 @@ def test_ctrl_c_grades_what_there_is():
         rest = process.stdout.read()
     assert process.returncode == 0
     assert "fail playglutamate/carrot_count_sheep_level_1/basic_play_test none" in rest
-    shutil.rmtree(Path(rest.splitlines()[-1].strip()).parent)
+    _, folder = rest.split("basic_play_test none ", 1)[1].splitlines()[:2]
+    folder = Path(folder.strip())
+    assert (folder / "rollout.json").is_file() and folder.parent.parent == REPO / "runs"
+    shutil.rmtree(folder.parent)
 
 
 def test_ctrl_c_ends_an_attempt_on_windows_too():
