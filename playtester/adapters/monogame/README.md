@@ -65,6 +65,36 @@ This needs `using Playtester;` at the top of the file.
 `example/` in [the repository](https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester/adapters/monogame/example)
 is a whole small game. Its `Program.cs` holds everything about the playtest.
 
+## Several players
+
+One agent plays each of them. Say how they play in `playtester.toml` or on the command line: `co-op` if they win together, `multi` if
+each plays for themselves.
+
+**On one screen**, on one keyboard or in turns. Name the players, and say what each one knows:
+
+```csharp
+play.Players("red", "blue");
+play.TextFor = who => game.Describe(who);
+play.StatusFor = who => game.HasWon(who) ? GameStatus.Won : game.Ended ? GameStatus.Lost : GameStatus.Playing;
+play.Keys("jump", "Jump", 0.1, who => new[] { who == "red" ? "w" : "up" });
+play.Action("play_card", "Play a card", said => game.Play(said.Player, said.Whole("card")), Arg.Whole("card"));
+play.Turn = () => new[] { game.WhoseTurn };    // only for a game with turns
+```
+
+Without `Turn`, all begin their actions at the same moment and time passes once. If the screen shows what only one of them may know, set
+`play.Pictures = false`. `EventFor(player, "...")` tells one player only.
+
+**With a server and one program for each player**, name both in `playtester.toml`:
+
+```toml
+[game]
+server = "./build/YourServer"
+command = "./build/YourGame"
+players = ["red", "blue"]
+```
+
+Each program can ask `Playtest.PlayerName` and `Playtest.Seat` who it is, and join by itself.
+
 ## In a container, or on a server
 
 A container keeps the game apart from your machine, and has a screen where a server has none. Build a version that brings its own

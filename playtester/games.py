@@ -131,7 +131,7 @@ def _as_json(message: Any) -> Any:
 
 
 def _start_object(source: object) -> Start:
-    def start() -> Running:
+    def start(seed: int | None = None) -> Running:
         try:
             game = as_game(source)
         except PlaytesterError:
@@ -313,9 +313,11 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
     game = settings.game
     command, env = program(settings)
 
-    def start() -> Running:
+    def start(seed: int | None = None) -> Running:
         with Listener() as listener:
             whole = {**env, **listener.environment}
+            if seed is not None:
+                whole["PLAYTESTER_SEED"] = str(seed)
             box = _open_game_box(command, settings, whole, listener.address, notice, beside)
             try:
                 notice("Waiting for the game to start.")
@@ -355,7 +357,7 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
 
 
 def _start_by_hand(settings: Settings, notice: Notice) -> Start:
-    def start() -> Running:
+    def start(seed: int | None = None) -> Running:
         file = own_folder(settings.root) / "connect.json"
         with Listener() as listener:
             file.unlink(missing_ok=True)

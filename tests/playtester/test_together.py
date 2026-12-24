@@ -45,10 +45,10 @@ def test_a_race_goes_in_rounds_and_has_a_winner():
     assert "You are red. The other player is blue" in red.info.about
     assert "against each other" in red.info.about and red.info.players == ()
     seen = at_once(lambda: red.act("step", {"by": 3}), lambda: blue.act("step", {"by": 2}))
-    assert [one.text for one in seen][1].startswith("red 3, blue 2") or seen[0].text == "red 3, blue 2"
+    assert [one.text for one in seen] == ["red 3, blue 2"] * 2
     assert red.observe().text == blue.observe().text == "red 3, blue 2"
     seen = at_once(lambda: red.act("step", {"by": 7}), lambda: blue.act("step", {"by": 1}))
-    assert (seen[0].status, blue.observe().status) == ("won", "lost")
+    assert (seen[0].status, seen[1].status) == ("won", "lost")
     assert [one.text for one in start([red, blue])] == ["red 0, blue 0"] * 2
     red.close()
     blue.close()
@@ -115,7 +115,7 @@ def test_players_of_one_team_can_talk():
     red, blue = seats_of("Race", "co-op")
     start([red, blue])
     assert "talk" in {action.name for action in red.actions()} & {action.name for action in red.info.actions}
-    red.act("talk", {"text": "wait for me"})
+    assert red.act("talk", {"text": "wait for me"}).events == ("blue will hear it with the next answer.",)
     assert blue.observe().events == ('red says: "wait for me"',)
     assert blue.observe().events == ()
     rivals = seats_of("Race", "multi")

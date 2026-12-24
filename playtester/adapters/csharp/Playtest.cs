@@ -153,6 +153,18 @@ namespace Playtester
             }
         }
 
+        /// <summary>
+        /// For a game with a server and one program for each player: this program's player, such as "red". Null otherwise. The
+        /// game can use it to join with that name by itself.
+        /// </summary>
+        public static string PlayerName { get { return Environment.GetEnvironmentVariable("PLAYTESTER_PLAYER"); } }
+
+        /// <summary>The number of that player: 1, 2 and so on. 0 otherwise.</summary>
+        public static int Seat
+        {
+            get { return int.TryParse(Environment.GetEnvironmentVariable("PLAYTESTER_SEAT"), out int number) ? number : 0; }
+        }
+
         public static CannotDoException CannotDo(string sentence) { return new CannotDoException(sentence); }
 
         internal List<string> TakeEvents(string player) { return Take(events[player]); }

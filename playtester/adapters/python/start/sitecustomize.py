@@ -20,7 +20,7 @@ if _adapter and os.environ.get("PLAYTESTER_ADDRESS"):
     _adapters = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     sys.path += [os.path.join(_adapters, _adapter), os.path.join(_adapters, "python")]
     # the same dice each time, so that a playtest can be repeated
-    random.seed(0)
+    random.seed(int(os.environ.get("PLAYTESTER_SEED") or 0))
 
     class _WhenPygameComes:
         def find_spec(self, name: str, path: object = None, target: object = None) -> ModuleSpec | None:
