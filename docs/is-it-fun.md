@@ -63,20 +63,28 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
-A player goes on after a loss, and stops when it has seen enough. So 5 and 30 minutes are the most, and a small goal makes a short
-playtest.
+**5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
+done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it often ended
+early all the same, see below.
 
 ## What it took us
 
-Comet Garden, a small three.js game that had never seen `playtester`, in a fresh Claude Code session with Claude Haiku 5.5 and only the
-prompt above: **3 minutes 52 seconds** from the prompt to five suggested changes. The player (Haiku 5.5) reached its goal after 75 seconds
-and 14 actions. The judge and the feedback agent (Claude Opus 5.6) took 69 seconds. In the same session, the agent then built two of the
-changes and had the game played again: the second player also fell, but no longer called it a riddle. The new red rim was one, since
-nothing explained it. With one player before and one after, both can be chance.
+Comet Garden is a small three.js game that had never seen `playtester`. Each row is one fresh Claude Code session with the prompt above
+and a limit of 2 dollars for the playtest. Claude Haiku 5.5 played, and Claude Opus 5.6 judged and suggested.
+
+| Who set it up | From the prompt to the suggestions | Of that, the player | Suggestions |
+|---|---|---|---|
+| Claude Haiku 5.5 | 3 min 52 s | 75 s, 14 actions, reached the goal "Gather three comets." | 5 |
+| Claude Opus 5.6 | 4 min 42 s | 110 s, 20 actions, stopped after losing two rounds | 3 |
+
+Neither player came near 5 minutes. After the second one, we changed what is said to the player about going on.
+
+In the first session, the agent then built two of the changes and had the game played again. The second player also fell off the island,
+but no longer called it a riddle. The new red rim was one, since nothing explained it. With one player before and one after, both can be
+chance.
 
 A long playtest of the same game, to win three rounds, ran for 10 minutes and 120 actions and then reached the limit of money that we had
-set: 75 cents for the player. Each action costs more than the one before, because the player reads everything again. We have not yet
-seen one go on for the whole 30 minutes.
+set: 75 cents for the player. Each action costs more than the one before, because the player reads everything again.
 
 A whole circle on a larger game, with twelve playtests and their numbers: [Is Deeproot fun?](fun-runs-deeproot.md)
 
