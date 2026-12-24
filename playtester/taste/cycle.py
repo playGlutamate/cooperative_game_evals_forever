@@ -7,7 +7,9 @@ goes on behind the last file that is there.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import shlex
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,7 +21,7 @@ from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.errors import PlaytesterError
 from playtester.settings import Settings, find_settings, load_settings
 from playtester.taste.contract import IMPROVEMENTS_FILE, TASTE_FILE
-from playtester.taste.lengths import ANY_GOAL, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
+from playtester.taste.lengths import ANY_GOAL, GO_ON, IMPROVE_COST, JUDGE_COST, LENGTHS, Length
 
 PLAYER, JUDGE = "claude-haiku-5-5", "claude-opus-5-6"
 TALKS = 1.6  # thinking aloud takes more words than the estimate of `run` counts. Rough, and rather too high
@@ -188,7 +190,7 @@ def priced(start: Start, model: str) -> list[str]:
 
 def play(start: Start, most: float) -> None:
     length = start.length
-    words = ["--taste", "--agent", start.agent, "--goal", start.goal,
+    words = ["--taste", "--agent", start.agent, "--goal", start.goal + GO_ON,
              "--reflect-every", str(length.reflect_every),
              "--max-actions", str(length.actions), "--max-minutes", f"{length.minutes:g}",
              "--max-cost", f"{most:.4f}", "--out", str(start.folder), "--yes",
@@ -226,6 +228,14 @@ def say(number: int, text: str) -> None:
 
 
 def command(args: argparse.Namespace) -> int:
+    folder = Path(args.folder).expanduser()
+    if not folder.is_dir():
+        raise PlaytesterError(f"There is no folder {folder}.")
+    with contextlib.chdir(folder):  # where each step looks for playtester.toml
+        return _cycle(args)
+
+
+def _cycle(args: argparse.Namespace) -> int:
     settings = set_up(yes=args.yes)
     start = begin(settings, args)
     if start.played:
@@ -260,7 +270,8 @@ def command(args: argparse.Namespace) -> int:
 
 
 def _same(args: argparse.Namespace) -> Sequence[str]:
-    words = [] if args.length == "short" else ["--length", args.length]
+    words = [] if args.folder == "." else [shlex.quote(args.folder)]
+    words += [] if args.length == "short" else ["--length", args.length]
     for flag in ("agent", "judge", "price", "max_cost"):
         value = getattr(args, flag)
         words += [f"--{flag.replace('_', '-')}", str(value)] if value is not None else []
@@ -272,6 +283,10 @@ def _finish(start: Start) -> None:
 
     report = write_report(start.folder)
     listed = improvements(start.folder)
+    done = max((player["actions"] for player in report.data["players"]), default=0)
+    if done < start.length.actions / 4:
+        print(f"\nThe player was done after {done} of {start.length.actions} actions. A larger goal for "
+              f"`{start.length.name}` under [goals] in playtester.toml shows more of the game.")  # fmt: skip
     print("\nWhat to improve, most useful first:" if listed else "\nNo improvement was suggested.")
     print("\n".join(listed))
     print(f"\nReport:       {report.path / 'report.html'}")
