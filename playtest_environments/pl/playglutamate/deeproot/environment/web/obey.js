@@ -120,10 +120,13 @@ window.obey = async (most) => {
     [/Go back to the glowing root|go to the glowing root|Stay with it/, async () => { const cell = live.aim, h = head(); if (!cell) return act("wait"); if (h && Math.hypot(h.pos[0] - last().player.pos[0], h.pos[2] - last().player.pos[2]) < 3 && !/calls for you/.test(goal())) return step1(h, -1); const path = way(([x, y, z]) => Math.max(Math.abs(x - cell[0]), Math.abs(y + 1 - cell[1]), Math.abs(z - cell[2])) <= 2, 6000); return path ? walk(path, 6) : toward(cell); }],
     [/Stay (at|near) the root, three/, async () => { const h = head(), body = (last().mobs ?? []).filter((m) => /gnaw/.test(m.kind)); return h && body.some((m) => Math.hypot(m.pos[0] - last().player.pos[0], m.pos[2] - last().player.pos[2]) < 3) ? step1(h, -1) : act("wait"); }],
     [/lies stunned/, async () => { const [x, , z] = live.aim ?? pos(), h = head(); if (!h) return false; return Math.hypot(x - pos()[0], z - pos()[2]) <= 2 && Math.abs(h.pos[1] - pos()[1]) <= 2 ? act("attack", { id: h.id }) : step1(h, 1); }],
-    [/circles you/, async () => {
-      const h = head(), gap = h ? Math.min(...last().mobs.filter((m) => /gnaw/.test(m.kind)).map((m) => Math.hypot(m.pos[0] - last().player.pos[0], m.pos[2] - last().player.pos[2]))) : 4;
+    [/circles you|It wakes\. Get away/, async () => {
+      const h = head(), body = last().mobs.filter((m) => /gnaw/.test(m.kind)), gap = ([x, , z]) => Math.min(9, ...body.map((m) => Math.hypot(m.pos[0] - x - 0.5, m.pos[2] - z - 0.5)));
       charged = null;
-      return gap < 3 ? step1(h, -1) : gap > 6 ? step1(h, 1) : act("wait");
+      const keep = Number(goal().match(/(three|five) blocks/)?.[1] === "five") * 2 + 3;
+      if (gap(pos()) >= keep) return keep === 3 && gap(pos()) > 6 ? step1(h, 1) : act("wait");
+      const path = way((c) => gap(c) >= keep, 500);
+      return path?.length && gap(path[0]) >= Math.min(1.5, gap(pos())) ? walk(path, 1) : step1(h, -1);
     }],
     [/charges at where/, async () => {
       const h = head(); charged ??= last().player.pos;

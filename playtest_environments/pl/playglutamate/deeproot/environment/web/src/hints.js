@@ -8,7 +8,7 @@ const SMITH = [["iron_sword", 4], ["iron_plate", 7], ["iron_helm", 5], ["iron_bo
 const HOSTILE = ["husk", "rootling"], IN_ARMOUR = SMITH.map(([item]) => item).slice(1, 4);
 const SEAL = 14, QUARTERS = [[16, 16], [48, 16], [16, 48], [48, 48]]; // the dark rock above the Rootworld, and the middles of its quarters
 const FIGHT = { // the worm goes round you, charges, lies stunned, and begins again
-  circle: "The worm circles you, and its body wounds. Stay near it, but three blocks away. Its charge comes next.",
+  circle: "The worm circles you, and its body wounds. Keep five blocks away from all of it: its charge comes next.",
   charge: "It charges at where you stood, and the ground glows on its way. Go four blocks to the side, and stop there.",
   stunned: `It lies stunned. Run to its head and ${FINGERS ? "tap it" : "strike it with F"}: now every blow counts double.`,
 };
@@ -79,7 +79,9 @@ class Guide {
     const head = (this.frame.mobs ?? []).find((m) => m.kind === "gnaw");
     if (!head || !FIGHT[head.act] || !this.alone) return "";
     this.mark(null, "gnaw");
-    return FIGHT[head.act];
+    // It wakes with a blow for whoever still stands beside it.
+    const left = this.live.fight.at(this.live.film.count - 1)?.left ?? 9;
+    return head.act === "stunned" && left <= 2 ? "It wakes. Get away from it, five blocks." : FIGHT[head.act];
   }
 
   // Where the heartroot is, once you have seen it or the bot has said so.
