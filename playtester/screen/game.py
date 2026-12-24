@@ -11,8 +11,6 @@ from .body import Body, Ended, Shot
 Json = dict[str, Any]
 
 _SLICE = 0.1  # seconds of game time between two looks at the picture
-# Such a small part of the picture may change, as a blinking cursor does, and it still counts as still.
-_SAME = 0.002
 _MOST_FRAMES = 60
 _QUIET_ACTIONS = 4
 
@@ -126,7 +124,7 @@ class ScreenGame:
 
     def _look_for_movement(self, last: Shot) -> bool:
         self._body.run(_SLICE)
-        return self._body.quick_shot().changed(last) > _SAME
+        return self._body.quick_shot().changed(last) > 0
 
     def _observation(self, request: Json, text: str) -> Json:
         shot = self._body.shot()

@@ -252,7 +252,7 @@ def test_a_page_stands_still_between_two_actions(page):
     before, picture = seen(body), body.shot()
     time.sleep(1)
     assert body.shot().changed(picture) == 0
-    act(game, "wait", seconds=1)
+    assert "The picture moves by itself." in act(game, "wait", seconds=1)["text"]
     after = seen(body)
     assert after["frames"] - before["frames"] in range(65, 68)  # one second, and 0.1 to see whether it moves
     assert after["timers"] - before["timers"] in range(10, 13)

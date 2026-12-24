@@ -66,6 +66,7 @@ class Page(Body):
         self._lock = threading.Lock()
         self._loaded = threading.Event()
         self._crashed = False
+        self._hangs = False
         self._news: queue.SimpleQueue[str] = queue.SimpleQueue()
         self._problems: queue.SimpleQueue[str] = queue.SimpleQueue()
         self._told = 0
@@ -208,7 +209,7 @@ class Page(Body):
 
     def close(self) -> None:
         if self._browser is not None:
-            self._browser.close()
+            self._browser.close(politely=not self._hangs)
             self._browser = None
         self._stop_server()
         if self._files is not None:
@@ -221,9 +222,9 @@ class Page(Body):
         assert self._browser is not None
         return self._browser.ask(method, params)
 
-    def _ask(self, method: str, params: Json | None = None, *, seconds: float = _ANSWER) -> Json:
+    def _ask(self, method: str, params: Json | None = None, *, seconds: float | None = None) -> Json:
         assert self._browser is not None
-        return self._browser.ask(method, params, self._session, seconds=seconds)
+        return self._browser.ask(method, params, self._session, seconds=seconds or _ANSWER)
 
     def _check(self) -> None:
         assert self._browser is not None
@@ -241,6 +242,7 @@ class Page(Body):
             return self._ask(method, params)
         except TimeoutError as error:
             self._check()
+            self._hangs = True
             raise Ended(_HANGS, 1) from error
         except BrowserGone as error:
             self._crashed = True
@@ -269,6 +271,7 @@ class Page(Body):
                 raise Ended("The browser has ended.", 1) from error
             except TimeoutError as error:
                 self._check()
+                self._hangs = True
                 raise Ended(_HANGS, 1) from error
         self._check()
 
