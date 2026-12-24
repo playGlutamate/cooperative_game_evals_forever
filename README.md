@@ -60,27 +60,25 @@ uv sync
 uv run python -m core.cli gallery    # every game on one page, to watch and to play
 ```
 
-Or go straight to one:
+<img src="docs/media/games/teach_a_worm.webp" width="48%" align="right" alt="Two worms in dark soil. The first one stays where it was born, and the trained one crawls to a fruit">
+
+**Or teach a worm to crawl**, in a minute or two on four cores: `uv run python -m core.cli train teach_a_worm`. Left, the first
+worm, whose 109 numbers are dice. Right, after 6, 15 and 57 seconds of training. A real recording, sped up.<br clear="right">
 
 ```bash
 uv run python -m core.cli play                     # beat a level the agents played, and see how you rank
 uv run python -m core.cli replay                   # watch the four carrots above solve theirs
-uv run python -m core.cli train teach_a_worm       # teach a worm to crawl in a minute or two, and watch it learn
-uv run python -m core.cli train deeproot           # watch a bot learn a whole game from nothing, in about 25 minutes
-uv run python -m core.cli new ada/moon_garden      # start your own game, with your GitHub name. It is in the gallery at once
+uv run python -m core.cli new ada/moon_garden      # start your own game, under your GitHub name
 ```
 
-Something not working? `uv run python -m core.cli doctor` says what is missing and how to fix it. Dendrology Battle needs one
-extra step before you can play it, and it tells you which. On Windows, clone into a
-short folder such as `C:\src`. Using a coding agent? Tell it to follow [AGENTS.md](AGENTS.md).
+Something not working? `uv run python -m core.cli doctor` says what is missing, such as the emulator for Dendrology Battle, and
+how to fix it. On Windows, clone into a short folder such as `C:\src`. Coding agents follow [AGENTS.md](AGENTS.md).
 
 ## Join in
 
-<img src="docs/media/cruel_level.gif" width="32%" align="right" alt="A carrot takes 341 moves to pen two sheep, the shortest way there is">
-
-**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you
-can save, or a crueler sheep level than this one, which takes 341 moves. Search programs hold all four records. You, or your coding agent, need one command and
-one small file: [here is how](docs/records.md).
+**Beat a record.** Draw a better heart with gravity, win a Game Boy Advance battle faster, design an island that only you can
+save, or a sheep level that takes more than 341 moves. Search programs hold all four records. You, or your coding agent, need
+one command and one small file: [here is how](docs/records.md).
 
 Or pick another way in, the quickest first:
 
@@ -91,10 +89,7 @@ Or pick another way in, the quickest first:
   license of your art.
 
 You can also [write a bot](docs/first-bot.md) or [fix something small](docs/first-contributions.md).
-[CONTRIBUTING](CONTRIBUTING.md) has the rules. This project began as a prompt: read it in the
-[constitution](CONSTITUTION.md).
-
-<br clear="right">
+[CONTRIBUTING](CONTRIBUTING.md) has the rules. It all began as [a prompt](CONSTITUTION.md).
 
 ## For researchers
 
