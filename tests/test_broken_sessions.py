@@ -43,16 +43,17 @@ def with_session(scenario, seconds=60.0):
 
 
 @pytest.mark.parametrize(
-    ("arguments", "reason"),
+    ("arguments", "reason", "seconds"),
     [
-        ({"crash": True}, "the game fell over"),
-        ({"noise": "debug: "}, "not JSON"),
-        ({"sleep": 5}, "did not answer"),
+        # A busy machine may need seconds to start Python, so only the last one has a short limit.
+        ({"crash": True}, "the game fell over", 15.0),
+        ({"noise": "debug: "}, "not JSON", 15.0),
+        ({"sleep": 5}, "did not answer", 1.0),
     ],
 )
-def test_a_broken_session_is_an_infra_error(arguments, reason):
+def test_a_broken_session_is_an_infra_error(arguments, reason, seconds):
     with pytest.raises(InfraError, match=reason):
-        with_session(lambda session: session.call(ToolCall("move", arguments)), seconds=1.0)
+        with_session(lambda session: session.call(ToolCall("move", arguments)), seconds=seconds)
 
 
 def test_arguments_that_are_not_json_do_not_break_the_session():
