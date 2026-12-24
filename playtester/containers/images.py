@@ -5,6 +5,7 @@ An image is named after what is in it, so a change here never meets an old image
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -12,7 +13,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -57,6 +58,28 @@ def _build_environment(engine: Engine) -> tuple[list[str], dict[str, str]]:
     return arguments, env
 
 
+@contextlib.contextmanager
+def _one_build() -> Iterator[None]:
+    """One at a time, also among several programs of the same person: the others find the image ready."""
+    person = os.getuid() if hasattr(os, "getuid") else "all"
+    with _building, open(Path(tempfile.gettempdir()) / f"playtester-build-{person}.lock", "a+b") as file:
+        if sys.platform == "win32":
+            import msvcrt
+
+            while True:
+                with contextlib.suppress(OSError):
+                    file.seek(0)
+                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                time.sleep(0.2)
+        else:
+            import fcntl
+
+            fcntl.flock(file, fcntl.LOCK_EX)
+        # Closing the file opens the lock, and so does the end of the program, however it comes.
+        yield
+
+
 def _digest(*parts: bytes) -> str:
     whole = hashlib.sha256()
     for part in parts:
@@ -91,7 +114,9 @@ def _build(
         )
     if engine.name == "podman":
         # It keeps the stage with the compiler, which nobody needs again.
-        engine.run("image", "prune", "-f", "--filter", "label=playtester=image", timeout=300)
+        # What another program still uses stays, and goes with a later build.
+        with contextlib.suppress(ContainerError):
+            engine.run("image", "prune", "-f", "--filter", "label=playtester=image", timeout=300)
     say(f"Built {tags[0]} in {time.monotonic() - started:.0f} seconds.")
 
 
@@ -102,7 +127,7 @@ def _ours(engine: Engine, stage: str, platform: str, say: Callable[[str], None])
     files["clock.c"] = CLOCK.read_bytes() if CLOCK.is_file() else b""
     parts = [name.encode() + b"\0" + data for name, data in files.items()]
     name = f"playtester/{stage}:{_digest(*parts, platform.encode())}"
-    with _building:
+    with _one_build():
         if engine.has_image(name):
             return name
         say(f"Building the image playtester/{stage}, only this once: {OURS[stage]}.")
@@ -169,7 +194,7 @@ def _on_top(
     text = f"FROM {start}\n{steps}"
     files = {f.name: f.read_bytes() for f in FOLDER.glob("*.py")}
     whole = f"playtester/{name}:{_digest(text.encode(), *files.values())}"
-    with _building:
+    with _one_build():
         if not engine.has_image(whole):
             say(say_what)
             with tempfile.TemporaryDirectory(prefix="playtester-build-") as folder:
@@ -192,7 +217,7 @@ def _from_dockerfile(engine: Engine, dockerfile: Path, platform: str, say: Calla
         if ours := OUR_NAME.match(start):
             _ours(engine, ours[1], platform, say)
     name = f"playtester/own:{_digest(str(dockerfile.resolve()).encode())}"
-    with _building:
+    with _one_build():
         more = ["--platform", platform] if platform else []
         _build(engine, [name], dockerfile.resolve().parent, dockerfile.resolve(), more, say)
     return name

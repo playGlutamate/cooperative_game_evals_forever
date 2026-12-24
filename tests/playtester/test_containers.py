@@ -47,8 +47,13 @@ def _engines() -> list[str]:
 
 
 ENGINES = _engines()
+# On GitHub, Podman does without the two large images: they cost minutes and come from the same file.
+LARGE = [name for name in ENGINES if name == "docker" or not os.environ.get("CI")]
 in_containers = pytest.mark.parametrize(
     "isolation", ENGINES or [pytest.param("docker", marks=pytest.mark.skip(reason="needs Docker or Podman"))]
+)
+with_large_images = pytest.mark.parametrize(
+    "isolation", LARGE or [pytest.param("docker", marks=pytest.mark.skip(reason="needs Docker"))]
 )
 everywhere = pytest.mark.parametrize("isolation", ["none", *ENGINES])
 linux_only = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="looks at /proc")
@@ -217,7 +222,10 @@ def test_closing_ends_everything_that_the_game_started(game, isolation) -> None:
     mark = f"300.{uuid.uuid4().int % 10**9:09d}5"
     box = start(game, isolation, "child", mark)
     printed(box, "child started")
-    assert _running(mark)
+    end = time.monotonic() + 10
+    while not _running(mark):
+        assert time.monotonic() < end, "the child never ran"
+        time.sleep(0.1)
     started = time.monotonic()
     threads = [threading.Thread(target=box.close) for _ in range(3)]
     for thread in threads:
@@ -335,7 +343,7 @@ def test_more_files_can_be_shown(game, isolation, tmp_path) -> None:
         assert "with you" in printed(box, "some data")
 
 
-@in_containers
+@with_large_images
 def test_the_screen_image_gives_a_screen(game, isolation) -> None:
     with start(game, isolation, "display", image="screen", screen="640x480") as box:
         assert box.wait(30) == 0
@@ -443,7 +451,7 @@ def test_nothing_is_left_behind(isolation) -> None:
         time.sleep(0.5)
 
 
-@in_containers
+@with_large_images
 def test_the_browser_image_draws_a_page_of_the_game(game, isolation) -> None:
     (game / "index.html").write_text(
         "<title>no</title><canvas id=c></canvas><script>"
@@ -474,3 +482,20 @@ def test_the_usual_failures_come_with_advice(game, isolation, command, advice) -
     with open_box(["sh", "-c", command], folder=game, isolation=isolation, image="base", screen="") as box:
         assert box.wait(30) != 0
         assert advice in box.hint
+
+
+@in_containers
+def test_two_programs_build_an_image_only_once(isolation) -> None:
+    code = (
+        "import sys; from playtester.containers import ensure_image, find_engine, images\n"
+        f"engine = find_engine({isolation!r}); base = ensure_image(engine, 'base')\n"
+        "print(images._on_top(engine, base, 'test', 'RUN sleep 1; echo ' + sys.argv[1], '', print, 'BUILDS'))"
+    )
+    command = [sys.executable, "-c", code, uuid.uuid4().hex]
+    two = [subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    said = [one.communicate(timeout=120)[0] for one in two]
+    assert [one.returncode for one in two] == [0, 0]
+    assert sum("BUILDS" in text for text in said) == 1
+    name = said[0].split()[-1]
+    assert name == said[1].split()[-1]
+    subprocess.run([isolation, "image", "rm", "-f", name], capture_output=True)

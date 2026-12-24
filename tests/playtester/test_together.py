@@ -1,5 +1,6 @@
 """Several players in one game: each in a thread of its own, as agents are."""
 
+import os
 import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
@@ -209,7 +210,8 @@ def test_a_server_with_a_program_for_each_player(use, tmp_path):
         bob.close()
 
 
-@pytest.mark.parametrize("use", engines())
+# On GitHub, Podman does without the large image with the browser. See LARGE in test_containers.py.
+@pytest.mark.parametrize("use", [one for one in engines() if one != "podman" or not os.environ.get("CI")])
 def test_two_browsers_on_one_server(use, tmp_path):
     """The usual web game for several players: nobody changed the page for us."""
     if not can_browse(use):
