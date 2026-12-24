@@ -162,6 +162,12 @@ def test_the_number_of_agents_must_fit():
         )
 
 
+def can_browse(use):
+    from playtester.screen.devtools import find_browser
+
+    return use != "none" or find_browser() is not None
+
+
 def engines():
     found = ["none"]
     for name in ("docker", "podman"):
@@ -194,3 +200,31 @@ def test_a_server_with_a_program_for_each_player(use, tmp_path):
     finally:
         ann.close()
         bob.close()
+
+
+@pytest.mark.parametrize("use", engines())
+def test_two_browsers_on_one_server(use, tmp_path):
+    """The usual web game for several players: nobody changed the page for us."""
+    if not can_browse(use):
+        pytest.skip("no browser here")
+    folder = tmp_path / "game"
+    shutil.copytree(HERE / "two_browsers", folder)
+    folder.chmod(0o755)
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    (folder / "playtester.toml").write_text(
+        f'[game]\nserver = "python3 server.py"\nurl = "http://127.0.0.1:{port}/"\nway = "screen"\n'
+        f'players = ["ann", "bob"]\nenv = {{ GAME_PORT = "{port}" }}\n[container]\nuse = "{use}"\n'
+    )
+    ann, bob = seats = open_seats(folder / "playtester.toml", 2, notice=lambda line: None)
+    try:
+        start(seats)
+        before = [seat.observe(screenshot=True).screenshot for seat in seats]
+        # Only ann presses a key, and both see it.
+        at_once(lambda: ann.act("press", {"keys": ["right"]}), lambda: bob.act("wait", {"seconds": 1}))
+        at_once(lambda: ann.act("wait", {"seconds": 1}), lambda: bob.act("wait", {"seconds": 1}))
+        after = [seat.observe(screenshot=True).screenshot for seat in seats]
+        assert before[0] != after[0] and before[1] != after[1]
+    finally:
+        for seat in seats:
+            seat.close()
