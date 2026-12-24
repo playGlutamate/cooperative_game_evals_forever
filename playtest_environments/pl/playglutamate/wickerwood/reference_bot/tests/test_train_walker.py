@@ -1,5 +1,6 @@
 import json
 import random
+import shutil
 import subprocess
 import sys
 import threading
@@ -213,3 +214,41 @@ def test_the_page_needs_nothing_from_elsewhere():
     assert "<script src=" not in text and "<link" not in text
     assert "default-src 'none'; connect-src 'self'" in text
     assert Training(Path("/nowhere")).news()["lines"] == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js and its Playwright")
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_the_climb_is_drawn_when_the_page_opens_on_a_training_that_is_there(trained, tmp_path, motion):
+    folder = tmp_path / "walker"
+    shutil.copytree(trained[0], folder)
+    lines = [json.loads(line) for line in (folder / "rounds.jsonl").read_text().splitlines()]
+    for line in lines:
+        if line["kind"] == "round":
+            line["seconds"] += 60  # not a training that has just begun, so nothing climbs
+    (folder / "rounds.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+    server = TrainingServer(folder, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    script = """
+      let chromium; try { ({ chromium } = require("playwright")); } catch { process.exit(77); }
+      (async () => {
+        const browser = await chromium.launch().catch(() => process.exit(77));
+        const [url, reducedMotion] = process.argv.slice(1);
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion });
+        await page.goto(url);
+        await page.waitForFunction(() => {
+          const c = document.getElementById("walks");
+          return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((n) => n);
+        }, null, { timeout: 10000 });
+        await browser.close();
+      })().catch((error) => { console.error(error.message); process.exit(1); });
+    """
+    try:
+        done = subprocess.run(
+            ["node", "-e", script, server.url, motion], capture_output=True, text=True, timeout=60
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    if done.returncode == 77:
+        pytest.skip("no Playwright or no browser here")
+    assert done.returncode == 0, f"the climb stays empty: {done.stderr}"

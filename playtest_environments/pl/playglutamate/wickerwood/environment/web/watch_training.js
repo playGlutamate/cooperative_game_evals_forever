@@ -177,7 +177,7 @@ function words() {
   const [worst] = [...by].sort((a, b) => b[1] - a[1]);
   $("way").textContent = `Each thread is a walk, and each light is where it ended. ${worst ? `Most fell to the ${book.foes[worst[0]].replace(/^The /, "")}: ${many(worst[1])}. ` : ""}Pick a light to watch that walk.`;
 }
-function draw() { chart(); words(); shelve(); bundle(); fights(); }
+function draw() { climb.draw(); chart(); words(); shelve(); bundle(); fights(); }
 
 function watch(round, walk) {
   $("film-title").textContent = `Walk ${walk.place + 1} of round ${round.number} ${fate(walk)}`;
