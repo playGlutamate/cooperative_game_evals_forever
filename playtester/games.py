@@ -345,7 +345,9 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     if code is not None:
         return GameNotStarted(
             f"The game ended with exit code {code} before it connected.",
-            "Its last lines say why. If it ran well, the adapter is not switched on: see its README.md.",
+            "Its last lines say why."
+            if settings.game.how == "screen"
+            else "Its last lines say why. If it ran well, the adapter is not switched on: see its README.md.",
             log=log,
             exit_code=code,
         )

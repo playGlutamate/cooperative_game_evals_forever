@@ -61,7 +61,7 @@ class GameSettings:
             return self.way
         if self.python:
             return "python"
-        return "screen" if self.url and not self.command else "adapter"
+        return "screen" if self.url else "adapter"
 
 
 @dataclass(frozen=True, slots=True)

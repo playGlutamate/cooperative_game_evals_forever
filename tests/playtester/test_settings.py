@@ -21,7 +21,7 @@ def test_one_line_is_enough() -> None:
         "none",
     )
     assert read('[game]\nurl = "https://example.com"').game.how == "screen"
-    assert read('[game]\nurl = "http://localhost:1"\ncommand = "npm start"').game.how == "adapter"
+    assert read('[game]\nurl = "http://localhost:1"\ncommand = "npm start"').game.how == "screen"
     assert read('[game]\npython = "my.game:Game"').game.how == "python"
 
 

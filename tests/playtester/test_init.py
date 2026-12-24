@@ -216,7 +216,8 @@ def test_the_screen_way_needs_no_engine(game: Path, target: str, expected: dict)
     assert cli.run(["init", "--yes", "--screen", target]) == 0
     written = engines.tomllib.loads((game / "playtester.toml").read_text(encoding="utf-8"))["game"]
     read_settings((game / "playtester.toml").read_text(encoding="utf-8"), game / "playtester.toml")
-    assert written == {"name": game.name, "way": "screen", **expected}
+    way = {} if "url" in expected else {"way": "screen"}  # With an address, it goes without saying.
+    assert written == {"name": game.name, **way, **expected}
 
 
 def test_a_screen_program_must_exist(game: Path, capsys: pytest.CaptureFixture) -> None:

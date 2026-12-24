@@ -30,6 +30,10 @@ TEMPLATES = Path(__file__).parent / "templates"
 WORKFLOW = Path(".github/workflows/playtest.yml")
 RESULTS = ".playtester/"
 MARKED = re.compile(r"<!-- playtester: start.*?<!-- playtester: end -->\n?", re.DOTALL)
+SCREEN_WAY = """\
+# How the agent plays: it sees pictures of the game, and has a keyboard and a mouse. The game needs no change.
+way = "screen"
+"""
 MOST_LINES = 40  # of one difference on the screen
 
 
@@ -176,13 +180,10 @@ def screen_settings(target: str, root: Path) -> str:
         how = f"url = {_toml(target)}"
     else:
         how = f"command = {_toml(_command(target, root))}"
-    return f"""\
-[game]
-name = {_toml(root.name)}
-{how}
-# The agent sees only pictures, and has a keyboard and a mouse. The game needs no change.
-way = "screen"
-"""
+    text = f"[game]\nname = {_toml(root.name)}\n{how}\n"
+    if not _is_address(target) and not how.startswith("url"):
+        text += SCREEN_WAY
+    return text
 
 
 def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
@@ -206,7 +207,8 @@ def make_plan(folder: Path, args: argparse.Namespace) -> Plan:
         steps.insert(0, Step(file, settings.encode(), None, "the settings"))
     elif args.screen and not _same(file.read_bytes(), settings.encode()):
         raise PlaytesterError(
-            f"{file} is there already, and stays as it is.", 'Write way = "screen" under [game] in it.'
+            f"{file} is there already, and stays as it is.",
+            f"Write this in it, or move it away and run this again:\n{settings}",
         )
     extra = [_agents_text(root), _ignore(root), _workflow(root) if args.github else None]
     return Plan(root, [*steps, *(step for step in extra if step is not None)], kept, following)
