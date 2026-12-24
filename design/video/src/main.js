@@ -11,10 +11,11 @@ import multiview from "./scenes/multiview.js";
 import play from "./scenes/play.js";
 import dendrology from "./dendrology/scenes.js";
 import { FINISH } from "./dendrology/look.js";
+import fun from "./fun/scenes.js";
 
 const film = new URLSearchParams(location.search).get("film") ?? "trailer";
 const { DURATION, SCENES } = FILMS[film];
-const cast = { trailer: [hook, play, multiview, multiplayer, holes, finale], dendrology };
+const cast = { trailer: [hook, play, multiview, multiplayer, holes, finale], dendrology, fun };
 const scenes = Object.fromEntries(cast[film].map((s) => [s.id, s]));
 const screen = document.querySelector("canvas");
 const stage = document.createElement("canvas");
@@ -25,15 +26,17 @@ const ctx = stage.getContext("2d");
 // of the scene. Use it for events in the story only.
 const finish = createPost(screen, {
   scenes: SCENES,
-  look: { dendrology: FINISH }[film],
+  look: { dendrology: FINISH, fun: FINISH }[film],
   hits: SCENES.flatMap(({ id, start }) => (scenes[id].hits ?? []).map(([at, power]) => ({ time: start + at, power }))),
 });
 const raw = new URLSearchParams(location.search).has("raw");
 let env;
 
-function renderAt(time) {
+/** A scene with moving pictures too big to keep in memory has `need(t)`, which fetches those of one frame. */
+async function renderAt(time) {
   const now = Math.min(Math.max(time, 0), DURATION - 1e-6);
   const slot = SCENES.findLast((s) => now >= s.start - 1e-9);
+  await scenes[slot.id].need?.(Math.max(0, now - slot.start));
   ctx.reset();
   scenes[slot.id].draw(ctx, Math.max(0, now - slot.start), { ...env, duration: slot.duration });
   if (!raw) finish(stage, now);
@@ -44,12 +47,12 @@ window.ready = (async () => {
   await Promise.all(['600 20px "Wix Madefor Display"', ...fonts].map((f) => document.fonts.load(f)));
   env = await loadEnv();
   for (const scene of Object.values(scenes)) await scene.load(env);
-  renderAt(0);
+  await renderAt(0);
 })();
 
 /** Used by render.mjs. Returns one frame as an image data URL. */
-window.frameAt = (time, type = "image/png") => {
-  renderAt(time);
+window.frameAt = async (time, type = "image/png") => {
+  await renderAt(time);
   return (raw ? stage : screen).toDataURL(type, 0.97);
 };
 
