@@ -25,7 +25,7 @@ agents = ["random", "random"]     # one for each player; such as "claude-haiku-5
 max_actions = 40
 ```
 
-If it says that the game is for one player, its players have no names yet: "For several players" on
+If it says that the game is for one player, its players have no names yet. The table under "Which games" on
 https://github.com/playglutamate/cooperative_game_evals_forever/tree/main/playtester says what to add for each engine.
 
 To play it yourself, use the tools of `playtester mcp` if you have them. Play as somebody who has never seen the game: do not read
