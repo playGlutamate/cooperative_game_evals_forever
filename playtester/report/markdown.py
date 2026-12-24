@@ -102,6 +102,7 @@ def markdown(data: JsonObject) -> str:
         out += ["This run was stopped before its end.", ""]
     if data["players_saw_state"]:
         out += ["The players could also read the game's hidden `state`, which a person cannot.", ""]
+    out += _since(data)
     if data["question"]:
         out += [f"### You asked: {safe(data['question'])}", ""]
         out += [f"- {safe(a['text'])} ({a['player']})" for a in data["answers"]] or ["Nobody answered."]
@@ -146,6 +147,26 @@ def peaks(data: JsonObject, player: str) -> list[tuple[str, str, JsonObject]]:
     if found[0][2]["enjoyment"] == found[1][2]["enjoyment"]:
         found = found[2:]
     return [f for f in found if f[2][f[1]] > 0 or f[0] == "Worst moment"]
+
+
+def _since(data: JsonObject) -> list[str]:
+    from playtester.report.compare import changes
+
+    last = data.get("since_last")
+    if not last:
+        return []
+    out = [f"### Since the last run ({last['run']})", ""]
+    out += [f"- {line}" for line in changes(last)]
+    for name, title in (("new", "New"), ("still", "Still there"), ("gone", "Not seen again")):
+        if last[name]:
+            titles = "; ".join(
+                f"{f['title'].replace('`', '')} ({f['kind'].replace('_', ' ')})" for f in last[name]
+            )
+            out.append(f"- {title}: {safe(titles)}")
+    if len(out) == 2:
+        out.append("- Nothing is different.")
+    out += [f"- {warning}" for warning in last["warnings"]]
+    return [*out, "", "With so few players, a difference can be chance.", ""]
 
 
 def _feelings(data: JsonObject) -> list[str]:

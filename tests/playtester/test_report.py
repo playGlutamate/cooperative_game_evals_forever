@@ -40,8 +40,8 @@ class Tape:
             feelings=["enjoyment", "confusion"],
         )
 
-    def player(self, name: str, kind: str = "model", persona: str = "first-timer") -> None:
-        self.out.write("player", name, persona=persona, title="T", agent="m", kind=kind)
+    def player(self, name: str, kind: str = "model", agent: str = "m") -> None:
+        self.out.write("player", name, persona="first-timer", title="T", agent=agent, kind=kind)
         self.step(name, 0, "start", "a room")
 
     def step(self, name: str, number: int, action: str, text: str, **more) -> None:
@@ -278,6 +278,28 @@ def test_before_and_after(tmp_path: Path) -> None:
     assert "| Actions until the win (median) | – | 7 |" in text
     assert "chance" in text and "seeds were different" in text
     assert "--agent script:.playtester/runs/old/bugs/1.txt --seed 2" in text
+
+
+def test_a_report_begins_with_what_changed_since_the_last_run(tmp_path: Path) -> None:
+    def run(name: str, enjoyment: float, agent: str = "m") -> Report:
+        tape = Tape(tmp_path / "runs", name)
+        tape.player("1-a", agent=agent)
+        tape.feel("1-a", 0, enjoyment, 0.5)
+        if enjoyment < 0.5:
+            tape.note("1-a", 1, "confusing", "the locked door", "What opens it?")
+        tape.end("1-a", 9, ending="saw_enough", summary="s", fun="f", confusing="c")
+        return tape.report()
+
+    assert run("1", 0.2).data["since_last"] is None
+    assert run("2", 0.4, agent="somebody else").data["since_last"] is None
+    third = run("3", 0.8)
+    assert third.data["since_last"]["run"] == "1"
+    text = (third.path / "report.md").read_text(encoding="utf-8")
+    assert (
+        "Enjoyment, 0 to 1 (mean): 0.2 → 0.8" in text
+        and "Not seen again: The locked door (confusing)" in text
+    )
+    assert text.index("Since the last run") < text.index("How it felt")
 
 
 def test_the_command(
