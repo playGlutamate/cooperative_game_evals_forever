@@ -116,7 +116,6 @@ def test_a_task_may_hand_in_any_number_of_files(told, tmp_path):
     with tarfile.open(tmp_path / "work.tar", "w") as archive:
         for name in names:
             archive.addfile(tarfile.TarInfo(name))
-    # `test -L` says that it is no link, and the question whether it can be collected is answered with yes.
     script = f"#!/bin/sh\ncase $1 in cp) cat '{tmp_path / 'work.tar'}';; exec) test $3 != test;; esac\n"
     (tmp_path / "bin" / "docker").write_text(script, encoding="utf-8")
     assert containers.Workspace("image", "/app").copy_out("/app/out", tmp_path / "out")
