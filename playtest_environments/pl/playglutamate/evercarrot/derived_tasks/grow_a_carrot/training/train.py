@@ -4,7 +4,7 @@ Numpy only, on one core. In each round eight fields live 32 to 48 steps, and eve
 little to where their error is smaller. The slopes are worked out by hand, backwards through all the steps.
 
 The net learns what the fields show it. They come from a pool of 128 that keeps what became of them, so it
-learns to stay, and two of the eight are bitten first, so it learns to heal. `--without` leaves one of these
+learns to stay, and four of the eight are bitten first, so it learns to heal. `--without` leaves one of these
 out.
 
 The way to do this is from "Growing Neural Cellular Automata" by Mordvintsev, Randazzo, Niklasson and Levin,
@@ -35,7 +35,7 @@ from evercarrot.picture import carrot, error  # noqa: E402
 
 type Array = Any
 
-BATCH, POOL, BITTEN = 8, 128, 2
+BATCH, POOL, BITTEN = 8, 128, 4
 RATE = 2e-3
 WANTED = carrot().astype(np.float32)
 
@@ -189,8 +189,8 @@ class Training:
 
 
 def rate(done: float) -> float:
-    """Large steps at first, and small ones from 60 % of the way on."""
-    return RATE * (1 if done < 0.6 else 0.3)
+    """Large steps at first, smaller ones from 60 % of the way on, and very small ones at the end."""
+    return RATE * (1 if done < 0.6 else 0.3 if done < 0.85 else 0.1)
 
 
 def train(seed: int, minutes: float, out: Path, without: str, looks: int) -> None:
