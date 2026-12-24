@@ -77,6 +77,25 @@ def test_it_takes_the_godot_that_fits_the_project(tmp_path, monkeypatch):
     assert engine.find(tmp_path).csharp
 
 
+@pytest.mark.parametrize(
+    "file",
+    [
+        "Downloads/Godot_v4.5.1-stable_win64.exe",
+        "Downloads/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64.exe",
+        "Local/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_x/Godot_v4.5.1-stable_win64.exe",
+    ],
+)
+def test_the_usual_places_on_windows_are_looked_at(tmp_path, monkeypatch, file: str):
+    program = tmp_path / file
+    program.parent.mkdir(parents=True)
+    program.touch()
+    monkeypatch.setattr(engine.sys, "platform", "win32")
+    monkeypatch.setattr(engine.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(engine.shutil, "which", lambda name: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert str(program) in list(engine._places())
+
+
 # With the engine
 
 
