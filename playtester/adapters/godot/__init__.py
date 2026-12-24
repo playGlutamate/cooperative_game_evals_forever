@@ -65,10 +65,20 @@ def contain(settings: Settings) -> Settings:
         except engine.GodotError:
             if engine.uses_csharp(root) or "GODOT" in os.environ:
                 raise
-            box = replace(box, dockerfile=str(image.write(settings.root, engine.wanted_version(root))))
+            box = replace(box, image=image.name(engine.wanted_version(root)))
         else:
             box = replace(box, mounts=(*box.mounts, program.path))
     return replace(settings, container=box)
+
+
+def _has_container(root: Path) -> bool:
+    from playtester.errors import PlaytesterError
+    from playtester.settings import load_settings
+
+    try:
+        return load_settings(root).container.use != "none" and not engine.uses_csharp(root)
+    except PlaytesterError:
+        return False
 
 
 def needs(root: Path) -> list[Need]:
@@ -79,7 +89,12 @@ def needs(root: Path) -> list[Need]:
         program = engine.find(root)
         found.append(Need("Godot", ok=True, detail=f"{program.version} at {program.path}"))
     except engine.GodotError as error:
-        found.append(Need("Godot", ok=False, detail=error.message, fix=error.fix))
+        if _has_container(root):
+            found.append(
+                Need("Godot", ok=True, detail="not on this machine, so the container brings its own")
+            )
+        else:
+            found.append(Need("Godot", ok=False, detail=error.message, fix=error.fix))
     present = "Playtester=" in (root / "project.godot").read_text(encoding="utf-8-sig")
     present = present and (root / "addons/playtester/playtester.gd").is_file()
     found.append(Need("The add-on in the game", present, "", "" if present else "playtester init"))

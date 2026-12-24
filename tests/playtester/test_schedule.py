@@ -92,6 +92,14 @@ def test_one_failure_never_stops_the_others(here: Path) -> None:
     assert "FAILED" in str(nowhere) and "CRASHED" in str(dies)
 
 
+def test_an_error_in_the_game_is_told(here: Path) -> None:
+    _folder(here, "one", "Sun", more="{}['plank']")
+    (result,) = schedule([Playtest("one", agents="random", max_actions=3)])
+    assert result.report is not None and not result.crashed
+    assert len(result.errors) == 1
+    assert "1 kind of error in the game" in str(result)
+
+
 def test_each_agent_of_a_single_playtest_has_its_own_game(here: Path) -> None:
     (here / "moves.txt").write_text("listen\n")
     results = schedule([Playtest(Lantern, agents=["random", "script:moves.txt"], max_actions=2)])

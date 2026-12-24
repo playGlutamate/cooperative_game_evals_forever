@@ -92,7 +92,7 @@ def test_who_leaves_a_game_without_turns_does_not_stop_it():
     red.close()
     seen = blue.act("step")
     assert seen.text == "red 0, blue 1"
-    assert "red has stopped playing." in seen.events
+    assert any("red has stopped playing" in event for event in seen.events)
     assert blue.reset(1).text == "red 0, blue 0"
 
 
@@ -107,7 +107,7 @@ def test_one_player_alone_cannot_start_again():
     start([red, blue])
     refused = red.reset(1)
     assert not refused.ok and "blue" in refused.error
-    assert "red would like to start the game again." in blue.observe().events
+    assert "[tester] red would like to start the game again." in blue.observe().events
     assert blue.reset(1).ok
 
 
@@ -115,7 +115,9 @@ def test_players_of_one_team_can_talk():
     red, blue = seats_of("Race", "co-op")
     start([red, blue])
     assert "talk" in {action.name for action in red.actions()} & {action.name for action in red.info.actions}
-    assert red.act("talk", {"text": "wait for me"}).events == ("blue will hear it with the next answer.",)
+    assert red.act("talk", {"text": "wait for me"}).events == (
+        "[tester] blue will hear it with the next answer.",
+    )
     assert blue.observe().events == ('red says: "wait for me"',)
     assert blue.observe().events == ()
     rivals = seats_of("Race", "multi")

@@ -12,6 +12,8 @@ import sys
 import time
 import traceback
 from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -21,7 +23,9 @@ from playtester.errors import PlaytesterError
 
 if TYPE_CHECKING:
     from playtester.commands import Commands
+    from playtester.containers import Box
     from playtester.game import Action, Game
+    from playtester.settings import Settings
 
 CHECKS = "playtester.checks"
 GAME = "The game"
@@ -83,19 +87,43 @@ def _play_a_little(game: Game) -> Need:
     return Need(GAME, ok=True, detail=f"{game.info.name} starts, and answers to `{trial[0]}`")
 
 
+@contextmanager
+def _with_its_server(settings: Settings | None) -> Iterator[tuple[Settings | None, Box | None]]:
+    """The server of an online game, if it has one, and what starts the program of its first player."""
+    if settings is None or not settings.game.server:
+        yield settings, None
+        return
+    from playtester.games import open_server
+
+    name = next(iter(settings.game.players), "player 1")
+    env = {**settings.game.env, "PLAYTESTER_PLAYER": name, "PLAYTESTER_SEAT": "1"}
+    server = open_server(settings, _notice)
+    try:
+        # `prepare` has run for the server.
+        yield replace(settings, game=replace(settings.game, env=env, prepare=())), server
+    finally:
+        server.close()
+
+
 def start_game(place: Place) -> Need:
     from playtester.games import open_game
 
     started = time.monotonic()
     try:
-        with open_game(place.settings, notice=_notice) as game:
-            need = _play_a_little(game)
+        with _with_its_server(place.settings) as (settings, server):
+            with open_game(settings, notice=_notice, beside=server) as game:
+                need = _play_a_little(game)
     except PlaytesterError as error:
         log = str(getattr(error, "log", "") or "").strip()
         detail = error.message + (f"\n{log}" if log else "")
         return Need(GAME, ok=False, detail=detail, fix=error.fix)
     took = time.monotonic() - started
     return Need(need.name, need.ok, f"{need.detail} ({took:.1f} s)", need.fix, need.optional)
+
+
+def players_of(place: Place) -> tuple[str, ...]:
+    """Only a game with a server says it in its settings."""
+    return place.settings.game.players if place.settings is not None else ()
 
 
 def missing(needs: list[Need]) -> list[Need]:
@@ -127,6 +155,7 @@ def doctor(args: argparse.Namespace) -> int:
     if started:
         groups.append(("Trying it", [start_game(place)]))
         gaps = missing(groups[-1][1])
+    several = players_of(place)
     if gaps:
         print(f"not ready: {gaps[0].name if len(gaps) == 1 else f'{len(gaps)} things are missing'}")
     else:
@@ -137,7 +166,10 @@ def doctor(args: argparse.Namespace) -> int:
     if gaps:
         print("\nMend what is MISSING, then run this again: playtester doctor")
         return 1
-    print("\nNext: playtester run --agent random    (random buttons: no account, no cost)")
+    flag = " --mode co-op" if several else ""
+    print(f"\nNext: playtester run --agent random{flag}    (random buttons: no account, no cost)")
+    if several:
+        print(f"It is a game for {', '.join(several)}. If they play against each other: --mode multi")
     return 0
 
 

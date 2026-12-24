@@ -55,7 +55,8 @@ def moonlight(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def game(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    folder = tmp_path / 'My "Moon" Gärten'
+    # Windows allows no quotes in a name.
+    folder = tmp_path / ("My 'Moon' Gärten" if sys.platform == "win32" else 'My "Moon" Gärten')
     folder.mkdir()
     (folder / ".git").mkdir()
     (folder / "game.moon").write_bytes(b"start\r\n")
