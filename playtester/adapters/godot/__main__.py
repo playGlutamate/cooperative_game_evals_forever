@@ -149,9 +149,12 @@ def _play(program: engine.Program, root: Path, extra: list[str]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m playtester.adapters.godot", description=__doc__)
     parser.add_argument("folder", type=Path, help="the folder with project.godot")
+    parser.add_argument("--godot", help="the program, instead of the one that is found")
     parser.add_argument("--prepare", action="store_true", help="only build and import")
     args, extra = parser.parse_known_args()
     root = args.folder.resolve()
+    if args.godot:
+        os.environ["GODOT"] = args.godot
     try:
         program = engine.find(root)
         say(f"Godot {program.version} at {program.path}")
