@@ -1,8 +1,8 @@
 """Keeps the Unity package whole: `python .github/sync_unity_package.py`, or with --check to change nothing.
 
-Unity installs one folder of this repository, so that folder needs its own copy of the shared C# files. And in a
-package that comes from Git, Unity ignores every file without a .meta file beside it. Its number must never change
-once a scene points to it, so it is made from the file's name.
+Unity installs one folder of this repository, so that folder needs its own copy of the shared C# files.
+And in a package that comes from Git, Unity ignores every file without a .meta file beside it. Its number
+must never change once a scene points to it, so it is made from the file's name.
 """
 
 import hashlib

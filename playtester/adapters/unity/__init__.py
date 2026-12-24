@@ -43,7 +43,9 @@ def _read(path: Path) -> str:
 
 
 def name(root: Path) -> str | None:
-    match = re.search(r"^\s*productName:\s*(.+?)\s*$", _read(root / "ProjectSettings/ProjectSettings.asset"), re.M)
+    match = re.search(
+        r"^\s*productName:\s*(.+?)\s*$", _read(root / "ProjectSettings/ProjectSettings.asset"), re.M
+    )
     return match[1].strip("'\"") if match else None
 
 
@@ -112,7 +114,9 @@ def needs(root: Path) -> list[Need]:
     fix = f"install Unity {wanted} with Unity Hub, or name the program in the variable UNITY_EDITOR"
     missing = [change.path.name for change in changes(root)]
     return [
-        Need(f"Unity {wanted or ''}".strip(), found is not None, str(found or ""), fix, optional=_built(root)),
+        Need(
+            f"Unity {wanted or ''}".strip(), found is not None, str(found or ""), fix, optional=_built(root)
+        ),
         Need("the package", (root / "Packages" / PACKAGE / "package.json").is_file(), "", "playtester init"),
         Need("scripts hear the agent's keys", not missing, ", ".join(missing), "playtester init"),
     ]
@@ -137,7 +141,9 @@ def _newest(root: Path) -> float:
 def _end(log: Path) -> str:
     """What went wrong. A compiler's errors say more than the last lines."""
     lines = _read(log).splitlines()
-    errors = [line for line in lines if re.search(r"error CS\d+|playtester:|No valid Unity Editor license", line)]
+    errors = [
+        line for line in lines if re.search(r"error CS\d+|playtester:|No valid Unity Editor license", line)
+    ]
     return "\n".join(dict.fromkeys(errors[-LOG_LINES:] or lines[-LOG_LINES:]))
 
 
@@ -172,9 +178,13 @@ def build(root: Path, target: str) -> Path:
     try:
         code = subprocess.run(command, stdin=subprocess.DEVNULL, timeout=BUILD_SECONDS).returncode
     except subprocess.TimeoutExpired as error:
-        raise PlaytesterError(f"Unity did not finish in {BUILD_SECONDS // 60} minutes", f"read {log}") from error
+        raise PlaytesterError(
+            f"Unity did not finish in {BUILD_SECONDS // 60} minutes", f"read {log}"
+        ) from error
     if code != 0 or not output.exists():
-        raise PlaytesterError(f"Unity could not build the game (exit code {code}):\n{_end(log)}", f"read {log}")
+        raise PlaytesterError(
+            f"Unity could not build the game (exit code {code}):\n{_end(log)}", f"read {log}"
+        )
     stamp.touch()
     # Unity itself writes into the project while it builds. That is no change of the game.
     os.utime(stamp, (max(newest, _newest(root)),) * 2)

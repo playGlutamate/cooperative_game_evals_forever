@@ -15,6 +15,7 @@ import pytest
 
 import playtester
 from playtester.adapters import unity
+from playtester.errors import PlaytesterError
 
 from .test_csharp import HERE, Line, build, picture
 
@@ -38,7 +39,9 @@ UI = {"com.unity.ugui": 2}
 INPUT_SYSTEM = {"com.unity.inputsystem": 1}
 
 
-def csproj(name, files, references, defines, *, strict=True, target="netstandard2.1", kind="Library", friends=()):
+def csproj(
+    name, files, references, defines, *, strict=True, target="netstandard2.1", kind="Library", friends=()
+):
     compile_ = "".join(f'<Compile Include="{pattern}" />' for pattern in files)
     refer = "".join(f'<ProjectReference Include="../{one}/{one}.csproj" />' for one in references)
     see = "".join(f'<InternalsVisibleTo Include="{one}" />' for one in friends)
@@ -63,7 +66,9 @@ def unity_project(out, packages, symbols, *, editor=False):
     for name in available:
         folder, needs = ENGINE[name]
         friends = [*FRIENDS, "player"] if name == "UnityEngine" else []
-        projects[name] = csproj(name, [f"{STAND_IN / folder}/*.cs"], needs, symbols, friends=friends, strict=False)
+        projects[name] = csproj(
+            name, [f"{STAND_IN / folder}/*.cs"], needs, symbols, friends=friends, strict=False
+        )
     base = ["UnityEngine", *(["UnityEditor"] if editor else [])]
     automatic = []
     for file in sorted(PACKAGE.rglob("*.asmdef")):
@@ -79,7 +84,11 @@ def unity_project(out, packages, symbols, *, editor=False):
         # A .cs file belongs to the nearest .asmdef above it.
         inner = [other.parent for other in PACKAGE.rglob("*.asmdef") if file.parent in other.parent.parents]
         mine = [p for p in file.parent.rglob("*.cs") if not any(folder in p.parents for folder in inner)]
-        names = [name for name in one["references"] if name in available or name in projects or name == "Playtester"]
+        names = [
+            name
+            for name in one["references"]
+            if name in available or name in projects or name == "Playtester"
+        ]
         projects[one["name"]] = csproj(one["name"], mine, [*base, *names], defines)
         if one["autoReferenced"] and one["name"] != "Playtester.Editor":
             automatic.append(one["name"])
@@ -186,9 +195,19 @@ def test_the_picture_is_the_right_way_up(start):
 @dotnet
 def test_keys_reach_both_kinds_of_input(start):
     heard = state(start().act("press", keys=["a", "f12", "0", "space", "ctrl", "up", "page_down", "/"]))
-    wanted = {"A", "F12", "Alpha0", "Space", "LeftControl", "UpArrow", "PageDown", "Slash", "by name: left ctrl"}
+    wanted = {
+        "A",
+        "F12",
+        "Alpha0",
+        "Space",
+        "LeftControl",
+        "UpArrow",
+        "PageDown",
+        "Slash",
+        "by name: left ctrl",
+    }
     assert wanted == {key for key in heard["keys"] if not key.startswith("new ")}
-    new = {"A", "F12", "Digit0", "Space", "LeftCtrl", "UpArrow", "PageDown", "Slash"}
+    new = set("A F12 Digit0 Space LeftCtrl UpArrow PageDown Slash".split())
     assert new == {key[4:] for key in heard["keys"] if key.startswith("new ")}
     assert heard["jumps"] == 1, "a button is down in one frame only"
 
@@ -205,8 +224,10 @@ def test_the_axes_of_the_project_are_used(start, tmp_path):
     settings = tmp_path / "ProjectSettings"
     settings.mkdir()
     (settings / "InputManager.asset").write_text(
-        "InputManager:\n  m_Axes:\n  - serializedVersion: 3\n    m_Name: Jump\n    positiveButton: j\n    type: 0\n"
-        "  - serializedVersion: 3\n    m_Name: Horizontal\n    positiveButton: l\n    sensitivity: 1000\n    type: 0\n"
+        "InputManager:\n  m_Axes:\n"
+        "  - serializedVersion: 3\n    m_Name: Jump\n    positiveButton: j\n    type: 0\n"
+        "  - serializedVersion: 3\n    m_Name: Horizontal\n    positiveButton: l\n    sensitivity: 1000\n"
+        "    type: 0\n"
     )
     game = start()
     assert state(game.act("press", keys=["space"]))["jumps"] == 0
@@ -299,7 +320,7 @@ ASMDEF = '{\n    "name": "Game",\n    "references": [\n        "Unity.InputSyste
 def project(tmp_path):
     files = {
         "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.23f1\n",
-        "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  companyName: Us\n  productName: Moon Garden\n",
+        "ProjectSettings/ProjectSettings.asset": "PlayerSettings:\n  productName: Moon Garden\n",
         "Assets/Scripts/Game.asmdef": ASMDEF,
         "Assets/Scripts/Hero.cs": "class Hero { void Update() { if (Input.GetKeyDown(KeyCode.A)) Go(); } }",
         "Assets/Scripts/Tools/Tools.asmdef": '{"name": "Tools"}',
@@ -328,12 +349,13 @@ def test_init_adds_one_reference_where_input_is_read(project):
 
 @pytest.fixture
 def unity_program(tmp_path_factory, monkeypatch):
-    """A stand-in for the editor's program. It writes down its arguments and makes a file as the build would."""
+    """A stand-in for the editor's program. It notes its arguments and makes a file."""
     program = tmp_path_factory.mktemp("unity") / "Unity"
     program.write_text(
         '#!/bin/sh\necho "$@" >> "$0.calls"\nwhile [ $# -gt 0 ]; do\n'
         ' case "$1" in -playtesterOutput) out="$2";; -logFile) log="$2";; esac\n shift\ndone\n'
-        '[ -f "$0.broken" ] && { echo "Hero.cs(3,1): error CS1002: ; expected" > "$log"; exit 1; }\ntouch "$out"\n'
+        '[ -f "$0.broken" ] && { echo "Hero.cs(3,1): error CS1002: ; expected" > "$log"; exit 1; }\n'
+        'touch "$out"\n'
     )
     program.chmod(0o755)
     monkeypatch.setenv("UNITY_EDITOR", str(program))
@@ -349,7 +371,9 @@ def test_the_game_is_built_only_after_a_change(project, unity_program):
     assert command[0] == "./.playtester/build/StandaloneLinux64/Game.x86_64"
     unity.start(settings)
     assert len(calls.read_text().splitlines()) == 1
-    assert "-executeMethod Playtester.PlaytestBuild.FromCommandLine -playtesterTarget linux" in calls.read_text()
+    assert (
+        "-executeMethod Playtester.PlaytestBuild.FromCommandLine -playtesterTarget linux" in calls.read_text()
+    )
     later = (project / "Assets/Scripts/Hero.cs").stat().st_mtime + 5
     os.utime(project / "Assets/Scripts/Hero.cs", (later, later))
     unity.start(settings)
@@ -359,14 +383,14 @@ def test_the_game_is_built_only_after_a_change(project, unity_program):
 @pytest.mark.skipif(sys.platform != "linux", reason="the stand-in is a shell script for Linux")
 def test_a_build_that_fails_shows_the_compilers_error(project, unity_program):
     unity_program.with_name("Unity.broken").touch()
-    with pytest.raises(playtester.PlaytesterError, match="CS1002"):
+    with pytest.raises(PlaytesterError, match="CS1002"):
         unity.build(project, "linux")
 
 
 def test_an_open_editor_is_named(project, unity_program):
     (project / "Temp").mkdir()
     (project / "Temp/UnityLockfile").touch()
-    with pytest.raises(playtester.PlaytesterError, match="open in the Unity editor"):
+    with pytest.raises(PlaytesterError, match="open in the Unity editor"):
         unity.build(project, "linux")
 
 
