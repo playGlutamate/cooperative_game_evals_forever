@@ -14,8 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from playtester import engines
+from playtester.adapters.python.plain import as_game
 from playtester.adapters.python.playtester_adapter import Host, where
 from playtester.containers import Box, Limits, ProgramNotStartedError, open_box
+from playtester.errors import PlaytesterError
 from playtester.game import Game, GameNotStarted
 from playtester.session import ProtocolGame, Running, Start
 from playtester.settings import Settings, load_settings
@@ -88,7 +90,9 @@ def _as_json(message: Any) -> Any:
 def _start_object(source: object) -> Start:
     def start() -> Running:
         try:
-            game = source() if callable(source) else source
+            game = as_game(source)
+        except PlaytesterError:
+            raise
         except Exception as error:
             raise _code_failed(error) from error
         return Running(ObjectLink(game))
@@ -108,7 +112,8 @@ def _find_object(settings: Settings) -> object:
         sys.path.insert(0, folder)
     try:
         found: object = importlib.import_module(module)
-        for part in name.split("."):
+        # without a name, the module itself is the game
+        for part in name.split(".") if name else ():
             found = getattr(found, part)
     except ModuleNotFoundError as error:
         raise GameNotStarted(
