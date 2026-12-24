@@ -151,8 +151,8 @@ const PAINT = {
   root_top: (x, y) => mix3(PAINT.log_top(x, y), [90, 70, 120], 0.4),
   root: (x, y) => mix3(PAINT.log_side(x, y), [70, 52, 96], 0.45),
   heartroot: veins(ramps("#5a2a3c", "#8d4744", "#c4744c", "#f2ac66"), "#ffe7a0", 190, 76),
-  // Sick soil: ashen, cracked, with a faint rot in the cracks.
-  blight: (x, y) => { const c = cobbles(x, y, 73, 6); return c.edge < 0.8 ? [52, 38, 46, 255, 4] : mix3([78, 72, 72], [128, 119, 112], fbm(x, y, 73) + grain(x, y, 74) * 0.2 - 0.1); },
+  // Sick soil: plum-brown, with thin veins of rot. It must not look like stone.
+  blight: veins(ramps("#33222f", "#47303c", "#5c3d48", "#704c50"), "#8e3a63", 8, 73),
   blight_side: (x, y) => (y < 2 ? PAINT.blight(x, y) : plainDirt(x, y)),
   heartwood: veins(RAMP.heart, "#ffd98a", 75, 75),
   heartwood_top: (x, y) => [...mix3(PAINT.log_top(x, y), [255, 190, 110], 0.35), 255, 30],
