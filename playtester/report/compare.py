@@ -5,6 +5,7 @@ from __future__ import annotations
 from statistics import median
 
 from playtester.agents.interface import JsonObject
+from playtester.agents.session import FEELINGS
 from playtester.report.build import NUMBERS, count, same_topic
 from playtester.report.markdown import safe
 
@@ -39,6 +40,7 @@ def _numbers(data: JsonObject) -> JsonObject:
         "actions_to_win": median(wins) if wins else None,
         "refused_share": round(sum(p["refused"] for p in players) / acted, 3) if acted else None,
         "longest_quiet": max((p["longest_quiet"]["actions"] for p in players), default=0),
+        **{scale: data["felt"].get(scale) for scale in FEELINGS},
         "play_again": round(sum(again) / len(again), 1) if again else None,
     }
 
@@ -62,6 +64,44 @@ def compare(before: JsonObject, after: JsonObject) -> JsonObject:
         "still": still,
         "new": left,
     }
+
+
+def _short(findings: list[JsonObject]) -> list[JsonObject]:
+    return [{k: f[k] for k in ("kind", "basis", "title")} for f in findings]
+
+
+def since(before: JsonObject, after: JsonObject) -> JsonObject:
+    """What has changed since an earlier run, in short, for the top of the report of the later one."""
+    whole = compare(before, after)
+    return {
+        "run": before["run"],
+        "numbers": {"before": whole["before"]["numbers"], "after": whole["after"]["numbers"]},
+        "gone": _short(whole["gone"]),
+        "still": _short([s["after"] for s in whole["still"]]),
+        "new": _short(whole["new"]),
+        "warnings": whole["alike"],
+    }
+
+
+def comparable(before: JsonObject, after: JsonObject) -> bool:
+    """The same game, played by the same players. Anything else would compare the players."""
+
+    def of(data: JsonObject) -> tuple[str, str, list[tuple[str, str]]]:
+        players = sorted((p["persona"], p["agent"]) for p in data["players"])
+        return data["game"]["name"], data.get("mode", "single"), players
+
+    return of(before) == of(after) and any(p["actions"] for p in before["players"])
+
+
+def changes(since_last: JsonObject) -> list[str]:
+    """`Enjoyment 0.41 -> 0.62`, for the numbers that both runs have and that differ."""
+    before, after = since_last["numbers"]["before"], since_last["numbers"]["after"]
+    out = []
+    for name, title in ROWS:
+        old, new = before.get(name), after.get(name)
+        if name != "players" and old is not None and new is not None and _cell(name, old) != _cell(name, new):
+            out.append(f"{title}: {_cell(name, old)} → {_cell(name, new)}")
+    return out
 
 
 def _alike(before: JsonObject, after: JsonObject) -> list[str]:
@@ -89,6 +129,8 @@ ROWS = (
     ("actions_to_win", "Actions until the win (median)"),
     ("refused_share", "Refused actions"),
     ("longest_quiet", "Most actions without anything new"),
+    ("enjoyment", "Enjoyment, 0 to 1 (mean)"),
+    ("confusion", "Confusion, 0 to 1 (mean)"),
     ("play_again", "Would play again, of 5 (mean)"),
 )
 
@@ -96,7 +138,7 @@ ROWS = (
 def _cell(name: str, value: float | None) -> str:
     if value is None:
         return "–"
-    return f"{100 * value:.0f}%" if name == "refused_share" else f"{value:g}"
+    return f"{100 * value:.0f}%" if name == "refused_share" else f"{round(value, 2):g}"
 
 
 def markdown(data: JsonObject) -> str:

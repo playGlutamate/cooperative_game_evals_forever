@@ -1,5 +1,13 @@
 # A game in Python
 
+Most games in Python need no adapter. `playtester init` finds out which page is yours:
+
+- [a class](../plain/README.md) with methods, a module or a Gymnasium environment,
+- [a text game](../console/README.md) with `print()` and `input()`,
+- [Pygame](../pygame/README.md).
+
+This page is for everything else.
+
 `playtester init` writes `playtester_game.py` into your game: a small class between the agent and your code. Fill in its three TODOs.
 
 - `actions`: what a player can do.
@@ -16,8 +24,6 @@ way.
 uv add --dev playtester    # or: pip install playtester
 uv run playtester doctor
 ```
-
-A game made with Pygame needs none of this: see [its own page](../pygame/README.md).
 
 **A program in Python that has a loop of its own** can speak to `playtester` from inside. Copy
 [`playtester_adapter.py`](playtester_adapter.py), make the same kind of object, and call `serve(game)` where the game would begin.

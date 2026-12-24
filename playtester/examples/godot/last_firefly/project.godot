@@ -1,0 +1,38 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Last Firefly"
+config/version="1.0"
+run/main_scene="res://night.tscn"
+config/features=PackedStringArray("4.3")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+
+[input]
+
+fly_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194319,"script":null), Object(InputEventKey,"device":-1,"physical_keycode":65,"script":null)]
+}
+fly_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194321,"script":null), Object(InputEventKey,"device":-1,"physical_keycode":68,"script":null)]
+}
+fly_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194320,"script":null), Object(InputEventKey,"device":-1,"physical_keycode":87,"script":null)]
+}
+fly_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194322,"script":null), Object(InputEventKey,"device":-1,"physical_keycode":83,"script":null)]
+}
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

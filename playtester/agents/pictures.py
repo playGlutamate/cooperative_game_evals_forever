@@ -11,6 +11,7 @@ from playtester.agents.interface import Picture
 
 MOST_PIXELS = 1280  # longest side that a player gets. A larger one costs more and is shrunk by servers anyway
 THUMB = 32
+FEW_COLOURS = 256
 SAME = 1.5  # mean difference of two thumbnails, of 255, that still counts as the same picture
 
 # How the three kinds of colour blindness see red, green and blue (Machado, Oliveira and Fernandes 2009,
@@ -103,11 +104,12 @@ def for_report(data: bytes, longest: int = 960) -> Picture | None:
             image = opened.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return None
-    image.thumbnail((longest, longest), Image.Resampling.LANCZOS)
-    png, jpeg = io.BytesIO(), io.BytesIO()
-    image.save(png, "PNG", optimize=True)
-    image.save(jpeg, "JPEG", quality=80)
-    # Pixel art is smaller and sharper as a PNG, a 3D scene as a JPEG.
-    if png.tell() <= jpeg.tell():
-        return Picture(png.getvalue())
-    return Picture(jpeg.getvalue(), "image/jpeg")
+    # Pixel art is small and sharp as a PNG, and a 3D scene is small as a JPEG.
+    few_colours = image.getcolors(FEW_COLOURS) is not None
+    image.thumbnail((longest, longest), Image.Resampling.BICUBIC)
+    out = io.BytesIO()
+    if few_colours:
+        image.save(out, "PNG")
+        return Picture(out.getvalue())
+    image.save(out, "JPEG", quality=80)
+    return Picture(out.getvalue(), "image/jpeg")

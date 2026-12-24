@@ -39,7 +39,7 @@ def act(game, name, **arguments):
     [
         ("press", {"keys": ["hyperspace"]}, "no key 'hyperspace'"),
         ("press", {"keys": []}, "needs `keys`"),
-        ("press", {"keys": ["a"], "seconds": 61}, "from 0 to 60"),
+        ("press", {"keys": ["a"], "seconds": 11}, "from 0 to 10"),
         ("press", {"key": "a"}, "does not know `key`"),
         ("click", {"x": 640, "y": 10}, "from 0 to 639"),
         ("click", {"x": 1, "y": 1, "button": "fourth"}, "must be one of left, right, middle"),
@@ -127,7 +127,8 @@ def program():
 
     def start(*words, **options):
         body = Program(
-            [sys.executable, str(HERE / "screen_program.py"), *words], folder=HERE, size=SIZE, **options
+            [sys.executable, str(HERE / "screen_program.py"), *words],
+            **{"folder": HERE, "size": SIZE, **options},
         )
         started.append(body)
         game = ScreenGame(body, size=SIZE, picture="png")
@@ -137,6 +138,16 @@ def program():
     yield start
     for body in started:
         body.close()
+
+
+@needs_display
+def test_a_picture_shows_the_window_and_not_the_empty_screen(program):
+    game, body = program("still", size=(1000, 700))
+    act(game, "click", x=300, y=200)
+    shot = body.shot()
+    assert (shot.width, shot.height) == SIZE
+    at = (200 * SIZE[0] + 300) * 4
+    assert shot.pixels[at : at + 3] == b"\x00\xff\x00"
 
 
 def square(shot):
@@ -252,7 +263,7 @@ def test_a_page_stands_still_between_two_actions(page):
     before, picture = seen(body), body.shot()
     time.sleep(1)
     assert body.shot().changed(picture) == 0
-    act(game, "wait", seconds=1)
+    assert "The picture moves by itself." in act(game, "wait", seconds=1)["text"]
     after = seen(body)
     assert after["frames"] - before["frames"] in range(65, 68)  # one second, and 0.1 to see whether it moves
     assert after["timers"] - before["timers"] in range(10, 13)
@@ -268,10 +279,27 @@ def test_keys_mouse_and_gamepad_reach_a_page(page):
     assert 9 <= seen(body)["repeats"] <= 11  # as a keyboard does: after half a second, twenty times a second
     act(game, "type_text", text="Hi, é!")
     assert seen(body)["text"].endswith("Hi, é!")
-    act(game, "look", right=-2000)  # further than the page is wide
-    assert seen(body)["moved"] == -2000
+    act(game, "look", right=-1000)  # further than the page is wide
+    assert seen(body)["moved"] == -1000
     act(game, "gamepad", buttons=["a"], left=[0, 1])
     assert (seen(body)["pad"], seen(body)["stick"]) == (1, -1)
+
+
+@needs_browser
+def test_a_page_that_catches_the_mouse_can_be_turned_around():
+    server = FileServer(HERE)
+    body = Page(f"{server.address}/screen_page.html?lock", folder=HERE, size=SIZE)
+    game = ScreenGame(body, size=SIZE)
+    try:
+        game.start()
+        act(game, "click", x=300, y=100)
+        assert seen(body)["locked"]
+        before = seen(body)["moved"]
+        act(game, "look", right=1000, down=100)
+        assert seen(body)["moved"] - before == 1000
+    finally:
+        body.close()
+        server.close()
 
 
 @needs_browser

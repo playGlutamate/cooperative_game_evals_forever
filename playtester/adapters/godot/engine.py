@@ -37,16 +37,16 @@ class Program:
 
 
 def uses_csharp(root: Path) -> bool:
-    return any(root.glob("*.csproj")) or bool(re.search(r'^config/features=.*"C#"', _project(root), re.M))
+    return any(root.glob("*.csproj")) or bool(re.search(r'^config/features=.*"C#"', project(root), re.M))
 
 
 def wanted_version(root: Path) -> tuple[int, int] | None:
     """The version that the project was last saved with."""
-    found = re.search(r'^config/features=.*?"(4)\.(\d+)"', _project(root), re.MULTILINE)
+    found = re.search(r'^config/features=.*?"(4)\.(\d+)"', project(root), re.MULTILINE)
     return (int(found[1]), int(found[2])) if found else None
 
 
-def _project(root: Path) -> str:
+def project(root: Path) -> str:
     try:
         return (root / "project.godot").read_text(encoding="utf-8-sig", errors="replace")
     except OSError as error:

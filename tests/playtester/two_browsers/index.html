@@ -1,0 +1,13 @@
+<!doctype html><title>Two on a line</title><body style="margin:0;font:40px sans-serif"><p id="out">...</p>
+<script>
+  const me = Math.random().toString(36).slice(2, 8)
+  async function move(by) {
+    const all = await (await fetch(`/move?me=${me}&by=${by}`)).json()
+    const others = Object.entries(all).filter(([who]) => who !== me).map(([, at]) => at)
+    out.textContent = `players ${Object.keys(all).length}, I am at ${all[me]}, others at ${others}`
+    document.title = out.textContent
+  }
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") move(1) })
+  function loop() { requestAnimationFrame(loop) }
+  loop(); move(0); setInterval(() => move(0), 200)
+</script>
