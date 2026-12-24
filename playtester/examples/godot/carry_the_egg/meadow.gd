@@ -25,12 +25,14 @@ func _ready() -> void:
 	# From here on: what two agents need. The Dictionary says whose keys are whose.
 	Playtester.about = (
 		"Two friends carry an egg on a cloth to the nest on the right. The egg lies in the middle between you."
-		+ " Too far apart, the cloth tears; too close together, the egg rolls off. The strain is shown at the top."
+		+ " Too far apart, the cloth tears; too close together, the egg rolls off. The gauge at the top shows how close"
+		+ " you are to either. If only one of you walks, the cloth tears within a second."
 	)
 	var keys := {}
 	for who: String in COLORS:
 		keys[who] = ["left", "right", "up", "down"].map(func(way: String) -> String: return "%s_%s" % [who, way])
 	Playtester.players(keys)
+	Playtester.describe(func(who: String) -> String: return "You are %s. %s" % [who, words.text])
 	Playtester.on_reset(begin)
 	Playtester.state(func() -> Dictionary: return {"red": at.red, "blue": at.blue, "apart": at.red.distance_to(at.blue)})
 
@@ -97,3 +99,11 @@ func _draw() -> void:
 	for who: String in at:
 		draw_circle(at[who], 14, COLORS[who])
 	draw_circle(egg - Vector2(0, 9), 9, Color("fff7dc"))
+	for who: String in at:
+		draw_string(ThemeDB.fallback_font, at[who] + Vector2(-16, -20), who)
+	# The gauge: red at both ends, where the egg falls.
+	var gauge := Rect2(720, 18, 220, 20)
+	draw_rect(gauge, Color("d9534f"))
+	draw_rect(gauge.grow_individual(-34, 0, -51, 0), Color("6fbf73"))
+	var share := clampf((apart - CLOSEST) / (FARTHEST - CLOSEST), 0, 1)
+	draw_rect(Rect2(gauge.position.x + share * gauge.size.x - 3, 13, 6, 30), Color.WHITE)
