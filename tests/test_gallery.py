@@ -53,9 +53,8 @@ def test_a_new_game_shows_up_by_itself(ask):
     scaffold.create("newcomer/pebble_pond")
     page = ask("GET", "/")[1]
     assert "Pebble pond" in page and "win_pebble_pond" in page and 'data-game="newcomer/pebble_pond"' in page
-    status, poster, reply = ask("GET", "/poster/newcomer/pebble_pond")
-    assert (status, reply.getheader("Content-Type")) == (200, "image/svg+xml")
-    assert "Pebble pond" in poster
+    status, _, reply = ask("GET", "/poster/newcomer/pebble_pond")
+    assert (status, reply.getheader("Content-Type")) == (200, "image/png"), "its card shows the game itself"
 
 
 def test_text_from_games_and_attempts_is_never_markup(repo, ask):
@@ -64,7 +63,7 @@ def test_text_from_games_and_attempts_is_never_markup(repo, ask):
     file.write_text(re.sub(r'title = ".*"', "title = '<script>alert(1)</script>\"&'", text), encoding="utf-8")
     page = ask("GET", "/")[1]
     assert "<script>alert" not in page and "&lt;script&gt;alert(1)" in page
-    assert "<script>alert" not in ask("GET", f"/poster/{COUNTER}")[1]
+    assert b"<script>alert" not in gallery.drawn("counter", "<script>alert(1)</script>")
 
 
 def test_pictures_come_from_the_folder_the_attempt_or_the_name(repo, ask):
@@ -301,3 +300,20 @@ def test_a_half_written_board_does_not_hide_the_games(repo):
     assert gallery.Gallery().html().count("The biggest pebble") == 1, "no folder of entries yet"
     shutil.rmtree(whole / "task")  # A board without its task has no picture to show.
     assert "Records to beat" not in gallery.Gallery().html()
+
+
+def test_a_link_to_a_game_leads_to_all_of_it(repo):
+    page = gallery.Gallery().html()
+    assert 'href="#counter"' in page
+    assert re.findall(r'<(\w+)[^>]* id="counter"', page) == ["section"], "not to the title below the picture"
+
+
+def test_tasks_without_an_attempt_are_told_once_for_the_game(repo):
+    page = gallery.Gallery().html()
+    assert "No attempt at 1 of these 2 is posted yet" in page and "claude-test-1 passed" in page
+    shutil.rmtree(repo.task.rollouts)
+    page = gallery.Gallery().html()
+    assert page.count("posted yet") == page.count("open “Give it to a model”") == 1
+    assert "No attempt at these 2 is posted yet" in page
+    shutil.rmtree(repo.task.path)
+    assert "No attempt at it is posted yet" in gallery.Gallery().html()

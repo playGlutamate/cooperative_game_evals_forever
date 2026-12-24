@@ -2,7 +2,7 @@
 
 Everything on it comes from the repository: `environment.toml`, `task.toml` and the recorded attempts. A game
 may bring a `poster.jpg` beside its `environment/`, and a task a `picture.jpg` beside its README. Without one,
-the picture comes from a recorded attempt or is drawn from the name.
+the picture comes from a recorded attempt, from the game itself, or is drawn from the name.
 """
 
 from __future__ import annotations
@@ -32,10 +32,11 @@ from threading import Lock
 from typing import IO
 from urllib.parse import unquote, urlsplit
 
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from core import cards, doctor, films, picks, play, records, replay, tasks
 from core.errors import InfraError, UsageError
+from core.first_look import first_look
 from core.listing import Facts, facts, starters
 from core.probes import UnavailableError
 from core.rollouts import BAD_DATA, Catalog, PostedRollout, load_catalog
@@ -49,6 +50,7 @@ START_SEC = 30
 TRIES = 3
 # What a stranger should meet first: fun within one tap, then the quickest way to make something.
 LEAD = ("perihelion", "carrot_count_sheep_level_1")
+POSTER = (800, 500)
 THUMB_WIDTH = 560  # twice what a card is wide on most screens
 STATIC = {"/style.css": "text/css; charset=utf-8", "/page.js": "text/javascript; charset=utf-8"}
 POLICY = (
@@ -167,7 +169,28 @@ def kind_of(picture: bytes) -> str:
 
 def poster(game: GameCard) -> bytes:
     file = game.home / "poster.jpg"
-    return file.read_bytes() if file.is_file() else drawn(game.name, game.title)
+    if file.is_file():
+        return file.read_bytes()
+    look = first_look(game.home / "environment")
+    return (_framed(look) if look else None) or drawn(game.name, game.title)
+
+
+def _framed(look: bytes) -> bytes | None:
+    """The whole picture, in front of itself out of focus. None if it is not a picture."""
+    try:
+        with Image.open(io.BytesIO(look)) as image:
+            whole = image.convert("RGB")
+    except (OSError, ValueError):
+        return None
+    out = ImageOps.fit(whole, POSTER).filter(ImageFilter.GaussianBlur(30))
+    out = ImageEnhance.Brightness(out).enhance(0.6)
+    # Small pictures are pixel art, and stay crisp when they grow.
+    how = Image.Resampling.LANCZOS if whole.width > 320 else Image.Resampling.NEAREST
+    front = ImageOps.contain(whole, POSTER, how)
+    out.paste(front, ((POSTER[0] - front.width) // 2, (POSTER[1] - front.height) // 2))
+    data = io.BytesIO()
+    out.save(data, "PNG")
+    return data.getvalue()
 
 
 def thumb(game: GameCard) -> bytes:
@@ -236,7 +259,7 @@ def _result(attempt: PostedRollout, task: Task) -> str:
 
 def _attempts(task: Task, attempts: list[PostedRollout]) -> str:
     if not attempts:
-        return '<p class="none">No model has tried it yet.</p>'
+        return ""  # `_untried` says it once for the whole game
     rows = []
     for attempt in attempts:
         words, more = _result(attempt, task), attempt.record.verdict.summary
@@ -404,6 +427,8 @@ def _actions(game: GameCard, attempts: list[PostedRollout]) -> str:
     if game.web is not None:
         if not game.web and (game.in_browser or game.in_terminal):
             command = _command("Play it on your own machine.", f"{doctor.CLI} play {game.name}")
+    elif game.fix.startswith(doctor.BROKEN):
+        command = f'<p class="problem">{escape(game.fix)}</p>'
     elif game.fix and (game.in_browser or game.in_terminal):
         # `doctor` puts what the command needs behind it, in brackets.
         fix, _, needs = game.fix.partition("    (")
@@ -448,20 +473,33 @@ def _more_levels(game: GameCard, source: str) -> str:
     return f'<p class="note"><b>{count}{who}</b> to play. {yours}</p>'
 
 
+def _untried(attempts: list[PostedRollout], count: int, source: str) -> str:
+    """One invitation for a game's tasks that have no posted attempt."""
+    left = count - len({attempt.record.task for attempt in attempts})
+    if not left:
+        return ""
+    which = "it" if count == 1 else f"these {count}" if left == count else f"{left} of these {count}"
+    yours = "Yours can be the first: open “Give it to a model” below a task."
+    if source:
+        yours = f'<a href="{source}/docs/models.md">Yours can be the first</a>.'
+    return f'<p class="none">No attempt at {which} is posted yet. {yours}</p>'
+
+
 def _game(game: GameCard, attempts: list[PostedRollout], cards: list[str], source: str) -> str:
     count = len(cards)
     heading = "1 task" if count == 1 else f"{count} tasks"
-    below = f'<h3>{heading}</h3><div class="tasks">{"".join(cards[:SHOWN])}</div>'
+    invitation = _untried(attempts, count, source)
+    below = f'<h3>{heading}</h3>{invitation}<div class="tasks">{"".join(cards[:SHOWN])}</div>'
     if not cards:
         below = "<p>It has no tasks yet.</p>"
     if count > SHOWN:
         more = "1 more task" if count == SHOWN + 1 else f"{count - SHOWN} more tasks"
         rest = "".join(cards[SHOWN:])
         below += f'<details class="more"><summary>{more}</summary><div class="tasks">{rest}</div></details>'
-    return f"""<section class="game" aria-labelledby="{escape(game.name)}">
+    return f"""<section class="game" id="{escape(game.name)}" aria-labelledby="{escape(game.name)}-title">
 <div class="front">
 <img class="poster" src="/poster/{escape(game.id)}" alt="" width="800" height="500">
-<h2 id="{escape(game.name)}">{escape(game.title)}</h2>
+<h2 id="{escape(game.name)}-title">{escape(game.title)}</h2>
 <p>{escape(game.about)}</p>
 {_more_levels(game, source)}{_actions(game, attempts)}
 </div>

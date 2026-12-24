@@ -20,17 +20,36 @@
   <nav>
     <button id="next" hidden>Next level</button>
     <button id="share" hidden>Share result</button>
+    <button id="reply" hidden>Send one back</button>
     <button id="clip" hidden>Save clip</button>
     <button id="restart">Restart</button>
     <button id="sound" aria-pressed="true">Sound</button>
     <button id="daily" hidden>Daily</button>
     <button id="levels" hidden>Levels</button>
+    <button class="tool" id="add-planet" hidden>+ Planet</button>
+    <button class="tool" id="add-moon" hidden>+ Moon</button>
+    <button class="tool" id="add-ring" hidden>+ Ring</button>
+    <button class="tool" id="smaller" hidden>Smaller</button>
+    <button class="tool" id="larger" hidden>Larger</button>
+    <button class="tool" id="remove" hidden>Remove</button>
+    <button class="tool" id="send" hidden>Share</button>
   </nav>
   <dialog id="shelf" aria-label="Levels">
     <form method="dialog"><button aria-label="Close">✕</button></form>
     <div id="own"></div>
     <h2>Levels by players</h2>
     <ul></ul>
+  </dialog>
+  <dialog id="sending" aria-labelledby="sending-title">
+    <form method="dialog"><button aria-label="Close">✕</button></form>
+    <h2 id="sending-title"></h2>
+    <label>Name of the level <input id="made-title" maxlength="30" autocomplete="off"></label>
+    <label>Your name, in letters, digits and hyphens <input id="made-by" maxlength="39" autocomplete="off" autocapitalize="off"></label>
+    <p id="sent" role="status"></p>
+    <button id="copy-link">Copy link</button>
+    <button id="copy-text">Copy as text</button>
+    <p class="small">The link holds the whole level. Whoever opens it can play it at once.</p>
+    <p class="small">Want it in the game for good? Copy it as text and <a id="for-good" target="_blank" rel="noopener">send it in</a>.</p>
   </dialog>
 </main>
 <script type="module" src="game.js"></script>

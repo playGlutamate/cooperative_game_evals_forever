@@ -23,7 +23,10 @@ const TOGETHER = {
 const DUTIES = [
   ["The bot", "Gathers, digs and fights near you, and says what it is doing. It leaves the first of everything to you"], ["Its work", "It only moves when you do. Let time pass if it needs a while"],
   ["Armour", "Each of you needs your own. You cannot hand anything over"], ["The worm", "Its shell opens only while one of you holds the glowing root. Hold it when the bot calls, and it strikes. You may also swap"],
-  ["A fall", "Ends the game for both, so look after each other"], ["Say", "Come here: Z. Wait here: N. Go on: M"], ["Hold the root", "G, near the glowing root"],
+  ["A fall", "Ends the game for both, so look after each other"], 
+  // A phone has no keys.
+  ...(matchMedia("(pointer: coarse)").matches ? [["Say", "The buttons Come here, Wait here and Go on"], ["Hold the root", "In the fight. Keep the yellow button pressed"]]
+    : [["Say", "Come here: Z. Wait here: N. Go on: M"], ["Hold the root", "G, near the glowing root"]]),
 ];
 
 class Company {

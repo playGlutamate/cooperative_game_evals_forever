@@ -1,4 +1,4 @@
-"""Trains the bot on this machine while you watch: `uv run python -m core.cli train deeproot`.
+"""Trains the fight on this machine while you watch: `uv run python -m core.cli train deeproot --only fight`.
 
 The plan of the bot is written by hand. What it learns is how to move in the fight with the worm, about
 which it knows nothing at first, and after round 8 also the numbers of its plan. The method is the one of
@@ -12,18 +12,21 @@ ended without the stop.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import math
+import multiprocessing
 import os
 import pickle
 import random
+import shlex
 import signal
 import statistics
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass
-from multiprocessing import Pool
 from pathlib import Path
 from typing import Any
 
@@ -47,15 +50,14 @@ from train import (  # noqa: E402
     Search,
     boss_damage,
     play_on,
-    whole_game,
 )
+from wishes import Wisher  # noqa: E402
 
 SCHEMA = "deeproot-training/1"
 FILM_SEED = 4242  # chosen before anybody had seen it played
 FIGHT_ROUNDS = 8  # after these, whole games
 # Where the search over all numbers begins. By then the fight is learned, so it changes little.
 WIDE = {n: (high - low) / 6 for n, (low, high) in RANGES.items()} | dict.fromkeys(FIGHT, 0.2)
-FOLDER = REPOSITORY / "runs" / "deeproot-training"
 
 type Line = dict[str, Any]
 
@@ -77,6 +79,35 @@ QUICK = Settings(crowd=6, keep=2, fights=2, games=1, checks=4, tests=8)
 
 
 # --- What the other processes do --------------------------------------------------------------------------
+
+
+STUCK = 1500  # a game of a check, of the test or of a film ends when nothing new has happened for so long
+
+
+def bot_for(numbers: Numbers | None) -> Bot:
+    """The numbers say which bot they are for: the one that wishes, or the one with the plan by hand."""
+    return Wisher(numbers) if numbers and "wish.log" in numbers else Bot(numbers)
+
+
+def moves(numbers: Numbers, seed: int) -> Iterator[Game]:
+    """A whole game, step by step."""
+    game, bot = Game(seed), bot_for(numbers)
+    before, progress = None, 0
+    while game.status == "playing" and game.step_count - progress <= STUCK:
+        action = bot.act(game.observe())
+        game.step(action["name"], action.get("args"))
+        me = game.players[0]
+        now = (*sorted({*me.inventory, *me.worn}), len(game.milestones), game.galls_left, boss_damage(game))
+        if now != before:
+            before, progress = now, game.step_count
+        yield game
+
+
+def played(job: tuple[Numbers, int]) -> tuple[bool, int]:
+    """Won, milestones."""
+    for game in moves(*job):  # noqa: B007 - the last one counts
+        pass
+    return game.status == "won", len(game.milestones)
 
 
 def ignore_ctrl_c() -> None:
@@ -138,16 +169,13 @@ def member(job: tuple[Numbers, Sequence[bytes | int]]) -> Line:
 
 def film(job: tuple[Numbers, Path]) -> Line:
     numbers, path = job
-    game, bot = Game(FILM_SEED), Bot(numbers)
-    recorder = Recorder(game)
-    while game.status == "playing":
-        action = bot.act(game.observe())
-        game.step(action["name"], action.get("args"))
+    recorder = None
+    for game in moves(numbers, FILM_SEED):
+        recorder = recorder or Recorder(game)
         recorder.frame()
     write_film(recorder, path)
     return {
         "file": f"{path.parent.name}/{path.name}",
-        "of": "centre",
         "seed": FILM_SEED,
         "won": game.status == "won",
         "milestones": len(game.milestones),
@@ -168,22 +196,24 @@ def replace(path: Path, text: str) -> None:
 class Training:
     """The state after the last finished round, and the lines that were written up to then."""
 
-    def __init__(self, folder: Path, settings: Settings) -> None:
-        self.folder, self.settings = folder, settings
+    def __init__(self, folder: Path, settings: Any, course: str = "fight") -> None:
+        self.folder, self.settings, self.course = folder, settings, course
         self.round, self.seconds = -1, 0.0
         self.numbers: Numbers = dict(DEFAULTS)
         self.spread: Numbers = {}
         self.rng = random.Random(settings.seed)
         self.lines: list[Line] = []
+        self.more: Line = {}  # what else a course wants to remember
         (folder / "films").mkdir(parents=True, exist_ok=True)
         if (folder / "state.json").is_file():
             self.load()
 
     def load(self) -> None:
         state = json.loads((self.folder / "state.json").read_text(encoding="utf-8"))
-        if state["schema"] != SCHEMA or set(state["numbers"]) != set(DEFAULTS):
-            raise SystemExit(f"{self.folder} is from another version of the bot. Add --new to start again.")
-        self.settings = Settings(**state["settings"])
+        if (state["schema"], state.get("course")) != (SCHEMA, self.course):
+            raise SystemExit(f"{self.folder} holds another kind of training. Add --new to start again.")
+        self.settings = type(self.settings)(**state["settings"])
+        self.more = state["more"]
         self.round, self.seconds = state["round"], state["seconds"]
         self.numbers, self.spread = state["numbers"], state["spread"]
         version, inner, gauss = state["rng"]
@@ -206,6 +236,8 @@ class Training:
         replace(self.folder / "numbers.json", json.dumps(self.numbers, indent=1) + "\n")
         state = {
             "schema": SCHEMA,
+            "course": self.course,
+            "more": self.more,
             "settings": asdict(self.settings),
             "round": self.round,
             "seconds": round(self.seconds, 1),
@@ -221,6 +253,15 @@ class Training:
 
 
 class Trainer:
+    """The training of the fight. `train_whole.py` changes what a round is, and shares the rest."""
+
+    learns = (
+        "It learns how to move in the fight with the worm, starting from nothing. "
+        "Its plan for the rest of the game is written by hand, and changes only after round 8."
+    )
+    course, shown = "fight", "centre"
+    enough = 12  # rounds to suggest to somebody who has done fewer
+
     def __init__(self, training: Training, pool: Any, rounds: int) -> None:
         self.t, self.pool, self.s, self.rounds = training, pool, training.settings, rounds
         self.started = time.perf_counter() - training.seconds
@@ -234,16 +275,16 @@ class Trainer:
         path = self.t.folder / "films" / f"{self.t.round:03}.json"
         shown = self.pool.apply_async(film, ((self.t.numbers, path),))
         seeds = CURVE_SEEDS[: self.s.checks]
-        played = self.all(whole_game, [(self.t.numbers, seed) for seed in seeds])
+        results = self.all(played, [(self.t.numbers, seed) for seed in seeds])
         return {
             "check": {
                 "seeds": [seeds[0], seeds[-1]],
                 "games": len(seeds),
-                "wins": sum(won for _, won, _, _ in played),
-                "mean_milestones": round(statistics.fmean(n for _, _, n, _ in played), 3),
-                "reached": [sum(p[2] > i for p in played) for i in range(len(MILESTONES))],
+                "wins": sum(won for won, _ in results),
+                "mean_milestones": round(statistics.fmean(n for _, n in results), 3),
+                "reached": [sum(n > i for _, n in results) for i in range(len(MILESTONES))],
             },
-            "film": shown.get(timeout=24 * 3600),
+            "film": shown.get(timeout=24 * 3600) | {"of": self.shown},
         }
 
     def openings(self) -> tuple[list[int], list[bytes]]:
@@ -268,8 +309,8 @@ class Trainer:
             "kind": "start",
             "schema": SCHEMA,
             "settings": asdict(self.s),
+            "learns": self.learns,
             "milestones": list(MILESTONES),
-            "fight_rounds": FIGHT_ROUNDS,
             "check_seeds": [CURVE_SEEDS[0], CURVE_SEEDS[self.s.checks - 1]],
             "test_seeds": [TEST_SEEDS[0], TEST_SEEDS[self.s.tests - 1]],
             "film_seed": FILM_SEED,
@@ -277,11 +318,15 @@ class Trainer:
         t.add(start | self.plan())
         line: Line = {"kind": "round", "round": 0, "stage": "untrained", "seeds": [], "kept": []}
         line |= {"best_member": None, "best": None, "mean": None}
-        self.finish(line | {"numbers": dict(t.numbers), "spread": {}} | self.look())
+        self.finish(line | self.untrained() | self.look())
 
     def plan(self) -> Line:
         """What can change between two starts of the same training."""
         return {"rounds": self.rounds, "cores": os.cpu_count()}
+
+    def untrained(self) -> Line:
+        """What a round line needs besides the check and the film."""
+        return {"numbers": dict(self.t.numbers), "spread": {}}
 
     def one_round(self) -> None:
         t, s = self.t, self.s
@@ -334,8 +379,8 @@ class Trainer:
         """The numbers of the last round, on worlds that nothing before has used."""
         seeds = TEST_SEEDS[: self.s.tests]
         print(f"Testing on {len(seeds)} worlds that it has never seen ...", flush=True)
-        played = self.all(whole_game, [(self.t.numbers, seed) for seed in seeds])
-        wins = sum(won for _, won, _, _ in played)
+        results = self.all(played, [(self.t.numbers, seed) for seed in seeds])
+        wins = sum(won for won, _ in results)
         low, high = between(wins, len(seeds))
         line = {
             "kind": "test",
@@ -345,9 +390,11 @@ class Trainer:
             "wins": wins,
             "low": low,
             "high": high,
-            "mean_milestones": round(statistics.fmean(n for _, _, n, _ in played), 3),
+            "mean_milestones": round(statistics.fmean(n for _, n in results), 3),
             "times_tested": 1 + sum(old["kind"] == "test" for old in self.t.lines),
+            "reached": [sum(n > i for _, n in results) for i in range(len(MILESTONES))],
             "others": others(seeds),
+            "further": command(self.t.folder, self.course, max(self.enough, self.t.round + 10)),
         }
         self.finish(line)
 
@@ -359,6 +406,23 @@ def between(wins: int, games: int) -> tuple[float, float]:
     room = z * math.sqrt(share * (1 - share) / games + z * z / (4 * games * games))
     below = 1 + z * z / games
     return round((middle - room) / below, 2), round((middle + room) / below, 2)
+
+
+def command(folder: Path, course: str, rounds: int) -> str:
+    """What to type to train further in this folder."""
+    words = ["uv run python -m core.cli train deeproot"]
+    name = "deeproot-training"
+    if course != "whole":
+        words.append(f"--only {course}")
+        name += f"-{course}"
+    words.append(f"--rounds {rounds}")
+    folder = folder.resolve()
+    if folder != REPOSITORY / "runs" / name:
+        inside = folder.is_relative_to(REPOSITORY)
+        words.append(
+            f"--out {shlex.quote((folder.relative_to(REPOSITORY) if inside else folder).as_posix())}"
+        )
+    return " ".join(words)
 
 
 def others(seeds: Sequence[int]) -> dict[str, int]:
@@ -376,32 +440,56 @@ def told(line: Line) -> str:
         text = f"{minutes}  Test: won {line['wins']} of {line['games']} new worlds. "
         text += f"Over many more worlds it would win {line['low']:.0%} to {line['high']:.0%}."
         if known := line["others"]:
-            text += f"\n      On the same worlds: {known['untrained']} before training, "
-            text += f"{known['by_hand']} with a fight written by hand, "
-            text += f"{known['shipped']} for the bot that we trained for longer."
+            text += "\n      On the same worlds, bots with a plan written by hand won "
+            text += f"{known['untrained']} with an untrained fight, {known['by_hand']} with a fight written "
+            text += f"by hand, and {known['shipped']} after training."
         if line["times_tested"] > 1:
             text += f"\n      This is test number {line['times_tested']} on these worlds. "
             text += "Picking the best of several tests flatters."
         return text
     check, film = line["check"], line["film"]
     text = f"{minutes}  Round {line['round']:<2} {line['stage']:<10} "
-    text += f"wins {check['wins']:>2} of {check['games']} worlds it does not train on"
+    text += f"on {check['games']} worlds it does not train on: {check['mean_milestones']:.1f} milestones, "
+    text += f"{check['wins']:>2} won"
     if line["kept"]:
         text += f"   score best {line['best']:.2f}, mean {line['mean']:.2f}"
     return text + f"   world {film['seed']}: {'won' if film['won'] else 'lost'}, step {film['steps']}"
 
 
-def train(folder: Path, rounds: int, settings: Settings) -> bool:
+def end(pool: Any, patience: float = 5) -> None:
+    """Ends the other processes. It takes a moment, and never longer than `patience`.
+
+    `Pool.terminate` alone can wait forever: it ends processes that are sending a large result, and then
+    waits for the rest of it, or for its turn to send. What still runs by then is killed.
+    """
+    ending = threading.Thread(target=pool.terminate, daemon=True)
+    ending.start()
+    ending.join(patience)
+    for other in multiprocessing.active_children():
+        other.kill()
+        other.join()
+
+
+@contextlib.contextmanager
+def helpers() -> Iterator[Any]:
+    pool = multiprocessing.Pool(initializer=ignore_ctrl_c)
+    try:
+        yield pool
+    finally:
+        end(pool)
+
+
+def train(folder: Path, rounds: int, settings: Any, trainer_of: type[Trainer] = Trainer) -> bool:
     """True when it got to the end, False when somebody stopped it."""
-    training = Training(folder, settings)
+    training = Training(folder, settings, trainer_of.course)
     if training.round >= 0:
         print(f"Going on after round {training.round}, from {folder}", flush=True)
         for line in training.lines:
             if line["kind"] in ("round", "test"):
                 print(told(line), flush=True)
-    with Pool(initializer=ignore_ctrl_c) as pool:
+    with helpers() as pool:
         try:
-            trainer = Trainer(training, pool, rounds)
+            trainer = trainer_of(training, pool, rounds)
             if training.round < 0:
                 trainer.first_look()
             elif training.round < rounds or not trainer.tested():
@@ -413,12 +501,13 @@ def train(folder: Path, rounds: int, settings: Settings) -> bool:
                 trainer.test()
         except KeyboardInterrupt:
             ignore_ctrl_c()  # a second one must not break off the clean end
-            pool.terminate()
-            training.add({"kind": "stop"})
-            print("\nStopped. The same command goes on after the last finished round.", flush=True)
+            further = command(folder, trainer_of.course, rounds)
+            training.add({"kind": "stop", "further": further})
+            print(f"\nStopped. To go on after the last finished round:\n  {further}", flush=True)
             return False
     print(f"The numbers are in {folder / 'numbers.json'}")
-    print(f"To train further: --rounds {max(rounds, training.round) + 4}. To start again: --new.")
+    further = next(line["further"] for line in reversed(training.lines) if line["kind"] == "test")
+    print(f"To train further:\n  {further}\nTo start again, add --new.")
     return True
 
 
@@ -429,29 +518,27 @@ def set_aside(folder: Path) -> None:
         print(f"The earlier training is now in {folder.rename(folder.with_name(f'{folder.name}-{number}'))}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument(
-        "--rounds", type=int, help=f"in all, default {FIGHT_ROUNDS}. More of them go on with whole games"
-    )
+def start(about: str | None, trainer: type[Trainer], full: type[Any], quick: Any, rounds: int) -> None:
+    """The command line, the same for every kind of training."""
+    parser = argparse.ArgumentParser(description=about, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--rounds", type=int, help=f"in all, default {rounds}. More of them train further")
     parser.add_argument("--quick", action="store_true", help="one tiny round, to see that it works")
-    parser.add_argument(
-        "--new", action="store_true", help="start again, and keep the earlier training beside it"
-    )
+    parser.add_argument("--new", action="store_true", help="start again, and keep the earlier training")
     parser.add_argument("--seed", type=int, default=0, help="another number gives another training")
-    parser.add_argument("--out", type=Path, help="the folder to write to, default runs/deeproot-training")
+    parser.add_argument("--out", type=Path, required=True, help="the folder to write to")
     args = parser.parse_args()
     # A shell script starts background programs with Ctrl+C switched off.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     if args.rounds is not None and args.rounds < 1:
         parser.error("--rounds must be at least 1")
-    folder = args.out or (FOLDER.with_name(f"{FOLDER.name}-quick") if args.quick else FOLDER)
     if args.new:
-        set_aside(folder)
-    settings = Settings(**{**asdict(QUICK if args.quick else Settings()), "seed": args.seed})
-    train(folder, args.rounds or (1 if args.quick else FIGHT_ROUNDS), settings)
+        set_aside(args.out)
+    settings = type(quick)(**{**asdict(quick if args.quick else full()), "seed": args.seed})
+    train(args.out, args.rounds or (1 if args.quick else rounds), settings, trainer)
+
+
+def main() -> None:
+    start(__doc__, Trainer, Settings, QUICK, FIGHT_ROUNDS)
 
 
 if __name__ == "__main__":

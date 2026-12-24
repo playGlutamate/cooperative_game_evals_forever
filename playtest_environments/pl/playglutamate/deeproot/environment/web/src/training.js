@@ -15,7 +15,9 @@ class Story {
     if (line.kind === "member") { if (this.members[0]?.round !== line.round) { this.before = this.members; this.members = []; } this.members = [...this.members.filter((m) => m.member !== line.member), line]; }
     if (line.kind === "round") { this.rounds.push(line); this.test = null; }
     if (line.kind === "test") this.test = line;
-    this.stopped = line.kind === "stop";
+    // Somebody trains further: the test is not the last word any more.
+    if (this.test && (this.test.round < this.start.rounds || this.members[0]?.round > this.test.round)) this.test = null;
+    this.stopped = line.kind === "stop"; this.further = line.further;
   }
   get last() { return this.rounds.at(-1); }
   // The round that is being played, or the last one if none is.
@@ -28,6 +30,14 @@ const reachedBy = (member) => member.reached.reduce((a, b) => a + b, 0) / member
 const columnsOf = (member) => (isFight(member) ? Array.from({ length: member.games + 1 }, (_, n) => several(n, "win")) : ["None", ...NINE.map((name) => titleOf(name)[0])]);
 const columnOf = (member) => (isFight(member) ? member.wins : Math.round(reachedBy(member)));
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+
+// What most worlds see of the nine milestones, and what they do not.
+const ENOUGH = 30; // rounds of the whole game after which each of three bots won most worlds
+function progress({ last, test }) {
+  const { reached, games, of } = test.reached ? { ...test, of: "new" } : { ...last.check, of: "check" };
+  const names = (often) => NINE.filter((_, i) => reached[i] > games / 2 === often).map((name) => titleOf(name)[0]);
+  return { games, of, can: names(true), not: names(false), rounds: last.round < ENOUGH ? ENOUGH : last.round + 10 };
+}
 
 class Films {
   constructor(get, changed) {
@@ -163,7 +173,7 @@ class Page {
     const { start, last, test, members, before, now, stopped } = this.story;
     if (!start) return;
     const done = last?.round >= start.rounds, next = Math.min(start.rounds, Math.max(now ?? 0, (last?.round ?? 0) + 1));
-    $("title").textContent = test ? `Trained for ${several(last.round, "round")}` : !last ? "Playing before any training" : done ? "The last test, on new worlds" : stopped ? `Stopped after round ${last.round} of ${start.rounds}` : `Round ${next} of ${start.rounds}`;
+    $("title").textContent = test ? `Trained for ${several(last.round, "round")}` : !last ? "Playing before any training" : done ? (stopped ? "Stopped before the end of the last test" : "The last test, on new worlds") : stopped ? `Stopped after round ${last.round} of ${start.rounds}` : `Round ${next} of ${start.rounds}`;
     document.title = `${$("title").textContent}: Deeproot`;
     this.when();
     const learns = start.learns ?? `The bot's plan is written by hand. ${last?.round > start.fight_rounds ? "It learned how to fight the worm, and now it also tunes the plan." : "What it learns is how to fight the worm, starting from nothing."}`;
@@ -212,7 +222,7 @@ class Page {
     Object.assign(this, { age, gone });
     $("slow").hidden = !this.films.soft || this.over;
     const { start, last, test, stopped } = this.story, state = $("state"), minutes = Math.floor((test ?? last)?.seconds / 60), spent = last ? `${minutes ? `${minutes} min ` : ""}${Math.round((test ?? last).seconds % 60)} s of training` : "";
-    const says = test ? "Finished" : stopped ? "The same command goes on from here" : this.given ? "Recorded" : gone ? "The trainer has stopped. This is the last it told" : age > QUIET ? `No news for ${several(Math.round(age / 60), "minute")}` : start ? "Training now" : "";
+    const says = test ? "Finished" : stopped ? "Stopped" : this.given ? "Recorded" : gone ? "The trainer has stopped. This is the last it told" : age > QUIET ? `No news for ${several(Math.round(age / 60), "minute")}` : start ? "Training now" : "";
     state.textContent = [says, spent].filter(Boolean).join(", "); state.classList.toggle("live", says === "Training now");
   }
 
@@ -240,19 +250,29 @@ class Page {
       hit.addEventListener("click", pick); hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       svg.append(hit);
     }
-    const at = x(last.round), end = at > wide - 90, falls = rounds.length > 1 && value(rounds.at(-2)) > value(last) && y(value(last)) < high - bottom - 34;
+    const at = x(last.round), end = at > wide - 90, under = y(value(last)) + 28;
+    // Below the point after a fall, if no earlier point is in the way there.
+    const falls = rounds.length > 1 && value(rounds.at(-2)) > value(last) && under < high - bottom - 6 && !rounds.some((r) => r !== last && x(r.round) > at - 96 && y(value(r)) > under - 24 && y(value(r)) < under + 8);
     // Beside the point, or above the top line if it would sit on it.
     const beside = y(value(last)) - 11, above = beside < top + 20 ? top - 8 : beside;
-    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? y(value(last)) + 28 : above, "text-anchor": end ? "end" : "start" }, way ? `${value(last).toFixed(1)} of 9` : `${last.check.wins} of ${games}`));
+    svg.append(shape("text", { class: "big", x: end ? at - 2 : at + 4, y: falls ? under : above, "text-anchor": end ? "end" : "start" }, way ? `${value(last).toFixed(1)} of 9` : `${last.check.wins} of ${games}`));
     const focus = [...box.querySelectorAll(".hit")].indexOf(document.activeElement);
     box.replaceChildren(svg);
     if (focus >= 0) box.querySelectorAll(".hit")[focus]?.focus();
     $("newest").hidden = this.films.picked === undefined;
-    $("test").hidden = !test;
+    const goOn = this.story.stopped && this.story.further;
+    $("test").hidden = !test && !goOn;
+    if (goOn) $("test").replaceChildren(make("div", { className: "lesson" }, make("p", { textContent: "To go on from the last finished round:" }), make("code", { textContent: goOn })));
     if (test) {
       const { untrained, by_hand, shipped } = test.others, [a, b] = [test.low, test.high].map((v) => Math.round(v * 100));
-      const known = untrained === undefined ? "" : ` On the same worlds: ${untrained} before training, ${by_hand} with a fight written by hand, ${shipped} for our bot that trained for longer.`;
-      $("test").replaceChildren(make("strong", { textContent: `Last test: ${test.wins} of ${test.games} new worlds won` }), make("p", { textContent: `Over many more worlds: ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
+      // The three known bots all have a plan written by hand. Beside a bot that learns its plan, that has to be said.
+      const known = untrained === undefined ? "" : way ? ` On the same worlds, bots with a plan written by hand won ${untrained} with an untrained fight, ${by_hand} with a fight written by hand, and ${shipped} after training.`
+        : ` On the same worlds: ${untrained} before training, ${by_hand} with a fight written by hand, ${shipped} for our bot that trained for longer.`;
+      const title = way ? `Last test: ${test.mean_milestones.toFixed(1)} of 9 milestones, ${test.wins} of ${test.games} new worlds won` : `Last test: ${test.wins} of ${test.games} new worlds won`;
+      const { games: many, of, can, not, rounds: more } = way ? progress(this.story) : { not: [] };
+      const lesson = not.length && make("div", { className: "lesson" }, make("p", {}, make("b", { textContent: "It has learned: " }), can.join(", ") || "nothing that lasts"), make("p", {}, make("b", { textContent: "Not yet: " }), not.join(", ")),
+        make("p", { textContent: `Learned means reached in more than half of ${many} ${of} worlds. ${this.given ? "To train one yourself:" : "To train it further, press Ctrl+C in the terminal and run:"}` }), make("code", { textContent: test.further ?? `uv run python -m core.cli train deeproot --rounds ${more}` }));
+      $("test").replaceChildren(make("strong", { textContent: title }), ...(lesson ? [lesson] : []), make("p", { textContent: `Over many more worlds it would win ${a} to ${b} in 100.${known}${test.times_tested > 1 ? ` This is test number ${test.times_tested} on these worlds, and picking the best of several flatters.` : ""}` }));
     }
   }
 
