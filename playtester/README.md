@@ -51,8 +51,9 @@ The last line names the report. Open it, or type `playtester report`.
 - **Crashes and errors**, with the actions that led there. In a game for one player they are played again, to see if it happens again.
 - **Every action and every picture**, to step through.
 
-The curve is a model's word about itself. It is no measurement, and no person felt it. Use it to find the moments worth a look, and to
-compare one version of your game with the next: `playtester report OLD NEW`. [More about players and reports](agents/README.md).
+The curve is a model's word about itself. Use it to find the moments worth a look, and to compare one version of your
+game with the next: `playtester report OLD NEW`. It is not a measure of fun: we found no study that shows that a model's score agrees
+with what people feel. [More about players and reports](agents/README.md).
 
 In Python, `result.feelings` is a list with one entry for each time that an agent said how it felt:
 
