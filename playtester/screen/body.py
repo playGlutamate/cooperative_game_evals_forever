@@ -73,6 +73,11 @@ class Body(ABC):
     def time(self) -> float:
         """Seconds of game time since the start."""
 
+    @property
+    @abstractmethod
+    def size(self) -> tuple[int, int]:
+        """Of the picture. Places for the mouse are counted in it. It changes only while time passes."""
+
     @abstractmethod
     def shot(self) -> Shot: ...
 

@@ -70,16 +70,16 @@ def start_of(
     if listen:
         return _start_by_hand(settings, notice)
     if settings.game.how == "python":
-        return _start_object(_find_object(settings))
+        return _start_object(find_object(settings))
     if settings.game.prepare:
-        _prepare(settings, notice)
+        prepare(settings, notice)
     return _start_program(settings, notice, beside)
 
 
 def open_server(settings: Settings, notice: Notice) -> Box:
     """Start `server`, which the programs of all players connect to. Runs `prepare` for all of them."""
     if settings.game.prepare:
-        _prepare(settings, notice)
+        prepare(settings, notice)
     notice("Starting the server of the game.")
     box = _open_game_box(command_words(settings.game.server), settings, settings.game.env, None, notice)
     port = urlsplit(settings.game.url).port if "://" in settings.game.url else None
@@ -148,7 +148,7 @@ def _code_failed(error: Exception) -> GameNotStarted:
     return GameNotStarted(f"The game's code failed:\n{where(error)}", "Mend that line, then try again.")
 
 
-def _find_object(settings: Settings) -> object:
+def find_object(settings: Settings) -> object:
     module, _, name = settings.game.python.partition(":")
     folder = str(settings.folder)
     if folder not in sys.path:
@@ -172,7 +172,7 @@ def _find_object(settings: Settings) -> object:
     return found
 
 
-def _prepare(settings: Settings, notice: Notice) -> None:
+def prepare(settings: Settings, notice: Notice) -> None:
     """On this machine, also for a game that then runs in a container: that is where the tools are."""
     notice("Preparing the game. The first time this can take minutes.")
     words, limits = command_words(settings.game.prepare), Limits(seconds=PREPARE_SECONDS + 60)

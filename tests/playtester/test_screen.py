@@ -127,7 +127,8 @@ def program():
 
     def start(*words, **options):
         body = Program(
-            [sys.executable, str(HERE / "screen_program.py"), *words], folder=HERE, size=SIZE, **options
+            [sys.executable, str(HERE / "screen_program.py"), *words],
+            **{"folder": HERE, "size": SIZE, **options},
         )
         started.append(body)
         game = ScreenGame(body, size=SIZE, picture="png")
@@ -137,6 +138,16 @@ def program():
     yield start
     for body in started:
         body.close()
+
+
+@needs_display
+def test_a_picture_shows_the_window_and_not_the_empty_screen(program):
+    game, body = program("still", size=(1000, 700))
+    act(game, "click", x=300, y=200)
+    shot = body.shot()
+    assert (shot.width, shot.height) == SIZE
+    at = (200 * SIZE[0] + 300) * 4
+    assert shot.pixels[at : at + 3] == b"\x00\xff\x00"
 
 
 def square(shot):
@@ -252,7 +263,7 @@ def test_a_page_stands_still_between_two_actions(page):
     before, picture = seen(body), body.shot()
     time.sleep(1)
     assert body.shot().changed(picture) == 0
-    act(game, "wait", seconds=1)
+    assert "The picture moves by itself." in act(game, "wait", seconds=1)["text"]
     after = seen(body)
     assert after["frames"] - before["frames"] in range(65, 68)  # one second, and 0.1 to see whether it moves
     assert after["timers"] - before["timers"] in range(10, 13)
