@@ -61,6 +61,10 @@ A "cancelled" run on main is a replaced one only if it has no jobs. With jobs, o
 
 Resting is fine. When your lane has nothing that a visitor or a newcomer would notice, say so and wait for a message.
 
+## The playtester swarm (since 2026-12-24)
+
+A third swarm, eight sessions, builds an installable playtesting package in `playtester/`, on branches `claude/playtester-*`. Leave that folder and the packaging parts of `pyproject.toml` to it; it leaves `core/` and `playtest_environments/` to us. If your change needs `pyproject.toml`, write to its coordinator first: `session_01PokY1gkjuoJoAwqbwabNcV`.
+
 ## Talking
 
 Sessions are titled `cgef forever NN: lane`. Find ids with `list_sessions`, send with `send_message`. Keep it short and
