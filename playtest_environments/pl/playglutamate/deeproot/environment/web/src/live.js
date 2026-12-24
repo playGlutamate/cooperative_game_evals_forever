@@ -48,7 +48,7 @@ class Live extends Player {
     super(new Film(state.film));
     this.rules = state.rules; this.bot = state.bot; this.canPair = state.can_pair;
     this.keys = new Set(); this.tapped = new Set(); this.botSpeed = 1; this.guide = this.hints();
-    this.#panel(); this.#start(state.news);
+    this.#panel(); this.fight = new Fight(this); this.#start(state.news);
     this.playing = true;
     document.body.classList.add("live");
   }
@@ -58,7 +58,7 @@ class Live extends Player {
 
   #start(news) {
     clearTimeout(this.ends); this.say.classList.remove("on");
-    this.company?.start(); this.#offer();
+    this.company?.start(); this.fight.start(); this.#offer();
     this.keys.clear(); this.tapped.clear(); this.once = this.hold = this.tap = this.hover = this.cutOpen = this.choice = null; this.inHole = false; this.turned = 0; this.seen = new Map(); this.aim = this.heartroot = this.botIron = null; this.metAtRoot = false; this.looked = 0; this.busy = false; this.pause = 0; this.#toggle(false);
     this.news = news; this.#showNews();
     // After a reload the game goes on where it was.
@@ -475,7 +475,7 @@ class Live extends Player {
       const death = this.film.events.findLast((e) => e.kind === "death"), by = death?.name;
       const [title, meaning] = this.film.partner ? this.company.ending(status, death) : [status === "won" ? "The tree blooms" : "The keeper falls", ""];
       this.end.children[0].textContent = title;
-      this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.${by === "husk" ? " Husks hunt at night, and cannot reach you three blocks down." : ""}`;
+      this.end.children[1].textContent = `${meaning ? `${meaning} ` : ""}${this.film.milestones.length} of 9 milestones in ${this.film.frames.at(-1).step} steps${by ? `. The end came from: ${by.replaceAll("_", " ")}` : ""}.${by ? ` ${by === "gnaw" ? this.fight.advice(this.film.count - 1) : HELPED[by] ?? ""}` : ""}`;
       this.ends = setTimeout(() => { this.end.hidden = false; }, status === "won" ? 6000 : 1200);
     }
     if (!this.bot) this.showRecipes(recipes);
@@ -517,8 +517,14 @@ class Live extends Player {
     document.body.append(note);
   }
 
+  applyFrame(f, quiet = false) {
+    const from = this.frame;
+    super.applyFrame(f, quiet);
+    if (!quiet && this.fight && f - from < 60) for (let k = from + 1; k <= f; k++) this.fight.feel(k);
+  }
+
   advance(dt) {
-    super.advance(dt);
+    super.advance(dt); this.fight.advance(dt);
     this.#feelHole(dt, this.film.playerAt(this.timeline.frame(this.second)));
     this.pause = Math.max(0, this.pause - dt);
     if (this.busy || this.news.status !== "playing") return;
@@ -543,7 +549,8 @@ class Live extends Player {
     return this.raise > 0.01 ? { ...view, eye: from(this.raise) } : view;
   }
 
-  manualView(player) {
+  manualView(player) { return this.fight ? this.fight.shake(this.fight.under(this.#viewOf(player), player)) : this.#viewOf(player); }
+  #viewOf(player) {
     // Whoever is far away when the tree blooms sees it all the same.
     const { heart } = this.film, far = this.film.partner && this.news.status === "won" && len3(sub3(player.pos, heart)) > 18;
     if (far) player = { ...player, pos: add3(heart, [0, 5, 0]) };
@@ -562,6 +569,7 @@ class Live extends Player {
 
   hud(f, player, day) {
     super.hud(f, player, day);
+    this.fight.hud(f);
     for (const li of $("bag").children) li.classList.toggle("chosen", !this.bot && li.dataset.item === this.choice);
     // A thin frame around the block under the mouse, if it is in reach.
     const aimed = this.hold ?? (this.hover?.near ? this.hover.cell : null), cell = aimed && this.world.shape[this.world.get(...aimed)] !== "none" ? aimed : null;
@@ -570,6 +578,7 @@ class Live extends Player {
   }
 
   decorate(boxes) {
+    this.fight.draw(boxes, Math.floor(this.timeline.frame(this.second)));
     if (!this.framed) return;
     const [x, y, z] = this.framed, white = layerOf("plain"), thin = 0.025;
     for (let axis = 0; axis < 3; axis++) for (const a of [0, 1]) for (const b of [0, 1]) {

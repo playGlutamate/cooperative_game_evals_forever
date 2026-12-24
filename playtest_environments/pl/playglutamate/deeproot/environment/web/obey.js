@@ -127,6 +127,13 @@ window.obey = async (most) => {
     }],
     [/charges at where/, async () => {
       const h = head(); charged ??= last().player.pos;
+      // Off the glowing ground by the shortest way, if the page has any.
+      const now = live.fight?.at(live.film.count - 1);
+      if (now?.phase === "charge") {
+        live.fight.danger(now);
+        if (!live.fight.struck(pos())) return act("wait");
+        const path = way((c) => !live.fight.struck(c), 400); if (path) return walk(path, 1);
+      }
       if (!h || Math.hypot(charged[0] - last().player.pos[0], charged[2] - last().player.pos[2]) >= 4) return act("wait");
       return step1({ pos: h.pos.map((v, k) => (v + charged[k] * 3) / 4) }, -1);
     }],

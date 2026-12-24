@@ -218,3 +218,11 @@ body:not(.parts) :is(.part, #shell, #lanes, .name, #caption) { display: none; } 
   .parts #keepers { grid-template-columns: 1fr 1fr; gap: 6px; } #shell { grid-column: 1 / -1; grid-row: 1; padding: 3px 8px; display: block; } #shell strong, #shell span { font-size: 13px; margin-right: 5px; } .parts .status, .parts #status2 { padding: 5px 8px; gap: 3px; } .part { min-height: 50px; gap: 6px; } .part canvas { width: 26px; height: 26px; } .part strong { font-size: 14px; } .part[data-part="none"] strong { font-size: 12px; } .part p { font-size: 11.5px; min-height: 2.6em; line-height: 1.3; } .parts .vitals { display: none; } .lane small { font-size: 11px; } .parts { --below: 250px; } .parts.split :is(#view, #view2) { height: calc((100% - var(--below)) * .53); } .parts.split #view2 { top: calc((100% - var(--below)) * .47); } .parts #seam { display: none; } .parts.idle #controls { display: none; } #lanes { margin: 18px 0 2px 56px; } .lane small { left: -59px; width: 53px; } #lanes u { top: -16px; font-size: 11px; } .name { font-size: 11px; padding: 1px 6px; } #caption { top: 60px; padding: 6px 12px; font-size: 15px; } .parts #worm { top: 26px; width: 40vw; }
   body.beside.parts { height: 66dvh; } body.parts ~ #beside { inset: 66dvh 0 0; }
 }
+/* The fight in a live game: the edge of the picture darkens while the worm hunts, and reddens with a blow. */
+#edge { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.2s; background: radial-gradient(ellipse at center, #0000 52%, #4a0a3a8c 100%); }
+#edge::after { content: ""; position: absolute; inset: 0; opacity: var(--pain, 0); background: radial-gradient(ellipse at center, #0000 40%, #e0203cb3 100%); }
+.hunted #edge { opacity: 1; } #edge { --pain: 0; }
+body.live:not(.hunted) #edge { opacity: 1; background: none; }
+.blow { position: fixed; z-index: 2; left: 0; top: 0; margin: -14px 0 0 -14px; font-size: 24px; font-weight: 800; color: #fff7ec; text-shadow: 0 2px 0 #0d0b1a, 0 0 8px #0d0b1a; pointer-events: none; }
+.blow.twice { font-size: 36px; color: var(--gold); }
+@media (max-width: 640px) { body.live #worm { top: 18px; left: 124px; translate: none; width: calc(100vw - 196px); font-size: 12px; } }

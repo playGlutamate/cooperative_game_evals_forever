@@ -9,7 +9,7 @@ const HOSTILE = ["husk", "rootling"], IN_ARMOUR = SMITH.map(([item]) => item).sl
 const SEAL = 14, QUARTERS = [[16, 16], [48, 16], [16, 48], [48, 48]]; // the dark rock above the Rootworld, and the middles of its quarters
 const FIGHT = { // the worm goes round you, charges, lies stunned, and begins again
   circle: "The worm circles you, and its body wounds. Stay near it, but three blocks away. Its charge comes next.",
-  charge: "It charges at where you stood. Go four blocks to the side, and stop there.",
+  charge: "It charges at where you stood, and the ground glows on its way. Go four blocks to the side, and stop there.",
   stunned: `It lies stunned. Run to its head and ${FINGERS ? "tap it" : "strike it with F"}: now every blow counts double.`,
 };
 const KEY = FINGERS ? { dig: "Dig", up: "Up", hold: "Press", put: "tap", hit: "Tap it" } : { dig: "X", up: "B", hold: "Hold the mouse on", put: "right-click", hit: "Strike it with F" };

@@ -14,7 +14,7 @@ class Renderer {
     this.quality = { scale: 1, shadow: 2048, shadowEvery: 1 };
     this.programs = Object.fromEntries(Object.entries(SHADERS).map(([name, source]) => [name, this.#program(name, source)]));
     this.chunks = [];
-    this.actors = new Boxes(1400); this.dust = new Boxes(LIMIT + 10);
+    this.actors = new Boxes(1400); this.dust = new Boxes(LIMIT + 700);
     this.#textures(); this.#geometry();
     this.empty = gl.createVertexArray();
     this.targets = null;
