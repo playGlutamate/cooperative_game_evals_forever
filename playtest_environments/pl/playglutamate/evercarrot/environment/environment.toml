@@ -1,0 +1,22 @@
+schema = "cge-environment/1"
+id = "playglutamate/evercarrot"
+version = "1.0.0"
+title = "Evercarrot"
+description = "Eat a carrot that grows back. Every cell of it follows the same small net, and one cell left is enough."
+author = "playGlutamate"
+entrypoint = "evercarrot.env:EvercarrotEnv"
+controls = ["keyboard", "mouse", "api"]
+code_license = "Apache-2.0"
+art_license = "Apache-2.0"
+
+[[probe]]
+name = "bites and pauses"
+options = {}
+actions = [
+  {name = "bite", args = {x = 11, y = 12}},
+  {name = "bite", args = {x = 9, y = 6, wait = 3}},
+  {name = "bite", args = {x = 13, y = 17, wait = 20}},
+  {name = "wait"},
+  {name = "up"},
+  {name = "bite"},
+]
