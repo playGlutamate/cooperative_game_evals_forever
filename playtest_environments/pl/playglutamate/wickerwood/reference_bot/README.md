@@ -38,10 +38,11 @@ After training it walks through 1,000 woods that no training here used, without 
 | This one, seed 0 | 811 | 2 min 24 s, with two pages open |
 | This one, seed 1 | 783 | 2 min 1 s |
 | This one, seed 2 | 770 | 2 min 1 s |
+| This one, seed 5, on another machine | 812 | 2 min 17 s |
 | [The bot that we ship](../derived_tasks/build_the_walker) | 820 | 27 minutes |
 | The same bot with the numbers that a person gave it, before its training | 279 | |
 
-These are the only three trainings with these settings and test woods. The settings were chosen on other woods. The shipped bot
+These are the only four trainings with these settings and test woods. The settings were chosen on other woods. The shipped bot
 thinks each turn through in six futures and ours in one, but that is not what makes the difference: on 200 other
 woods it won 171 either way.
 

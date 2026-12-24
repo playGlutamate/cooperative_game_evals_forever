@@ -234,10 +234,25 @@ def _starts(probe: _Probe, rule: str) -> Findings:
 _PICTURE_CHANGED = "the picture changed"
 
 
-def _difference(before: Answer, after: Answer) -> str:
+def _own(answer: Answer) -> Answer:
+    """What the game itself says. The screen driver adds lines that start with [tester], and numbers of its
+    own in `state`: how fast a machine draws, for example, is not the game's fault."""
+    said = dict(answer)
+    if isinstance(said.get("text"), str):
+        said["text"] = "\n".join(one for one in said["text"].splitlines() if not one.startswith("[tester]"))
+    if isinstance(said.get("state"), dict):
+        said["state"] = {name: value for name, value in said["state"].items() if name != "playtester"}
+    return said
+
+
+def _difference(before: Answer, after: Answer, *, slack: float = 0) -> str:
+    before, after = _own(before), _own(after)
     for name in ("status", "text", "state", "time"):
-        if before.get(name) != after.get(name):
-            return f"`{name}` changed from {_short(before.get(name))} to {_short(after.get(name))}"
+        old, new = before.get(name), after.get(name)
+        if name == "time" and messages.is_number(old) and messages.is_number(new) and abs(old - new) <= slack:
+            continue
+        if old != new:
+            return f"`{name}` changed from {_short(old)} to {_short(new)}"
     return _PICTURE_CHANGED if before.get("screenshot") != after.get("screenshot") else ""
 
 
@@ -419,6 +434,9 @@ def _time(probe: _Probe, rule: str) -> Findings:
         yield ok(rule)
 
 
+_JITTER = 0.1  # seconds. A program that cannot be stepped is stopped a little sooner or later each time
+
+
 def _same_again(probe: _Probe, rule: str) -> Findings:
     """Plays the same few actions twice from the beginning."""
 
@@ -431,7 +449,7 @@ def _same_again(probe: _Probe, rule: str) -> Findings:
         return answers
 
     first, second = play(), play()
-    changes = [_difference(*pair) for pair in zip(first, second, strict=False)]
+    changes = [_difference(*pair, slack=_JITTER) for pair in zip(first, second, strict=False)]
     if changes[0] and "seed" in probe.can:
         fix = "Reset everything, also what outlives a level, and use the seed for every random number."
         yield wrong(rule, f"after a second reset with the same seed, {changes[0]}", fix)

@@ -49,7 +49,8 @@ def beside(seed: int, choose, title: str, said: str) -> str:
     before = night(seed, load(TASK / "task" / "workspace" / "bot").act)
     films = {"Before": before, "After": night(seed, choose)}
     told = [{"name": name, "ending": ending} for name, (_, ending) in films.items()]
-    facts = json.dumps({"title": title, "said": said, "nights": told}).replace("<", "\\u003c")
+    who = "Before: the bot as the task gives it. After: the same night with the bot that was made of it."
+    facts = json.dumps({"title": title, "said": f"{said} {who}", "nights": told}).replace("<", "\\u003c")
     tags = [
         f'<script type="text/plain" id="film-{number}">{pack(json.dumps(film).encode())}</script>'
         for number, (film, _) in enumerate(films.values())
@@ -75,9 +76,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("before_and_after.local.html"))
     parser.add_argument("--no-open", action="store_true", help="do not open a browser")
     args = parser.parse_args()
-    page = beside(
-        args.seed, load(args.bot).act, "Safe till dawn", f"World {args.seed}, the same night twice."
-    )
+    page = beside(args.seed, load(args.bot).act, "Safe till dawn", f"World {args.seed}.")
     args.out.write_text(page, encoding="utf-8")
     print(f"wrote {args.out}")
     if not args.no_open:
