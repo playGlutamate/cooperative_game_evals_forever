@@ -14,7 +14,7 @@ You need Unreal 5.3 or later, and a compiler for C++ (Visual Studio, Xcode, or U
 Blueprints. In the folder with your `.uproject`:
 
 ```bash
-uv tool install "playtester[claude]"
+uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"
 playtester init
 ```
 
@@ -125,7 +125,7 @@ Use a new project from the template *Third Person*, with C++. Please tell us the
 
 Paste this:
 
-> Set up `playtester` for this Unreal game. Run `uv tool install "playtester[claude]"` and `playtester init --yes`, then compile the project
+> Set up `playtester` for this Unreal game. Run `uv tool install "playtester[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"` and `playtester init --yes`, then compile the project
 > with Unreal's `Build` script. The plugin in `Plugins/Playtester` was never tried in a real Unreal: if it does not compile, correct it there
 > and tell me what you changed. Run `playtester doctor` and fix what it names until its first line is `ready`. Then read
 > `Plugins/Playtester/Source/Playtester/Public/PlaytesterSubsystem.h` and offer this game's own actions, its goal and its end, in 10 to 30

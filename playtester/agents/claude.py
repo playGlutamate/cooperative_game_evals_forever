@@ -14,6 +14,7 @@ from typing import Any
 from playtester.agents.interface import JsonObject, PlayerError, Reply
 from playtester.agents.prices import Price, claude_price
 from playtester.agents.session import FINISH, Session
+from playtester.install import package
 
 SERVER = "game"
 SYSTEM = "You play a game to test it for its makers. Act only through the tools you are given."
@@ -41,7 +42,7 @@ class ClaudePlayer:
             import claude_agent_sdk  # noqa: F401
         except ImportError:
             raise PlayerError(
-                "a Claude player needs the package claude-agent-sdk", 'pip install "playtester[claude]"'
+                "a Claude player needs the package claude-agent-sdk", f"pip install {package('claude')}"
             ) from None
         asyncio.run(self._play(session))
 

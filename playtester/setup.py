@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from playtester import __version__
 from playtester.engines import Change, Engine, Found, choose, engines, find_games
 from playtester.errors import PlaytesterError
 
@@ -107,9 +106,7 @@ def _workflow(root: Path) -> Step | None:
     path = _repository(root) / WORKFLOW
     if path.exists():
         return None  # The person may have changed it, as its first line invites them to.
-    return _text_step(
-        path, text.replace("PLAYTESTER_VERSION", __version__), "playtests on GitHub, when asked"
-    )
+    return _text_step(path, text, "playtests on GitHub, when asked")
 
 
 def _inside(root: Path, change: Change) -> Path:
