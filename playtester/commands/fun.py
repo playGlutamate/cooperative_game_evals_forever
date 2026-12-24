@@ -27,6 +27,7 @@ def add_command(commands: Commands) -> None:
         "What a model says about itself is not a measure of fun.",
     )  # fmt: skip
     add = parser.add_argument
+    add("folder", nargs="?", default=".", help="where the game is (default: here)")
     add("--length", choices=("short", "long"), default="short", help="short: about 5 minutes of play. "
         "long: about 30. The goal of each stands under [goals] in playtester.toml (short)")  # fmt: skip
     add("--agent", "--model", metavar="WHO", help="the model that plays, as in `playtester run` "

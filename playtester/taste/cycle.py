@@ -7,7 +7,9 @@ goes on behind the last file that is there.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import shlex
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -226,6 +228,14 @@ def say(number: int, text: str) -> None:
 
 
 def command(args: argparse.Namespace) -> int:
+    folder = Path(args.folder).expanduser()
+    if not folder.is_dir():
+        raise PlaytesterError(f"There is no folder {folder}.")
+    with contextlib.chdir(folder):  # where each step looks for playtester.toml
+        return _cycle(args)
+
+
+def _cycle(args: argparse.Namespace) -> int:
     settings = set_up(yes=args.yes)
     start = begin(settings, args)
     if start.played:
@@ -260,7 +270,8 @@ def command(args: argparse.Namespace) -> int:
 
 
 def _same(args: argparse.Namespace) -> Sequence[str]:
-    words = [] if args.length == "short" else ["--length", args.length]
+    words = [] if args.folder == "." else [shlex.quote(args.folder)]
+    words += [] if args.length == "short" else ["--length", args.length]
     for flag in ("agent", "judge", "price", "max_cost"):
         value = getattr(args, flag)
         words += [f"--{flag.replace('_', '-')}", str(value)] if value is not None else []

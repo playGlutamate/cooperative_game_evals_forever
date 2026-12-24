@@ -89,6 +89,18 @@ def test_a_failure_is_not_paid_for_twice(steps: Steps, capsys: pytest.CaptureFix
         assert ("Try later. What was done so far is kept" in capsys.readouterr().err) == bool(fails)
 
 
+def test_the_game_may_lie_elsewhere(
+    steps: Steps, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    monkeypatch.chdir(tmp_path / "elsewhere")
+    steps.fails = "judge"
+    assert cli.run(["fun", "..", "--yes"]) == 2
+    assert len(list((tmp_path / ".playtester/runs").iterdir())) == 1
+    assert "playtester fun --yes .." in capsys.readouterr().err
+    assert cli.run(["fun", "nowhere"]) == 2
+
+
 def test_all_steps_share_one_limit(steps: Steps, capsys: pytest.CaptureFixture) -> None:
     assert cli.run(["fun", "--yes", "--max-cost", "1.5", "--judge", "sonnet"]) == 0
     paid = [words for words in steps.called if "--max-cost" in words]
