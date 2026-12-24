@@ -63,6 +63,31 @@ short = "Water three lamps."
 long = "Light the whole valley before the first snow."
 ```
 
+**5 and 30 minutes are upper limits.** A playtest also ends when its actions or its money run out, or when the player says that it is
+done. The player is asked to go on after a loss and after the goal, and to say so if it would rather stop. In our runs it often ended
+early all the same, see below.
+
+## What it took us
+
+Comet Garden is a small three.js game that had never seen `playtester`. Each row is one fresh Claude Code session with the prompt above
+and a limit of 2 dollars for the playtest. Claude Haiku 5.5 played, and Claude Opus 5.6 judged and suggested.
+
+| Who set it up | From the prompt to the suggestions | Of that, the player | Suggestions |
+|---|---|---|---|
+| Claude Haiku 5.5 | 3 min 52 s | 75 s, 14 actions, reached the goal "Gather three comets." | 5 |
+| Claude Opus 5.6 | 4 min 42 s | 110 s, 20 actions, stopped after losing two rounds | 3 |
+
+Neither player came near 5 minutes. After the second one, we changed what is said to the player about going on.
+
+In the first session, the agent then built two of the changes and had the game played again. The second player also fell off the island,
+but no longer called it a riddle. The new red rim was one, since nothing explained it. With one player before and one after, both can be
+chance.
+
+A long playtest of the same game, to win three rounds, ran for 10 minutes and 120 actions and then reached the limit of money that we had
+set: 75 cents for the player. Each action costs more than the one before, because the player reads everything again.
+
+A whole circle on a larger game, with twelve playtests and their numbers: [Is Deeproot fun?](fun-runs-deeproot.md)
+
 ## What it is not
 
 What a model says about itself is not a measure of fun. We found no study that shows that it agrees with what people feel, and one
