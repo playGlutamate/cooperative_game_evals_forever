@@ -11,6 +11,15 @@ function besideTheFilm(player) {
   const list = make("ol", { className: "calls" }), side = make("aside", { id: "beside", ariaLabel: "What the agent did" }, head, list);
   const jump = (frame) => { $("opening").hidden = true; player.seek(player.timeline.second(Math.min(frame, player.film.count - 1)), 0.5); player.stir(); };
 
+  if (attempt.parts) {
+    const parts = new Parts(player, attempt.parts, make), moments = make("ol", { className: "moments" }, ...parts.moments().map(([step, text]) => {
+      const go = make("button", { type: "button" }, make("small", { textContent: `Step ${step}` }), text); go.addEventListener("click", () => { player.play(false); jump(step); });
+      return make("li", {}, go);
+    }));
+    head.append(make("p", { className: "rule", textContent: "Two fight a worm. Its shell opens only while one of them holds the root, and only to the sword of the other." }));
+    if (attempt.habit) head.append(make("p", { className: "rule" }, make("b", { textContent: `This stranger: ${attempt.habit[0]}. ` }), attempt.habit[1]));
+    side.insertBefore(make("section", { ariaLabel: "The fight in a few steps" }, make("h2", { textContent: "This fight, step by step" }), moments, make("p", { className: "fine", textContent: "Read from what both did and said. What the bot thought is not recorded." })), list);
+  }
   let before = 0;
   const rows = calls.map((call, n) => {
     const from = before; before = call.frame;
@@ -20,7 +29,11 @@ function besideTheFilm(player) {
     list.append(row);
     return { row, from, to: call.frame };
   });
-  if (games.length) {
+  // Many fights beside a few strangers: one row for each stranger, a square for each fight.
+  if (attempt.beside) {
+    list.className = "beside-whom"; goals.classList.add("many");
+    list.append(make("li", { className: "title", textContent: "All fights, one square each" }), ...attempt.beside.map(({ name, habit, fights }) => make("li", { title: habit, className: fights.some(({ shown }) => shown) ? "now" : "" }, make("span", { textContent: name }), make("div", {}, ...fights.map((f) => make("i", { className: `${f.won ? "won" : "lost"}${f.shown ? " shown" : ""}`, title: `${f.won ? "Won" : "Lost"} in step ${f.steps}${f.problem ? `. ${f.problem}` : ""}` }))), make("b", { textContent: `${fights.filter((f) => f.won).length} of ${fights.length}` }))));
+  } else if (games.length) {
     list.className = "games"; goals.classList.add("many");
     if (games.length > 1) head.append(make("p", { textContent: `The film shows world ${attempt.shown + 1}, the best of ${games.length} hidden ones.` }));
     games.forEach((game, n) => {
