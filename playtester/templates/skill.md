@@ -15,6 +15,8 @@ Run every command in the folder that holds `playtester.toml`. Do the steps in or
 2. **Ready.** `playtester doctor`. Success: the first line starts with `ready`. If not, do what each `fix:` says and run it again.
 3. **Cost.** `playtester fun --estimate`. It spends nothing. Success: a line with `Estimated cost`. Tell the person this number, and
    that it uses their plan or credits. **Wait for their yes**, unless they have agreed to a cost already.
+   If they name a limit, add `--max-cost DOLLARS` to every `playtester fun`: all steps together then stop there. Without a Claude login,
+   add `--agent openai:NAME --judge openai:NAME`, with models that the person names.
 4. **Playtest.** `playtester fun --yes`. It takes about 10 minutes and can be silent for some of them: run it in the background, or with
    a time limit of 30 minutes. Success: a line that starts with `Improvements:`. If a step fails, do what `Fix:` says and run the same
    command again. It goes on where it stopped and pays for nothing twice.

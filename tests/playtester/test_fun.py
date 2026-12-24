@@ -52,7 +52,7 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Steps:
     monkeypatch.setattr(cycle, "call", steps)
     monkeypatch.setattr(playing, "offer", lambda plan, open_game: ("", Estimate(0.1, 0.2)))
     for module in (judge, improve):
-        monkeypatch.setattr(module, "estimate", lambda actions: Estimate(0.1, 0.4), raising=False)
+        monkeypatch.setattr(module, "estimate", lambda actions, price: Estimate(0.1, 0.4))
 
     class Report:
         path = tmp_path
@@ -89,7 +89,20 @@ def test_a_failure_is_not_paid_for_twice(steps: Steps, capsys: pytest.CaptureFix
         assert ("Try later. What was done so far is kept" in capsys.readouterr().err) == bool(fails)
 
 
-def test_new_plays_again(steps: Steps) -> None:
+def test_all_steps_share_one_limit(steps: Steps, capsys: pytest.CaptureFixture) -> None:
+    assert cli.run(["fun", "--yes", "--max-cost", "1.5", "--judge", "sonnet"]) == 0
+    paid = [words for words in steps.called if "--max-cost" in words]
+    assert sum(float(words[words.index("--max-cost") + 1]) for words in paid) == pytest.approx(1.5)
+    assert [words[words.index("--model") + 1] for words in paid[1:]] == ["sonnet", "sonnet"]
+    assert "It stops at $1.50" in capsys.readouterr().out
+
+
+def test_an_unknown_price_is_said(steps: Steps, capsys: pytest.CaptureFixture) -> None:
+    assert cli.run(["fun", "--estimate", "--judge", "openai:new-model"]) == 0
+    assert "there is no estimate" in capsys.readouterr().out
+
+
+def test_another_player_plays_again(steps: Steps) -> None:
     steps.fails = "judge"
     cli.run(["fun", "--yes"])
     steps.names()

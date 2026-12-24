@@ -1,7 +1,8 @@
 # Is it fun?
 
 Paste one prompt into a coding agent, and it sets up your game, has it played, and comes back with a list of changes to choose from.
-It works in your game's own folder. You need [uv](https://docs.astral.sh/uv/) and a Claude login or `ANTHROPIC_API_KEY`.
+It works in your game's own folder. You need [uv](https://docs.astral.sh/uv/), and a Claude login or `ANTHROPIC_API_KEY`. For other
+models: `playtester fun --agent openai:<name> --judge openai:<name>`, see [who plays](../playtester/README.md#who-plays).
 
 ## The one prompt
 
@@ -12,7 +13,8 @@ Find out whether my game is fun. The game is in this folder.
 If the command `playtester` is missing, install it:
 uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
 Then run `playtester init`, show me what it would write, and write it with `playtester init --yes`.
-Now follow .agents/skills/is-it-fun/SKILL.md from its first step to its last. Tell me what a playtest costs, and wait for my yes.
+One of the files that it writes is .agents/skills/is-it-fun/SKILL.md. Follow it from its first step to its last.
+Tell me what a playtest costs, and wait for my yes.
 ```
 
 ## What happens then
@@ -34,6 +36,7 @@ playtester init                      # once
 playtester fun --estimate            # what it may cost. Spends nothing
 playtester fun                       # about 5 minutes of play, then the judge and the suggestions
 playtester fun --length long         # about 30 minutes of play
+playtester fun --max-cost 2          # never more than this, in dollars, for all steps together
 playtester fun --new                 # play again, after a change
 playtester report OLD NEW            # what is different
 ```
