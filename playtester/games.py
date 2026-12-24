@@ -375,27 +375,39 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
     )
 
 
+def _write_secret(file: Path, text: str) -> None:
+    """Only this person may read it, and whoever watches the file never sees half of it."""
+    part = file.with_name(f".{file.name}.part")
+    part.unlink(missing_ok=True)
+    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as out:
+        out.write(text)
+    part.replace(file)
+
+
 def _start_by_hand(settings: Settings, notice: Notice) -> Start:
     def start(seed: int | None = None) -> Running:
-        file = own_folder(settings.root) / "connect.json"
+        files = [own_folder(settings.root) / "connect.json"]
+        words = "Now start your game and connect it to playtester. The adapter's README.md says how."
+        if settings.game.engine in {engine.name for engine in engines.engines()}:
+            ask = engines.engine(settings.game.engine).function("by_hand")
+            if ask is not None:
+                more, words = ask(settings)
+                files += more
         with Listener() as listener:
-            # only this person may read the token, and whoever watches the file never sees half of it
-            draft = file.with_name(f"connect-{os.getpid()}.tmp")
-            draft.unlink(missing_ok=True)
-            with os.fdopen(
-                os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8"
-            ) as out:
-                json.dump({"address": listener.address, "token": listener.token}, out)
-            os.replace(draft, file)
+            where = {"address": listener.address, "token": listener.token}
             try:
-                text = "Now start your game and connect it to playtester. The adapter's README.md says how."
-                notice(text)
+                for file in files:
+                    _write_secret(file, json.dumps(where))
+                for key, value in where.items():
+                    words = words.replace(f"{{{key}}}", value)
+                notice(words)
                 if notice is silent:
                     # whoever waits for a person must say so, also where nobody asked for news
-                    print(text, file=sys.stderr, flush=True)
+                    print(words, file=sys.stderr, flush=True)
                 connection = listener.wait(LISTEN_SECONDS)
             finally:
-                file.unlink(missing_ok=True)
+                for file in files:
+                    file.unlink(missing_ok=True)
             if connection is None:
                 why = f" A program connected, but {listener.turned_away[-1]}." if listener.turned_away else ""
                 raise GameNotStarted(f"No game connected within {LISTEN_SECONDS // 60} minutes.{why}")
