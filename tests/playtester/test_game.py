@@ -217,7 +217,7 @@ def pair():
 
     with Listener() as listener:
         raw = Raw(listener)
-        game = ProtocolGame(lambda: Running(listener.wait(5)), answer_seconds=1)
+        game = ProtocolGame(lambda seed=None: Running(listener.wait(5)), answer_seconds=1)
 
         def answer(*messages, call=lambda: game.act("go")):
             def reply():

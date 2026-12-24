@@ -68,5 +68,13 @@ Each may also have its own `observe`, with its own `status`. A complete game: [`
 - Without a screen, as on a server, the game draws into memory. That is fine for pictures.
 - To remove it all, delete `playtester.toml`.
 
-Tried on Linux with pygame-ce 2.5, with this repository's Starfall and with Aliens, the game that comes with Pygame. Not tried:
-Windows, macOS, and the older `pygame` package.
+In a container, name the package, unless your own image has it:
+
+```toml
+[container]
+use = "auto"
+packages = ["python3-pygame"]
+```
+
+Tried on Linux: pygame-ce 2.5 with this repository's Starfall and Two Boats and with Aliens, the game that comes with Pygame; and Two
+Boats with the older `pygame` 2.5 of Ubuntu, in a container. Not tried: Windows and macOS.

@@ -141,7 +141,7 @@ class _Bridge:
             "engine": "python console",
             "about": str(getattr(main, "__doc__", None) or "").strip(),
             "actions": [ENTER],
-            "can": [],
+            "can": ["seed"],
         }
 
     def _answer(self, request: dict[str, Any], status: str = "playing") -> None:
