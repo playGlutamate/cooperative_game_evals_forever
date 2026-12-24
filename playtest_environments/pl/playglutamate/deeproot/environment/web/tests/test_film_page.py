@@ -2,6 +2,7 @@ import gzip
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -200,3 +201,27 @@ def test_the_pair_page_refuses_what_it_cannot_show_honestly(film):
     rows["silent"] = {"games": 40, "wins": 1}
     with pytest.raises(ValueError, match="same number"):
         pair_page.build_pair_page(films, {"seeds": [13000, 13199], "pairs": rows})
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_words_say_what_the_keeper_does_and_no_more():
+    """Each frame is an act, and an event if it has one."""
+    script = (WEB / "src" / "deeds.js").read_text("utf-8")
+    script += """
+      const steps = (n, act) => Array.from({ length: n }, () => [act]);
+      const told = [...steps(40, "mine"), ["mine", { kind: "break", block: "iron_ore" }],
+        ...steps(40, "idle"), ...steps(200, "mine"), ["craft", { kind: "craft", item: "iron_pick" }],
+        ...steps(20, "move"),
+        ["attack", { kind: "kill", mob: "husk", by: "sun" }], ...steps(40, "move"), ...steps(3, "attack"),
+        ["attack", { kind: "kill", mob: "husk" }]];
+      const frames = told.map(([act, ...events]) => ({ player: { act }, events }));
+      const never = { fight: [Infinity, Infinity], bloomFrame: Infinity };
+      const deeds = deedsOf({ frames, count: frames.length, who: 0, ...never });
+      console.log(JSON.stringify([10, 60, 150, 281, 292, 302, 346].map((f) => deeds[f])));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    # Digging that leads to nothing is only digging, and a husk that the sun burns was not fought.
+    assert json.loads(done.stdout) == [
+        *("Digs for iron ore", "Waits", "Digs", "Makes an iron pick", "Walks", "Walks"),
+        "Fights a husk",
+    ]

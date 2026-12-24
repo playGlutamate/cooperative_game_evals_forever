@@ -96,14 +96,14 @@ class Films {
 
   #view(number, film) {
     const name = number === this.rounds[0].round ? "Before training" : `After round ${number}`, canvas = make("canvas", { role: "img", ariaLabel: `The bot's run: ${name.toLowerCase()}` });
-    const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] }))), end = make("p", { className: "end", hidden: true }), now = make("small");
-    const nodes = [make("div", { className: "picture" }, canvas, pips, end), make("h2", {}, name, now)];
+    const pips = make("ol", { className: "pips", ariaLabel: "Milestones" }, ...NINE.map((m) => make("li", { title: titleOf(m)[0] }))), end = make("p", { className: "end", hidden: true }), deed = make("p", { className: "deed" }), now = make("small");
+    const nodes = [make("div", { className: "picture" }, canvas, pips, deed, end), make("h2", {}, name, now)];
     const { status, steps } = film.json.result;
     end.append(make("strong", { textContent: status === "won" ? "The tree blooms" : status === "lost" ? "The keeper falls" : "The run stops here" }), `${film.reached} of 9 milestones in ${steps.toLocaleString("en")} steps`);
     const player = new Runner(film, { canvas, clock: this.clock }), { gl } = player.renderer, card = gl.getExtension("WEBGL_debug_renderer_info");
     this.soft ??= options.has("soft") || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
     player.renderer.setQuality(this.soft ? { scale: 0.6, shadow: 512, shadowEvery: 6 } : { scale: 1, shadow: 1024, shadowEvery: 2 });
-    return { number, film, player, nodes, pips, end, now };
+    return { number, film, player, nodes, pips, deed, end, now };
   }
 
   seek(second) {
@@ -114,12 +114,14 @@ class Films {
 
   words() {
     const { frame } = this;
-    for (const { film, pips, end, now } of this.views) {
+    for (const { film, player, pips, deed, end, now } of this.views) {
       const reached = film.milestones.filter((m) => m.frame <= frame), last = reached.at(-1);
       [...pips.children].forEach((li, i) => li.classList.toggle("on", i < reached.length));
       const text = last ? `${titleOf(last.name)[0]}, ${reached.length} of 9` : "";
       if (now.textContent !== text) now.textContent = text;
       end.hidden = frame < film.count - 1;
+      const words = end.hidden && this.second > INTRO / 2 ? player.doing(this.second) : ""; // not over the flight to the island
+      if (deed.textContent !== words) deed.textContent = words;
     }
   }
 

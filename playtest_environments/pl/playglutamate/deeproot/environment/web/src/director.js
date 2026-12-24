@@ -307,7 +307,7 @@ class Director {
       case "wide": return { eye: around([X / 2, ground, Z / 2], shot.turn + u * 0.35, 76, 28 - e * 6), target: [X / 2, ground - 7, Z / 2], fov: 0.72, free: true };
       case "section": {
         const c = add3(this.#lerp(this.path, f), [0, 0.2, 0]);
-        return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(15, 11, e), 3.2), target: c, fov: 0.85, free: true };
+        return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(9.6, 7.4, e), 2), target: c, fov: 0.85, free: true };
       }
       case "bloom": {
         const heart = this.film.heart, t = smooth(0.0, 0.8, u), i = Math.min(19, Math.floor(u * 20)), lift = shot.lift ?? [];

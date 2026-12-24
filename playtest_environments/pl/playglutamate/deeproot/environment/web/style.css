@@ -62,6 +62,8 @@ button[aria-pressed="false"] { border-color: var(--gold); color: var(--gold); }
 #empty h1, #empty p { margin: 0; }
 #problem { color: #ff9d9d; }
 body.idle footer, body.idle #brand { opacity: 0; }
+/* What the keeper does stands beside the step. Once the controls are gone, it stands in the picture. */
+#deed { position: fixed; left: 14px; bottom: 14px; margin: 0; padding: 3px 12px; border-radius: 6px; background: #0d0b1ac4; font-size: 18px; font-weight: 600; line-height: 1.35; opacity: 0; transition: opacity .45s; pointer-events: none; } body.idle #deed:not(:empty) { opacity: 1; } .parts #deed { display: none; }
 #brand { transition: opacity .5s; }
 /* Two keepers. */
 #view2, #seam { display: none; }

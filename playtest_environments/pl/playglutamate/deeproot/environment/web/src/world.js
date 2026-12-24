@@ -129,6 +129,9 @@ class World {
     }
   }
 
+  // Which way the open side of a cutaway looks, and where it lies.
+  get sawn() { const { slice } = this; return slice ? [slice.axis === 0 ? slice.side : 0, 0, slice.axis === 0 ? 0 : slice.side, slice.at + (slice.side > 0 ? 1 : 0)] : [0, 0, 0, 0]; }
+
   #hidden(x, z) { const { axis, side, at } = this.slice; return ((axis === 0 ? x : z) - at) * side > 0; }
 
   // Opens the island like a doll's house: hides every block beyond one plane. Light still comes from the whole
