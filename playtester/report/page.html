@@ -356,7 +356,7 @@ if (R.feelings.length) {
   const felt = R.players.filter(p => R.feelings.some(f => f.player === p.id));
   const all = felt.length > 1 ? " Mean of all players: " + R.scales.map(s => s + " " + R.felt[s].toFixed(2)).join(", ") + "." : "";
   $("felt").append(el("h2", {}, "How it felt", el("small", {}, "from 0, none at all, to 1, as much as can be")),
-    el("p", { class: "about" }, "What the AI players said about themselves during the session. Good for comparing moments and versions of the game. Nobody has shown that it predicts what people will enjoy." + all),
+    el("p", { class: "about" }, "What the AI players said about themselves during the session. Use it to find moments worth a look and to compare runs, not as a measure of fun: we found no study that shows that a model's score agrees with what people feel." + all),
     el("div", { class: "felt" }));
   felt.forEach(chart);
 }
