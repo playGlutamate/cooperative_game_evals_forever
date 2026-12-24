@@ -85,7 +85,8 @@ def changes(root: Path) -> list[Change]:
             after = (f",{match[1]}" if match[1] else ", ") if used else ""
             new = text[: match.end()] + entry + after + text[match.end() :]
         else:
-            new = text.replace("{", f'{{\n    "references": [{entry}],', 1)
+            line = "\n    " if "\n" in text.strip() else ""
+            new = text.replace("{", f'{{{line}"references": [{entry}],{"" if line else " "}', 1)
         json.loads(new)
         result.append(Change(file, new, "the agent's keys reach the scripts of this assembly"))
     return result
