@@ -451,7 +451,8 @@ Watch = Callable[[Sequence[Game]], None]
 
 
 def open_with(source: Any, watch: Watch = lambda games: None) -> Callable[[], Game]:
-    """Opens the game for one player. `watch` is told of every game that was opened."""
+    """Opens the game for one player. `watch` is told of every game that was opened, and before that of none,
+    so that it can raise an error if nothing may be opened any more."""
     from playtester.games import open_game
     from playtester.settings import Settings
 
@@ -465,6 +466,7 @@ def open_with(source: Any, watch: Watch = lambda games: None) -> Callable[[], Ga
             )
 
     def start() -> Game:
+        watch([])
         if isinstance(source, Settings) and source.game.server:
             check(source.game.name, source.game.players or ("player 1", "player 2"))
         game = open_game(source)
@@ -496,6 +498,7 @@ def play_source(
     agents = tuple(plan.agents or (plan.agent,))
     # One agent alone counts for every seat that the game has.
     count = max(len(agents), len(plan.players))
+    watch([])
     seats = open_seats(
         source, count if count > 1 else None, "multi" if plan.mode == "multi" else "co-op", notice=say
     )

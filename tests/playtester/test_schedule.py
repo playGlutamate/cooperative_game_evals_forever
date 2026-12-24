@@ -387,7 +387,9 @@ def test_a_wrong_plan_says_what_to_change(here: Path, text: str, words: str) -> 
 def test_a_time_limit_leaves_no_game_behind(here: Path) -> None:
     game = _folder(here, "slow", "Sun", more="import time; time.sleep(0.05)")
     text = (game / "playtester_game.py").read_text()
-    (game / "playtester_game.py").write_text(f"import os\nopen('pid', 'w').write(str(os.getpid()))\n{text}")
+    (game / "playtester_game.py").write_text(
+        f"import os\nopen('pid', 'a').write(str(os.getpid()) + ' ')\n{text}"
+    )
     code = (
         "from playtester import Playtest, schedule;"
         "schedule([Playtest('slow', agents='random', max_actions=2000)])"
@@ -401,8 +403,9 @@ def test_a_time_limit_leaves_no_game_behind(here: Path) -> None:
     time.sleep(0.5)
     running.terminate()
     assert running.wait(20) == 128 + signal.SIGTERM
+    (only,) = pid.read_text().split()  # It was not started again to look at the end of it.
     with pytest.raises(ProcessLookupError):
-        os.kill(int(pid.read_text()), 0)
+        os.kill(int(only), 0)
 
 
 def test_what_doctor_misses_stops_a_schedule_at_once(here: Path, monkeypatch: pytest.MonkeyPatch) -> None:
