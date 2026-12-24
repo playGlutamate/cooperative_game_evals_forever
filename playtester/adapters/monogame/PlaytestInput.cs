@@ -91,7 +91,8 @@ namespace Playtester
         {
             Pair("a", Buttons.A), Pair("b", Buttons.B), Pair("x", Buttons.X), Pair("y", Buttons.Y),
             Pair("lb", Buttons.LeftShoulder), Pair("rb", Buttons.RightShoulder), Pair("back", Buttons.Back),
-            Pair("start", Buttons.Start), Pair("left_stick", Buttons.LeftStick), Pair("right_stick", Buttons.RightStick),
+            Pair("start", Buttons.Start), Pair("lt", Buttons.LeftTrigger), Pair("rt", Buttons.RightTrigger),
+            Pair("left_stick", Buttons.LeftStick), Pair("right_stick", Buttons.RightStick),
         };
 
         static KeyValuePair<string, Buttons> Pair(string name, Buttons button)

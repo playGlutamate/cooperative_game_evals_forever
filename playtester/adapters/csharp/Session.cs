@@ -40,6 +40,7 @@ namespace Playtester
     {
         const int MostFrames = 8, MostKept = 32;
         const double ResetSeconds = 0.1, ResetLongest = 60;
+        const double LookEvery = 0.1, RestLongest = 3;
         static readonly TimeSpan BusyEvery = TimeSpan.FromSeconds(10);
 
         readonly Playtest play;
@@ -52,10 +53,11 @@ namespace Playtester
 
         Dictionary<string, object> request; // the one that is running
         GameAction action;                  // null while a reset runs
-        Picture seen;
-        double settled, time, keepEvery, sinceKept;
+        Picture seen, sample;
+        bool still, wasStill; // whether the picture has stopped to change, now and before the action
+        double settled, nextSample, time, keepEvery, sinceKept;
         int frames, keep;
-        bool greeted, looked, ended;
+        bool greeted, looked, ended, closing;
         string available;
 
         /// <summary>Connects if the tester started this game. Otherwise the answer is null, and nothing at all happens.</summary>
@@ -118,6 +120,7 @@ namespace Playtester
             bool handsDone = play.Timeline.Done;
             play.Timeline.Pass(seconds);
             if (handsDone) settled += seconds;
+            else if (play.Timeline.Done && action != null && action.UntilRest) sample = Look();
             if (IsDone(handsDone)) Finish();
             else
             {
@@ -138,7 +141,7 @@ namespace Playtester
             double atLeast = action != null ? action.Seconds : ResetSeconds;
             double most = action != null ? action.MostSeconds : ResetLongest;
             const double little = 1e-6;
-            if (done == null) return settled >= atLeast - little;
+            if (done == null) return settled >= atLeast - little && (action == null || !action.UntilRest || Rests());
             if (settled < atLeast - little) return false;
             if (settled >= most - little) return true;
             try
@@ -150,6 +153,18 @@ namespace Playtester
                 play.Problem(error.ToString());
                 return true;
             }
+        }
+
+        // After a control, a game that was at rest goes on until nothing moves any more. So a move in a game with turns is
+        // seen when it is finished. A game that never rests loses no time.
+        bool Rests()
+        {
+            if (settled < nextSample - 1e-6) return false;
+            nextSample = settled + LookEvery;
+            Picture before = sample;
+            sample = Look();
+            still = before != null && sample != null && before.SameAs(sample);
+            return !wasStill || still || sample == null || settled >= RestLongest;
         }
 
         // Keeps pictures at even distances. When there are too many, it drops every second one and doubles the distance.
@@ -318,7 +333,9 @@ namespace Playtester
         {
             request = asked;
             action = chosen;
-            settled = sinceKept = 0;
+            settled = nextSample = sinceKept = 0;
+            wasStill = still;
+            sample = null;
             frames = keep = 0;
             keepEvery = 0;
             kept.Clear();
@@ -402,7 +419,11 @@ namespace Playtester
             return now;
         }
 
-        GameStatus Status() { return play.Status == null ? GameStatus.Playing : Ask(play.Status); }
+        GameStatus Status()
+        {
+            GameStatus status = play.Status == null ? GameStatus.Playing : Ask(play.Status);
+            return closing && status == GameStatus.Playing ? GameStatus.Over : status;
+        }
 
         // The game's own functions may fail, while a level is loading for example. The report says so, and the playtest goes on.
         T Ask<T>(Func<T> question)
@@ -433,6 +454,22 @@ namespace Playtester
                 text = Json.Write(message);
             }
             line.Send(text);
+        }
+
+        /// <summary>
+        /// The game closes by itself, because the player chose "Quit" for example. The player gets an answer that says so,
+        /// instead of what would look like a crash.
+        /// </summary>
+        public void GameCloses()
+        {
+            if (ended) return;
+            if (request != null)
+            {
+                play.Event("The game was closed.");
+                closing = true;
+                Answer(null);
+            }
+            Dispose();
         }
 
         void End()

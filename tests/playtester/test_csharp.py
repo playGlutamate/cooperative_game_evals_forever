@@ -17,12 +17,25 @@ from PIL import Image
 
 HERE = Path(__file__).parent / "csharp"
 DOTNET = shutil.which("dotnet")
-pytestmark = pytest.mark.skipif(DOTNET is None, reason="needs the .NET SDK: https://dotnet.microsoft.com/download")
+pytestmark = pytest.mark.skipif(
+    DOTNET is None, reason="needs the .NET SDK: https://dotnet.microsoft.com/download"
+)
 
 
 def build(project: Path, out: Path) -> Path:
     # Everything goes under `out`, so that the repository stays clean and parallel tests do not meet.
-    command = [DOTNET, "build", str(project), "-c", "Release", "--nologo", "-v", "q", "--artifacts-path", str(out)]
+    command = [
+        DOTNET,
+        "build",
+        str(project),
+        "-c",
+        "Release",
+        "--nologo",
+        "-v",
+        "q",
+        "--artifacts-path",
+        str(out),
+    ]
     done = subprocess.run(command, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stdout + done.stderr
     return out / "bin" / project.stem / "release"
@@ -121,7 +134,9 @@ def test_hello(start):
         "required": ["direction", "by"],
     }
     assert "arguments" not in hello["actions"][1]
-    assert "press" not in [action["name"] for action in hello["actions"]], "a game with actions has no raw controls"
+    assert "press" not in [action["name"] for action in hello["actions"]], (
+        "a game with actions has no raw controls"
+    )
 
 
 def test_actions_of_the_game(start):
@@ -131,11 +146,11 @@ def test_actions_of_the_game(start):
     assert first["text"] == "You stand at 7. ü 🌱"
     assert first["events"] == ["a new day"]
     assert first["state"] == {"x": 7, "not_a_number": None, "list": [1, 2]}
-    assert first["actions"] == ["walk", "rest", "break_it", "sulk", "jump"]
+    assert first["actions"] == ["walk", "rest", "break_it", "sulk", "leave", "jump"]
     walked = game.act("walk", direction="right", by=150)
     assert walked["text"].startswith("You stand at 157.")
     assert walked["time"] == pytest.approx(0.6, abs=0.05), "it runs until the walker stands"
-    assert walked["actions"] == ["walk", "break_it", "jump"]
+    assert walked["actions"] == ["walk", "break_it", "leave", "jump"]
     assert game.act("rest") == {"id": 3, "ok": False, "error": "rest does not work now."}
     assert "actions" not in game.ask("observe")
     won = game.act("walk", direction="right", by=300)
@@ -206,6 +221,13 @@ def test_quit(start):
     assert game.process.wait(10) == 0
 
 
+def test_a_player_who_quits_did_not_crash_the_game(start):
+    game = start("walker")
+    left = game.act("leave")
+    assert (left["ok"], left["status"], left["events"]) == (True, "over", ["The game was closed."])
+    assert game.process.wait(10) == 0
+
+
 def about(answer):
     assert answer["ok"], answer
     return json.loads(answer["text"])
@@ -222,7 +244,9 @@ def test_press(start):
     held = about(game.act("press", keys=["right", "space"], seconds=0.5))
     assert held["x"] - x == pytest.approx(50, abs=2)
     assert (held["jumps"], held["held"]) == (1, [])
-    assert about(game.act("press", keys=["space"], seconds=0))["jumps"] == 2, "even the shortest press is seen"
+    assert about(game.act("press", keys=["space"], seconds=0))["jumps"] == 2, (
+        "even the shortest press is seen"
+    )
     before = about(game.ask("observe"))
     for keys in ([], ["Space"], ["banana"], ["~"], [7]):
         assert game.act("press", keys=keys)["ok"] is False
@@ -234,12 +258,16 @@ def test_press(start):
 def test_mouse(start):
     game = start("plain")
     seen = game.act("click", x=639, y=359, screenshot=True)
-    assert picture(seen["screenshot"]).size == (1280, 720)
+    assert picture(seen["screenshot"]).size == (1280, 720)  # and the window is 1600 wide
     assert about(seen)["clicks"] == 1
-    assert about(seen)["mouse"] == pytest.approx([799.4, 449.4], abs=0.5), "the picture is smaller than the window"
+    assert about(seen)["mouse"] == pytest.approx([799.4, 449.4], abs=0.5), (
+        "the picture is smaller than the window"
+    )
     assert about(game.act("click", x=0, y=0, double=True))["clicks"] == 3
-    assert about(game.act("drag", x=0, y=0, to_x=1279, to_y=719))["mouse"] == pytest.approx([1599.4, 899.4], abs=0.5)
-    assert about(game.act("look", right=-100, down=50))["mouse"] == pytest.approx([1499.4, 949.4], abs=0.5)
+    dragged = about(game.act("drag", x=0, y=0, to_x=1279, to_y=719))
+    assert dragged["mouse"] == pytest.approx([1599.4, 899.4], abs=0.5)
+    turned = about(game.act("look", right=-100, down=50))
+    assert turned["mouse"] == pytest.approx([1499.4, 949.4], abs=0.5)
     scrolled = about(game.act("scroll", x=5, y=5, down=-3, right=2))
     assert (scrolled["down"], scrolled["right"]) == (-3, 2)
     assert "1280 pixels wide and 720 high" in game.act("click", x=1280, y=0)["error"]

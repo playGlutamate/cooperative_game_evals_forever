@@ -12,7 +12,7 @@ sealed class Bench : IEngine
     double x = 100, clock;
     int clicks, jumps, frames, typed;
     string text = "";
-    bool walking;
+    bool walking, leaving;
     double goal;
 
     Bench(string way)
@@ -25,7 +25,7 @@ sealed class Bench : IEngine
         Play.Text = () => "You stand at " + Math.Round(x) + ". \u00fc \U0001F331";
         Play.Status = () => x >= 400 ? GameStatus.Won : x < 0 ? GameStatus.Lost : GameStatus.Playing;
         Play.State = () => new Dictionary<string, object> { ["x"] = x, ["not_a_number"] = double.NaN, ["list"] = new[] { 1, 2 } };
-        Play.Available = () => x > 150 ? new[] { "walk", "break_it", "jump" } : new[] { "walk", "rest", "break_it", "sulk", "jump" };
+        Play.Available = () => x > 150 ? new[] { "walk", "break_it", "jump", "leave" } : new[] { "walk", "rest", "break_it", "sulk", "jump", "leave" };
         Play.OnReset(seed => { x = seed ?? 100; walking = false; Play.Event("a new day"); });
         Play.Action("walk", "Walk to a place", said =>
         {
@@ -36,6 +36,7 @@ sealed class Bench : IEngine
         Play.Action("rest", "Rest a second", () => { }).Lasts(1);
         Play.Action("break_it", "An error in the game", () => throw new InvalidOperationException("a broken wheel"));
         Play.Action("sulk", "Never ends", () => { }).Until(() => false, 2);
+        Play.Action("leave", "Quit the game", () => leaving = true);
         Play.Keys("jump", "Jump", 0.2, "space");
     }
 
@@ -103,6 +104,11 @@ sealed class Bench : IEngine
         while (!session.Ended)
         {
             game.Update(step);
+            if (game.leaving)
+            {
+                session.GameCloses();
+                return 0;
+            }
             session.FrameDone(step);
             while (session.Waiting) session.Serve(-1);
         }

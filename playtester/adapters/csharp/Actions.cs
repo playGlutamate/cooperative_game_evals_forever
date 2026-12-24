@@ -131,6 +131,7 @@ namespace Playtester
         internal double Seconds = 0.25;
         internal double MostSeconds = 0.25;
         internal Func<bool> Done;
+        internal bool UntilRest;
 
         internal GameAction(string name, string description, Action<Arguments> act, Arg[] args)
         {

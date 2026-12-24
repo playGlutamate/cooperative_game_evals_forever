@@ -91,6 +91,7 @@ namespace Playtester
             session = started;
             play = playtest;
             game.Components.Add(this);
+            game.Exiting += (sender, args) => session.GameCloses();
             // A component hears nothing if the game's own Update or Draw does not call the one it overrides.
             var watch = new Thread(() =>
             {
@@ -174,8 +175,11 @@ namespace Playtester
         {
             get
             {
-                string title = game.Window == null ? null : game.Window.Title;
-                return string.IsNullOrEmpty(title) ? game.GetType().Assembly.GetName().Name : title;
+                // Without a title of its own, the window has the name of the library that holds the game. The program's is better.
+                string title = game.Window == null ? null : game.Window.Title, library = game.GetType().Assembly.GetName().Name;
+                if (!string.IsNullOrEmpty(title) && title != library) return title;
+                Assembly program = Assembly.GetEntryAssembly();
+                return program == null ? library : program.GetName().Name;
             }
         }
 

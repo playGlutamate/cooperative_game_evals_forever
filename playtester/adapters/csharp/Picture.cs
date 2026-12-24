@@ -43,6 +43,11 @@ namespace Playtester
             return new Picture(width, height, rgb);
         }
 
+        public bool SameAs(Picture other)
+        {
+            return Width == other.Width && Height == other.Height && Rgb.AsSpan().SequenceEqual(other.Rgb);
+        }
+
         /// <summary>The same picture, made smaller if one side is longer than the protocol allows.</summary>
         public Picture Fit(int longest = LongestSide)
         {

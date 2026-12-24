@@ -1,0 +1,7 @@
+[game]
+name = "{name}"
+engine = "monogame"
+# Without a command, playtester builds and starts the project itself, with `dotnet run`.
+# For --container, publish first and name the program. It then needs no .NET in the container:
+#   dotnet publish <your project> -c Release -r linux-x64 --self-contained -o build
+# command = ["./build/YourGame"]

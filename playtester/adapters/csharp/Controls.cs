@@ -69,7 +69,7 @@ namespace Playtester
         const double Tap = 0.1, Most = 10;
 
         /// <summary>What a player needs to know about the time after a key is released.</summary>
-        const string After = " You see the result 0.1 seconds later.";
+        const string After = " You see the result 0.1 seconds later, or when all has come to rest.";
 
         public static List<GameAction> Make(Playtest play, Func<Picture> seen, IEngine engine)
         {
@@ -84,7 +84,10 @@ namespace Playtester
                     act(said);
                     time.Used = true;
                 };
-                list.Add(new GameAction(name, description, name == "wait" ? act : used, args).Lasts(name == "wait" ? 0 : Tap));
+                bool wait = name == "wait";
+                GameAction action = new GameAction(name, description, wait ? act : used, args).Lasts(wait ? 0 : Tap);
+                action.UntilRest = !wait;
+                list.Add(action);
             }
 
             Arg Seconds(string what) { return Arg.Number("seconds", what, 0, Most).Optional(); }
