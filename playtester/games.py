@@ -1,0 +1,234 @@
+"""`open_game`: from settings, a path or a Python object to a running `Game`."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib
+import json
+import os
+import sys
+import traceback
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from playtester import engines
+from playtester.adapters.python.playtester_adapter import Host
+from playtester.game import Game, GameNotStarted
+from playtester.launch import Box, LocalBox, command_words
+from playtester.session import ProtocolGame, Running, Start
+from playtester.settings import Settings, load_settings
+from playtester.wire import ConnectionLost, Listener
+
+PREPARE_SECONDS = 1800
+LISTEN_SECONDS = 600
+OWN_FOLDER = ".playtester"
+
+Notice = Callable[[str], None]
+
+
+def open_game(
+    source: Settings | str | Path | object | None = None,
+    *,
+    listen: bool = False,
+    notice: Notice = lambda text: None,
+) -> Game:
+    """Start a game and wait until it can be played.
+
+    `source` is nothing for the playtester.toml here, a path to one, settings that are already read, or a
+    Python object or class with `actions`, `act` and `observe`. With `listen`, a person starts the game by
+    hand, in an editor for example. `notice` gets a line whenever something takes long.
+    """
+    if source is None or isinstance(source, str | Path):
+        source = load_settings(source)
+    if not isinstance(source, Settings):
+        return ProtocolGame(_start_object(source))
+    game = source.game
+    if listen:
+        start = _start_by_hand(source, notice)
+    elif game.how == "python":
+        start = _start_object(_find_object(source))
+    else:
+        if game.prepare:
+            _prepare(source, notice)
+        start = _start_program(source, notice)
+    return ProtocolGame(start, answer_seconds=game.answer_seconds, seed=game.seed)
+
+
+class ObjectLink:
+    """An object in this process, asked with the same messages as a program."""
+
+    def __init__(self, game: Any) -> None:
+        self._host = Host(game)
+        self.hello = _as_json(self._host.hello())
+
+    def ask(self, request: Mapping[str, Any], seconds: float) -> dict[str, Any]:
+        try:
+            answer: dict[str, Any] = _as_json(self._host.answer(_as_json(request)))
+            return answer
+        except Exception as error:
+            where = traceback.format_exception(error, limit=-4)
+            raise ConnectionLost(f"The game's code failed:\n{''.join(where).strip()}") from error
+
+    def close(self) -> None:
+        pass
+
+
+def _as_json(message: Any) -> Any:
+    # so that a tuple or a key that is no text behaves here as it does over a socket
+    return json.loads(json.dumps(message))
+
+
+def _start_object(source: object) -> Start:
+    def start() -> Running:
+        return Running(ObjectLink(source() if callable(source) else source))
+
+    return start
+
+
+def _find_object(settings: Settings) -> object:
+    module, _, name = settings.game.python.partition(":")
+    folder = str(settings.folder)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    try:
+        found: object = importlib.import_module(module)
+        for part in name.split("."):
+            found = getattr(found, part)
+    except ModuleNotFoundError as error:
+        raise GameNotStarted(
+            f"There is no Python module `{error.name}`.",
+            "It must be next to playtester.toml or in `folder`, and what it imports must be installed.",
+        ) from error
+    except AttributeError as error:
+        raise GameNotStarted(f"{module} has no `{name}`.", "Correct `python` in playtester.toml.") from error
+    return found
+
+
+def _prepare(settings: Settings, notice: Notice) -> None:
+    notice("Preparing the game. The first time this can take minutes.")
+    box = LocalBox(settings.game.prepare, folder=settings.folder, env=settings.game.env)
+    try:
+        code = box.wait(PREPARE_SECONDS)
+        if code != 0:
+            how = (
+                f"ended with exit code {code}"
+                if code is not None
+                else f"was not done in {PREPARE_SECONDS} seconds"
+            )
+            raise GameNotStarted(
+                f"The `prepare` command {how}.", "Run it by hand to see why.", log=box.log(), exit_code=code
+            )
+    finally:
+        box.close()
+
+
+def program(settings: Settings) -> tuple[Sequence[str], dict[str, str]]:
+    """The command that speaks the protocol, and its own environment variables."""
+    game = settings.game
+    if game.how == "screen":
+        return _screen_command(settings), dict(game.env)
+    if game.command:
+        return command_words(game.command), dict(game.env)
+    if game.engine in {engine.name for engine in engines.engines()}:
+        start = engines.engine(game.engine).function("start")
+        if start is not None:
+            command, env = start(settings)
+            return command, {**env, **game.env}
+    raise GameNotStarted(
+        "playtester.toml does not say how to start the game.",
+        'Add command = "..." under [game], with the program.',
+    )
+
+
+def _screen_command(settings: Settings) -> list[str]:
+    game, screen = settings.game, settings.screen
+    flags = {
+        "--command-json": json.dumps(command_words(game.command)) if game.command else "",
+        "--url": game.url,
+        "--name": game.name,
+        "--about": game.about,
+        "--size": screen.size,
+        "--time": screen.time,
+        "--speed": screen.speed,
+        "--settle": screen.settle,
+        "--picture": screen.picture,
+    }
+    given = [word for flag, value in flags.items() if value != "" for word in (flag, str(value))]
+    return ["python3", "-m", "playtester.screen", *given]
+
+
+def _start_program(settings: Settings, notice: Notice) -> Start:
+    game = settings.game
+    command, env = program(settings)
+
+    def start() -> Running:
+        with Listener() as listener:
+            box: Box = LocalBox(command, folder=settings.folder, env={**env, **listener.environment})
+            try:
+                notice("Waiting for the game to start.")
+                connection = listener.wait(game.start_seconds, lambda: box.exit_code is not None)
+                if connection is None:
+                    raise _never_came(settings, listener, box)
+            except BaseException:
+                box.close()
+                raise
+        return Running(connection, box)
+
+    return start
+
+
+def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStarted:
+    code = box.exit_code
+    log = box.log()
+    if listener.turned_away:
+        return GameNotStarted(
+            f"The game connected, but {listener.turned_away[-1]}.",
+            "Correct the adapter. PROTOCOL.md says how a game says hello.",
+            log=log,
+            exit_code=code,
+        )
+    if code is not None:
+        return GameNotStarted(
+            f"The game ended with exit code {code} before it connected.",
+            "Its last lines say why. If it ran well, the adapter is not switched on: see its README.md.",
+            log=log,
+            exit_code=code,
+        )
+    return GameNotStarted(
+        f"The game runs, but its adapter did not connect within {settings.game.start_seconds:g} seconds.",
+        "Is the adapter in the game and switched on? For a game that starts slowly, raise start_seconds.",
+        log=log,
+    )
+
+
+def _start_by_hand(settings: Settings, notice: Notice) -> Start:
+    def start() -> Running:
+        file = own_folder(settings.root) / "connect.json"
+        with Listener() as listener:
+            file.unlink(missing_ok=True)
+            # only this person may read the token
+            with os.fdopen(
+                os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8"
+            ) as out:
+                json.dump({"address": listener.address, "token": listener.token}, out)
+            try:
+                notice("Now start your game and connect it to playtester. The adapter's README.md says how.")
+                connection = listener.wait(LISTEN_SECONDS)
+            finally:
+                file.unlink(missing_ok=True)
+            if connection is None:
+                why = f" A program connected, but {listener.turned_away[-1]}." if listener.turned_away else ""
+                raise GameNotStarted(f"No game connected within {LISTEN_SECONDS // 60} minutes.{why}")
+        return Running(connection)
+
+    return start
+
+
+def own_folder(root: Path) -> Path:
+    """`.playtester` in the game's repository. It keeps itself out of git."""
+    folder = root / OWN_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(FileExistsError), (folder / ".gitignore").open("x", encoding="utf-8") as out:
+        out.write("*\n")
+    return folder
