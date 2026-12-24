@@ -8,6 +8,8 @@ dependencies = ["pillow>=11"]
 
 [project.optional-dependencies]
 agents = ["claude-agent-sdk>=0.2.100"]
+# What the extras of playtester/pyproject.toml need, so that its code is checked and tested here too.
+playtester = ["claude-agent-sdk>=0.2.100", "anthropic>=0.50", "mcp>=1.10", "playwright>=1.45"]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-xdist>=3.6", "numpy>=2", "ruff>=0.8", "mypy>=1.13"]
@@ -24,6 +26,8 @@ norecursedirs = ["task", "rollouts", ".venv", "runs"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+# People install playtester with the Python they have.
+per-file-target-version = { "playtester/**" = "py311" }
 extend-exclude = ["playtest_environments/**/rollouts", "core/templates"]
 
 [tool.ruff.lint]
@@ -43,5 +47,5 @@ ignore = ["ANN401", "PLW0603", "PLW1510", "PLW2901", "RUF001", "RUF002", "RUF003
 
 [tool.mypy]
 strict = true
-files = ["interfaces", "core"]
+files = ["interfaces", "core", "playtester"]
 exclude = ["^core/templates/"]
