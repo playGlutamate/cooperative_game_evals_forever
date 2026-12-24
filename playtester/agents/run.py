@@ -31,10 +31,12 @@ from playtester.agents.record import Recorder, label, new_folder, now
 from playtester.agents.scripted import RandomPlayer, replay, script, write_moves
 from playtester.agents.session import FEELINGS, FEELINGS_EVERY, FINISH_TOOL, Limits, Session
 from playtester.commands.run import WAYS
+from playtester.errors import PlaytesterError
 from playtester.game import Game, GameError, GameInfo
 
 if TYPE_CHECKING:
     from playtester.report.build import Report
+    from playtester.settings import Settings
 
 MODES = ("single", "multi", "co-op")
 SCALE = re.compile(r"[a-z][a-z_]{1,30}")
@@ -445,10 +447,64 @@ def confirm(
 # The command line, and the same from Python
 
 
-def open_with(source: Any) -> Callable[[], Game]:
+Watch = Callable[[Sequence[Game]], None]
+
+
+def open_with(source: Any, watch: Watch = lambda games: None) -> Callable[[], Game]:
+    """Opens the game for one player. `watch` is told of every game that was opened."""
     from playtester.games import open_game
 
-    return lambda: open_game(source)
+    def start() -> Game:
+        game = open_game(source)
+        watch([game])
+        names = game.info.players
+        if len(names) > 1:
+            game.close()
+            raise UsageError(
+                f"{game.info.name} is a game for {len(names)} players ({', '.join(names)}), "
+                "so nobody can play it alone",
+                "choose the mode co-op, or multi if they play against each other: --mode co-op, or in Python "
+                'mode="co-op"',
+            )
+        return game
+
+    return start
+
+
+def play_source(
+    plan: Plan,
+    source: Any,
+    *,
+    say: Say = print,
+    agree: Agree | None = None,
+    watch: Watch = lambda games: None,
+) -> Report:
+    """`play` for whatever `open_game` takes, in the mode of the plan."""
+    if plan.mode == "single":
+        return play(plan, open_with(source, watch), say=say, agree=agree)
+    from playtester.together import open_seats
+
+    plan.check()
+    agents = tuple(plan.agents or (plan.agent,))
+    # One agent alone counts for every seat that the game has.
+    count = max(len(agents), len(plan.players))
+    seats = open_seats(
+        source, count if count > 1 else None, "multi" if plan.mode == "multi" else "co-op", notice=say
+    )
+    watch(seats)
+    if count == 1:
+        plan = dataclasses.replace(plan, agents=agents * len(seats))
+    return play(plan, lambda: seats[0], say=say, agree=agree, open_seats=lambda _: seats)
+
+
+def check_ready(settings: Settings) -> None:
+    """Stops at once if something is missing that `doctor` knows of, instead of waiting for a game in vain."""
+    from playtester.checks import Place, repository
+
+    for need in repository.needs(Place(settings.root, settings)):
+        if not need.ok and not need.optional:
+            detail = f": {need.detail}" if need.detail else ""
+            raise PlaytesterError(f"Missing: {need.name}{detail}", need.fix)
 
 
 def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
@@ -472,7 +528,8 @@ def plan_from(agent_settings: Any, root: Path, given: JsonObject) -> Plan:
 
 
 def run(
-    agent: str | None = None, *, game: Any = None, players: Sequence[str] | None = None,
+    agent: str | Sequence[str] | None = None, *, game: Any = None, mode: str = "single",
+    players: Sequence[str] | None = None,
     max_actions: int | None = None, max_minutes: float | None = None, max_cost: float | None = None,
     price: tuple[float, float] | None = None, effort: str | None = None, ask: str | None = None,
     seed: int | None = None, parallel: int | None = None, out: str | Path | None = None,
@@ -482,26 +539,31 @@ def run(
 
     `game` is what `open_game` takes: the path of a playtester.toml, or an object with reset, act and
     observe. With several players, give a function that makes such an object, so that each gets its own.
+    With the mode `co-op` or `multi` they share one game, and `agent` may be a list with one for each seat.
     """
     from playtester.settings import AgentSettings, load_settings
 
+    agents = (agent,) if isinstance(agent, str) else tuple(agent or ())
+
     given: JsonObject = {
-        "agent": agent, "players": tuple(players) if players else None, "max_actions": max_actions,
+        "agent": agents[0] if agents else None, "agents": agents, "mode": mode,
+        "players": tuple(players) if players else None, "max_actions": max_actions,
         "max_minutes": max_minutes, "max_cost": max_cost, "price": own_price(list(price)) if price else None,
         "effort": effort, "ask": ask, "seed": seed, "parallel": parallel, "out": Path(out) if out else None,
         "feelings": tuple(feelings) if feelings else None, "feelings_every": feelings_every,
     }  # fmt: skip
     if game is None or isinstance(game, str | Path):
         settings = load_settings(game)
+        check_ready(settings)
         plan = plan_from(settings.agent, settings.root, given)
         plan.seed = settings.game.seed if seed is None else seed
-        return play(plan, open_with(settings), say=lambda _: None)
+        return play_source(plan, settings, say=lambda _: None)
     plan = plan_from(AgentSettings(), Path(), given)
-    if len(plan.players) > 1 and not callable(game):
+    if mode == "single" and len(plan.lineup()) > 1 and not callable(game):
         raise UsageError(
             "several players need a game each", "give the class, or a function that makes a game"
         )
-    return play(plan, open_with(game), say=lambda _: None)
+    return play_source(plan, game, say=lambda _: None)
 
 
 def _agree(args: argparse.Namespace) -> Agree:
@@ -525,19 +587,24 @@ def command(args: argparse.Namespace) -> int:
             settings, container=dataclasses.replace(settings.container, use="auto")
         )
     given: JsonObject = {
-        "agent": args.agent, "players": tuple(args.player) if args.player else None,
+        "agent": args.agent[0] if args.agent else None, "agents": tuple(args.agent or ()), "mode": args.mode,
+        "players": tuple(args.player) if args.player else None,
         "max_actions": args.max_actions, "max_minutes": args.max_minutes, "max_cost": args.max_cost,
         "price": parse_price(args.price) if args.price else None, "effort": args.effort, "ask": args.ask,
         "seed": args.seed, "parallel": args.parallel, "out": Path(args.out).absolute() if args.out else None,
     }  # fmt: skip
+    check_ready(settings)
     plan = plan_from(settings.agent, settings.root, given)
     if plan.seed is None:
         plan.seed = settings.game.seed
-    open_game = open_with(settings)
     if args.estimate:
-        print(offer(plan, open_game)[0])
+        if plan.mode != "single":
+            raise UsageError(
+                "there is no estimate for a shared game yet", "leave --estimate out: it asks before it spends"
+            )
+        print(offer(plan, open_with(settings))[0])
         return 0
-    report = play(plan, open_game, say=lambda line: print(line, flush=True), agree=_agree(args))
+    report = play_source(plan, settings, say=lambda line: print(line, flush=True), agree=_agree(args))
     print(f"\n{report.headline}\n")
     print(f"Report: {report.path / 'report.html'}")
     return 1 if report.crashed else 0

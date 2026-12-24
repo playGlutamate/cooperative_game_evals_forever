@@ -214,9 +214,10 @@ def _running(words: str) -> list[str]:
 @everywhere
 @linux_only
 def test_closing_ends_everything_that_the_game_started(game, isolation) -> None:
-    box = start(game, isolation, "child")
+    mark = f"300.{uuid.uuid4().int % 10**9:09d}5"
+    box = start(game, isolation, "child", mark)
     printed(box, "child started")
-    assert _running("300.125")
+    assert _running(mark)
     started = time.monotonic()
     threads = [threading.Thread(target=box.close) for _ in range(3)]
     for thread in threads:
@@ -224,8 +225,26 @@ def test_closing_ends_everything_that_the_game_started(game, isolation) -> None:
     for thread in threads:
         thread.join()
     assert time.monotonic() - started < 10
-    assert not _running("300.125")
+    assert not _running(mark)
     assert box.exit_code is not None
+
+
+@linux_only
+def test_a_tester_that_is_killed_leaves_no_program_either(game) -> None:
+    code = (
+        "import sys, time; from playtester.containers import open_box\n"
+        f"box = open_box(['sleep', '300.625'], folder={str(game)!r}, isolation='none', screen='')\n"
+        "print('up', flush=True); time.sleep(300)"
+    )
+    process = subprocess.Popen([sys.executable, "-c", code], cwd=REPO, stdout=subprocess.PIPE, text=True)
+    assert process.stdout.readline() == "up\n"
+    assert _running("sleep 300.625")
+    process.kill()
+    process.communicate()
+    end = time.monotonic() + 10
+    while _running("sleep 300.625"):
+        assert time.monotonic() < end, "the program still runs"
+        time.sleep(0.1)
 
 
 @in_containers

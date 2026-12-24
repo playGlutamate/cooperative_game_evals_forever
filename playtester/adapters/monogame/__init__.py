@@ -32,8 +32,13 @@ RUNS = re.compile(r"<OutputType>\s*(Win)?Exe\s*</OutputType>", re.IGNORECASE)
 REFERENCE = re.compile(r'<ProjectReference\s+Include\s*=\s*"([^"]+)"')
 TARGET = re.compile(r"<TargetFrameworks?>([^<]+)</TargetFrameworks?>")
 READS_INPUT = re.compile(r"\b(?:Keyboard|Mouse|GamePad)\s*\.\s*GetState\s*\(")
-START = re.compile(r"^(?P<space>[ \t]*)(?P<game>\w+)\s*\.\s*Run\s*\(\s*\)\s*;", re.MULTILINE)
+# `game.Run();` for something made with `new` in the same file, or `new Game1().Run();`
+START = re.compile(
+    r"(?<![\w.])(?:(?P<game>\w+)|(?P<made>new\s+[\w.]+\s*\([^()]*\)))\s*\.\s*Run\s*\(\s*\)\s*;"
+)
+RUN = "Playtester.MonoGamePlaytest.Run"
 DEEPEST = 4
+FIX = f"Write {RUN}(game); in place of game.Run();"
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,8 +135,10 @@ def _start_line(project: Path) -> tuple[Path, str] | None:
     for file in _files(project.parent, ".cs"):
         text = _read(file)
         for match in START.finditer(text):
-            if re.search(rf"\b{re.escape(match['game'])}\s*=\s*new\b", text):
-                changed = f"{match['space']}Playtester.MonoGamePlaytest.Run({match['game']});"
+            line = text[text.rfind("\n", 0, match.start()) + 1 : match.start()]
+            made = match["made"] or re.search(rf"\b{re.escape(match['game'])}\s*=\s*new\b", text)
+            if made and "//" not in line:
+                changed = f"{RUN}({match['made'] or match['game']});"
                 found.append((file, text[: match.start()] + changed + text[match.end() :]))
     return found[0] if len(found) == 1 else None
 
@@ -143,6 +150,14 @@ def changes(root: Path) -> list[Change]:
         return []
     why = "starts the game through the adapter. Without an agent it is the same as game.Run()"
     return [Change(line[0], line[1], why)]
+
+
+def steps(root: Path) -> list[str]:
+    """What the person must do because `changes` could not."""
+    found = layout(root)
+    if found is None or _is_connected(found.starts) or _start_line(found.starts):
+        return []
+    return [f"In {found.starts.parent.name}, find where the game is started. {FIX}"]
 
 
 def _is_connected(project: Path) -> bool:
@@ -179,8 +194,7 @@ def needs(root: Path) -> list[Need]:
     folder = found.reads.parent / FOLDER
     copied = (folder / "MonoGamePlaytest.cs").is_file() and (folder / "PlaytestInput.cs").is_file()
     list_.append(Need("the adapter", copied, str(folder) if copied else "", "playtester init"))
-    fix = "where the game starts, write Playtester.MonoGamePlaytest.Run(game); in place of game.Run();"
-    list_.append(Need("the game starts through the adapter", _is_connected(found.starts), "", fix))
+    list_.append(Need("the game starts through the adapter", _is_connected(found.starts), "", FIX))
     old = _old_target(found.reads)
     if old:
         fix = f"add <LangVersion>10</LangVersion> to {found.reads.name}, or move to .NET 8"

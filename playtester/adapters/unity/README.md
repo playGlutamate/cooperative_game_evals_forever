@@ -86,6 +86,36 @@ Errors and exceptions of your scripts go into the report by themselves, with fil
 
 An example: in the Package Manager, choose Playtester, then Samples, and import **Fireflies**. Open its scene and press Play.
 
+## Several players
+
+One agent plays each of them. Say how they play in `playtester.toml` or on the command line: `co-op` if they win together, `multi` if
+each plays for themselves.
+
+**On one screen**, on one keyboard or in turns. Name the players, and say what each one knows:
+
+```csharp
+play.Players("red", "blue");
+play.TextFor = who => Game.Describe(who);
+play.StatusFor = who => Game.HasWon(who) ? GameStatus.Won : Game.Ended ? GameStatus.Lost : GameStatus.Playing;
+play.Keys("jump", "Jump", 0.1, who => new[] { who == "red" ? "w" : "up" });
+play.Action("play_card", "Play a card", said => Game.Play(said.Player, said.Whole("card")), Arg.Whole("card"));
+play.Turn = () => new[] { Game.WhoseTurn };    // only for a game with turns
+```
+
+Without `Turn`, all begin their actions at the same moment and time passes once. If the screen shows what only one of them may know, set
+`play.Pictures = false`. `EventFor(player, "...")` tells one player only.
+
+**With a server and one program for each player**, name both in `playtester.toml`:
+
+```toml
+[game]
+server = "./Builds/Linux/YourGame.x86_64 -batchmode -nographics -yourServerFlag"
+command = "./Builds/Linux/YourGame.x86_64"
+players = ["red", "blue"]
+```
+
+Each program can ask `Playtest.PlayerName` and `Playtest.Seat` who it is, and join by itself.
+
 ## Other ways to install
 
 In the Package Manager, choose *Add package from git URL*:
@@ -114,6 +144,7 @@ In a container (`playtester run --container`) or on a server you need a Linux bu
 |---|---|
 | Tried on Linux | The part without Unity: the protocol, actions, controls, pictures, time. The same code runs in the [MonoGame adapter](https://github.com/playglutamate/cooperative_game_evals_forever/blob/main/playtester/adapters/monogame/README.md), in real games |
 | Tried in a stand-in for Unity that we wrote | That the package compiles as C# 9 with the references of its assembly definitions, in five kinds of project, and that a playtest runs from start to end: both inputs, uGUI, scenes, errors, the example. It shows mistakes in our code. It cannot show where we are wrong about Unity |
+| Confirmed by a web search of Unity's documentation, not by opening it | `Time.captureDeltaTime` and what it leaves alone, coroutines in batch mode, `AlwaysLinkAssembly`, `BackgroundBehavior.IgnoreFocus`, `KeyboardState`, `inputOverride`, git addresses with `?path=`. The other members that we use are from memory |
 | **Not tried** | Unity itself, every version. The build from the command line, IL2CPP, the menu in the editor, the sample's scene, installing from a git address, macOS, Windows |
 
 ### The checklist, for somebody who has Unity

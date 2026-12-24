@@ -5,8 +5,8 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import threading
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 from playtester import messages
 from playtester.containers import Box
@@ -37,7 +37,10 @@ class Running:
     box: Box | None = None
 
 
-Start = Callable[[], Running]
+class Start(Protocol):
+    """Starts the game. `seed` is for a game that takes one only at its start."""
+
+    def __call__(self, seed: int | None = None) -> Running: ...
 
 
 class ProtocolGame(Game):
@@ -61,10 +64,11 @@ class ProtocolGame(Game):
         self._next_id = 1
         self._running: Running | None = None
         self._fresh = False
-        self._connect()
+        self._connect(seed)
 
-    def _connect(self) -> None:
-        running = self._start()
+    def _connect(self, seed: int | None) -> None:
+        running = self._start(seed)
+        self._started_with = seed
         faults = messages.hello_faults(running.link.hello)
         if faults:
             self._end(running)
@@ -88,19 +92,20 @@ class ProtocolGame(Game):
 
     def reset(self, seed: int | None = None, *, screenshot: bool = False) -> Observation:
         with self._lock:
+            seed = self._default_seed if seed is None else seed
             if self._running is None and not self._closed:
-                self._connect()
+                self._connect(seed)
             can_reset = "reset" in self._info.can
-            if not can_reset and not self._fresh:
+            other_seed = "seed" in self._info.can and seed != self._started_with
+            if not can_reset and (other_seed or not self._fresh):
                 self._stop()
-                self._connect()
+                self._connect(seed)
             self._now.clear()
             self._status.clear()
             player = self._info.players[0] if self._info.players else None
             if not can_reset:
                 return self.observe(player=player, screenshot=screenshot)
             request: dict[str, Any] = {"op": "reset"}
-            seed = self._default_seed if seed is None else seed
             if seed is not None and "seed" in self._info.can:
                 request["seed"] = seed
             answer = self._ask(request, player=player, screenshot=screenshot)

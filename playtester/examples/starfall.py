@@ -12,6 +12,7 @@ import pygame
 
 WIDTH, HEIGHT = 480, 360
 GOAL, LIVES = 10, 3
+SMOOTH = True
 BASKET = 70
 SKY, GOLD, WOOD, WHITE = (16, 20, 44), (255, 214, 90), (176, 116, 62), (240, 240, 250)
 
@@ -64,7 +65,7 @@ class Starfall:
         pygame.draw.rect(screen, WOOD, (self.basket - BASKET / 2, HEIGHT - 28, BASKET, 18), border_radius=5)
         words = {"won": "The sky is safe!", "lost": "Too many fell. R: again"}.get(self.status, "")
         line = f"Caught {self.caught} of {GOAL}   Missed {self.missed} of {LIVES}   {words}"
-        screen.blit(font.render(line, antialias=True, color=WHITE), (12, 10))
+        screen.blit(font.render(line, SMOOTH, WHITE), (12, 10))
 
     def tell(self) -> dict[str, object]:
         """What a player sees, in words."""

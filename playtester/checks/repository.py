@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from playtester import setup
@@ -47,4 +48,7 @@ def needs(place: Place) -> list[Need]:
         return found  # Any engine may be named that speaks the protocol by itself.
     found += _adapter(engine, root)
     more = engine.function("needs")
-    return found if more is None else [*found, *more(root)]
+    # A finished build does not need what builds it, and a container brings what the game needs.
+    own = bool(place.settings.game.command) or place.settings.container.use != "none"
+    asked = more(root) if more is not None else ()
+    return [*found, *(replace(need, optional=need.optional or own) for need in asked)]

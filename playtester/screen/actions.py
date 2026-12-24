@@ -17,6 +17,7 @@ Json = dict[str, Any]
 TAP = 0.1
 DRAG = 0.3
 LONGEST = 60.0  # seconds of game time in one action
+LONGEST_HOLD = 10.0
 _MOST_STEPS = 50
 
 
@@ -61,8 +62,8 @@ class _Arguments:
             raise Refused(f"`{name}` must be from {low:g} to {high:g}, not {value:g}.")
         return float(value)
 
-    def seconds(self, default: float | None) -> float:
-        return self.number("seconds", default, 0, LONGEST)
+    def seconds(self, default: float | None, most: float = LONGEST_HOLD) -> float:
+        return self.number("seconds", default, 0, most)
 
     def place(self, x: str = "x", y: str = "y") -> tuple[int, int]:
         width, height = self.size
@@ -229,7 +230,7 @@ def _gamepad(a: _Arguments) -> list[Step]:
 
 def _wait(a: _Arguments) -> list[Step]:
     a.only("seconds")
-    return [Step(_nothing, a.seconds(None))]
+    return [Step(_nothing, a.seconds(None, LONGEST))]
 
 
 _PLAIN: dict[str, Callable[[_Arguments], list[Step]]] = {
@@ -298,7 +299,13 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
         return {"type": "integer", "minimum": 0, "maximum": height - 1, "description": about}
 
     def seconds(default: float, about: str = "How long it is held, in seconds of game time") -> Json:
-        return {"type": "number", "minimum": 0, "maximum": LONGEST, "default": default, "description": about}
+        return {
+            "type": "number",
+            "minimum": 0,
+            "maximum": LONGEST_HOLD,
+            "default": default,
+            "description": about,
+        }
 
     keys = {
         "type": "array",
@@ -331,9 +338,14 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
             "Push the mouse by a number of pixels. For games that turn the view with the mouse and hide its "
             "arrow",
             _schema(
-                [],
-                right={"type": "integer", "description": "Negative is left"},
-                down={"type": "integer", "description": "Negative is up"},
+                ["right", "down"],
+                right={
+                    "type": "integer",
+                    "minimum": -1000,
+                    "maximum": 1000,
+                    "description": "Negative is left",
+                },
+                down={"type": "integer", "minimum": -1000, "maximum": 1000, "description": "Negative is up"},
                 seconds=seconds(0.2, "How long the push takes"),
             ),
         ),
@@ -354,11 +366,21 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
             "scroll",
             "Turn the mouse wheel at a place",
             _schema(
-                ["x", "y"],
+                ["x", "y", "down"],
                 x=x,
                 y=y,
-                down={"type": "integer", "description": "Notches. Negative is up"},
-                right={"type": "integer", "description": "Notches. Negative is left"},
+                down={
+                    "type": "integer",
+                    "minimum": -20,
+                    "maximum": 20,
+                    "description": "Notches. Negative is up",
+                },
+                right={
+                    "type": "integer",
+                    "minimum": -20,
+                    "maximum": 20,
+                    "description": "Notches. Negative is left",
+                },
             ),
         ),
         (
@@ -380,7 +402,7 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
         (
             "wait",
             "Let the game go on without touching anything",
-            _schema(["seconds"], seconds=seconds(1.0, "How long")),
+            _schema(["seconds"], seconds={**seconds(1.0, "How long"), "maximum": LONGEST}),
         ),
         (
             "do",
@@ -399,6 +421,7 @@ def offered(size: tuple[int, int], *, gamepad: bool) -> list[Json]:
                         "type": "object",
                         "properties": {"action": {"type": "string", "enum": list(_IN_DO)}},
                         "required": ["action"],
+                        "additionalProperties": True,
                     },
                 },
             ),

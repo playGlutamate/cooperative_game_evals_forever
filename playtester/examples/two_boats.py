@@ -14,6 +14,7 @@ WIDTH, HEIGHT = 480, 320
 GOAL, SECONDS, LONGEST_NET = 10, 60, 130
 SEA, NET, FISH, WHITE = (18, 62, 92), (230, 230, 210), (255, 170, 90), (245, 245, 250)
 COLOURS = {"red": (220, 70, 70), "blue": (90, 140, 255)}
+SMOOTH = True
 KEYS = {"red": (pygame.K_w, pygame.K_s), "blue": (pygame.K_UP, pygame.K_DOWN)}
 PLACES = {"red": 90, "blue": 130}
 
@@ -60,7 +61,7 @@ class TwoBoats:
         words = (
             f"Fish {self.caught} of {GOAL}   {max(0, self.left):.0f} seconds   {news.get(self.status, '')}"
         )
-        screen.blit(font.render(words, antialias=True, color=WHITE), (12, 10))
+        screen.blit(font.render(words, SMOOTH, WHITE), (12, 10))
 
     def tell(self, me: str) -> dict[str, object]:
         other = next(name for name in self.boats if name != me)
