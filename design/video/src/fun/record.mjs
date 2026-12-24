@@ -14,7 +14,8 @@ import { RATE, SHOTS } from "./shots.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
 const OUT = resolve(HERE, "../../out/fun");
-const GAME = join(ROOT, "playtest_environments/pl/playglutamate/deeproot/environment");
+const DIR = "playtest_environments/pl/playglutamate/deeproot/environment";
+const GAME = join(ROOT, DIR);
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
   options: { sheet: { type: "boolean", default: false }, workers: { type: "string", default: "2" } },
@@ -63,7 +64,7 @@ function prepare({ shot, rate, size }) {
     // `side` moves the subject away from the middle of the picture, to leave room for words.
     const across = unit3(cross3(sub3(target, eye), [0, 1, 0]));
     const push = cam.side ?? 0;
-    return { eye: add3(eye, across, push), target: add3(target, across, push), fov: pair(cam.fov ?? 0.8, e), shot: token, free: token.kind === "wide" || token.kind === "bloom" };
+    return { eye: add3(eye, across, push), target: add3(target, across, push), fov: pair(cam.fov ?? 0.8, e), shot: token, free: ["wide", "bloom", "section"].includes(token.kind) };
   };
   let turn = cam.turn;
   if (cam.own) turn = 0;
@@ -95,6 +96,18 @@ function prepare({ shot, rate, size }) {
   return turn;
 }
 
+/** The film player as it was at a commit, so that a session is seen with the art that its player saw. */
+function player(commit) {
+  if (!commit) return join(GAME, "web/film_page.py");
+  const place = join(OUT, `web-${commit}`);
+  if (!existsSync(place)) {
+    mkdirSync(place, { recursive: true });
+    const packed = execFileSync("git", ["archive", commit, `${DIR}/web`], { cwd: ROOT, maxBuffer: 1 << 28 });
+    execFileSync("tar", ["-x", "-C", place], { input: packed });
+  }
+  return join(place, DIR, "web/film_page.py");
+}
+
 const grab = async (page, i, quality) => Buffer.from((await page.evaluate(([n, q]) => window.shoot(n, q), [i, quality])).split(",")[1], "base64");
 
 async function record(browser, shot) {
@@ -103,9 +116,9 @@ async function record(browser, shot) {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
   try {
     page.on("pageerror", (error) => console.error(`${shot.id}:`, error.message));
-    const html = join(OUT, `${shot.id}.page.html`);
+    const html = join(OUT, `${shot.id}.${args.sheet ? "look" : "part"}.html`);
     mkdirSync(OUT, { recursive: true });
-    execFileSync("python3", [join(GAME, "web/film_page.py"), source, html, "--note", "trailer"]);
+    execFileSync("python3", [player(shot.web), source, html, "--note", "trailer"]);
     await page.goto(`${pathToFileURL(html)}?still&bare&motion`);
     await page.waitForSelector("html[data-ready]");
     const size = args.sheet ? [640, 360] : (shot.size ?? [1600, 900]);
@@ -113,10 +126,10 @@ async function record(browser, shot) {
     const rate = args.sheet ? 5 / shot.seconds : pace;
     const turn = await page.evaluate(prepare, { shot, rate: args.sheet ? 30 : pace, size });
     const count = args.sheet ? 6 : Math.ceil(shot.seconds * pace) + 1;
-    const [folder, part] = [join(OUT, args.sheet ? "looks" : "shots", shot.id), join(OUT, `${shot.id}.part`)];
+    const [folder, part] = [join(OUT, args.sheet ? "looks" : "shots", shot.id), join(OUT, `${shot.id}.${args.sheet ? "look" : "part"}`)];
     rmSync(part, { recursive: true, force: true });
     mkdirSync(part, { recursive: true });
-    for (let i = 0; i < count; i++) {
+    for (let i = args.sheet ? 0 : Math.floor((shot.from ?? 0) * pace); i < count; i++) {
       const picture = await grab(page, args.sheet ? Math.round((i / rate) * 30) : i, 0.93);
       writeFileSync(join(part, `${String(i).padStart(4, "0")}.jpg`), picture);
     }

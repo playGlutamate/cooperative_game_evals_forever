@@ -22,34 +22,50 @@ let story;
 export const tell = () => (story ??= load());
 
 async function load() {
-  if (STORY.placeholder) return STORY;
   const { runs, aloud, judge, improvement, landed, again } = STORY;
-  const records = Object.fromEntries(await Promise.all([...runs, again.after].map(async (run) => [run.id, {
-    lines: (await text(`${run.id}/transcript.jsonl`)).trim().split("\n").map((line) => JSON.parse(line)),
-  }])));
-  const spoken = (id) => records[id].lines
-    .filter((line) => ["reflection", "thinking", "said", "feel"].includes(line.type)).map((line) => line.text ?? line.note ?? "").join("\n");
-  for (const run of [...runs, again.after]) must(records[run.id].lines.some((line) => line.type === "player" && line.agent === run.model), `${run.id} was played by ${run.model}`);
+  const played = [...runs, ...(again.placeholder ? [] : [again.after])];
+  const records = Object.fromEntries(await Promise.all(played.map(async ({ id }) =>
+    [id, (await text(`${id}/transcript.jsonl`)).trim().split("\n").map((line) => JSON.parse(line))])));
+  const spoken = (id) => records[id].filter((line) => ["reflection", "thinking", "said", "feel"].includes(line.type))
+    .map((line) => line.text ?? line.note ?? "").join("\n");
+  for (const { id, model } of played) must(records[id].some((line) => line.type === "player" && line.agent === model), `${id} was played by ${model}`);
+  for (const { id, made } of runs) {
+    const crafted = records[id].some((line) => line.events?.some((event) => event.startsWith("You crafted stone pick")));
+    must(crafted === made, `${id} ${made ? "got" : "did not get"} the stone pick`);
+  }
   for (const { run, quote } of aloud) check(quote, spoken(run));
 
-  const taste = await json(`${judge.run}/taste.json`);
-  must(taste.moments.length === judge.moments, `${judge.moments} moments`);
+  const { moments } = await json(`${judge.run}/taste.json`);
   for (const one of judge.lights) {
-    const found = taste.moments[one.moment];
+    const found = moments[one.moment];
     must(found.emotion === one.emotion && found.action === one.action, `${one.emotion} at action ${one.action}`);
   }
-  must(judge.actions >= Math.max(...judge.lights.map((one) => one.action)), "the length of the session");
-  const { improvements } = await json(`${improvement.run}/improvements.json`);
-  const proposal = improvements[improvement.index];
-  must(proposal.title === improvement.title, improvement.title);
-  for (const file of improvement.files) must(proposal.files.some((path) => path.endsWith(file)), file);
-  const patch = await text("landed.diff");
-  for (const { sign, line } of landed.lines) must(patch.split("\n").includes(`${sign}${line}`), line);
-  const pull = await json("pull.json");
-  must(pull.number === landed.number && Boolean(pull.merged_at ?? pull.mergedAt) && pull.title === landed.title, `pull request ${landed.number}`);
-  for (const { file, path, value } of again.facts) {
-    const found = path.split(".").reduce((at, key) => at?.[key], await json(file));
-    must(String(found) === String(value), `${file} ${path} is ${value}`);
-  }
+  must(judge.actions === Math.max(...records[judge.run].map((line) => line.step ?? 0)), "the length of the session");
+  if (!improvement.placeholder) await proposed(improvement);
+  if (!landed.placeholder) await merged(landed);
+  if (!again.placeholder) for (const fact of again.facts) await counted(fact);
   return STORY;
+}
+
+async function proposed({ run, index, title, short, files }) {
+  const proposal = (await json(`${run}/improvements.json`)).improvements[index];
+  must(proposal.title === title, title);
+  // A shorter wording may only leave words out.
+  if (short) check(short, `${proposal.title}\n${proposal.change}\n${proposal.problem}`);
+  for (const file of files) must(proposal.files.some((path) => path.endsWith(file)), file);
+}
+
+async function merged({ lines, number, title }) {
+  const patch = (await text("landed.diff")).split("\n");
+  // A line that ends in " …" is the start of one.
+  const same = (real, shown) => (shown.endsWith(" …") ? real.startsWith(shown.slice(0, -2)) : real === shown);
+  for (const { sign, line } of lines) must(patch.some((one) => one[0] === sign && same(one.slice(1).trim(), line)), line);
+  const pull = await json("pull.json");
+  must(pull.number === number && Boolean(pull.mergedAt) && pull.title === title, `pull request ${number}`);
+}
+
+/** A number on screen, counted again in the records: `path` leads to it in `file`. */
+async function counted({ file, path, value }) {
+  const found = path.split(".").reduce((at, key) => at?.[key], await json(file));
+  must(String(found) === String(value), `${file} ${path} is ${value}`);
 }

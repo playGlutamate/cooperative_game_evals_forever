@@ -1,25 +1,35 @@
-// The parts of the real runs that the film shows. story.js checks each against the records. While `placeholder` is true, all of it is
-// made up to try the layout, and every scene that shows it carries a mark.
+// The parts of the real runs that the film shows. story.js checks each against the records. A part with `placeholder` is
+// made up to try the layout, and the scene that shows it carries a mark.
 export const STORY = {
-  placeholder: true,
   goal: "Craft a stone pick",
-  runs: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `run${n}`, model: n === 6 ? "claude-opus-5-6" : "claude-haiku-5-5", shot: `crew_${n}` })),
-  lead: { run: "run1", shot: "play_lead", from: 12 },
+  runs: [
+    ...[1, 2, 3, 4, 5].map((n) => ({ id: `haiku_${n}`, model: "claude-haiku-5-5", shot: `crew_${n}`, made: ![2, 3].includes(n) })),
+    { id: "opus_1", model: "claude-opus-5-6", shot: "crew_6", made: true },
+  ],
+  lead: { run: "haiku_1", shot: "play_lead" },
   aloud: [
-    { run: "run1", shot: "aloud_1", quote: "Words that a player really said will stand here, about this long", good: true },
-    { run: "run6", shot: "aloud_2", quote: "And here another player says what it did not understand at all", good: false },
+    { run: "opus_1", shot: "aloud_1", quote: "That looks pretty: warm trees, an island, and the tiny sapling right beside me.", good: true },
+    { run: "opus_1", shot: "aloud_2", quote: "It looked like cobblestone, but it was \"blight\" and dropped dirt. That fooled me.", good: false },
   ],
   judge: {
-    run: "run1", moments: 9, actions: 60,
-    lights: [["curiosity", 4], ["confusion", 11], ["frustration", 19], ["surprise", 33], ["satisfaction", 44], ["joy", 57]]
-      .map(([emotion, action], i) => ({ emotion, action, moment: i, shot: `light_${i}` })),
+    run: "opus_1", actions: 15,
+    lights: [[0, "curiosity", 0], [6, "impressed", 6], [7, "surprise", 8], [10, "confusion", 10], [12, "tension", 12], [15, "satisfaction", 15]]
+      .map(([moment, emotion, action], i) => ({ moment, emotion, action, shot: `light_${i}` })),
   },
-  improvement: { run: "run1", index: 0, title: "One concrete change to the game stands here", files: ["web/src/hints.js", "web/src/live.js"], shot: "improve" },
+  improvement: {
+    run: "opus_1", index: 0, title: "Paint blight as sick soil, not as grey cobblestone", files: ["web/src/art.js"], shot: "improve",
+  },
   landed: {
-    file: "web/src/hints.js", number: 0, title: "The title of the pull request",
-    lines: [[" ", "const line = \"as it was\";"], ["-", "const old = \"taken out\";"], ["+", "const fresh = \"put in\";"], ["+", "show(fresh);"], [" ", "return line;"]].map(([sign, line]) => ({ sign, line })),
+    placeholder: true, // Until the pull request is merged.
+    file: "web/src/art.js", number: 0, title: "The title of the pull request",
+    lines: [
+      ["-", "blight: (x, y) => { const c = cobbles(x, y, …"],
+      ["+", "// Sick soil: plum-brown, with thin veins of rot. It must not look like stone."],
+      ["+", "blight: veins(ramps(\"#33222f\", \"#47303c\", …"],
+    ].map(([sign, line]) => ({ sign, line })),
   },
   again: {
+    placeholder: true,
     before: { shot: "before", words: "What it was" }, after: { id: "run7", model: "claude-haiku-5-5", shot: "after", words: "What it is" },
     title: ["The players *play again*"], facts: [],
   },

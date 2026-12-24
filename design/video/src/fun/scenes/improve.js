@@ -1,6 +1,6 @@
 // The feedback agent's first proposal, with the files that it names.
 import { out, ramp } from "../../lib/ease.js";
-import { footage } from "../footage.js";
+import { footage, placeholder } from "../footage.js";
 import { tell } from "../story.js";
 import { COLOR, FONT, card, fade, say, type, wrap } from "../look.js";
 
@@ -23,8 +23,8 @@ export default {
       layer.translate(0, 40 * (1 - out(ramp(t, 0.5, 1))));
       card(layer, 130, 280, 1660, 640, null, { radius: 40, fill: "rgba(16, 18, 27, 0.95)" });
       const text = short ?? title;
-      const size = text.length > 70 ? 84 : 100;
-      type(layer, t, wrap(layer, text, size, 1480), { x: 220, y: 430, size, from: 0.9, to: 3.5, leading: 1.2 });
+      const size = text.length > 70 ? 84 : 124;
+      type(layer, t, wrap(layer, text, size, 1480), { x: 220, y: 440, size, from: 0.9, to: 3.5, leading: 1.15 });
       files.forEach((file, i) => {
         const s = t - 3.7 - i * 0.2;
         const k = ramp(s, 0, 0.2);
@@ -42,5 +42,6 @@ export default {
         layer.restore();
       });
     });
+    if (this.story.improvement.placeholder) placeholder(ctx);
   },
 };

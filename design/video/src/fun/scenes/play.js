@@ -6,6 +6,7 @@ import { modelName, tell } from "../story.js";
 import { COLOR, fade, say, small } from "../look.js";
 
 const CREW = 2 * BAR;
+const TOLD = BAR; // Seconds after which the plate tells how it went.
 const GAP = 12;
 const WIDE = (1920 - 2 * GAP) / 3;
 const HIGH = (1080 - GAP) / 2;
@@ -41,17 +42,20 @@ export default {
       const [x, y] = [(i % 3) * (WIDE + GAP), Math.floor(i / 3) * (HIGH + GAP)];
       fade(ctx, ramp(s, i * 0.05, i * 0.05 + 0.15), (layer) => {
         layer.translate(0, 40 * (1 - out(ramp(s, i * 0.05, i * 0.05 + 0.4))));
-        shot.draw(layer, s, { x, y, width: WIDE, height: HIGH });
+        shot.draw(layer, s, { x, y, width: WIDE, height: HIGH, dim: runs[i].made ? 0 : 0.6 * ramp(s, TOLD, TOLD + 0.25) });
         const name = modelName(runs[i].model);
         label(layer, 9, name, { x: x + 20, y: y + (i < 3 ? 62 : HIGH - 34), size: 44, dot: name.startsWith("Opus") ? COLOR.hot : COLOR.gold });
       });
     });
+    // First how many set out, then how many got there. Whoever did not get there goes dark.
+    const made = runs.filter((run) => run.made).length;
     fade(ctx, ramp(s, 0.45, 0.7), (layer) => {
-      layer.fillStyle = "rgba(9, 10, 16, 0.86)";
+      layer.fillStyle = "rgba(9, 10, 16, 0.9)";
       layer.beginPath();
       layer.roundRect(960 - 640, 540 - 105, 1280, 210, 50);
       layer.fill();
-      say(layer, s - 0.5, [`${COUNT[runs.length]} agents, *one goal*`], { x: 960, y: 580, size: 118 });
+      const count = s < TOLD ? `${COUNT[runs.length]} agents, *one goal*` : `*${COUNT[made]} of ${COUNT[runs.length].toLowerCase()}* got there`;
+      say(layer, s < TOLD ? s - 0.5 : s - TOLD + 0.05, [count], { x: 960, y: 580, size: 118 });
     });
   },
 };

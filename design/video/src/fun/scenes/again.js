@@ -1,7 +1,7 @@
 // The same goal before and after the change. It shows what the two sessions hold and claims no more.
 import { BAR } from "../../timeline.js";
 import { out, ramp } from "../../lib/ease.js";
-import { footage, label } from "../footage.js";
+import { footage, label, placeholder } from "../footage.js";
 import { tell } from "../story.js";
 import { COLOR, fade, say, small, wrap } from "../look.js";
 
@@ -36,5 +36,6 @@ export default {
       });
     });
     if (note) small(ctx, t - 0.6, note, { x: 960, y: 1040, align: "center" });
+    if (this.story.again.placeholder) placeholder(ctx);
   },
 };
