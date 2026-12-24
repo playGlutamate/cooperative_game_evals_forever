@@ -60,4 +60,9 @@ No model has been run on this task yet.
 ```bash
 uv run python -m core.cli check strange_worms
 uv run python -m core.cli run strange_worms --model <model>
+uv run python -m core.cli replay strange_worms
 ```
+
+The last command opens an attempt, once one has been posted: its share of the fights among the learners above, and one lesson of
+our own learner in 3D, with what no learner is told. The record holds no fights of a graded learner, and a submitted one never runs
+on your machine.
