@@ -72,6 +72,7 @@ def add_taste(folder: Path, data: JsonObject, lines: list[JsonObject]) -> None:
         ]
         data["taste"] = {
             "judge": found["judge_model"],
+            "answered_by": found.get("answered_by", []),
             "summary": found["summary"],
             "moments": moments,
             "verdicts": [

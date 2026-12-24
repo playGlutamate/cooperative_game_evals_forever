@@ -11,6 +11,7 @@ from collections.abc import Callable, Coroutine
 from contextlib import suppress
 from typing import Any
 
+from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, Picture, PlayerError
 from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import Price
@@ -36,8 +37,9 @@ Loop = Callable[[Request, Partner], Coroutine[Any, Any, None]]
 class SessionPartner(Partner):
     """Between a model and the session that it plays in."""
 
-    def __init__(self, session: Session, price: Price | None) -> None:
+    def __init__(self, session: Session, price: Price | None, asked: str = "") -> None:
         self.session, self.price = session, price
+        self.answering = Answering(asked)
         self.reminders = 0
         self.tried = False  # Whether the model has asked for any tool, also in vain.
         # What a conversation has cost so far, for the Agent SDK, which corrects it with sums of its own.
@@ -59,6 +61,11 @@ class SessionPartner(Partner):
 
     def thought(self, text: str) -> None:
         self.session.thought(text)
+
+    def answered(self, model: str) -> None:
+        if model not in self.answering.by:
+            self.session.recorder.write("model", self.session.player, step=self.session.actions, model=model)
+        self.answering.heard(model)
 
     def called(self, tool: str, arguments: JsonObject) -> None:
         self.tried = True
@@ -159,7 +166,7 @@ def play_with(loop: Loop, session: Session, model: str, effort: str, price: Pric
         name="game", folder="playtester-", client="playtester",
         thoughts=session.taste,
     )  # fmt: skip
-    asyncio.run(_until_over(loop(request, SessionPartner(session, price)), session))
+    asyncio.run(_until_over(loop(request, SessionPartner(session, price, model)), session))
     if session.over == SILENT:
         raise PlayerError(
             f"{SILENT}, so it did not play. Its server may not support tool calls",

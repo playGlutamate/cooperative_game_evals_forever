@@ -489,7 +489,7 @@ for (const p of R.players) {
     ...["won", "lost", "over"].flatMap(k => { const o = p.outcomes.filter(o => o.status === k); return o.length ? [(k === "over" ? "reached an end" : k) + (o.length > 1 ? " " + o.length + " times, first" : "") + " at action " + o[0].step] : []; }), p.review.play_again ? "would play again: " + p.review.play_again + " of 5" : null,
     p.cost ? "about $" + p.cost.toFixed(2) : null].filter(Boolean).join(" · ");
   const review = el("dl", {}, REVIEW.filter(([k]) => p.review[k]).flatMap(([k, label]) => [el("dt", {}, label), el("dd", {}, p.review[k])]));
-  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
+  $("players").append(el("article", { class: "card" }, el("h3", {}, p.title), el("p", { class: "quote" }, p.agent + ((p.answered_by || []).some((m) => !p.agent.endsWith(m)) ? " (answered by " + p.answered_by.join(", ") + ")" : "") + " · " + facts), el("p", {}, p.claims_a_win ? "It says that it won, but the game did not say so." : "Ended: " + ({ gave_up: "gave up", saw_enough: "saw enough", out_of_actions: "ran out of actions" }[p.review.ending] || p.ended)), review));
 }
 
 $("slider").addEventListener("input", e => go(current, Number(e.target.value)));

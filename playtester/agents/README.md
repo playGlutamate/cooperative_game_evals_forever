@@ -35,6 +35,17 @@ give it: `--price 2.50/10` is dollars for a million tokens in and out. A server 
 Money is kept a little differently by the two routes. With `openai:`, no request is sent that would not fit into what is left, going by
 the size of the ones before. With Claude, the Agent SDK stops after the turn that reaches the limit, so that turn can go a little over.
 
+## Which model really answered
+
+A server can answer with another model than the one you asked for, when the first is overloaded for example. So `report.json` has both
+for each player: `agent` is who was asked, and `answered_by` lists every model that answered, as its server names it. `taste.json`
+and `improvements.json` say the same of the judge and of the feedback agent. An empty list means that the server did not say.
+
+**If a different Claude model answers, the step stops at once.** The player's record is kept, with the reason as its `problem`, and
+`result.ok` is false in Python, so nobody counts it by mistake. A judge or a feedback agent hands in nothing. An alias such as `opus`, a
+date or `[1m]` behind the name is the same model. Servers that speak OpenAI's API name their models as they like, so there the
+name is only written down.
+
 ## How it feels
 
 During the session each AI player says how much it enjoys the game and how confused it is, from 0 to 1: at the start, about every five
@@ -114,7 +125,7 @@ On Linux, in December 2026:
 
 | | |
 |---|---|
-| Claude, through the Agent SDK | Yes, with Claude Haiku 5.5 |
+| Claude, through the Agent SDK | Yes, with Claude Haiku 5.5 and Claude Sonnet 5.6, also with a login and no key |
 | Two Claude players in one co-op game | Yes, with Claude Haiku 5.5, in a small Python game |
 | Claude Code, over MCP | Yes, with Claude Haiku 5.5 |
 | Codex 0.180.0, over MCP | The program yes, with a stand-in for its model |

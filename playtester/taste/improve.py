@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from playtester.agents.answering import Answering
 from playtester.agents.interface import JsonObject, PlayerError, Tool, UsageError
 from playtester.agents.loop import Answer, Image, Partner, Request, Used
 from playtester.agents.prices import CHARACTERS_PER_TOKEN, Estimate, Price, claude_price
@@ -137,7 +138,7 @@ def improve(
     if not files.paths:
         raise UsageError(f"there is no file to read in {game_folder}", "name the game's folder with --game")
     desk = Desk(files, folders, evidence)
-    partner = FeedbackPartner(desk, seated.price, max_cost)
+    partner = FeedbackPartner(desk, seated.price, max_cost, seated.model)
     request = Request(
         seated.model, SYSTEM, _prompt(folders, tastes, evidence, files), TOOLS, seated.effort,
         max_turns=MOST_TURNS, max_cost=max_cost, name="feedback", folder="playtester-", client="playtester",
@@ -151,7 +152,8 @@ def improve(
     here = folders[-1]
     data = {
         "schema": IMPROVEMENTS_SCHEMA, "run": here.name, "runs": [f.name for f in folders],
-        "game": tastes[-1].game, "model": model, "written": now(), "cost": partner.cost,
+        "game": tastes[-1].game, "model": model, "answered_by": partner.answering.by,
+        "written": now(), "cost": partner.cost,
         "improvements": [_entry(i, evidence, here.name) for i in ranked],
         "set_aside": [
             {"whose": s.whose, "why": s.why, "evidence": [_quoted(evidence[n]) for n in s.moments]}
@@ -413,13 +415,14 @@ def _names(quoted: str) -> list[str]:
 class FeedbackPartner(Partner):
     """Between the model and the desk. Reminds it of its answer, and keeps the money."""
 
-    def __init__(self, desk: Desk, price: Price | None, max_cost: float) -> None:
+    def __init__(self, desk: Desk, price: Price | None, max_cost: float, asked: str = "") -> None:
         self.desk, self.price, self.max_cost = desk, price, max_cost
         self.reminders = 0
         self.cost: float | None = None
         self.why = ""
         self.last_input = 0
         self.new = (0, 0)
+        self.answering = Answering(asked)
 
     async def call(self, tool: str, arguments: JsonObject) -> Answer:
         return await asyncio.to_thread(self.desk.call, tool, arguments)
@@ -437,6 +440,9 @@ class FeedbackPartner(Partner):
             return None
         self.reminders += 1
         return f"You have not handed in your answer. Go on, or call `{HAND_IN.name}` now."
+
+    def answered(self, model: str) -> None:
+        self.answering.heard(model)
 
     def stopped(self, why: str) -> None:
         ends = {"money": "the money ran out", "turns": "too many turns", "memory": "its memory is full"}
