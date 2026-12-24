@@ -26,7 +26,7 @@ from playtester.agents.personas import Persona
 from playtester.agents.pictures import Seen, alike, prepare
 from playtester.agents.record import Recorder, plain
 
-LOOK, AGAIN, NOTE, FINISH = "look", "start_again", "write_note", "finish_playtest"
+LOOK, AGAIN, NOTE, FINISH = "see_game", "start_again", "write_note", "finish_playtest"
 OTHER = "do_new_action"
 KINDS = ("fun", "confusing", "stuck", "bug", "idea")
 ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
@@ -162,6 +162,7 @@ class Session:
     show_state: bool = False
     pictures: bool = True  # whether this player can see pictures at all
 
+    on_step: Callable[[str], None] | None = None  # is told in one line what the player just did
     game: GameLike | None = None
     actions: int = 0
     over: str | None = None  # why nothing more can be done
@@ -266,7 +267,17 @@ class Session:
                     f"Nothing was done: {self.closing} Call `{FINISH}` with your review now.", is_error=True
                 )
             self.last = self._play(tool, arguments)
+            self._tell(tool, arguments)
             return self.last
+
+    def _tell(self, tool: str, arguments: JsonObject) -> None:
+        if self.on_step is None or tool == LOOK:
+            return
+        given = " ".join(
+            str(v) if isinstance(v, str | int | float) else json.dumps(v) for v in arguments.values()
+        )
+        news = next(iter(self.last.text.splitlines()), "")
+        self.on_step(f"{self.actions:>3}  {tool} {given[:40]}  {news[:70]}".rstrip())
 
     def said(self, text: str) -> None:
         if text.strip():
@@ -363,7 +374,7 @@ class Session:
             else:
                 self._since_start.append({"name": name, "arguments": sent})
                 seen = game.act(name, sent, screenshot=picture)
-        except Exception as error:  # what a game does may never end the playtest
+        except Exception as error:
             kind = failure_kind(error)
             if kind is None:
                 raise

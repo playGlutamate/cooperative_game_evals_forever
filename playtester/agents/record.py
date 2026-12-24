@@ -78,7 +78,7 @@ class Recorder:
         self.began = time.monotonic()
         self._lock = threading.Lock()
 
-    def write(self, kind: str, player: str | None = None, **facts: Any) -> None:
+    def write(self, kind: str, player: str | None = None, /, **facts: Any) -> None:
         line: JsonObject = {"type": kind}
         if player is not None:
             line["player"] = player

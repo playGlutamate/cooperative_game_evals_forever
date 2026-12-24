@@ -17,20 +17,7 @@ from playtester.agents.interface import JsonObject, Tool, UsageError
 from playtester.agents.record import RUNS, TRANSCRIPT
 from playtester.agents.session import AGAIN, LOOK, Session
 
-KEYS = (
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-    "Space",
-    "Enter",
-    "Escape",
-    "w",
-    "a",
-    "s",
-    "d",
-    "e",
-)
+KEYS = ("up", "down", "left", "right", "space", "enter", "escape", "w", "a", "s", "d", "e")
 RUDE_TEXTS = ("", " ", "0", "-1", "null", "<b>x</b>", "ä€🎮", "A" * 300)
 CANDIDATES = 6  # how many ways to act are thrown before the least tried one is taken
 
