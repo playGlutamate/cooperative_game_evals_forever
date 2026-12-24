@@ -347,25 +347,6 @@ class _Stage:
         with self._lock:
             return self._locks.setdefault(key, threading.Lock())
 
-    def opener(self, source: Any) -> Callable[[], Game]:
-        from playtester.games import open_game
-
-        def start() -> Game:
-            self.check()
-            game = open_game(source)
-            self.watch([game])
-            names = game.info.players
-            if len(names) > 1:
-                game.close()
-                who = f"{len(names)} players ({', '.join(names)})"
-                raise ScheduleError(
-                    f"{game.info.name} has {who}, so nobody can play it alone.",
-                    'Use mode="co-op" or mode="multi".',
-                )
-            return game
-
-        return start
-
     def watch(self, games: Sequence[Game]) -> None:
         """Remembers them, so that `stop` can close them."""
         with self._lock:
@@ -427,19 +408,9 @@ def _play(job: _Job, stage: _Stage, plan: Plan) -> Report:
 
     with _alone(stage, source):
         stage.check()
-        from playtester.agents.run import play
+        from playtester.agents.run import play_source
 
-        mode = job.playtest.mode
-        if mode == "single":
-            return play(plan, stage.opener(source), say=say)
-        from playtester.together import open_seats
-
-        # One agent alone counts for every seat that the game has.
-        count = max(len(job.agents), len(plan.players))
-        seats = open_seats(source, count if count > 1 else None, mode, notice=say)
-        stage.watch(seats)
-        plan = dataclasses.replace(plan, agents=job.agents if count > 1 else job.agents * len(seats))
-        return play(plan, lambda: seats[0], say=say, open_seats=lambda _: seats)
+        return play_source(plan, source, say=say, watch=stage.watch)
 
 
 def _run(job: _Job, stage: _Stage) -> Result:

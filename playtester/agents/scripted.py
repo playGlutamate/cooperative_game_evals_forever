@@ -20,6 +20,10 @@ from playtester.agents.session import AGAIN, LOOK, Session
 KEYS = ("up", "down", "left", "right", "space", "enter", "escape", "w", "a", "s", "d", "e")
 RUDE_TEXTS = ("", " ", "0", "-1", "null", "<b>x</b>", "ä€🎮", "A" * 300)
 LONGEST_WAIT = 2.0  # seconds of game time in one action. More only makes the playtest slow
+SAME_AGAIN = 0.4  # how often it does something that has shown it something new before
+LATEST = 12  # of the actions that worked
+TIRED = 4  # times without anything new, before it gives up what had worked
+WEIGHTS = {"press": 5, "input": 5, "click": 2}  # most games are played with a few keys
 CANDIDATES = 6  # how many ways to act are thrown before the least tried one is taken
 
 
@@ -96,7 +100,10 @@ def _range(schema: JsonObject, size: tuple[int, int] | None) -> tuple[float, flo
 
 @dataclass(slots=True)
 class RandomPlayer:
-    """Acts at random, but prefers what it has tried least at the place where it is. That sees far more."""
+    """Acts at random, but prefers what it has tried least where it is, and what has worked before.
+
+    Of all the keys on a keyboard, a game knows a few. Nothing tells the dice which, so they have to notice.
+    """
 
     seed: int = 0
     rude: bool = False
@@ -106,11 +113,29 @@ class RandomPlayer:
     def play(self, session: Session) -> None:
         dice = random.Random(self.seed)
         tried: Counter[tuple[str, str]] = Counter()
+        known: set[str] = {session.scene}
+        useful: list[tuple[str, JsonObject]] = []  # what led to a new scene, the latest last
+        idle = 0
         while True:
             # `do` is a list of the other controls, and its schema does not say what each of them needs.
             actions = [t for t in session.possible if t.name != "do"] or session.possible
-            tool, arguments = self._choose(actions, session, dice, tried)
+            names = {t.name for t in actions}
+            again = [u for u in useful if u[0] in names]
+            if again and session.status == "playing" and dice.random() < SAME_AGAIN:
+                tool, arguments = dice.choice(again[-LATEST:])
+            else:
+                tool, arguments = self._choose(actions, session, dice, tried)
             session.call(tool, arguments)
+            if session.scene not in known:
+                known.add(session.scene)
+                if tool != AGAIN and (tool, arguments) not in useful:
+                    useful.append((tool, arguments))
+                idle = 0
+            elif (tool, arguments) in useful:
+                idle += 1
+                if idle >= TIRED:  # It has walked into a corner, for example.
+                    useful.remove((tool, arguments))
+                    idle = 0
             if session.over or session.closing:
                 session.end((session.closing or "finished").rstrip("."))
                 return
@@ -123,7 +148,7 @@ class RandomPlayer:
         place = session.place
         options = []
         for _ in range(CANDIDATES):
-            tool = dice.choice(actions)
+            tool = dice.choices(actions, [WEIGHTS.get(t.name, 1) for t in actions])[0]
             options.append((tool.name, invent(tool.schema, dice, session.size, rude=self.rude) or {}))
         chosen = min(options, key=lambda o: tried[place, json.dumps(o, sort_keys=True)])
         tried[place, json.dumps(chosen, sort_keys=True)] += 1
