@@ -8,6 +8,9 @@ has learned.
 has to choose small tests, draw the right conclusions and plan a long game around what it does not know yet. The rules of the hidden islands
 are new, so no search beforehand finds them.
 
+It is step 7 of [the ladder](../../../../../../docs/models.md#the-ladder), before [Build the bot](../build_the_bot): the agent starts with working hands and a
+command that tells what happened, and not with an empty file. That order is our judgement, and not measured.
+
 | | |
 |---|---|
 | Tools | `bash` in a container with the game's source, the strange rules, a bot for the normal game, `try.py` and Python 3.12 |

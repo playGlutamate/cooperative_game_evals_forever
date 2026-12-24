@@ -21,7 +21,7 @@ from PIL import Image, ImageOps
 
 SIZE = (320, 200)
 SHOTS, EACH_MS = 24, 110
-MOST_BYTES = 145_000  # so that all seven stay within a megabyte
+MOST_BYTES = 145_000  # so that all eight stay within a megabyte
 BARE = "still&sharp&motion&bare&every"
 
 type Json = dict[str, Any]
@@ -136,6 +136,27 @@ def fix_the_bot(folder: Path) -> list[Image.Image]:
     return scene(film, folder, last - 26, last - 3, "{ turn: Math.PI / 4, tilt: 0.6, far: 6 }")
 
 
+def strange_island(folder: Path) -> list[Image.Image]:
+    """The solution on open island 4 tries a stone pick, spoils it, and then makes one."""
+    task = ROOT / "derived_tasks" / "strange_island"
+    page = module(task / "watch", "page").life(4, task / "task" / "solution" / "bot")
+    page = page.replace(
+        "</head>", "<style>body.beside { width: 100vw !important; height: 100dvh !important }"
+        " #beside, header, footer, #card, #clock { display: none !important }"
+        " #found-out { top: 14px; width: 600px; max-width: none; font-size: 30px; transition: none }"
+        "</style></head>", 1,
+    )  # fmt: skip
+    script = f"""document.getElementById("opening").hidden = true;
+      const [tried, made] = [true, undefined].map((lost) =>
+        TOLD.notes.find((n) => n.craft === "stone_pick" && n.lost === lost).step);
+      const half = {SHOTS // 2}, shot = (i) => {{
+        const f = i < half ? tried + i : made - 4 + i - half;
+        deeproot.seek(deeproot.timeline.second(f), {EACH_MS / 1000});
+        notebook.show(f); deeproot.draw({EACH_MS / 1000});
+      }};"""
+    return shots(page, folder, script, query="still&motion", selector="body")
+
+
 def build_the_bot(folder: Path) -> list[Image.Image]:
     """The end of the first film: a bot of ours has won, and the tree blooms."""
     film = json.loads((ROOT / "environment" / "films" / "first_win.json").read_text(encoding="utf-8"))
@@ -147,7 +168,8 @@ def build_the_bot(folder: Path) -> list[Image.Image]:
 
 
 CLIPS = (
-    safe_till_dawn, night_bot, halfway_bot, teach_a_worm, help_a_stranger, fix_the_bot, build_the_bot,
+    safe_till_dawn, night_bot, halfway_bot, teach_a_worm, help_a_stranger, fix_the_bot, strange_island,
+    build_the_bot,
 )  # fmt: skip
 
 

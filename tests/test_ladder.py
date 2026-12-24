@@ -87,15 +87,15 @@ def test_up_after_a_pass_and_down_when_it_gets_nowhere(attempt, catalog):
 
 
 def test_a_step_that_was_passed_is_not_asked_for_again(attempt, catalog):
-    for step in (2, 3, 7, 1):
+    for step in (2, 3, 8, 1):
         attempt(step, 1)
     assert following(ladder.told(catalog))[0] == 4
     attempt(3, 1, model="claude-sonnet-5-6")
     attempt(1, 1, model="claude-opus-5-6")
     assert following(ladder.told(catalog))[0] == 2, "what another model passed says nothing about this one"
-    attempt(7, 1)
+    attempt(8, 1)
     assert following(ladder.told(catalog)) == (
-        7, "claude-haiku-5-5 passed step 7, and no higher step is left.",
+        8, "claude-haiku-5-5 passed step 8, and no higher step is left.",
     )  # fmt: skip
 
 
