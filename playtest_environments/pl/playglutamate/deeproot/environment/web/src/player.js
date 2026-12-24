@@ -150,6 +150,7 @@ class Player {
     view = this.rig.settle(view, dt);
     // The island and the tree are framed as a whole; every other shot is about the keeper.
     if (!this.manual && !["opening", "wide", "bloom"].includes(view.shot.kind)) view = keepInFrame(view, add3(player.pos, [0, 0.9, 0]), box.width / box.height);
+    if (view.shot.kind === "duel" && !view.shot.pair && !this.manual) view = this.withWorm(view, player, mobs, box.width / box.height, dt);
     if (view.shot.pair && !this.manual) view = bothInFrame(view, [player.pos, film.partner.playerAt(f).pos].map((p) => add3(p, [0, 0.9, 0])), box.width / box.height);
     const lantern = view.shot?.kind === "section" ? mix(0.3, 1, smooth(0.3, 0.7, this.enclosed)) : 0;
     renderer.draw(view, {
@@ -158,6 +159,14 @@ class Player {
       fade: this.calm || this.clock ? 1 : mix(0.6, 1, smooth(0, 1.2, this.second)),
     });
     this.hud(whole, player, film.dayAt(f));
+  }
+
+  // A fight shows the keeper and the whole worm, as soon as it is near. The camera takes a moment to turn to it.
+  withWorm(view, player, mobs, aspect, dt) {
+    const near = mobs.filter((m) => m.kind.startsWith("gnaw") && len3(sub3(m.pos, player.pos)) < 13), parts = [player, ...near].map((b) => add3(b.pos, [0, 0.9, 0]));
+    const want = near.length ? bothInFrame(view, parts, aspect) : { ...view, target: mix3(view.target, parts[0], 0.75) }, last = this.fit?.shot === view.shot ? this.fit : null, soft = last ? 1 - Math.exp(-dt * 4) : 1;
+    this.fit = { shot: view.shot, target: last ? mix3(last.target, want.target, soft) : want.target, fov: last ? mix(last.fov, want.fov, soft) : want.fov };
+    return keepInFrame({ ...view, target: this.fit.target, fov: this.fit.fov }, parts[0], aspect);
   }
 
   // Whoever holds the heartroot joins it to the worm.

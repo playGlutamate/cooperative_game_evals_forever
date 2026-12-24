@@ -5,6 +5,7 @@
 const PACE = 7; // frames a second when every step is shown
 const CUT_SECONDS = 88; // about how long the short version runs
 const INTRO = 5; // seconds of flying in before the first step
+const WAIT = 3; // the most seconds for a keeper that stands still while nothing happens
 const HOLD = 7; // seconds on the last picture, for the bloom
 
 class Timeline {
@@ -36,6 +37,7 @@ class Timeline {
       const soft = new Float32Array(n);
       for (let f = 0; f < n; f++) { let sum = 0, w = 0; for (let k = -5; k <= 5; k++) if (cost[f + k]) { sum += cost[f + k]; w++; } soft[f] = sum / w; }
       cost.set(soft);
+      if (film.frames) this.#hurryWaiting(cost);
       // The way home, from the dead worm to the sapling, is worth a shot of its own.
       const from = film.fight[1] + 12, to = Math.min(n, film.bloomFrame - 12);
       if (to - from > 5) {
@@ -54,6 +56,23 @@ class Timeline {
     for (let f = 0; f < n; f++) this.at[f + 1] = this.at[f] + cost[f];
     this.length = this.at[n] + HOLD;
     this.shared = film.partner ? this.#meetings() : [];
+  }
+
+  // Bots can stand still for hundreds of steps, also until they starve. That is told in a moment.
+  #hurryWaiting(cost) {
+    const { frames, count, partner } = this.film, foe = /^(husk|rootling|ember|gnaw)/;
+    if (partner) return;
+    const waits = (f) => {
+      const { player, events = [] } = frames[f], before = frames[Math.max(0, f - 1)].player;
+      return ["idle", "hurt", "eat"].includes(player.act) && String(player.pos) === String(before.pos) && events.every((e) => ["dusk", "dawn"].includes(e.kind) || (e.kind === "hurt" && !foe.test(e.by)) || (e.kind === "kill" && e.by === "sun"));
+    };
+    for (let f = 0; f < count; f++) {
+      if (!waits(f)) continue;
+      let end = f, spent = 0;
+      while (end < count && waits(end)) spent += cost[end++];
+      if (spent > WAIT) for (let k = f; k < end; k++) cost[k] *= WAIT / spent;
+      f = end;
+    }
   }
 
   // When two keepers are close enough for one picture: [from, to] in seconds. Never shorter than a proper shot.
@@ -306,7 +325,8 @@ class Director {
       }
       case "wide": return { eye: around([X / 2, ground, Z / 2], shot.turn + u * 0.35, 76, 28 - e * 6), target: [X / 2, ground - 7, Z / 2], fov: 0.72, free: true };
       case "section": {
-        const c = add3(this.#lerp(this.path, f), [0, 0.2, 0]);
+        // Where many steps go by in a second, the calmer of the two paths.
+        const c = add3(mix3(this.#lerp(this.path, f), this.#lerp(this.slow, f), smooth(12, 40, this.timeline.rate(mix(shot.from, shot.to, u)))), [0, 0.2, 0]);
         return { eye: around(c, shot.turn + mix(-0.32, 0.32, u), mix(9.6, 7.4, e), 2), target: c, fov: 0.85, free: true };
       }
       case "bloom": {
@@ -379,14 +399,16 @@ function keepInFrame(view, subject, aspect) {
   return turned(hi);
 }
 
-// Two keepers in one picture: look between them, and widen the lens until both are well inside, and above the controls.
+// Two keepers in one picture, or a keeper and the worm: look between them, and widen the lens until all are well inside,
+// and above the controls.
 function bothInFrame(view, subjects, aspect) {
-  view = keepInFrame(view, mix3(...subjects, 0.5), aspect);
+  const middle = [0, 1, 2].map((k) => (Math.min(...subjects.map((p) => p[k])) + Math.max(...subjects.map((p) => p[k]))) / 2);
+  view = keepInFrame(view, middle, aspect);
   const outside = (fov) => {
     const lens = M.mul(M.perspective(lensFor(fov, aspect), aspect, 0.08, 700), M.look(view.eye, view.target));
     return subjects.some((p) => { const [x, y, z] = M.point(lens, p); return Math.abs(x) > 0.78 || y > 0.8 || y < -0.6 || z > 1; });
   };
   let { fov } = view;
-  while (fov < 1.5 && outside(fov)) fov += 0.05;
+  while (fov < 1.5 && outside(fov)) fov += 0.02;
   return { ...view, fov };
 }

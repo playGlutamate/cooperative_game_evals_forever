@@ -225,3 +225,26 @@ def test_the_words_say_what_the_keeper_does_and_no_more():
         *("Digs for iron ore", "Waits", "Digs", "Makes an iron pick", "Walks", "Walks"),
         "Fights a husk",
     ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_bot_that_only_waits_is_told_in_a_moment():
+    script = "".join((WEB / "src" / f"{name}.js").read_text("utf-8") for name in ("math", "director"))
+    script = script.replace('"use strict";', "")
+    script += """
+      const at = (act, x, events = []) => ({ player: { act, pos: [x, 9, 9] }, events });
+      const starving = { kind: "hurt", by: "hunger" }, struck = { kind: "hurt", by: "husk" };
+      const wait = (by) => Array.from({ length: 900 }, (_, f) => at("idle", 40, f % 80 === 79 ? [by] : []));
+      const walk = Array.from({ length: 40 }, (_, f) => at("move", f));
+      const seconds = [starving, struck].map((by) => {
+        const frames = [...walk, ...wait(by), ...walk], events = [], fight = [Infinity, Infinity];
+        const film = { count: frames.length, frames, events, bloomFrame: Infinity, fight };
+        const time = new Timeline(film, true);
+        return time.second(940) - time.second(41);
+      });
+      console.log(JSON.stringify(seconds));
+    """
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    starving, struck = json.loads(done.stdout)
+    assert starving <= 3.01
+    assert struck > 10, "whoever is attacked does not only wait"

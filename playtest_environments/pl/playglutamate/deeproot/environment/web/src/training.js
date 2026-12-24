@@ -78,7 +78,7 @@ class Films {
 
   #stage(numbers, films, from) {
     const events = films.flatMap((f) => [...f.events, ...(f.json.result?.status === "lost" ? [{ kind: "kill", name: "", frame: f.count - 1 }] : [])]);
-    this.clock = new Timeline({ count: Math.max(...films.map((f) => f.count)), events, bloomFrame: Math.min(...films.map((f) => f.bloomFrame)), fight: [Infinity, Infinity] }, true);
+    this.clock = new Timeline({ count: Math.max(...films.map((f) => f.count)), events, frames: films.length === 1 ? films[0].frames : undefined, bloomFrame: Math.min(...films.map((f) => f.bloomFrame)), fight: [Infinity, Infinity] }, true);
     const before = this.views;
     this.views = numbers.map((n, i) => {
       const old = before.find((v) => v.number === n && v.film === films[i]);
