@@ -54,7 +54,7 @@ jobs:
         run: playtester run --container --agent random --max-actions 100 --out playtest
       - name: Play with a model
         if: env.WITH_MODEL == 'true'
-        run: playtester run --container --max-actions 60 --out playtest
+        run: playtester run --container --max-actions 60 --max-cost 1 --yes --out playtest
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 

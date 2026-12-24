@@ -21,10 +21,12 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """Where the person is. `settings` is None if there is no playtester.toml, or it cannot be read."""
+    """Where the person is. Without readable settings, `problem` and `fix` say why."""
 
     folder: Path
     settings: Settings | None
+    problem: str = ""
+    fix: str = ""
 
 
 @dataclass(frozen=True, slots=True)
