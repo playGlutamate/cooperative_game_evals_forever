@@ -154,14 +154,18 @@ def _image(picture: Picture) -> Image:
     return Image(base64.b64encode(picture.data).decode(), picture.media_type)
 
 
-def play_with(loop: Loop, session: Session, model: str, effort: str, price: Price | None) -> None:
+def play_with(
+    loop: Loop, session: Session, model: str, effort: str, price: Price | None, *, shown: bool = True
+) -> None:
     """Has a model play a session to its end. Runs in the player's own thread.
+
+    `shown`: the first picture of the game comes with the first message, and not only later.
 
     Raises PlayerError if the model only ever wrote text: that is no playtest, however well it ended.
     """
-    picture = session.last.picture if session.pictures else None
+    picture = session.last.picture if session.pictures and shown else None
     request = Request(
-        model, SYSTEM, session.prompt, session.tools, effort, _image(picture) if picture else None,
+        model, SYSTEM, session.prompt, session.tools, effort, (_image(picture),) if picture else (),
         max_turns=session.limits.actions * 2 + 20, max_cost=session.limits.cost,
         name="game", folder="playtester-", client="playtester",
         thoughts=session.taste,
