@@ -86,6 +86,36 @@ Errors and exceptions of your scripts go into the report by themselves, with fil
 
 An example: in the Package Manager, choose Playtester, then Samples, and import **Fireflies**. Open its scene and press Play.
 
+## Several players
+
+One agent plays each of them. Say how they play in `playtester.toml` or on the command line: `co-op` if they win together, `multi` if
+each plays for themselves.
+
+**On one screen**, on one keyboard or in turns. Name the players, and say what each one knows:
+
+```csharp
+play.Players("red", "blue");
+play.TextFor = who => Game.Describe(who);
+play.StatusFor = who => Game.HasWon(who) ? GameStatus.Won : Game.Ended ? GameStatus.Lost : GameStatus.Playing;
+play.Keys("jump", "Jump", 0.1, who => new[] { who == "red" ? "w" : "up" });
+play.Action("play_card", "Play a card", said => Game.Play(said.Player, said.Whole("card")), Arg.Whole("card"));
+play.Turn = () => new[] { Game.WhoseTurn };    // only for a game with turns
+```
+
+Without `Turn`, all begin their actions at the same moment and time passes once. If the screen shows what only one of them may know, set
+`play.Pictures = false`. `EventFor(player, "...")` tells one player only.
+
+**With a server and one program for each player**, name both in `playtester.toml`:
+
+```toml
+[game]
+server = "./Builds/Linux/YourGame.x86_64 -batchmode -nographics -yourServerFlag"
+command = "./Builds/Linux/YourGame.x86_64"
+players = ["red", "blue"]
+```
+
+Each program can ask `Playtest.PlayerName` and `Playtest.Seat` who it is, and join by itself.
+
 ## Other ways to install
 
 In the Package Manager, choose *Add package from git URL*:
