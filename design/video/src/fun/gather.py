@@ -76,7 +76,8 @@ def main() -> None:
         patch = read("git", "show", args.diff, "--", *args.file)
         (OUT / "data/landed.diff").write_text(patch, encoding="utf-8")
     if args.pull:
-        found = read("gh", "pr", "view", str(args.pull), "--json", "number,title,mergedAt,url")
+        path = f"repos/playGlutamate/cooperative_game_evals_forever/pulls/{args.pull}"
+        found = read("gh", "api", path, "--jq", "{number, title, mergedAt: .merged_at}")
         (OUT / "data/pull.json").write_text(found, encoding="utf-8")
     if args.list:
         listing(args.list)

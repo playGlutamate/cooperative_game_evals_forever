@@ -21,7 +21,7 @@ export const STORY = {
   },
   landed: {
     placeholder: true, // Until the pull request is merged.
-    file: "web/src/art.js", number: 0, title: "The title of the pull request",
+    file: "web/src/art.js", number: 157, title: "Deeproot: sick soil no longer looks like stone",
     lines: [
       ["-", "blight: (x, y) => { const c = cobbles(x, y, …"],
       ["+", "// Sick soil: plum-brown, with thin veins of rot. It must not look like stone."],
@@ -29,8 +29,10 @@ export const STORY = {
     ].map(([sign, line]) => ({ sign, line })),
   },
   again: {
-    placeholder: true,
-    before: { shot: "before", words: "What it was" }, after: { id: "run7", model: "claude-haiku-5-5", shot: "after", words: "What it is" },
-    title: ["The players *play again*"], facts: [],
+    before: { id: "opus_1", model: "claude-opus-5-6", shot: "before", quote: "It looked like cobblestone" },
+    after: { id: "opus_after", model: "claude-opus-5-6", shot: "after", quote: "a pink-veined sick ground" },
+    runs: [...[1, 2, 3, 4, 5].map((n) => ({ id: `haiku_after_${n}`, model: "claude-haiku-5-5" })), { id: "opus_after", model: "claude-opus-5-6" }],
+    made: [4, 6], // How many got the stone pick, before and after.
+    title: ["The agents *play again*"],
   },
 };

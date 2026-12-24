@@ -22,6 +22,7 @@ const { values: args } = parseArgs({
     out: { type: "string" },
     fps: { type: "string", default: String(FPS) },
     crf: { type: "string", default: "16" },
+    preset: { type: "string", default: "slow" },
     workers: { type: "string", default: "6" },
     logo: { type: "boolean", default: false },
     raw: { type: "boolean", default: false },
@@ -106,7 +107,7 @@ try {
     const sound = existsSync(wav) ? ["-ss", String(slot.start), "-t", String(slot.duration), "-i", wav] : [];
     const encode = args.sheet
       ? ["-vf", `scale=480:-1,tile=5x${Math.ceil(count / 5)}`, "-frames:v", "1"]
-      : [...sound, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow",
+      : [...sound, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", args.preset,
         "-crf", args.crf, "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         ...(sound.length ? ["-c:a", "aac", "-b:a", "320k"] : []), "-movflags", "+faststart"];
     const ffmpeg = spawn("ffmpeg", [...input, ...encode, out], { stdio: ["pipe", "inherit", "inherit"] });

@@ -1,11 +1,12 @@
 // The same goal before and after the change. It shows what the two sessions hold and claims no more.
 import { BAR } from "../../timeline.js";
 import { out, ramp } from "../../lib/ease.js";
-import { footage, label, placeholder } from "../footage.js";
+import { footage, label } from "../footage.js";
 import { tell } from "../story.js";
 import { COLOR, fade, say, small, wrap } from "../look.js";
 
 const FACTS = BAR / 2;
+const COUNTED = 1.5 * BAR; // Then the quotes give way to how many got there.
 
 export default {
   id: "again",
@@ -20,7 +21,7 @@ export default {
   },
 
   draw(ctx, t) {
-    const { before, after, title, note } = this.story.again;
+    const { before, after, title, made, runs } = this.story.again;
     ctx.fillStyle = COLOR.ink;
     ctx.fillRect(0, 0, 1920, 1080);
     say(ctx, t - 0.02, title, { x: 960, y: 128, size: 100 });
@@ -31,11 +32,12 @@ export default {
         layer.translate(0, 40 * (1 - out(ramp(s, 0, 0.4))));
         this.shots[i].draw(layer, t, { x, y: 196, width: 900, height: 540, radius: 28 });
         label(layer, 9, name, { x: x + 28, y: 276, size: 58, dot: i ? COLOR.win : COLOR.quiet });
-        const lines = wrap(layer, one.words, 68, 880);
-        say(layer, s - 0.25, lines, { x: x + 450, y: 838, size: 68, color: i ? COLOR.win : COLOR.text });
+        const color = i ? COLOR.win : COLOR.text;
+        if (t < COUNTED) say(layer, s - 0.25, wrap(layer, `“${one.quote}”`, 68, 880), { x: x + 450, y: 860, size: 68, color });
+        else say(layer, t - COUNTED + 0.05 - i * 0.2, [`${made[i]} of ${runs.length}`], { x: x + 450, y: 880, size: 150, color });
       });
     });
-    if (note) small(ctx, t - 0.6, note, { x: 960, y: 1040, align: "center" });
-    if (this.story.again.placeholder) placeholder(ctx);
+    const note = t < COUNTED ? "Opus 5.6 both times. The same world, the same goal." : "got the stone pick. Only six runs before, six after.";
+    small(ctx, t < COUNTED ? t - 0.6 : t - COUNTED, note, { x: 960, y: 1000, size: 52, align: "center" });
   },
 };
