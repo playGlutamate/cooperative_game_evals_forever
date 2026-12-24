@@ -5,7 +5,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "playtester"
+name = "cooperative-game-evals-forever"
 dynamic = ["version"]
 description = "Let any AI agent playtest your game: Unity, Godot, Unreal, MonoGame, the web or any Linux build"
 readme = "README.md"
@@ -33,7 +33,7 @@ mcp = ["mcp>=2.4"]
 # exist so that nobody who writes them gets a warning.
 openai = []
 browser = []
-all = ["playtester[claude,mcp,openai,browser]"]
+all = ["cooperative-game-evals-forever[claude,mcp,openai,browser]"]
 
 [project.scripts]
 playtester = "playtester.cli:main"

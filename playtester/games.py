@@ -34,11 +34,15 @@ OWN_FOLDER = ".playtester"
 Notice = Callable[[str], None]
 
 
+def silent(text: str) -> None:
+    """For a caller who does not ask for news."""
+
+
 def open_game(
     source: Settings | str | Path | object | None = None,
     *,
     listen: bool = False,
-    notice: Notice = lambda text: None,
+    notice: Notice = silent,
     beside: Box | None = None,
 ) -> Game:
     """Start a game and wait until it can be played.
@@ -53,6 +57,7 @@ def open_game(
     if not isinstance(source, Settings):
         return ProtocolGame(_start_object(source))
     game = source.game
+    listen = listen or game.by_hand
     if game.server and beside is None and not listen:
         from playtester.together import open_seats
 
@@ -69,11 +74,11 @@ def start_of(
     settings: Settings,
     *,
     listen: bool = False,
-    notice: Notice = lambda text: None,
+    notice: Notice = silent,
     beside: Box | None = None,
 ) -> Start:
     """What starts this game each time that it is called. Runs `prepare` now."""
-    if listen:
+    if listen or settings.game.by_hand:
         return _start_by_hand(settings, notice)
     if settings.game.how == "python":
         return _start_object(find_object(settings))
@@ -346,6 +351,7 @@ def _start_program(settings: Settings, notice: Notice, beside: Box | None = None
 def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStarted:
     code = box.exit_code
     log = box.log()
+    screen = settings.game.how == "screen"
     if listener.turned_away:
         return GameNotStarted(
             f"The game connected, but {listener.turned_away[-1]}.",
@@ -357,11 +363,8 @@ def _never_came(settings: Settings, listener: Listener, box: Box) -> GameNotStar
         return GameNotStarted(
             f"The game ended with exit code {code} before it connected.",
             box.hint
-            or (
-                "Its last lines say why."
-                if settings.game.how == "screen"
-                else "Its last lines say why. If it ran well, the adapter is not on: see its README.md."
-            ),
+            or "Its last lines say why."
+            + ("" if screen else " If it ran well, the adapter is not switched on: see its README.md."),
             log=log,
             exit_code=code,
         )
@@ -376,14 +379,20 @@ def _start_by_hand(settings: Settings, notice: Notice) -> Start:
     def start(seed: int | None = None) -> Running:
         file = own_folder(settings.root) / "connect.json"
         with Listener() as listener:
-            file.unlink(missing_ok=True)
-            # only this person may read the token
+            # only this person may read the token, and whoever watches the file never sees half of it
+            draft = file.with_name(f"connect-{os.getpid()}.tmp")
+            draft.unlink(missing_ok=True)
             with os.fdopen(
-                os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8"
+                os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8"
             ) as out:
                 json.dump({"address": listener.address, "token": listener.token}, out)
+            os.replace(draft, file)
             try:
-                notice("Now start your game and connect it to playtester. The adapter's README.md says how.")
+                text = "Now start your game and connect it to playtester. The adapter's README.md says how."
+                notice(text)
+                if notice is silent:
+                    # whoever waits for a person must say so, also where nobody asked for news
+                    print(text, file=sys.stderr, flush=True)
                 connection = listener.wait(LISTEN_SECONDS)
             finally:
                 file.unlink(missing_ok=True)

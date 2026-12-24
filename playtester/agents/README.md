@@ -84,7 +84,7 @@ gemini mcp add playtester playtester mcp
 
 Cursor and others take this in their own settings file: `{"mcpServers": {"playtester": {"command": "playtester", "args": ["mcp"]}}}`
 
-Then say: *"Playtest my game and tell me what confused you."* This needs `pip install "playtester[mcp] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`. Such an agent uses its own plan,
+Then say: *"Playtest my game and tell me what confused you."* This needs `pip install "cooperative-game-evals-forever[mcp] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever#subdirectory=playtester"`. Such an agent uses its own plan,
 which we cannot see or limit, and it could have read your code, so the report says that.
 
 ## Servers that speak OpenAI's API
