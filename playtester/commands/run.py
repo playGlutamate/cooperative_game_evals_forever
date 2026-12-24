@@ -35,7 +35,10 @@ def add_command(commands: Commands) -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )  # fmt: skip
     add = parser.add_argument
-    add("--agent", "--model", metavar="WHO", help="who plays: see above")
+    add("--agent", "--model", action="append", metavar="WHO", help="who plays: see above. In a shared game, "
+        "repeat it for each seat, or give one for all")  # fmt: skip
+    add("--mode", choices=("single", "multi", "co-op"), default="single",
+        help="multi: several players in one game, each for themselves. co-op: with one goal")  # fmt: skip
     add("--player", action="append", metavar="KIND", help=f"what the player is like: {', '.join(KINDS)}, "
         "or your own .md or .txt file. Repeat it for several players")  # fmt: skip
     add("--ask", metavar="QUESTION", help="what you want to know. The report answers it first")

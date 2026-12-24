@@ -1,6 +1,7 @@
 """Many playtests at once: order, isolation, money and plans. No model is asked."""
 
 import dataclasses
+import inspect
 import json
 import os
 import signal
@@ -121,7 +122,7 @@ def test_an_object_is_played_by_one_at_a_time_and_a_class_by_several(
     now, most = 0, 0
     lock = threading.Lock()
 
-    def play(plan: object, open_game: object, *, say: object) -> types.SimpleNamespace:
+    def play(plan: object, open_game: object, **more: object) -> types.SimpleNamespace:
         nonlocal now, most
         with lock:
             now += 1
@@ -148,7 +149,7 @@ def test_all_playtests_share_one_limit_on_money(
 ) -> None:
     given: list[float] = []
 
-    def play(plan: object, open_game: object, *, say: object) -> types.SimpleNamespace:
+    def play(plan: object, open_game: object, **more: object) -> types.SimpleNamespace:
         given.append(plan.max_cost)
         return types.SimpleNamespace(data={"cost": spends}, crashed=False)
 
@@ -191,7 +192,7 @@ def test_several_players_share_a_game(
         seen.update(source=source, count=count, seat_mode=mode)
         return [types.SimpleNamespace(close=lambda: None) for _ in range(count or 3)]
 
-    def play(plan: object, open_game: object, *, say: object, open_seats: object) -> types.SimpleNamespace:
+    def play(plan: object, open_game: object, *, open_seats: object, **more: object) -> types.SimpleNamespace:
         seen.update(agents=plan.agents, mode=plan.mode, seats=len(open_seats(len(plan.agents))))
         return types.SimpleNamespace(data={"cost": 0.0}, enjoyment=0.75, crashed=False)
 
@@ -239,6 +240,22 @@ def test_two_players_in_one_real_game(mode: str, agents: object) -> None:
 def test_a_game_for_two_is_not_played_alone() -> None:
     (result,) = schedule([Playtest(Raft, agents="random")])
     assert "red, blue" in result.error and "co-op" in result.error
+
+
+def test_run_plays_a_shared_game_too(here: Path, capsys: pytest.CaptureFixture) -> None:
+    code = inspect.getsource(Raft)
+    (here / "raft.py").write_text(code)
+    (here / "playtester.toml").write_text('[game]\npython = "raft:Raft"\n')
+    few = ["--max-actions", "9"]
+    assert cli.run(["run", "--agent", "random", "--mode", "co-op", *few, "--out", "a"]) == 0
+    assert cli.run(["run", "--agent", "random", "--agent", "random", "--mode", "multi", *few]) == 0
+    players = json.loads((here / "a/report.json").read_text())["players"]
+    assert [one["id"] for one in players] == ["red", "blue"]
+    capsys.readouterr()
+    assert cli.run(["run", "--agent", "random", *few, "--out", "b"]) == 2
+    assert "red, blue" in (said := capsys.readouterr().err) and "--mode co-op" in said
+    assert not (here / "b").exists()
+    assert playtester.run("random", game=Raft, mode="co-op", max_actions=9).status == "won"
 
 
 def test_a_player_who_cannot_go_on_is_not_a_success(monkeypatch: pytest.MonkeyPatch) -> None:
