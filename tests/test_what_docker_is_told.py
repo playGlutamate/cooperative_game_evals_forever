@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import tarfile
 
 import pytest
 
@@ -17,6 +18,7 @@ from core.runner import workspace_tool
 from core.tasks import REPO, find_task
 from interfaces import ToolCall
 from interfaces.serialization import canonical_json
+from playtester.containers import files
 from playtester.containers.lines import LineSession
 
 FAKE = """#!{python}
@@ -106,6 +108,18 @@ def test_a_build(told):
         ["build", "-q", "-t", f"cge/{task.id}:session".lower(), "-f", dockerfile, str(REPO)],
     ]
     assert json.loads(told.log.read_text(encoding="utf-8"))[1] == "1"
+
+
+def test_a_task_may_hand_in_any_number_of_files(told, tmp_path):
+    """A playtest's workspace has a limit, which a task never had."""
+    names = [f"out/{number}" for number in range(files.MOST_FILES + 1)]
+    with tarfile.open(tmp_path / "work.tar", "w") as archive:
+        for name in names:
+            archive.addfile(tarfile.TarInfo(name))
+    script = f"#!/bin/sh\ncase $1 in cp) cat '{tmp_path / 'work.tar'}';; exec) test $3 != test;; esac\n"
+    (tmp_path / "bin" / "docker").write_text(script, encoding="utf-8")
+    assert containers.Workspace("image", "/app").copy_out("/app/out", tmp_path / "out")
+    assert len(list((tmp_path / "out").iterdir())) == len(names)
 
 
 def test_a_session_speaks_the_same_json_as_our_records():
