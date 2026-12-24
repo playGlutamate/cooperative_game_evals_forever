@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from typing import Any
 
+from ..controls import key_name
 from .actions import Refused, Step, offered, steps_for
 from .body import Body, Ended, Shot
 
@@ -105,7 +106,7 @@ class ScreenGame:
             if own is None:
                 steps = steps_for(name, arguments, self._body.size, gamepad=self._body.has_gamepad)
             elif own.get("press"):
-                held = {"keys": own["press"], "seconds": own.get("seconds") or 0.1}
+                held = {"keys": [key_name(key) for key in own["press"]], "seconds": own.get("seconds") or 0.1}
                 steps = steps_for("press", held, self._body.size, gamepad=False)
             else:
                 steps = self._begin(name, arguments, own)

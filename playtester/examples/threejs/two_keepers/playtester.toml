@@ -2,5 +2,4 @@
 name = "Two Keepers"
 server = "node server.js"
 url = "http://127.0.0.1:8321/"
-way = "screen"
 players = ["red", "blue"]

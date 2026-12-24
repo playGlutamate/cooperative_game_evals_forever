@@ -70,12 +70,15 @@ both: the command starts the server. An HTML file is served with the headers tha
 - **What the report cannot know:** who won. The agent only sees pictures, so read its words. An [adapter](../README.md) knows it.
 - **A crash, a hang and a black picture** are noticed and told. Errors in the console of a page are listed in the report.
 - **The agent hears nothing.** Sound that is needed to play is a problem worth knowing about.
+- **On Ubuntu 24.04 and later,** use Google Chrome or a container. A Chromium that was only unpacked may not start there.
+- **Long actions hide what happens on the way:** the agent sees the picture at the end. Several short actions show more.
 - **Gamepad:** on web pages, yes. For programs, no.
 - **What cannot wait:** web workers, network connections, and programs that are linked statically or are 32-bit. The agent is told when
   a program's clock could not be held. Games that take their time from the music may drift.
 - **Without a graphics card,** 3D is drawn by the processor. It works, but a heavy page may need a second for each picture.
 
-**Tried on Linux:** SuperTux, Freedoom and Neverball, a 3D page with WebGL, both containers. **Not tried:** builds from Unity and Unreal,
+**Tried on Linux:** SuperTux (also by a model, 16 actions, about $0.01), Freedoom and Neverball, pages with WebGL and
+three.js, both containers. **Not tried:** builds from Unity and Unreal,
 macOS, Windows, ARM.
 
 ## For your coding agent
