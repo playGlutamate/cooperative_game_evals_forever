@@ -22,7 +22,7 @@ from playtester.agents.interface import (
     Tool,
 )
 from playtester.agents.personas import Persona
-from playtester.agents.pictures import SAME, Seen, alike, prepare
+from playtester.agents.pictures import Seen, alike, prepare
 from playtester.agents.record import Recorder, plain
 from playtester.game import Action, Game, GameError, GameHung, Observation, UnknownAction
 
@@ -36,6 +36,7 @@ ENDINGS = ("won", "lost", "gave_up", "saw_enough", "out_of_actions")
 MOST_STARTS_AFTER_FAILURE = 3
 GRACE_SEC = 120.0  # to write the review after a limit is reached
 LONGEST_NOTE = 4000
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
 LEAKED = re.compile(r'<(?:(?:\w+:)?parameter name=")?(\w+)"?>(.*?)(?=</|$)', re.DOTALL)
 WORD = re.compile(r"[^\W\d_]{3,}")
 JSON_TYPES: dict[str, type | tuple[type, ...]] = {
@@ -262,8 +263,10 @@ class Session:
     _now: set[str] = field(default_factory=set)
     _since_start: list[JsonObject] = field(default_factory=list)
     _seen: Seen | None = None
-    _thumbs: list[tuple[int, bytes]] = field(default_factory=list)  # each with its brightness
+    _thumbs: list[bytes] = field(default_factory=list)
     _picture_number: int = 0
+    _text_before: str = ""
+    _number_before: int = -1
     _lock: threading.RLock = field(default_factory=threading.RLock)
 
     # What a player gets to know
@@ -337,6 +340,11 @@ class Session:
         )
 
     # What a player can do
+
+    @property
+    def scene(self) -> str:
+        """What the picture shows, or the text if there is none. The same scene has the same name."""
+        return self.place if self._seen is None else f"picture {self._picture_number}"
 
     def seconds_left(self) -> float:
         """Until everything stops, including the time to write the review."""
@@ -560,12 +568,10 @@ class Session:
 
     def _number(self, thumb: bytes) -> int:
         """The same number for pictures that look the same."""
-        light = sum(thumb)
-        for number, (other_light, other) in enumerate(self._thumbs):
-            # The first test is quick, and rules out most of them.
-            if abs(light - other_light) <= SAME * len(thumb) and alike(thumb, other):
+        for number, other in enumerate(self._thumbs):
+            if alike(thumb, other):
                 return number
-        self._thumbs.append((light, thumb))
+        self._thumbs.append(thumb)
         return len(self._thumbs) - 1
 
     def _changed_actions(self) -> list[str]:
@@ -616,9 +622,12 @@ class Session:
         problems, events = list(seen.problems or ()), list(seen.events or ())
         before, self.status = self.status, seen.status
         # Without a text, what is visible is the picture, and nearly the same picture is the same place.
-        place_before = self.place
+        before_text, before_number = self._text_before, self._number_before
         if seen.ok:  # A refusal changes nothing, and often comes without a text.
-            self.place = f"{seen.status}|{seen.text}|{self._picture_number}"
+            # Beside a picture, a number in the text is often a clock, which would make every place a new one.
+            words = NUMBER.sub("#", seen.text) if self._seen is not None else seen.text
+            self.place = f"{seen.status}|{words}|{self._picture_number}"
+            self._text_before, self._number_before = seen.text, self._picture_number
         place = hashlib.sha256(self.place.encode(errors="replace")).hexdigest()[:12]
         self.recorder.write(
             "step", self.player, step=self.actions, action=action, arguments=arguments, ok=seen.ok,
@@ -633,7 +642,12 @@ class Session:
             lines.append({"won": "YOU WON.", "lost": "YOU LOST."}.get(seen.status, "THE GAME HAS ENDED."))
             lines.append(f"You can call `{AGAIN}` to play once more, or `{FINISH}`.")
         lines += [f"* {event}" for event in events]
-        if seen.ok and self.place == place_before and not events and action not in (LOOK, AGAIN, "start"):
+        if (
+            seen.ok
+            and (seen.text, self._picture_number) == (before_text, before_number)
+            and not events
+            and action not in (LOOK, AGAIN, "start")
+        ):
             lines.append("[tester] Nothing that you can see has changed.")
         if seen.text:
             lines.append(seen.text)

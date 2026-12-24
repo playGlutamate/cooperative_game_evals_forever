@@ -338,7 +338,18 @@ def test_colour_blind_players_cannot_tell_red_from_green() -> None:
 
 def test_what_is_no_picture_is_left_out() -> None:
     assert prepare(b"not a picture") is None
-    assert alike(b"\x05" * 1024, b"\x06" * 1024) and not alike(b"\x05" * 1024, b"\x50" * 1024)
+
+
+def test_a_small_hero_that_moved_is_a_new_picture() -> None:
+    def thumb(x: int) -> bytes:
+        image = Image.new("RGB", (800, 450), "skyblue")
+        image.paste("red", (x, 300, x + 24, 324))
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=70)
+        return prepare(out.getvalue()).thumb
+
+    assert alike(thumb(100), thumb(100)) and not alike(thumb(100), thumb(130))
+    assert alike(b"\x05" * 1024, b"\x08" * 1024)
 
 
 # Kinds of player
