@@ -30,6 +30,8 @@ AROUND_SECONDS = 0.4
 CUTS_APART = 0.15  # seconds: a jump right after a cut belongs to it
 FLASH_SECONDS = 0.2  # after a flash the old picture is back so soon
 THUMB = (32, 32)
+DRAWING = (64, 64)
+OUTLINES_KEPT = 0.84  # with this much of the old outlines still there, it is the same scene
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +90,26 @@ def _differ(a: Image.Image, b: Image.Image) -> float:
     return fmean(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 255
 
 
+def _outlines(drawing: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """White where the edges of a grey picture are, and the same a point wider. The limit goes with the
+    picture's own edges, so a scene that gets darker keeps its outlines."""
+    edges = drawing.filter(ImageFilter.FIND_EDGES).crop((1, 1, drawing.width - 1, drawing.height - 1))
+    limit = min(254, max(1, int(1.5 * ImageStat.Stat(edges).mean[0])))
+    thin = edges.point([0] * (limit + 1) + [255] * (255 - limit))
+    return thin, thin.filter(ImageFilter.MaxFilter(3))
+
+
+def _outlines_kept(a: Image.Image, b: Image.Image) -> float:
+    """The share of the outlines of one picture that the other has too, whichever share is larger: something
+    large that comes into a scene hides some of it, and adds much."""
+    (thin_a, wide_a), (thin_b, wide_b) = _outlines(a), _outlines(b)
+    shares = []
+    for thin, wide in ((thin_a, wide_b), (thin_b, wide_a)):
+        there = _white(thin)
+        shares.append(_white(ImageChops.multiply(thin, wide)) / there if there else 0.0)
+    return max(shares)
+
+
 def _light(picture: Image.Image) -> tuple[float, float, tuple[float, ...]]:
     """Brightness, colourfulness and the mean colour."""
     red, green, blue = picture.split()
@@ -118,7 +140,7 @@ def _masks(boxes: Sequence[Box], size: tuple[int, int]) -> dict[str, _Count]:
     return made
 
 
-def _cuts(thumbs: Sequence[Image.Image], fps: float) -> tuple[Cut, ...]:
+def _cuts(thumbs: Sequence[Image.Image], drawings: Sequence[Image.Image], fps: float) -> tuple[Cut, ...]:
     jumps = [0.0, *(_differ(a, b) for a, b in pairwise(thumbs))]
     around, flash = max(2, round(AROUND_SECONDS * fps)), max(2, round(FLASH_SECONDS * fps))
     cuts: list[Cut] = []
@@ -127,10 +149,13 @@ def _cuts(thumbs: Sequence[Image.Image], fps: float) -> tuple[Cut, ...]:
             continue
         near = sorted([*jumps[max(1, n - around) : n], *jumps[n + 1 : n + 1 + around]])
         # Without the largest: another cut may be close.
-        if near[:-1] and jump < CUT_STANDS_OUT * fmean(near[:-1]):
+        if near[:-1] and (jump < CUT_STANDS_OUT * fmean(near[:-1]) or jump < 2 * near[-2]):
             continue
         before, after = thumbs[max(0, n - flash)], thumbs[min(len(thumbs) - 1, n + flash)]
         if _differ(before, after) < 0.4 * jump:
+            continue
+        # Light that goes on, or something large that jumps, changes much of a picture, but not its outlines.
+        if _outlines_kept(drawings[n - 1], drawings[n]) > OUTLINES_KEPT:
             continue
         cut = Cut(round(n / fps, 3), round(jump, 3))
         if cuts and cut.at - cuts[-1].at < CUTS_APART:
@@ -171,6 +196,7 @@ def look(pictures: Iterable[Image.Image], fps: float, seconds: float, boxes: Seq
     steps: list[float] = []
     lights = []
     thumbs: list[Image.Image] = []
+    drawings: list[Image.Image] = []
     first_at = much_at = None
     counts: dict[str, _Count] = {}
     all_moved, all_detail = 0, 0.0
@@ -181,6 +207,7 @@ def look(pictures: Iterable[Image.Image], fps: float, seconds: float, boxes: Seq
         pixels = picture.width * picture.height
         lights.append(_light(picture))
         thumbs.append(picture.resize(THUMB, Image.Resampling.BOX))
+        drawings.append(picture.convert("L").resize(DRAWING, Image.Resampling.BOX))
         if first is None or anchor is None or last is None:
             first = anchor = picture
             counts = _masks(boxes, picture.size)
@@ -225,7 +252,7 @@ def look(pictures: Iterable[Image.Image], fps: float, seconds: float, boxes: Seq
             mean=round(fmean(steps[1:]), 4) if number else 0.0,
         ),
         timeline=_timeline(steps, lights, fps),
-        cuts=_cuts(thumbs, fps),
+        cuts=_cuts(thumbs, drawings, fps),
         loop=Loop(
             changes=round(seam, 4),
             usual_step=None if usual is None else round(usual, 4),

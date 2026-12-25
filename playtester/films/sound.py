@@ -132,12 +132,14 @@ def accents(steps: Sequence[float], fps: float) -> list[float]:
     each picture that long, and every change of a pose would else look like a start.
     """
     wide = max(1, round(0.15 * fps))
+    least = 0.5 * fmean(steps) if steps else 0.0  # so that a blink is no event in a film full of movement
     turns = []
     for n in range(1, len(steps)):
         before = fmean(steps[max(1, n - wide) : n] or [0.0])
         after = fmean(steps[n : n + wide])
         low, high = sorted((before, after))
-        turns.append((high - low if high >= MOVES and high >= STANDS_OUT * low else 0.0, n))
+        event = high >= MOVES and high >= STANDS_OUT * low and high - low >= least
+        turns.append((high - low if event else 0.0, n))
     found: list[int] = []
     for size, n in sorted(turns, key=lambda turn: (-turn[0], turn[1])):
         if not size:

@@ -128,12 +128,30 @@ def test_cuts_but_no_flash_and_no_moving_thing(tmp_path: Path) -> None:
     def draw(on: ImageDraw.ImageDraw, t: float) -> None:
         if 1 <= t < 2:
             on.rectangle((0, 0, *SIZE), fill="navy")
+            on.polygon(((20, 100), (90, 30), (160, 100)), fill="orange")
+            on.rectangle((30, 100, 150, 290), fill="brown")
+            return
         if 2.5 <= t < 2.6:
             on.rectangle((0, 0, *SIZE), fill="white")
         _ball(on, 30 + 40 * t, 160)
 
     facts = measure(_film(tmp_path, draw, 3))
     assert [cut.at for cut in facts.cuts] == pytest.approx([1, 2], abs=0.05)
+
+
+@needs_ffmpeg
+def test_a_light_that_goes_on_is_no_cut(tmp_path: Path) -> None:
+    """All of the picture changes at once, and all outlines stay."""
+
+    def draw(on: ImageDraw.ImageDraw, t: float) -> None:
+        light = 1.0 if t >= 1 else 0.3
+        on.rectangle((0, 0, *SIZE), fill=tuple(round(light * value) for value in GREEN))
+        for x, y in ((40, 60), (120, 90), (60, 200), (140, 260)):
+            on.ellipse((x - 20, y - 20, x + 20, y + 20), fill=(round(255 * light),) * 3)
+
+    facts = measure(_film(tmp_path, draw, 2))
+    assert facts.motion.first_big_movement_at == pytest.approx(1, abs=0.05)
+    assert facts.cuts == ()
 
 
 @needs_ffmpeg

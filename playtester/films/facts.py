@@ -27,7 +27,7 @@ DOES_NOT_TELL = {
     "sound.loudness": "Whether the mix is good. A voice under loud music can measure like a clear one.",
     "sound.silences": "Whether the silence is meant.",
     "sound.on_movement": "Whether a sound fits what is seen, or belongs to it. Compare it with `by_chance`: "
-    "in a film full of movement every sound lands on some. Quiet sounds under loud music are missed.",
+    "in a film full of movement every sound lands on some. Beats of the music count as sounds too.",
     "covered": "What is covered. Nobody has looked for faces or words there: look at the contact sheets.",
 }
 

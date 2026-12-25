@@ -30,14 +30,14 @@ All times are seconds from the start, and shares go from 0 to 1. What could not 
 | `motion.still`, `share_still` | Where nothing moves for half a second or longer. A slow drift adds up, so it does not count as still | Whether standing still is wrong. A pause before a joke is still too |
 | `motion.mean` | The mean share of the picture that changes from one picture to the next | What moves. A camera over an empty field moves more than a face that cries |
 | `timeline` | For each half second: movement, brightness, colourfulness and the mean colour | Whether it is pleasant, or whether anything can be read |
-| `cuts` | When one picture is suddenly another, and how strongly. A flash is no cut | Whether the cut works. Cross-fades, and cuts between pictures that look alike, are missed. A very fast swing of the camera can be taken for one |
+| `cuts` | When one picture is suddenly another, and how strongly. A flash is no cut | Whether the cut works. Cross-fades, and cuts between pictures with much the same outlines, are missed. A very fast swing of the camera can be taken for one |
 | `loop.changes`, `ratio` | How much of the picture changes from the last picture to the first, and how many usual steps of this film that is. About 1 or less cannot be told from ordinary movement | Whether the movement goes on in the same direction, or whether the story comes round |
 | `loop.level_change_db` | How much louder the first tenth of a second is than the last | Whether the music goes on in time |
 | `sound.integrated_lufs`, `loudness_range_lu` | Loudness as in EBU R 128 | Whether the mix is good. A voice under loud music can measure like a clear one |
 | `sound.true_peak_dbtp` | The highest peak. Above 0 it distorts. Encoding to AAC can raise it | |
 | `sound.silences`, `share_silent` | Where every band stays below -50 dB for 0.3 seconds or longer | Whether the silence is meant |
-| `sound.onsets` | When a sound begins, or a low, middle or high band gets 6 dB louder at once | All sounds: a quiet one under loud music is missed. Beats of the music are among them |
-| `sound.on_movement`, `by_chance` | The share of these moments with movement that starts, stops or jumps within a tenth of a second, and the share that sounds at random moments would reach | Whether the sound belongs to what is seen. In a film full of movement every sound lands on some |
+| `sound.onsets` | When a sound begins, or a low, middle or high band gets 6 dB louder at once | Which are effects: beats of the music are among them. A quiet sound under loud music is missed |
+| `sound.on_movement`, `by_chance` | The share of these moments with movement that starts, stops or jumps within a tenth of a second, and the share that sounds at random moments would reach | Whether the sound belongs to what is seen. In a film full of movement every sound lands on some, and under music with a beat the two numbers are often about the same |
 | `covered` | For each area, its share of the picture, of all that moves, and of all edges (outlines, letters, texture) | What is covered. It does not look for faces or words: look at the contact sheets |
 | `sheets` | The files of the contact sheets, and the number and time of every picture on them | |
 
@@ -45,8 +45,9 @@ It looks at copies whose longer side is 256 points, 30 times a second at most. S
 points high film, and in a film with 60 pictures a second it sees every other one. Two points differ if red, green or blue differs by more
 than 12 of 255.
 
-These limits are our own choice. We tried them on films that the tests make, where the answer is known, and compared the cuts of one real
-trailer with its pictures by eye. They are not tuned to what viewers notice.
+These limits are our own choice, and not tuned to what viewers notice. We tried them on films that the tests make, where the answer is known.
+For the cuts we also looked at four real films by eye, and chose the limits so that they are right there: 12 cuts found, and light that goes on,
+a camera that moves and huge things that jump left out. So those four do not show how well it does on others.
 
 ## From Python
 
