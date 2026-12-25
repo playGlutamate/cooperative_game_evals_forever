@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from playtester.agents.interface import UsageError
-from playtester.taste.criteria import CRITERIA, OURS, Anchor, Criterion, Rubric
+from playtester.taste.criteria import OURS, Anchor, Criterion, Rubric
 
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 FILE = {"against": str, "ours": bool, "criterion": list}
@@ -29,24 +29,24 @@ ANCHOR = {"score": (int, float), "means": str, "example": str}
 WORDS = {str: "a text in quotes", bool: "true or false", list: "a list", (int, float): "a number"}
 
 
-def load_rubric(path: Path | None) -> Rubric:
-    """The eight criteria of ours, if there is no file."""
+def load_rubric(path: Path | None, usual: Rubric = OURS) -> Rubric:
+    """`usual` if there is no file: the eight for games. A film is judged by others."""
     if path is None:
-        return OURS
+        return usual
     try:
         document = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:
         raise UsageError(f"the criteria in {path} cannot be read: {error}") from None
     try:
-        return _rubric(document)
+        return _rubric(document, usual)
     except ValueError as error:
         raise UsageError(f"{path}: {error}", "docs/is-it-fun.md shows how to write such a file") from None
 
 
-def _rubric(document: Mapping[str, Any]) -> Rubric:
+def _rubric(document: Mapping[str, Any], usual: Rubric) -> Rubric:
     _check(document, FILE, "the file", needs=("criterion",))
     own = tuple(_criterion(one, number) for number, one in enumerate(document["criterion"], 1))
-    criteria = (*(CRITERIA if document.get("ours") else ()), *own)
+    criteria = (*(usual.criteria if document.get("ours") else ()), *own)
     names = [c.name for c in criteria]
     if twice := sorted({name for name in names if names.count(name) > 1}):
         raise ValueError(f"there are two criteria called {', '.join(twice)}")
