@@ -8,7 +8,7 @@ while it thinks. You need MonoGame 3.8 and .NET 6 or later.
 In the folder of your `.csproj` or `.sln`:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv tool install "cooperative-game-evals-forever[claude]"
 playtester init
 playtester doctor
 playtester run --agent random           # random buttons, no account. Then without --agent, for a model

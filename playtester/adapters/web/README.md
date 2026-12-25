@@ -8,7 +8,7 @@ report: three.js, React Three Fiber, Phaser, PixiJS or a plain canvas.
 You need Chrome, Edge or Chromium. In the folder of your game:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv tool install "cooperative-game-evals-forever[claude]"
 playtester init
 playtester doctor
 ```
@@ -108,7 +108,7 @@ that moves the world by its own clock goes on meanwhile.
 
 Paste this:
 
-> Set up `playtester` for this web game. Run `uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"`, `playtester init --yes` and `playtester doctor`, and fix what
+> Set up `playtester` for this web game. Run `uv tool install "cooperative-game-evals-forever[claude]"`, `playtester init --yes` and `playtester doctor`, and fix what
 > `doctor` names until its first line is `ready`. Then add `window.playtester?.connect({ about, state })` and the calls
 > `window.playtester?.won(...)` and `window.playtester?.lost(...)` where the game ends. Tell only what a player can know in `about`. Run
 > `playtester run --agent random` and show me the report. Ask me before you run `playtester run`: that uses my plan or credits.

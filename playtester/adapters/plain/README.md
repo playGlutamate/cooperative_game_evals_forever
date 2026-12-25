@@ -3,7 +3,7 @@
 You write no adapter. In your game's folder:
 
 ```bash
-uv add --dev "cooperative-game-evals-forever @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv add --dev "cooperative-game-evals-forever"
 uv run playtester init
 uv run playtester doctor
 ```

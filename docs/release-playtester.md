@@ -8,7 +8,7 @@ uv tool install "cooperative-game-evals-forever[claude]"            # then: play
 uvx --from cooperative-game-evals-forever playtester --version      # uvx needs --from, since the two names differ
 ```
 
-Nobody had the name on PyPI or TestPyPI on 24 December 2026. The steps below do not reserve it: only the first upload does.
+The first version, 0.1.0, was published on 25 December 2026, so the steps under `Once` are done for PyPI.
 
 ## Once: tell PyPI and GitHub to trust each other (about ten minutes)
 
@@ -36,7 +36,7 @@ environment name `testpypi`, and make a second environment `testpypi` in 3, with
 
 ## Each time
 
-1. `__version__` in `playtester/__init__.py` says which version it will be. It is `0.1.0` now. A version that is on PyPI can never be
+1. `__version__` in `playtester/__init__.py` says which version it will be. The newest on PyPI is `0.1.0`. A version that is on PyPI can never be
    replaced, only followed by a higher one. Merge the change into main.
 2. Rehearse, if you like: **Actions > Publish playtester > Run workflow**, branch `main`, where `testpypi`. Then:
 
@@ -48,18 +48,4 @@ environment name `testpypi`, and make a second environment `testpypi` in 3, with
    then waits for you.
 4. Press **Review deployments**, tick `pypi`, and press **Approve and deploy**. This publishes. A minute later the two commands at the
    top work for everybody.
-5. If you like, make a GitHub release with the tag `playtester-v0.1.0`.
-
-## After the first time: the short name on all pages
-
-The page on PyPI has the short name from the start: `pyproject.toml` puts it there when the package is built. Until the first upload, every other page and every message installs from GitHub's address, because a name that nobody has uploaded yet could be taken by
-somebody else. That address goes on working. To change all of it to the short name, on Linux or in Git Bash:
-
-```bash
-grep -rlF " @ git+https://" playtester --include=*.md --include=*.yml |
-  xargs perl -pi -e 's| @ git\+https://[^"]*||g'
-perl -pi -e 's|^ADDRESS = .*|ADDRESS = ""|' playtester/install.py
-uv run pytest tests/playtester/test_texts.py
-```
-
-The test names every text that still says the wrong thing. Publish this as the next version.
+5. If you like, make a GitHub release with the version as its tag, such as `playtester-v0.1.0`.

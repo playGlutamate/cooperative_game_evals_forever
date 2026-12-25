@@ -47,8 +47,7 @@ Source = "https://github.com/playglutamate/cooperative_game_evals_forever"
 [tool.hatch.version]
 path = "playtester/__init__.py"
 
-# The page on PyPI is playtester/README.md, with two differences: its links work outside the repository, and it
-# installs by the short name, which is right for everyone who reads it there.
+# The page on PyPI is playtester/README.md, with links that work outside the repository.
 [tool.hatch.metadata.hooks.fancy-pypi-readme]
 content-type = "text/markdown"
 fragments = [{ path = "playtester/README.md" }]
@@ -56,8 +55,6 @@ substitutions = [
   { pattern = 'src="\.\./', replacement = 'src="https://raw.githubusercontent.com/playGlutamate/cooperative_game_evals_forever/main/' },
   { pattern = '\]\(\.\./', replacement = '](https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/' },
   { pattern = '\]\((?!https?:|#)', replacement = '](https://github.com/playGlutamate/cooperative_game_evals_forever/blob/main/playtester/' },
-  { pattern = ' @ git\+https://[^"]*', replacement = '' },
-  { pattern = ' It is not on PyPI yet, so this gives its address\.', replacement = '' },
 ]
 
 [tool.hatch.build]
