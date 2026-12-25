@@ -6,16 +6,16 @@ import argparse
 import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from playtester.agents.interface import JsonObject, UsageError
-from playtester.agents.personas import Persona
-from playtester.agents.prices import Estimate, Price, money, parse_price
-from playtester.films import viewers
-from playtester.films.asking import MAX_COST, reader_of
-from playtester.films.rubric import FILM_RUBRIC
-from playtester.taste.criteria import Rubric
-from playtester.taste.rubric import load_rubric
 
+if TYPE_CHECKING:
+    from playtester.agents.personas import Persona
+    from playtester.agents.prices import Estimate, Price
+    from playtester.taste.criteria import Rubric
+
+# Every command of `playtester` loads this file, so what it needs to do the work is imported further down.
 FOLDER = "film-verdicts"
 
 
@@ -44,7 +44,7 @@ def add_flags(parser: argparse.ArgumentParser) -> None:
         "claude-opus-5-6). It must see pictures",
     )
     add("--effort", default="", metavar="LEVEL", help="how hard it thinks: low, medium, high")
-    add("--max-cost", type=float, default=MAX_COST, metavar="DOLLARS", help="for all viewers together (2.00)")
+    add("--max-cost", type=float, default=2.0, metavar="DOLLARS", help="for all viewers together (2.00)")
     add("--price", metavar="IN/OUT", help="dollars for a million tokens, if we do not know the price")
     add("--out", metavar="FOLDER", help=f"where the verdict and the pictures go ({FOLDER}/<name>)")
     add("--estimate", action="store_true", help="say what it may cost, and stop")
@@ -63,10 +63,15 @@ def check(args: argparse.Namespace, films: int, wanted: int) -> None:
 
 
 def panel(args: argparse.Namespace) -> tuple[Persona, ...]:
+    from playtester.films import viewers
+
     return viewers.panel(tuple(args.viewer or ()))
 
 
 def rubric(args: argparse.Namespace) -> Rubric:
+    from playtester.films.rubric import FILM_RUBRIC
+    from playtester.taste.rubric import load_rubric
+
     return load_rubric(Path(args.criteria) if args.criteria else None, FILM_RUBRIC)
 
 
@@ -78,7 +83,9 @@ def out(args: argparse.Namespace, name: str) -> Path:
 
 def agreed(args: argparse.Namespace, expected: Callable[[Price], Estimate]) -> Price | None:
     """Says what it may cost and asks. Raises UsageError without a yes."""
+    from playtester.agents.prices import money, parse_price
     from playtester.agents.run import _agree
+    from playtester.films.asking import reader_of
 
     given = parse_price(args.price) if args.price else None
     reader = reader_of(args.model or "", given)
