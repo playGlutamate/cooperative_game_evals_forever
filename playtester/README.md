@@ -29,18 +29,18 @@ for result in results:
 In the folder of your game:
 
 ```bash
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv tool install "cooperative-game-evals-forever[claude]"
 playtester init
 playtester doctor
 playtester run --agent random
 playtester run --agent claude-haiku-5-5
 ```
 
-The package is called `cooperative-game-evals-forever`, and its command `playtester`. It is not on PyPI yet, so this gives its address. `pip install` takes the same words.
+The package is called `cooperative-game-evals-forever`, and its command `playtester`. `pip install` takes the same words.
 `[claude]` is only for Claude models: `random`, OpenAI and your own server work without it.
 
-If the installation says `does not appear to be a Python project`, the address is an old one: delete `#subdirectory=playtester` from it, also
-in the `AGENTS.md` and the workflow that `playtester init` wrote into your game. Or install from the new address, delete the workflow
+If the installation says `does not appear to be a Python project`, it uses an old address: use the command above, also in the `AGENTS.md`
+and the workflow that `playtester init` wrote into your game. Or install with the command above, delete the workflow
 `.github/workflows/playtest.yml`, and run `playtester init --github` again: it corrects both files.
 
 - **`init`** finds out how your game is made, writes `playtester.toml`, copies a small adapter if your engine needs one, and says what
@@ -58,7 +58,7 @@ Open Claude Code or Codex in the folder of your game and paste this:
 ```text
 Find out whether my game is fun. The game is in this folder.
 If the command `playtester` is missing, install it:
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv tool install "cooperative-game-evals-forever[claude]"
 Then run `playtester init`, show me what it would write, and write it with `playtester init --yes`.
 One of the files that it writes is .agents/skills/is-it-fun/SKILL.md. Follow it from its first step to its last.
 Tell me what a playtest costs, and wait for my yes.

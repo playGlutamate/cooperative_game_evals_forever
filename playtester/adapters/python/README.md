@@ -21,7 +21,7 @@ way.
 `playtester` runs in one Python with your game, so install it where your game's packages are:
 
 ```bash
-uv add --dev "cooperative-game-evals-forever @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv add --dev "cooperative-game-evals-forever"
 uv run playtester doctor
 ```
 

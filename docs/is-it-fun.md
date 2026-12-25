@@ -11,7 +11,7 @@ Open Claude Code or Codex in the folder of your game and paste this:
 ```text
 Find out whether my game is fun. The game is in this folder.
 If the command `playtester` is missing, install it:
-uv tool install "cooperative-game-evals-forever[claude] @ git+https://github.com/playGlutamate/cooperative_game_evals_forever"
+uv tool install "cooperative-game-evals-forever[claude]"
 Then run `playtester init`, show me what it would write, and write it with `playtester init --yes`.
 One of the files that it writes is .agents/skills/is-it-fun/SKILL.md. Follow it from its first step to its last.
 Tell me what a playtest costs, and wait for my yes.
