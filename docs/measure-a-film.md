@@ -30,7 +30,7 @@ All times are seconds from the start, and shares go from 0 to 1. What could not 
 | `motion.still`, `share_still` | Where nothing moves for half a second or longer. A slow drift adds up, so it does not count as still | Whether standing still is wrong. A pause before a joke is still too |
 | `motion.mean` | The mean share of the picture that changes from one picture to the next | What moves. A camera over an empty field moves more than a face that cries |
 | `timeline` | For each half second: movement, brightness, colourfulness and the mean colour | Whether it is pleasant, or whether anything can be read |
-| `cuts` | When one picture is suddenly another, and how strongly. A flash is no cut | Whether the cut works. Cross-fades, and cuts between pictures with much the same outlines, are missed. A very fast swing of the camera can be taken for one |
+| `cuts` | When one picture is suddenly another, and how strongly. A flash is no cut | Whether the cut works. Cross-fades, cuts between pictures with much the same outlines, and cuts right beside fast movement are missed. A very fast swing of the camera can be taken for one |
 | `loop.changes`, `ratio` | How much of the picture changes from the last picture to the first, and how many usual steps of this film that is. About 1 or less cannot be told from ordinary movement | Whether the movement goes on in the same direction, or whether the story comes round |
 | `loop.level_change_db` | How much louder the first tenth of a second is than the last | Whether the music goes on in time |
 | `sound.integrated_lufs`, `loudness_range_lu` | Loudness as in EBU R 128 | Whether the mix is good. A voice under loud music can measure like a clear one |
@@ -46,8 +46,10 @@ points high film, and in a film with 60 pictures a second it sees every other on
 than 12 of 255.
 
 These limits are our own choice, and not tuned to what viewers notice. We tried them on films that the tests make, where the answer is known.
-For the cuts we also looked at four real films by eye, and chose the limits so that they are right there: 12 cuts found, and light that goes on,
-a camera that moves and huge things that jump left out. So those four do not show how well it does on others.
+For the cuts we also looked at ten short films by eye, and chose the limits so that they are right there: 18 cuts found, and light that
+goes on, a camera that moves and huge things that jump left out. Three changes of shot that stay in the same place are missed. In an eleventh film, which we did not use to choose them, nothing was marked
+wrongly, but only 9 of 20 changes of shot were found. Most of the others stayed in the same place and looked much alike. One was a plain cut with a
+camera that moved fast right after it. So trust a cut that is listed more than a cut that is not.
 
 ## From Python
 

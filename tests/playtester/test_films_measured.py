@@ -154,6 +154,33 @@ def test_a_light_that_goes_on_is_no_cut(tmp_path: Path) -> None:
     assert facts.cuts == ()
 
 
+def _hills(on: ImageDraw.ImageDraw, larger: float = 1.0, left: float = 0.0) -> None:
+    """A place with outlines everywhere, as a camera nearer to it or further to the side sees it."""
+    dice = random.Random(3)
+    for _ in range(60):
+        x, y, wide = dice.uniform(0, 180), dice.uniform(0, 320), dice.uniform(5, 14)
+        box = [larger * value for value in (x - wide - left, y - wide, x + wide - left, y + wide)]
+        on.ellipse(box, fill=(30, 90, 40), outline="black", width=2)
+
+
+@needs_ffmpeg
+def test_something_large_that_lands_is_no_cut(tmp_path: Path) -> None:
+    def draw(on: ImageDraw.ImageDraw, t: float) -> None:
+        _hills(on)
+        top = 110 if t >= 1 else -40
+        on.rectangle((15, top, 165, top + 120), fill="khaki", outline="black", width=4)
+
+    assert measure(_film(tmp_path, draw, 2)).cuts == ()
+
+
+@needs_ffmpeg
+def test_a_camera_that_jumps_in_the_same_place_is_a_cut(tmp_path: Path) -> None:
+    def draw(on: ImageDraw.ImageDraw, t: float) -> None:
+        _hills(on, *((1.4, 20.0) if t >= 1 else ()))
+
+    assert [cut.at for cut in measure(_film(tmp_path, draw, 2)).cuts] == pytest.approx([1], abs=0.05)
+
+
 @needs_ffmpeg
 def test_how_the_end_meets_the_start(tmp_path: Path) -> None:
     def round_and_round(on: ImageDraw.ImageDraw, t: float) -> None:

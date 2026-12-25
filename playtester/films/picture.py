@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import pairwise, product
 from statistics import fmean, median
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
@@ -30,8 +30,11 @@ AROUND_SECONDS = 0.4
 CUTS_APART = 0.15  # seconds: a jump right after a cut belongs to it
 FLASH_SECONDS = 0.2  # after a flash the old picture is back so soon
 THUMB = (32, 32)
-DRAWING = (64, 64)
-OUTLINES_KEPT = 0.84  # with this much of the old outlines still there, it is the same scene
+DRAWING = (128, 128)
+FIELDS = 8  # across and down: outlines are compared in each of these parts of the picture
+FIELD_EMPTY = 0.04  # with fewer points of outline than this share, a field says nothing
+FIELD_KEPT = 0.8  # of its outlines, for a field to count as the same
+SCENE_KEPT = 0.33  # with a larger share of the fields still the same, it is the same scene
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,15 +102,24 @@ def _outlines(drawing: Image.Image) -> tuple[Image.Image, Image.Image]:
     return thin, thin.filter(ImageFilter.MaxFilter(3))
 
 
-def _outlines_kept(a: Image.Image, b: Image.Image) -> float:
-    """The share of the outlines of one picture that the other has too, whichever share is larger: something
-    large that comes into a scene hides some of it, and adds much."""
+def _scene_kept(a: Image.Image, b: Image.Image) -> float:
+    """The share of the fields whose outlines are the same in both pictures. Something large that jumps
+    changes the fields it leaves and enters, and a camera that jumps changes nearly all."""
     (thin_a, wide_a), (thin_b, wide_b) = _outlines(a), _outlines(b)
-    shares = []
-    for thin, wide in ((thin_a, wide_b), (thin_b, wide_a)):
-        there = _white(thin)
-        shares.append(_white(ImageChops.multiply(thin, wide)) / there if there else 0.0)
-    return max(shares)
+    gone = ImageChops.subtract(thin_a, wide_b)
+    new = ImageChops.subtract(thin_b, wide_a)
+    seen = kept = 0
+    for row, column in product(range(FIELDS), repeat=2):
+        left, right = (n * thin_a.width // FIELDS for n in (column, column + 1))
+        top, bottom = (n * thin_a.height // FIELDS for n in (row, row + 1))
+        field = (left, top, right, bottom)
+        there = [_white(thin.crop(field)) for thin in (thin_a, thin_b)]
+        if max(there) < FIELD_EMPTY * (right - left) * (bottom - top):
+            continue
+        seen += 1
+        lost = [_white(change.crop(field)) for change in (gone, new)]
+        kept += all(less <= (1 - FIELD_KEPT) * all_ for less, all_ in zip(lost, there, strict=True))
+    return kept / seen if seen else 0.0
 
 
 def _light(picture: Image.Image) -> tuple[float, float, tuple[float, ...]]:
@@ -154,8 +166,9 @@ def _cuts(thumbs: Sequence[Image.Image], drawings: Sequence[Image.Image], fps: f
         before, after = thumbs[max(0, n - flash)], thumbs[min(len(thumbs) - 1, n + flash)]
         if _differ(before, after) < 0.4 * jump:
             continue
-        # Light that goes on, or something large that jumps, changes much of a picture, but not its outlines.
-        if _outlines_kept(drawings[n - 1], drawings[n]) > OUTLINES_KEPT:
+        # Light that goes on, or something large that jumps, changes much of a picture, but leaves many
+        # outlines where they are.
+        if _scene_kept(drawings[n - 1], drawings[n]) > SCENE_KEPT:
             continue
         cut = Cut(round(n / fps, 3), round(jump, 3))
         if cuts and cut.at - cuts[-1].at < CUTS_APART:

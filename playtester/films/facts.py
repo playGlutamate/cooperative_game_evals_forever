@@ -21,7 +21,7 @@ DOES_NOT_TELL = {
     "motion.mean": "What moves. A camera that pans over an empty field moves more than a face that cries.",
     "timeline": "Whether a colour or a rhythm is pleasant, or whether anything can be read.",
     "cuts": "Whether a cut works. Slow cross-fades are missed, as is a cut between two pictures that "
-    "look much alike. A very fast swing of the camera can be taken for a cut.",
+    "look much alike or right beside fast movement. A very fast swing of the camera can be taken for a cut.",
     "loop": "Whether the story comes round, or whether the movement goes on in the same direction. It "
     "compares only the last picture with the first, and the last tenth of a second of sound with the first.",
     "sound.loudness": "Whether the mix is good. A voice under loud music can measure like a clear one.",
