@@ -53,6 +53,8 @@ jobs:
       - run: .github/fetch_linked_games.sh ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
+      # Without it, the tests that make and measure films are skipped.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - id: emulator
         if: needs.plan.outputs.games == 'true'
         uses: actions/cache@v4
