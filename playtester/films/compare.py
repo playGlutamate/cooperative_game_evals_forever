@@ -13,34 +13,37 @@ import itertools
 import json
 import random
 from collections import Counter
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from playtester.agents.interface import JsonObject, Tool, UsageError
+from playtester.agents.loop import Answer
 from playtester.agents.personas import Persona
 from playtester.agents.prices import Estimate, Price
 from playtester.agents.record import plain
 from playtester.films import agreement, asking
-from playtester.films.asking import ANSWER, PACKET, Asked, ask_by_hand, picture, read_json
+from playtester.films.asking import ANSWER, PACKET, QUESTIONS, Asked, ask_by_hand, picture, read_json
 from playtester.films.media import open_film
-from playtester.films.rubric import FILM_RUBRIC
+from playtester.films.rubric import FILM_RUBRIC, questions
 from playtester.films.views import (
     OVERALL,
+    OVERALL_FORM,
     PREFERENCE_SCHEMA,
     Choice,
     Shown,
+    by_criterion_form,
     choice_file_form,
-    choice_form,
     choice_of,
+    fits,
 )
 from playtester.taste.criteria import Rubric
 from playtester.taste.judge import Reading, Say
 
 KIND = "prefer"
 PREFERENCE_FILE = "preference.json"
-CHOOSE = "choose"
+CHOOSE, HAND_IN = "choose", "hand_in"
 FILMS = ("one", "two")  # as the caller named them. A viewer only hears of a first and a second
 NEITHER, UNSETTLED = "neither", "unsettled"
 NOTE = (
@@ -76,10 +79,7 @@ def plan(viewers: Sequence[str], rounds: int, seed: int | None = None) -> list[A
     return [Ask(f"{name:x}", *ask) for name, ask in zip(names, asks, strict=True)]
 
 
-def prompt_for(viewer: Persona, rubric: Rubric) -> str:
-    against = (
-        f"The maker wants the films to be held against this:\n{rubric.against}\n\n" if rubric.against else ""
-    )
+def prompt_for(viewer: Persona) -> str:
     return (
         f"{asking.who(viewer)}\n"
         "Two short films came to you in a feed, the one after the other. Which one are you more glad to "
@@ -94,14 +94,68 @@ def prompt_for(viewer: Persona, rubric: Rubric) -> str:
         "it, and what "
         "is there to see. Code drops a reason whose time was not shown, and refuses a choice without a "
         "reason for it.\n"
-        "- Then say for each of these criteria which film has more of it, or `neither`. These may differ "
-        "from your "
-        f"choice.\n{rubric.shown()}\n\n{against}"
-    ).rstrip()
+        "- After that you get a few questions about both films."
+    )
+
+
+def questions_for(rubric: Rubric) -> str:
+    start = (
+        "Say for each of these criteria which film has more of it, or `neither`. These may differ from your "
+        "choice, and your choice stays as it is."
+    )
+    return questions(rubric, start, "films")
+
+
+CHOOSE_TOOL = Tool(CHOOSE, "Say which of the two films you choose, with your reasons.", OVERALL_FORM)
+HAND_IN_TOOL = Tool(
+    HAND_IN, f"After `{CHOOSE}`: your answers to the questions that you got there.", by_criterion_form()
+)
+
+
+@dataclass(slots=True)
+class Choosing(Reading):
+    """Chooses first, and only then hears by what the films are judged, so this cannot sway the choice."""
+
+    check: Callable[[JsonObject, Sequence[str]], Choice] | None = None  # raises ValueError
+    names: Sequence[str] = ()
+    questions: str = ""
+    chosen: JsonObject = field(default_factory=dict)
+    choice: Choice | None = None
+    reminders: int = 0
+
+    @property
+    def next(self) -> str:
+        return HAND_IN if self.chosen else CHOOSE
+
+    async def call(self, tool: str, arguments: JsonObject) -> Answer:
+        assert self.check
+        if self.done:
+            return Answer(("You have done that already. You can stop.",), is_error=True)
+        if tool != self.next:
+            return Answer((f"Nothing was taken: call `{self.next}` now.",), is_error=True)
+        arguments = plain(arguments)
+        try:
+            if tool == CHOOSE:
+                given = fits(OVERALL_FORM, arguments, "the answer")
+                self.check({**given, "by_criterion": []}, ())
+                self.chosen = given
+                return Answer((f"{self.questions}\n\nNow call `{HAND_IN}`.",))
+            given = fits(by_criterion_form(self.names), arguments, "the answer")
+            self.choice = self.check({**self.chosen, **given}, self.names)
+        except ValueError as error:
+            return Answer((f"Nothing was taken: {error}. Correct it and call again.",), is_error=True)
+        self.done = True
+        return Answer(("Thank you. You are done and can stop.",))
+
+    def reminder(self) -> str | None:
+        if self.done or self.reminders == 2:
+            return None
+        self.reminders += 1
+        return f"Call the tool `{self.next}` now."
 
 
 def fingerprint(rubric: Rubric, viewers: Sequence[Persona]) -> str:
-    asked = [prompt_for(viewer, rubric) for viewer in viewers]
+    asked = [*(prompt_for(viewer) for viewer in viewers), questions_for(rubric)]
     return hashlib.sha256(json.dumps(asked, ensure_ascii=False).encode()).hexdigest()[:12]
 
 
@@ -171,6 +225,8 @@ def report(
     together = add_up(asks, choices, rubric.names)
     if how == "model":  # Every question is a conversation of its own.
         together["same_reader_both_ways"] = 0
+    else:
+        together["readers"] = len({choice.seen_by for choice in choices.values()})
     return {
         "schema": PREFERENCE_SCHEMA,
         **({"example": True} if example else {}),
@@ -199,7 +255,7 @@ def expected_cost(
     films: tuple[Path, Path], viewers: Sequence[Persona], rounds: int, rubric: Rubric, price: Price
 ) -> Estimate:
     sheets = sum(-(-len(asking.times_of(open_film(f).seconds)) // asking.PER_SHEET) for f in films)
-    longest = max(len(prompt_for(v, rubric)) for v in viewers)
+    longest = max(len(prompt_for(v)) for v in viewers) + len(questions_for(rubric))
     return asking.estimate([sheets] * (len(viewers) * rounds * 2), longest, price, one_by_one=False)
 
 
@@ -223,34 +279,39 @@ def prefer(
     shown = {name: asking.show(film, out, name) for name, film in zip(FILMS, films, strict=True)}
     images = {name: tuple(picture(out / s.file) for s in sheets) for name, (_, sheets) in shown.items()}
     by_name = {v.name: v for v in viewers}
-    choices: dict[str, Choice] = {}
-    tool = Tool(
-        CHOOSE, "Hand in your choice between the two films, with your reasons.", choice_form(rubric.names)
-    )
     asked = []
+    partners: dict[str, Choosing] = {}
     for ask in asks:
 
-        def take(given: JsonObject, ask: Ask = ask) -> str | None:
+        def check(given: JsonObject, names: Sequence[str], ask: Ask = ask) -> Choice:
             stamps = (shown[ask.first][0].stamps, shown[ask.second][0].stamps)
-            try:
-                choices[ask.id] = choice_of(given, ask.viewer, stamps, rubric.names, reader.model)
-            except ValueError as error:
-                return str(error)
-            return None
+            return choice_of(given, ask.viewer, stamps, names, reader.model)
 
         first, second = images[ask.first], images[ask.second]
         prompt = (
-            f"{prompt_for(by_name[ask.viewer], rubric)}\n\n"
+            f"{prompt_for(by_name[ask.viewer])}\n\n"
             f"{len(first) + len(second)} sheets of pictures follow. The first {len(first)} are the first "
             f"film, the "
             f"other {len(second)} are the second film. Look at all of them, then call `{CHOOSE}` once."
         )
         where = f"{ask.viewer}, round {ask.round}, film {ask.first} first"
-        asked.append(Asked(where, prompt, (tool,), Reading(tool, take), first + second, turns=6))
+        partners[ask.id] = Choosing(
+            HAND_IN_TOOL,
+            lambda _: None,
+            check=check,
+            names=rubric.names,
+            questions=questions_for(rubric),
+        )
+        tools = (CHOOSE_TOOL, HAND_IN_TOOL)
+        asked.append(Asked(where, prompt, tools, partners[ask.id], first + second, turns=8))
     say(f"{reader.model} compares them as {len(viewers)} viewers, {len(asks)} questions...")
     failed, answered, cost = asking.hold(reader, asked, effort=effort, max_cost=max_cost, say=say)
     by = ", ".join(answered) or reader.model
-    choices = {name: dataclasses.replace(choice, seen_by=by) for name, choice in choices.items()}
+    choices = {
+        name: dataclasses.replace(partner.choice, seen_by=by)
+        for name, partner in partners.items()
+        if partner.choice
+    }
     unknown = not cost and reader.price is None
     made = report(
         [shown[name][0] for name in FILMS],
@@ -292,9 +353,11 @@ def write_packet(
             f"Open `first-1.jpg` to `first-{len(first)}.jpg` in this order, then `second-1.jpg` to "
             f"`second-{len(second)}.jpg`. A session that has already answered another folder of this "
             f"packet should not "
-            "answer this one: it would repeat itself."
+            "answer this one: it would repeat itself. Note `overall`, `why` and `reasons`. Only after that "
+            f"open `{QUESTIONS}`, for `by_criterion`, and do not change your choice any more."
         )
-        ask_by_hand(own, prompt_for(by_name[ask.viewer], rubric), order, choice_file_form(rubric.names))
+        prompt = prompt_for(by_name[ask.viewer])
+        ask_by_hand(own, prompt, order, choice_file_form(), questions_for(rubric))
         made.append(own)
     packet = {
         "kind": KIND,
@@ -377,6 +440,8 @@ def overview(made: JsonObject) -> str:
         )
     if main["alike"] is not None:
         lines.append(f"Two viewers gave the same answer in {main['alike']:.0%} of all pairs of viewers.")
+    if all_of.get("readers") == 1 and all_of["votes"] > 1:
+        lines.append(f"One session gave all answers, so this is one opinion and not {all_of['votes']} votes.")
     if all_of["same_reader_both_ways"]:
         lines.append(
             f"{all_of['same_reader_both_ways']} votes had one session for both ways round, so it "

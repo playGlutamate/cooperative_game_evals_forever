@@ -32,7 +32,7 @@ MOST_PICTURES = 72  # of one film. A longer film is looked at less often
 PER_SHEET = 6
 SAID = 900  # tokens that a viewer writes for one answer, its thinking included. A guess
 
-PACKET, ASK, ANSWER = "packet.json", "ASK.md", "answer.json"
+PACKET, ASK, QUESTIONS, ANSWER = "packet.json", "ASK.md", "QUESTIONS.md", "answer.json"
 
 SYSTEM = (
     "You are one viewer of a short film, and you say honestly how it is for you. The people who made it "
@@ -116,9 +116,12 @@ def estimate(pictures: Sequence[int], characters: int, price: Price, *, one_by_o
     low = high = 0.0
     fixed = characters / CHARACTERS_PER_TOKEN + 1000
     for sheets in pictures:
-        turns = sheets + 1 if one_by_one else 1
+        turns = sheets + 2 if one_by_one else 2
         new = fixed + sheets * PICTURE_TOKENS + turns * SAID
-        again = turns * fixed + (turns * (turns - 1) / 2) * (PICTURE_TOKENS + SAID) if one_by_one else 0
+        # All pictures at once are sent again one time, for the questions that come after the choice.
+        again = new - SAID
+        if one_by_one:
+            again = turns * fixed + (turns * (turns - 1) / 2) * (PICTURE_TOKENS + SAID)
         out = turns * SAID
         low += (new * price.written + again * price.cached + out / 2 * price.output) / 1e6
         # At most, the server keeps nothing, and the viewer corrects itself once.
@@ -204,7 +207,7 @@ def new_packet(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
 
 
-def ask_by_hand(folder: Path, prompt: str, order: str, form: JsonObject) -> None:
+def ask_by_hand(folder: Path, prompt: str, order: str, form: JsonObject, questions: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     by_hand = SYSTEM.replace(
         "Act only through the tools you are given.", "Answer only with the file named below."
@@ -222,6 +225,7 @@ def ask_by_hand(folder: Path, prompt: str, order: str, form: JsonObject) -> None
         f"```json\n{json.dumps(form, indent=2, ensure_ascii=False)}\n```\n"
     )
     (folder / ASK).write_text(text, encoding="utf-8", newline="\n")
+    (folder / QUESTIONS).write_text(f"# The last part\n\n{questions}\n", encoding="utf-8", newline="\n")
 
 
 def read_json(path: Path) -> Any:

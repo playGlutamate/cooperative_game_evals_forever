@@ -73,6 +73,10 @@ def chose(overall: str, at: float = 0.0, **more) -> dict:
     return {"overall": overall, "why": "It is so.", "reasons": reasons, "by_criterion": by} | more
 
 
+def part(whole: dict, *names: str) -> dict:
+    return {name: whole[name] for name in names}
+
+
 # What counts
 
 
@@ -208,20 +212,25 @@ def test_what_viewers_share_and_where_they_part() -> None:
 
 def film_brain(body: dict) -> dict:
     """Marks the first time that it is told, one that comes later, and swipes at the second sheet."""
+    told, judged = part(ending(), "understood", "would"), part(ending(), "scores")
     turn = sum(m["role"] == "assistant" for m in body["messages"])
     match turn:
         case 0:
             return says("", call("go_on", marks=[mark(0.0), mark(3.0)]))  # 3.0 is on a later sheet
         case 1:
-            return says("", call("hand_in", **ending()))  # too early
+            return says("", call("tell", **told))  # too early
         case 2:
             return says(
                 "", call("go_on", marks=[mark(1.5, "bored")], swiped_at=1.8, swiped_why="It only slides.")
             )
         case 3:
             return says("", call("go_on", marks=[]))
+        case 4:
+            return says("", call("hand_in", **judged))  # before it told anything
+        case 5:
+            return says("", call("tell", **told))
         case _:
-            return says("", call("hand_in", **ending()))
+            return says("", call("hand_in", **judged))
 
 
 @needs_ffmpeg
@@ -238,10 +247,13 @@ def test_a_viewer_gets_the_film_piece_by_piece(tmp_path: Path, films, server) ->
     pictures = [p for p in opening["messages"][1]["content"] if p["type"] == "image_url"]
     assert len(pictures) == 1  # and not the rest of the film
     assert "secret-red" not in json.dumps(model.requests)
-    refused = [
-        m for b in model.requests for m in b["messages"] if "there is more to see" in str(m.get("content"))
-    ]
-    assert refused
+    said = json.dumps(model.requests)
+    assert "not the time for it, so call `go_on`" in said and "so call `tell` first" in said
+    # By what the film is judged is told last, or it would say what to look for.
+    assert first["understood"] == "A square crosses."
+    for body in model.requests:
+        turns = sum(m["role"] == "assistant" for m in body["messages"])
+        assert ("Stops the thumb" in json.dumps(body)) == (turns >= 6)
     assert json.loads((tmp_path / "review.json").read_text(encoding="utf-8")) == json.loads(json.dumps(made))
     assert "swiped at 1.80 s: It only slides." in critic.overview(made)
 
@@ -253,7 +265,12 @@ def test_two_films_are_compared_blind(tmp_path: Path, films, server) -> None:
     def brain(body: dict) -> dict:
         text = body["messages"][1]["content"][0]["text"]
         first, second = re.search(r"The first (\d+) are the first film, the other (\d+)", text).groups()
-        return says("", call("choose", **chose("first" if int(first) < int(second) else "second")))
+        whole = chose("first" if int(first) < int(second) else "second")
+        chosen = "Stops the thumb" in json.dumps(body)
+        assert chosen == (sum(m["role"] == "assistant" for m in body["messages"]) == 1)
+        if not chosen:
+            return says("", call("choose", **part(whole, "overall", "why", "reasons")))
+        return says("", call("hand_in", **part(whole, "by_criterion")))
 
     long = draw(tmp_path / "secret-long.mp4", "green", 9)
     with server(brain) as model:
@@ -264,7 +281,8 @@ def test_two_films_are_compared_blind(tmp_path: Path, films, server) -> None:
     assert main["winner"] == "two" and main["two"] == 5
     assert made["together"]["same_reader_both_ways"] == 0
     assert {r["film"] for a in made["answers"] for r in a["reasons"]} == {"two"}
-    assert len(model.requests) == 10
+    assert len(model.requests) == 20  # the choice, and then the questions
+    assert "readers" not in made["together"]
     assert "secret" not in json.dumps(model.requests)
     assert "secret-red.mp4: 5 of 5 votes" in compare.overview(made)
 
@@ -292,6 +310,8 @@ def test_answers_written_by_hand_are_checked_like_a_models(tmp_path: Path, films
     assert cli(["review", str(films[0]), *flags]) == 0
     ask = (folder / "scroller" / "ASK.md").read_text(encoding="utf-8")
     assert "Scroller" in ask and "secret-red" not in ask and (folder / "scroller" / "sheet-1.jpg").is_file()
+    assert "hook" not in ask and "payoff" not in ask  # these wait in a file of their own
+    assert "hook (Stops the thumb)" in (folder / "scroller" / "QUESTIONS.md").read_text(encoding="utf-8")
     assert cli(["review", "--read", str(folder)]) == 2
     good = {"seen_by": "a script", "marks": [mark(0.5), mark(77)], **ending()}
     (folder / "scroller" / "answer.json").write_text(json.dumps(good), encoding="utf-8")
@@ -301,6 +321,9 @@ def test_answers_written_by_hand_are_checked_like_a_models(tmp_path: Path, films
     assert "THIS IS AN EXAMPLE" in out and "Missing: player: `understood` is empty" in out
     made = json.loads((folder / "review.json").read_text(encoding="utf-8"))
     assert made["example"] is True and made["views"][0]["dropped"] == 1
+    (folder / "player" / "answer.json").write_text(json.dumps(good), encoding="utf-8")
+    assert cli(["review", "--read", str(folder)]) == 0
+    assert "so this is one opinion" in capsys.readouterr().out
     assert cli(["review", str(films[0]), *flags]) == 2  # never over answers that are there
     assert cli(["prefer", "--read", str(folder)]) == 2  # of the other kind
 
@@ -314,7 +337,8 @@ def test_a_comparison_by_hand(tmp_path: Path, films, capsys) -> None:
     packet = json.loads((folder / "packet.json").read_text(encoding="utf-8"))
     for ask in packet["asks"]:
         own = folder / ask["id"]
-        assert "secret" not in (own / "ASK.md").read_text(encoding="utf-8")
+        assert "secret" not in "".join(p.read_text(encoding="utf-8") for p in own.glob("*.md"))
+        assert "payoff" not in (own / "ASK.md").read_text(encoding="utf-8")
         said = {"seen_by": "one session", **chose("first" if ask["first"] == "two" else "second")}
         (own / "answer.json").write_text(json.dumps(said), encoding="utf-8")
     assert cli(["prefer", "--read", str(folder)]) == 0

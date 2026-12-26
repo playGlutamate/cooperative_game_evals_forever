@@ -1,7 +1,8 @@
 """A panel of viewers sees one film, picture by picture in its order, and says what it was like.
 
 A model that we call gets one sheet at a time, and says whether it is still there before it gets the next. So
-it cannot know how the film goes on. By hand, nobody can check that: the task asks for it.
+it cannot know how the film goes on. Only when it has said what it understood does it hear by which criteria
+the film is judged. By hand, nobody can check that: the task asks for it.
 """
 
 from __future__ import annotations
@@ -19,19 +20,20 @@ from playtester.agents.personas import Persona
 from playtester.agents.prices import Estimate, Price
 from playtester.agents.record import plain
 from playtester.films import agreement, asking
-from playtester.films.asking import ANSWER, PACKET, Asked, ask_by_hand, picture, read_json
+from playtester.films.asking import ANSWER, PACKET, QUESTIONS, Asked, ask_by_hand, picture, read_json
 from playtester.films.facts import Sheet
-from playtester.films.rubric import FILM_RUBRIC
+from playtester.films.rubric import FILM_RUBRIC, questions
 from playtester.films.views import (
     GO_ON_FORM,
     REVIEW_SCHEMA,
+    TELL_FORM,
     Mark,
     Shown,
     View,
     ending_of,
     fits,
-    last_form,
     marks_of,
+    scores_form,
     swipe_of,
     view_form,
     view_of,
@@ -41,7 +43,7 @@ from playtester.taste.judge import Reading, Say
 
 KIND = "review"
 REVIEW_FILE = "review.json"
-GO_ON, HAND_IN = "go_on", "hand_in"
+GO_ON, TELL, HAND_IN = "go_on", "tell", "hand_in"
 MOST_REMINDERS = 3
 NOTE = (
     "One model in several roles gave these answers from still pictures without sound. Nobody has shown "
@@ -50,10 +52,7 @@ NOTE = (
 )
 
 
-def prompt_for(viewer: Persona, rubric: Rubric) -> str:
-    against = (
-        f"The maker wants the film to be held against this:\n{rubric.against}\n\n" if rubric.against else ""
-    )
+def prompt_for(viewer: Persona) -> str:
     return (
         f"{asking.who(viewer)}\n"
         "The film comes to you in a feed that you scroll through on your phone. You did not ask for it.\n\n"
@@ -68,11 +67,16 @@ def prompt_for(viewer: Persona, rubric: Rubric) -> str:
         "- At the first picture where you would have swiped away, say so. That is an ordinary answer. Then "
         "look at the rest all the same.\n"
         "- At the end, tell what happened in your own words. If you did not understand it, say that.\n"
-        f"- Then judge the film by these criteria:\n{rubric.shown()}\n"
-        "  Use the whole scale: 0.5 is a film like most others in a feed. Name the times behind each "
-        "score.\n\n"
-        f"{against}"
-    ).rstrip()
+        "- After that you get a few questions about the film."
+    )
+
+
+def questions_for(rubric: Rubric) -> str:
+    start = (
+        "Judge the film by these criteria. Use the whole scale: 0.5 is a film like most others in a feed. "
+        "Name the times behind each score."
+    )
+    return questions(rubric, start, "film")
 
 
 GO_ON_TOOL = Tool(
@@ -80,6 +84,7 @@ GO_ON_TOOL = Tool(
     "Say what you felt at the pictures that you have just been shown, and get the next ones.",
     GO_ON_FORM,
 )
+TELL_TOOL = Tool(TELL, "When the film is over: what you understood, and what you would do now.", TELL_FORM)
 
 
 @dataclass(slots=True)
@@ -90,12 +95,14 @@ class Watching(Reading):
     sheets: Sequence[Sheet] = ()
     images: Sequence[Image] = ()
     names: Sequence[str] = ()
+    questions: str = ""
     seen: int = 1
     looked: bool = False  # said something about every sheet
     marks: list[Mark] = field(default_factory=list)
     dropped: int = 0
     swiped_at: float | None = None
     swiped_why: str = ""
+    told: JsonObject = field(default_factory=dict)
     reminders: int = 0
     view: View | None = None
 
@@ -112,15 +119,17 @@ class Watching(Reading):
             match tool:
                 case "go_on":
                     return self._go_on(arguments)
+                case "tell":
+                    return self._tell(arguments)
                 case "hand_in":
                     return self._hand_in(arguments)
         except ValueError as error:
             return Answer((f"Nothing was taken: {error}. Correct it and call again.",), is_error=True)
-        return Answer((f"There are only the tools `{GO_ON}` and `{HAND_IN}`.",), is_error=True)
+        return Answer((f"There are only the tools `{GO_ON}`, `{TELL}` and `{HAND_IN}`.",), is_error=True)
 
     def _go_on(self, arguments: JsonObject) -> Answer:
         if self.looked:
-            raise ValueError(f"the film is over, so call `{HAND_IN}`")
+            raise ValueError(f"the film is over, so call `{self.next}`")
         given = fits(GO_ON_FORM, arguments, "the answer")
         marks, dropped = marks_of(given["marks"], self.stamps)
         swiped_at, why = swipe_of(given, self.stamps)
@@ -131,15 +140,27 @@ class Watching(Reading):
             self.swiped_at, self.swiped_why = swiped_at, why
         if self.seen == len(self.sheets):
             self.looked = True
-            return Answer((f"The film is over. Now call `{HAND_IN}`.",))
+            return Answer((f"The film is over. Now call `{TELL}`.",))
         self.seen += 1
         return Answer((f"Pictures {self.seen} of {len(self.sheets)}:", self.images[self.seen - 1]))
 
+    @property
+    def next(self) -> str:
+        return GO_ON if not self.looked else HAND_IN if self.told else TELL
+
+    def _tell(self, arguments: JsonObject) -> Answer:
+        if self.next != TELL:
+            raise ValueError(f"this is not the time for it, so call `{self.next}`")
+        told = fits(TELL_FORM, arguments, "the answer")
+        ending_of({**told, "scores": []}, self.stamps, ())
+        self.told = told
+        return Answer((f"{self.questions}\n\nNow call `{HAND_IN}`.",))
+
     def _hand_in(self, arguments: JsonObject) -> Answer:
-        if not self.looked:
-            raise ValueError(f"there is more to see or to say, so call `{GO_ON}` first")
-        given = fits(last_form(self.names), arguments, "the answer")
-        end = ending_of(given, self.stamps, self.names)
+        if self.next != HAND_IN:
+            raise ValueError(f"there is more to see or to say, so call `{self.next}` first")
+        given = fits(scores_form(self.names), arguments, "the answer")
+        end = ending_of({**self.told, **given}, self.stamps, self.names)
         marks = tuple(sorted(self.marks, key=lambda m: m.at))
         self.view = View(
             self.viewer,
@@ -159,12 +180,12 @@ class Watching(Reading):
         if self.done or self.reminders == MOST_REMINDERS:
             return None
         self.reminders += 1
-        return f"Call the tool `{HAND_IN if self.looked else GO_ON}` now."
+        return f"Call the tool `{self.next}` now."
 
 
 def fingerprint(rubric: Rubric, viewers: Sequence[Persona]) -> str:
     """Another one means that somebody else was asked, or something else, so scores cannot be compared."""
-    asked = [prompt_for(viewer, rubric) for viewer in viewers]
+    asked = [*(prompt_for(viewer) for viewer in viewers), questions_for(rubric)]
     return hashlib.sha256(json.dumps(asked, ensure_ascii=False).encode()).hexdigest()[:12]
 
 
@@ -180,6 +201,9 @@ def report(
     example: bool = False,
 ) -> JsonObject:
     """What stands in review.json."""
+    together = agreement.of_views(views, rubric.names)
+    if how != "model":  # There, every viewer is a conversation of its own.
+        together["readers"] = len({view.seen_by for view in views})
     return {
         "schema": REVIEW_SCHEMA,
         **({"example": True} if example else {}),
@@ -188,7 +212,7 @@ def report(
         **asked,
         "criteria": [{"name": c.name, "title": c.title, "look_for": c.look_for} for c in rubric.criteria],
         "against": rubric.against,
-        "together": agreement.of_views(views, rubric.names),
+        "together": together,
         "views": [dataclasses.asdict(view) for view in views],
         "missing": list(missing),
         "cost": None if cost is None else round(cost, 6),
@@ -204,7 +228,7 @@ def expected_cost(film: Path, viewers: Sequence[Persona], rubric: Rubric, price:
     from playtester.films.media import open_film
 
     sheets = -(-len(asking.times_of(open_film(film).seconds)) // asking.PER_SHEET)
-    longest = max(len(prompt_for(v, rubric)) for v in viewers)
+    longest = max(len(prompt_for(v)) for v in viewers) + len(questions_for(rubric))
     return asking.estimate([sheets] * len(viewers), longest, price, one_by_one=True)
 
 
@@ -224,22 +248,28 @@ def review(
     reader = asking.reader_of(model, price)
     shown, sheets = asking.show(film, out, "sheet")
     images = [picture(out / sheet.file) for sheet in sheets]
-    last = Tool(
-        HAND_IN, "At the end of the film: what you understood, and your judgement.", last_form(rubric.names)
-    )
+    last = Tool(HAND_IN, f"After `{TELL}`: your answers to the questions that you got there.", scores_form())
     partners = [
-        Watching(last, lambda _: None, viewer=v.name, sheets=sheets, images=images, names=rubric.names)
+        Watching(
+            last,
+            lambda _: None,
+            viewer=v.name,
+            sheets=sheets,
+            images=images,
+            names=rubric.names,
+            questions=questions_for(rubric),
+        )
         for v in viewers
     ]
     start = f"\n\nCall `{GO_ON}` after each sheet of pictures. There are {len(sheets)}. Here is the first:"
     asked = [
         Asked(
             v.name,
-            prompt_for(v, rubric) + start,
-            (GO_ON_TOOL, last),
+            prompt_for(v) + start,
+            (GO_ON_TOOL, TELL_TOOL, last),
             partner,
             tuple(images[:1]),
-            turns=2 * len(sheets) + 6,
+            turns=2 * len(sheets) + 8,
         )
         for v, partner in zip(viewers, partners, strict=True)
     ]
@@ -273,9 +303,10 @@ def write_packet(
         order = (
             f"Open `sheet-1.jpg` to `sheet-{len(sheets)}.jpg` one at a time, in this order. Before you "
             f"open the next, note "
-            "your marks for the last one, and whether you are still there. Do not change them afterwards."
+            "your marks for the last one, and whether you are still there. Do not change them afterwards. "
+            f"Then note `understood` and `would`. Only after that open `{QUESTIONS}`, for `scores`."
         )
-        ask_by_hand(own, prompt_for(viewer, rubric), order, view_form(rubric.names))
+        ask_by_hand(own, prompt_for(viewer), order, view_form(), questions_for(rubric))
         made.append(own)
     packet = {
         "kind": KIND,
@@ -319,6 +350,10 @@ def overview(made: JsonObject) -> str:
     lines.append(
         f"{film['name']}, {film['seconds']:g} s, seen by {all_of['viewers']} of {len(made['panel'])} viewers"
     )
+    if all_of.get("readers") == 1 and all_of["viewers"] > 1:
+        lines.append(
+            "One session answered as all of them, so this is one opinion. That they agree means nothing."
+        )
     for view in made["views"]:
         gone = (
             f"swiped at {view['swiped_at']:.2f} s: {view['swiped_why']}"

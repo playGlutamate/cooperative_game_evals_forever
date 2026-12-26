@@ -57,3 +57,14 @@ FILM_CRITERIA: tuple[Criterion, ...] = (
     ),
 )
 FILM_RUBRIC = Rubric(FILM_CRITERIA)
+
+
+def questions(rubric: Rubric, start: str, films: str) -> str:
+    """What a viewer is told by when everything else is said. Before the film, it would say what to look for:
+    a maker's own criteria may even name the joke."""
+    against = (
+        f"\n\nThe maker wants the {films} to be held against this:\n{rubric.against}"
+        if rubric.against
+        else ""
+    )
+    return f"{start}\n{rubric.shown()}{against}"
