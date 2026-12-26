@@ -108,11 +108,16 @@ REASON: JsonObject = {
 }
 
 
+def _criterion(names: Sequence[str]) -> JsonObject:
+    """Without names in a form that is seen before the film: they would say what to look for."""
+    return {"type": "string", "enum": list(names)} if names else _text("Its name, as in the questions")
+
+
 def _scored(names: Sequence[str]) -> JsonObject:
     return {
         "type": "object",
         "properties": {
-            "criterion": {"type": "string", "enum": list(names)},
+            "criterion": _criterion(names),
             "shown": {"type": "boolean", "description": "Whether the film shows or tries anything of it"},
             "score": _share("0 is as poor as can be, 1 is the best you know. Leave it out if not `shown`"),
             "why": _text("One plain sentence that names what you saw"),
@@ -136,23 +141,42 @@ GO_ON_FORM: JsonObject = {
 }
 
 
-def last_form(names: Sequence[str]) -> JsonObject:
+# Said before the viewer knows by what the film is judged.
+TELL_FORM: JsonObject = {
+    "type": "object",
+    "properties": {
+        "understood": _text("What happened, in two or three sentences, as you would tell a friend"),
+        "would": {
+            "type": "array",
+            "items": {"type": "string", "enum": list(WOULD)},
+            "description": "What you would really do now. An empty list is the usual answer",
+        },
+    },
+    "required": ["understood", "would"],
+}
+
+
+def scores_form(names: Sequence[str] = ()) -> JsonObject:
     return {
         "type": "object",
-        "properties": {
-            "understood": _text("What happened, in two or three sentences, as you would tell a friend"),
-            "would": {
-                "type": "array",
-                "items": {"type": "string", "enum": list(WOULD)},
-                "description": "What you would really do now. An empty list is the usual answer",
-            },
-            "scores": _list_of(_scored(names), "One for each criterion"),
-        },
-        "required": ["understood", "would", "scores"],
+        "properties": {"scores": _list_of(_scored(names), "One for each criterion")},
+        "required": ["scores"],
     }
 
 
-def view_form(names: Sequence[str]) -> JsonObject:
+def last_form(names: Sequence[str]) -> JsonObject:
+    return joined(TELL_FORM, scores_form(names))
+
+
+def joined(first: JsonObject, second: JsonObject) -> JsonObject:
+    return {
+        "type": "object",
+        "properties": {**first["properties"], **second["properties"]},
+        "required": [*first["required"], *second["required"]],
+    }
+
+
+def view_form(names: Sequence[str] = ()) -> JsonObject:
     """All of it in one, for a file."""
     first, last = GO_ON_FORM, last_form(names)
     return {
@@ -162,11 +186,27 @@ def view_form(names: Sequence[str]) -> JsonObject:
     }
 
 
-def choice_form(names: Sequence[str]) -> JsonObject:
+# Said before the viewer knows by what the films are judged.
+OVERALL_FORM: JsonObject = {
+    "type": "object",
+    "properties": {
+        "overall": {
+            "type": "string",
+            "enum": list(CHOICES),
+            "description": "The film that you are more glad to have seen. `neither` is a full answer",
+        },
+        "why": _text("What decided it, in one or two plain sentences"),
+        "reasons": _list_of(REASON, "What you saw that speaks for or against a film, two to six of them"),
+    },
+    "required": ["overall", "why", "reasons"],
+}
+
+
+def by_criterion_form(names: Sequence[str] = ()) -> JsonObject:
     asked = {
         "type": "object",
         "properties": {
-            "criterion": {"type": "string", "enum": list(names)},
+            "criterion": _criterion(names),
             "choice": {"type": "string", "enum": list(CHOICES)},
         },
         "required": ["criterion", "choice"],
@@ -174,17 +214,14 @@ def choice_form(names: Sequence[str]) -> JsonObject:
     return {
         "type": "object",
         "properties": {
-            "overall": {
-                "type": "string",
-                "enum": list(CHOICES),
-                "description": "The film that you are more glad to have seen. `neither` is a full answer",
-            },
-            "why": _text("What decided it, in one or two plain sentences"),
-            "reasons": _list_of(REASON, "What you saw that speaks for or against a film, two to six of them"),
             "by_criterion": _list_of(asked, "Which film has more of it, one for each criterion"),
         },
-        "required": ["overall", "why", "reasons", "by_criterion"],
+        "required": ["by_criterion"],
     }
+
+
+def choice_form(names: Sequence[str]) -> JsonObject:
+    return joined(OVERALL_FORM, by_criterion_form(names))
 
 
 SEEN_BY = _text(
@@ -192,7 +229,7 @@ SEEN_BY = _text(
 )
 
 
-def choice_file_form(names: Sequence[str]) -> JsonObject:
+def choice_file_form(names: Sequence[str] = ()) -> JsonObject:
     form = choice_form(names)
     return {
         **form,

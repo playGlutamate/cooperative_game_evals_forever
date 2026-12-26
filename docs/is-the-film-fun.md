@@ -29,7 +29,8 @@ This is the verdict to go by. Models tend to be kind, and give most things the s
   that has none left.
 
 It prints how often viewers gave the same answer both ways round, how often they chose whatever came first, and how often two viewers agree.
-Each criterion gets a choice of its own, so you see that one film is funnier and the other easier to understand.
+Each criterion gets a choice of its own, so you see that one film is funnier and the other easier to understand. A viewer hears the criteria
+only after it has chosen, so they cannot sway the choice.
 
 To learn how much noise there is, compare a film with itself: `playtester prefer a.mp4 a.mp4`. Every vote for one side is noise.
 `--rounds 3` asks everybody three times both ways, and costs three times as much. More rounds make the model's opinion clearer, not
@@ -43,7 +44,8 @@ playtester review film.mp4
 
 Each viewer gets the film in pieces: four pictures a second for the first two seconds, then two a second, with the time printed
 above each. Before it gets the next piece, it says what it felt and whether it is still there, so it cannot know how the film goes on.
-At the end it tells what happened in its own words, what it would do now, and judges the film by the criteria. You get:
+At the end it tells what happened in its own words, and what it would do now. Only then does it hear by which criteria the film is judged:
+before, they would tell it what to look for. You get:
 
 - **at which second each viewer would have swiped away, and why**
 - **what each one understood.** If that is not your story, the pictures do not tell it
@@ -70,7 +72,8 @@ It cannot check that the words about a picture are true: open the film at that s
 ## Judge by your own criteria
 
 Ours are `hook`, `clear`, `charm`, `laugh`, `payoff` and `again`. `--criteria film.toml` takes a file of your own, written
-[as for a game](is-it-fun.md#judge-by-your-own-criteria). With `ours = true` it adds to these six.
+[as for a game](is-it-fun.md#judge-by-your-own-criteria). With `ours = true` it adds to these six. **Take no example from a film that you
+will ask about**: it tells the viewer the answer to that question.
 
 Each verdict has a `fingerprint` of the viewers, the criteria and the words that were asked. **Compare the scores of two reviews only if it is the same**,
 and only if the same model watched.
@@ -84,13 +87,13 @@ playtester prefer a.mp4 b.mp4 --by-hand packet    # writes one folder for each q
 playtester prefer --read packet                   # checks the answers and adds them up
 ```
 
-Each folder holds the pictures and an `ASK.md` with the question and the form of the answer, as JSON Schema. Whoever answers writes
-`answer.json` beside them. The same code checks it as for a model, and names each answer that it refuses, with the reason. `playtester review`
-takes the same two flags.
+Each folder holds the pictures and an `ASK.md` with the question and the form of the answer, as JSON Schema. The criteria wait in
+`QUESTIONS.md`, to be opened last. Whoever answers writes `answer.json` beside them. The same code checks it as for a model,
+and names each answer that it refuses, with the reason. `playtester review` takes the same two flags.
 
 **Give each folder to a fresh session.** One that has seen the films before knows them, and will repeat itself: every answer says
-who gave it, and the result tells you how many votes had one session for both ways round. By hand, nobody can prove that a session
-looked at the pictures in order, or that it did not open `packet.json`, which says which film is which.
+who gave it, and the result tells you how many votes had one session for both ways round, and when a single session
+gave all answers. By hand, nobody can prove that a session looked at the pictures in order, or that it did not open `packet.json`, which says which film is which.
 
 ## What it looks like
 
